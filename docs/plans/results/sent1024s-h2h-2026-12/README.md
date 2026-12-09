@@ -1,7 +1,7 @@
 <!-- experiment: sent1024s head-to-head with the adopted 512 spec (S): non-inferiority at equal depth, equal-context qualifier, measured cost | 2026-12 | CONFIRMATORY · FROZEN, NOT YET RUN -->
 # sent1024s head-to-head: can a section-aware 1,024-token chunking replace the adopted 512 spec, and what does it save?
 
-**Status: FROZEN 2026-12-09 at `<FREEZE-COMMIT>`; not yet run.** No result exists. The run log below is
+**Status: FROZEN 2026-12-09 at `cef02babe1721627d2e1535851af03b27d40a4ce` (merge of #1050; head 7f8787ff); not yet run.** No result exists. The run log below is
 empty and is filled as the steps of [PLAN.md](PLAN.md) Part R are carried out.
 
 The question (PREREG §1): on the OA eval's frozen decision set (n = 2,035 of 2,437 retrieved questions,
@@ -14,7 +14,7 @@ questions are short quotes inside one section, so the study cannot speak to long
 
 ## Freeze statement
 
-**Frozen on the owner's go of 2026-12-09, at commit `<FREEZE-COMMIT>`.**
+**Frozen on the owner's go of 2026-12-08 ("finish the comparison") and 2026-12-09 ("They are in": build 2), at commit `cef02babe1721627d2e1535851af03b27d40a4ce` (merge of #1050; head 7f8787ff).**
 
 - **The nine owner decisions of PREREG §10:**
   1. the equal-context test qualifies the sentence and does not gate (`HB_ROLE` = qualifier);
@@ -34,7 +34,7 @@ questions are short quotes inside one section, so the study cannot speak to long
 - **GoWe:** server 0.35.0. The dev worker group as read at P4: 10 workers, 8 on 0.26.1 and 2 on 0.32.0. A
   change of fleet across the host reboot of 2026-12-10 is expected and is recorded per ingest (PREREG §4.4).
 - **Reranker window:** W = 4,096 tokens (probe and statement agree).
-- **Tag:** signed annotated tag `prereg-sent1024s-h2h-2026-12` at `<FREEZE-COMMIT>`. **The sha256 of every
+- **Tag:** signed annotated tag `prereg-sent1024s-h2h-2026-12` at `cef02babe1721627d2e1535851af03b27d40a4ce` (merge of #1050; head 7f8787ff). **The sha256 of every
   frozen file is listed in the tag message** (verify with `git tag -v`); the sha256 of `PREREG.md`, the UTC
   time and the owner's go verbatim are in a private `PREREG.sha256`, written before the run.
 - **Order:** the commit that records the freeze in this file is made **before PLAN R1**; nothing of Part R
