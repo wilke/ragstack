@@ -1090,7 +1090,7 @@
   ],
   "source": "preflight.json ok, problems, info.per_setting; r6-prep-summary.json exposure",
   "what_it_ran": "imported report.py; checked the PREREG hash against the private PREREG.sha256, the tag message and the tag object (all equal), the tag message's file hashes against the worktree, the manifest, G1a, and in every setting the decision.json cross-check (d_match true, pass/fail only printed) and the gates (none)",
-  "why_not_ok": "README.md differs from the tag message's hash because the freeze-record commit 3de8bd7c edits README.md after the tag (expected; no frozen file differs)",
+  "why_not_ok": "README.md differs from the tag message's hash because the freeze-record commit 7e2a452c, merged as 3de8bd7c, edits README.md after the tag (expected; no frozen file differs)",
   "written_utc": "2026-12-09T17:12:42Z"
  },
  "reembed_S_prev": {

@@ -166,7 +166,7 @@ costs the sentence-and-section spec more than it costs fixed-token chunking; in 
 | Elasticsearch primary store, GB | 1.320 (1.311) | 1.218 (1.215) | 0.923 | on the settled build-2 reads only (D-R6-3) |
 | ingest task time, s (the better figure) | 16,414 (16,649) | 15,740 (15,448) | 0.959 | yes (lower) |
 | ingest wall time, s (indicative; both S builds had one engine retry) | 2,431 (2,322) | 2,065 (2,032) | 0.850 | yes (lower) |
-| embedding tokens | 266,656,242 | 266,530,585 | 0.9995 | yes, by 0.05 % |
+| embedding tokens | 266,656,242 | 266,530,585 | 0.9995 | yes, by 0.05 % (census figure; export check absent, D-R6-2) |
 | reranker input per returned passage, tokens | 408 | 751 | 1.840 | yes (**higher**) |
 | context per query at k = 5, est. tokens (a) | 2,016 | 3,742 | 1.856 | build 2 absent (D-R6-4) |
 
