@@ -5,9 +5,11 @@ nothing in `PLAN.md` that touches live infrastructure runs without the owner's g
 this file is record and is never edited; changes go to `DEVIATIONS.md`. Every owner decision is recorded in §10, with the
 reasoning in `OPEN-QUESTIONS.md`; **no owner question is open.** History: v2 addressed two independent
 reviews of v1 (14 and 11 findings); v3 to v6 recorded the owner's decisions of 2026-12-08 and two
-confirmation reviews; v7 applied the two final reviews of v6; v8 closes the wording gaps found while the
-report script was written (so that the code follows this text) and writes in what the pre-freeze steps P1
-to P3 measured. In this file "build 1" and "build 2" always
+confirmation reviews; v7 applied the two final reviews of v6; v8 closed the wording gaps found while the
+report script was written (so that the code follows this text) and wrote in what the pre-freeze steps P1
+to P3 measured; v9 applies the pre-freeze reviews: the census runs inside the tools image and its figures
+are the in-image ones, the ninth owner decision, the fleet across the reboot, and the pin on the `chunk`
+object. In this file "build 1" and "build 2" always
 mean the first and second ingest of an arm (§2.4); the tools image is always called **v1.6.24-b1**.
 
 This study is modelled on the adopted-spec head-to-head (`../adopted-spec-h2h-2026-11/PREREG.md`, called
@@ -224,6 +226,11 @@ states, fixed here and used with the same words in §4.4 and §4.5:
 | **void for an arm** | that arm's build 2 failed a check below, or was not made because the owner's go covered the other arm only (reason: *not made*); the other arm's build 2 still runs and is still reported | that arm is a single observation; nothing is called a saving | "*The second build is void for <arm or arms>: <reason>; there is no replication figure.*" |
 | **dropped** | no build 2 was made | two columns, *no spread measured*; nothing is called a saving | "*No second build was made.*" |
 
+**Validity is decided by the ingest checks alone.** A retrieval or scoring problem with a build-2 arm
+(rows incomplete, a `b2-*` config that cannot be scored) withholds the figure that config would have given,
+D₂ or a between-build discordance, and nothing else: the arm's build 2 stays valid, its cost figures and
+their spread stay in the table, and the other `b2-*` figures are still reported. The replication clause is
+then: "*A second build of both arms was made; its replication figure was not computed (<reason>).*"
 A build 2 of an arm is **valid** when its ingest completed, its receipts pass the same spec, segmenter,
 image and store-count checks as build 1's, and it passes the determinism check. If sent1024s build 2 fails,
 S build 2 is still ingested (its cost spread is still worth having); the reverse cannot arise, because
@@ -253,7 +260,7 @@ harness counts earlier failures across every arm of a run (`oa_chunk_eval/retrie
 share setting (a)'s failure budget. Two rules follow. (1) A dropped or void build-2 arm is left out with
 the harness's arm selection (`--arm`, its `only_arms`), **never by editing the frozen config**. (2) On the
 last allowed resume of setting (a) the build-2 arms are left out the same way, so they cannot use up the
-primary's last attempt; their missing rows then make build 2 void for *retrieval incomplete*. Scoring uses
+primary's last attempt; their missing rows then withhold the retrieval figures of build 2 (reason: *retrieval incomplete*), no more. Scoring uses
 separate configs and output directories, so a missing build-2 row can never shrink the decision's paired
 set. The harness's `score` has no arm selection and keeps only questions with a usable row in every arm of
 its config, so build 2 is scored by **three frozen two-arm configs** in setting (a), one per figure, and a
@@ -424,21 +431,22 @@ freeze).**
   glossary, so the sentinel share equals the census share, 0. How much glossaries lengthen passages is
   therefore not measured before the run; the required post-run figure below is the only one that covers
   it, and fixed addition 4 of §4.5 is tied to it.
-- **Census, first run: made on the host, not in the image, and not valid as a pin.** The first census ran
-  from a checkout of the tools commit in a host environment whose sentence-segmenter library was nltk 3.9.4;
-  the tools image carries nltk 3.10.4. One document of main shard 13 was cut differently, and **8 of S's
-  chunk ids differed from the h2h's S receipts**. Equal source code did not give equal chunks. This is
-  recorded as a departure from the plan made before the freeze, and two things change because of it: the
-  census runs inside the tools image (PLAN P2), and **"S reproduces" means that the census's set of S
-  chunk ids equals the set in the h2h's S receipts**, not that the counts agree. The in-image re-run is
-  what gets pinned.
-- **Census figures, to be re-pinned from the in-image census:** sent1024s's main-shard chunk count (the
-  host run gave 561,859), the share of sent1024s's distinct chunk ids that are also S chunk ids (host run:
-  66.5 %, under the 90 % at which §5 has the owner told), and the token-length and embedded-token figures.
-  They are quoted here as provisional and are not used until the in-image census replaces them. The shares
-  over W were 0 for both arms on the host run; they are re-read from the in-image census too. Not
-  provisional, because they come from real ingests in the image (P3): S's sentinel chunk ids equal the
-  h2h's (168), and sent1024s's sentinel chunk count is **120** (the sentinel pin of §6).
+- **Census (in the tools image, 2026-12-09; these are the figures that are pinned).** S: 767,816
+  main-shard chunks and 168 sentinel chunks, and **its set of chunk ids equals the set in the h2h's S
+  receipts**. sent1024s (`min_piece` 256): 561,859 main-shard chunks and 120 sentinel chunks, 561,979 in
+  all against S's 767,984, which is 26.8 % fewer. sent1024s with `min_piece` 128, for description only:
+  611,670 and 130. **66.5 % of sent1024s's distinct chunk ids are also S chunk ids, and 48.7 % of S's are
+  also sent1024s's**; the first figure is under the 90 % at which §5 has the owner told. The shares over W
+  are 0 for both arms (t₁ = t₀ = 0 at W = 4,096), under the median and under the longest question
+  allowance. The sentinel figures agree with the real ingests of P3: S's sentinel chunk ids equal the
+  h2h's, and sent1024s's sentinel chunk count is **120** (the sentinel pin of §6).
+- **A superseded first census run, kept as a departure made before the freeze.** The first census ran from
+  a checkout of the tools commit in a host environment whose sentence-segmenter library was nltk 3.9.4; the
+  tools image carries nltk 3.10.4. The two Punkt versions split one document of main shard 13 differently,
+  at a full stop followed by a closing guillemet, and **8 of S's chunk ids differed from the h2h's S
+  receipts**. Equal source code did not give equal chunks. Two rules came out of it: the census runs inside
+  the tools image (PLAN P2), and **"S reproduces" means that the census's set of S chunk ids equals the set
+  in the h2h's S receipts**, not that the counts agree. No figure of the host run is used.
 
 **Establishing W (PLAN P1, repeated at R5).** A statement is not enough. W is established by a behavioural
 probe of at most 20 pairs against the sidecar, on the owner's go: a filler passage with one relevant
@@ -459,7 +467,7 @@ and 4,096. **Reported per arm and per window:** the share of chunks over the win
 allowance, and for those the median and maximum share of passage tokens that would be cut; the tokenizer's
 id and revision; W and how it was established. **This corpus share is a lower bound**: the census has no
 glossary, and the glossary lengthens the passage. All shares at W were 0 under both allowances. The
-figures go into `frozen-inputs.json` (`reranker_truncation`).
+figures go into `frozen-inputs.json` (`reranker.truncation`), with both question allowances recorded.
 
 **The required post-run figure.** For the chunks actually returned in the top 10, with their real stored
 glossaries, per arm and setting: the share whose pair exceeds W. This figure, not the corpus lower bound,

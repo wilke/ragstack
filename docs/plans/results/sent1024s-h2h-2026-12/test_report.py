@@ -1364,38 +1364,425 @@ def test_build2_dropped_with_b2_configs_absent_leaves_the_decision(tmp_path):
     assert rep["replication"]["state"] == "dropped"
 
 
-@pytest.mark.parametrize("what", ["edited_b2s_config", "edited_b2pair_config", "b2_receipt_missing", "b2_dir_missing",
-                                  "b2_rows_empty", "b2_score_broken", "b2_segmenter"])
-def test_build2_problems_void_the_arm_only(tmp_path, what):
-    def mutate(man, frozen, tmp):
-        a = man["settings"]["a"]
-        if what == "edited_b2s_config":
-            Path(a["b2_s_config"]).write_text(json.dumps({"api": {}, "edited": True}))
-        elif what == "edited_b2pair_config":
-            Path(a["b2_pair_config"]).write_text(json.dumps({"api": {}, "edited": True}))
-        elif what == "b2_receipt_missing":
-            Path(man["arms"]["sent1024s-b2"]["receipts"]["main-07"]).unlink()
-        elif what == "b2_dir_missing":
-            a["b2_pair_dir"] = str(tmp / "nowhere")
-        elif what == "b2_rows_empty":
-            (Path(a["b2_sent1024s_dir"]) / "per_question.jsonl").write_text("")
-        elif what == "b2_score_broken":
-            p = Path(a["b2_s_dir"]) / "score.json"
-            sc = json.loads(p.read_text())
-            sc["arms"] = ["S"]
-            p.write_text(json.dumps(sc))
-        elif what == "b2_segmenter":
-            _edit_receipt(man, "S-b2", "main-01", _prov("segmenter_version", "regex-abbrev-v1"))
-    rep = build(*build_fixture(tmp_path, 0.0, mutate=mutate))
-    assert _row_and_gates(rep) == (3, []), what
-    assert rep["replication"]["state"] == "void", what
-    void = {"edited_b2s_config": ["S"], "edited_b2pair_config": ["S", "sent1024s"], "b2_receipt_missing": ["sent1024s"],
-            "b2_dir_missing": ["S", "sent1024s"], "b2_rows_empty": ["sent1024s"], "b2_score_broken": ["S"],
-            "b2_segmenter": ["S"]}[what]
-    assert rep["replication"]["void_arms"] == void, (what, rep["build2"]["per_arm"])
-    if what == "b2_receipt_missing":
-        assert "did not reproduce" not in rep["sentence"]          # incomplete receipts: no determinism claim
-    # a void arm reports no between-build discordance, the valid one does
+
+
+# ------------------------------------------------------------------- build 2 (PREREG §2.4, v9): validity by ingest only
+
+
+def _b2_score_edit(key, fn):
+    def m(man, frozen, tmp):
+        p = Path(man["settings"]["a"][key]) / "score.json"
+        sc = json.loads(p.read_text())
+        p.write_text(json.dumps(fn(sc)))
+    return m
+
+
+def _b2_rows_drop_arm(key, arm):
+    def m(man, frozen, tmp):
+        p = Path(man["settings"]["a"][key]) / "per_question.jsonl"
+        rows = [json.loads(x) for x in p.read_text().splitlines() if x.strip()]
+        for r in rows:
+            r["arms"].pop(arm)
+        p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return m
+
+
+def _b2_rows_half(key):
+    def m(man, frozen, tmp):
+        p = Path(man["settings"]["a"][key]) / "per_question.jsonl"
+        lines = [x for x in p.read_text().splitlines() if x.strip()]
+        p.write_text("".join(x + "\n" for x in lines[: len(lines) // 2]))
+    return m
+
+
+def _write(path_fn, text):
+    def m(man, frozen, tmp):
+        Path(path_fn(man)).write_text(text)
+    return m
+
+
+def _unlink(path_fn):
+    def m(man, frozen, tmp):
+        Path(path_fn(man)).unlink()
+    return m
+
+
+#: case → (mutation, replication state, void arms, withheld figures {key: reason})
+B2_CASES = {
+    "edited_b2s_config": (_write(lambda m: m["settings"]["a"]["b2_s_config"], '{"api": {}, "edited": true}'),
+                          "replicated", [], {"discordance_S": "the b2-s config is not the pinned one"}),
+    "edited_b2pair_config": (_write(lambda m: m["settings"]["a"]["b2_pair_config"], '{"edited": 1}'),
+                             "not_computed", [], {"D2": "the b2-pair config is not the pinned one"}),
+    "b2pair_config_absent": (lambda m, f, t: m["settings"]["a"].pop("b2_pair_config"),
+                             "not_computed", [], {"D2": "the b2-pair config is not the pinned one"}),
+    "b2pair_dir_missing": (lambda m, f, t: m["settings"]["a"].__setitem__("b2_pair_dir", str(t / "nowhere")),
+                           "not_computed", [], {"D2": "b2-pair was not scored"}),
+    "b2pair_missing_by_arm": (_b2_score_edit("b2_pair_dir", lambda sc: {**sc, "missing_by_arm": {"S-b2": 3, "sent1024s-b2": 0}}),
+                              "not_computed", [], {"D2": "retrieval incomplete"}),
+    "b2pair_half_rows": (_b2_rows_half("b2_pair_dir"), "not_computed", [], {"D2": "retrieval incomplete"}),
+    "b2s_dir_absent": (lambda m, f, t: m["settings"]["a"].pop("b2_s_dir"), "replicated", [],
+                       {"discordance_S": "b2-s was not scored"}),
+    "b2x_rows_empty": (_write(lambda m: Path(m["settings"]["a"]["b2_sent1024s_dir"]) / "per_question.jsonl", ""),
+                       "replicated", [], {"discordance_sent1024s": "retrieval incomplete"}),
+    "b2s_score_wrong_arms": (_b2_score_edit("b2_s_dir", lambda sc: {**sc, "arms": ["S"]}), "replicated", [],
+                             {"discordance_S": "the b2-s score output is unreadable"}),
+    "b2s_score_wrong_type": (_write(lambda m: Path(m["settings"]["a"]["b2_s_dir"]) / "score.json", "[1, 2]"), "replicated", [],
+                             {"discordance_S": "the b2-s score output is unreadable"}),
+    "b2s_rows_lack_b2_arm": (_b2_rows_drop_arm("b2_s_dir", "S-b2"), "replicated", [],
+                             {"discordance_S": "the b2-s score output is unreadable"}),
+    "b2_receipt_missing": (_unlink(lambda m: m["arms"]["sent1024s-b2"]["receipts"]["main-07"]), "void", ["sent1024s"], {}),
+    "b2_receipt_wrong_type": (_write(lambda m: m["arms"]["sent1024s-b2"]["receipts"]["main-07"], "[]"), "void", ["sent1024s"], {}),
+    "b2_logs_missing": (_unlink(lambda m: m["arms"]["S-b2"]["sentinel_logs_json"]), "void", ["S"], {}),
+    "b2_logs_corrupt": (_write(lambda m: m["arms"]["S-b2"]["sentinel_logs_json"], "{not json"), "void", ["S"], {}),
+    "b2_logs_wrong_type": (_write(lambda m: m["arms"]["S-b2"]["sentinel_logs_json"], '"text"'), "void", ["S"], {}),
+    "b2_segmenter": (lambda m, f, t: _edit_receipt(m, "S-b2", "main-01", _prov("segmenter_version", "regex-abbrev-v1")),
+                     "void", ["S"], {}),
+}
+
+
+@pytest.mark.parametrize("case", sorted(B2_CASES))
+def test_build2_fault_injection(tmp_path, case):
+    fn, state, void, withheld = B2_CASES[case]
+    rep = build(*build_fixture(tmp_path, 0.0, mutate=fn))           # never raises
+    assert _row_and_gates(rep) == (3, []), case                     # never touches the decision
+    assert rep["replication"]["state"] == state, (case, rep["replication"])
+    assert rep["replication"].get("void_arms", []) == void
+    assert rep["build2"]["withheld"] == withheld, (case, rep["build2"]["withheld"])
+    per = rep["build2"]["per_arm"]
+    assert [x for x in ("S", "sent1024s") if not per[x]["valid"]] == void
+    # a withheld figure is absent; every other figure of a valid arm is still reported
     disc = rep["build2"]["discordance_b1_vs_b2"]
-    assert not set(disc) & set(void) and set(disc) == {"S", "sent1024s"} - set(void) - (
-        {"S"} if what == "b2_score_broken" else set()), (what, disc)
+    want_disc = {x for x in ("S", "sent1024s") if per[x]["valid"] and f"discordance_{x}" not in withheld}
+    assert set(disc) == want_disc, (case, disc)
+    if state == "not_computed":
+        assert rep["sentence"].endswith(f"A second build of both arms was made; its replication figure was not computed "
+                                        f"({withheld['D2']}).")
+        assert rep["build2"]["D2"] is None
+    # cost wording follows ingest validity only
+    assert rep["build2"]["cost_state"] == ("void" if void else "replicated")
+    for x in ("S", "sent1024s"):
+        assert (rep["cost"]["stored_chunks"][f"{x}_b2"] is None) == (case in ("b2_receipt_missing", "b2_receipt_wrong_type")
+                                                                     and x == "sent1024s")
+    if case.startswith("b2_receipt"):
+        assert "did not reproduce" not in rep["sentence"]
+
+
+def test_build2_void_reason_strings(tmp_path):
+    rep = build(*build_fixture(tmp_path / "seg", 0.0, mutate=B2_CASES["b2_segmenter"][0]))
+    assert rep["sentence"].endswith("The second build is void for S: segmenter; there is no replication figure.")
+    rep = build(*build_fixture(tmp_path / "rc", 0.0, mutate=B2_CASES["b2_receipt_missing"][0]))
+    assert rep["build2"]["per_arm"]["sent1024s"]["reasons"] == ["counts", "docs", "receipts"]
+    assert rep["sentence"].endswith("The second build is void for sent1024s: counts; docs; receipts; there is no "
+                                    "replication figure.")
+
+
+def test_build2_replicated_agrees_and_d2_at_k5(tie_report):
+    rep, man, _, _ = tie_report
+    assert rep["replication"]["state"] == "replicated" and rep["replication"]["agrees"] is True
+    rows = set_rows(R.read_jsonl(Path(man["settings"]["a"]["b2_pair_dir"]) / "per_question.jsonl"), "clean_excl_noise")
+    vx = np.array([r["arms"]["sent1024s-b2"]["5"]["primary"] for r in rows], float)
+    for k, equal in ((5, True), (6, False)):
+        vs = np.array([r["arms"]["S-b2"][str(k)]["primary"] for r in rows], float)
+        assert (rep["build2"]["D2"]["lo"] == round(paired_diff(vx, vs, ITERS, SEED)["lo"], 4)) is equal, k
+
+
+def test_build1_sentinel_logs_missing_is_a_gate(tmp_path):
+    for i, fn in enumerate((_unlink(lambda m: m["arms"]["S"]["sentinel_logs_json"]),
+                            _write(lambda m: m["arms"]["S"]["sentinel_logs_json"], "{bad"))):
+        rep = build(*build_fixture(tmp_path / str(i), 0.0, mutate=fn, build2="none"))
+        assert rep["row"] == 9 and "stderr_agree" in rep["settings"]["a"]["gate_counts"]
+
+
+# ------------------------------------------------------------------- review round 3: gate gaps
+
+
+def _decjson(fn):
+    def m(man, frozen, tmp):
+        p = Path(man["settings"]["a"]["decision_dir"]) / "decision.json"
+        d = json.loads(p.read_text())
+        fn(d)
+        p.write_text(json.dumps(d))
+    return m
+
+
+GAP_MUTATIONS = {
+    "dj_forced": (_decjson(lambda d: d.__setitem__("forced_unchecked", ["x"])), "decision_json"),
+    "dj_tie_break": (_decjson(lambda d: d.__setitem__("tie_break", "cheapest")), "decision_json"),
+    "dj_stratum_corr": (_decjson(lambda d: d.__setitem__("stratum_correction", "none")), "decision_json"),
+    "dj_set": (_decjson(lambda d: d["inputs"].__setitem__("set", "clean")), "decision_json"),
+    "dj_n": (_decjson(lambda d: d["inputs"].__setitem__("n", 5)), "decision_json"),
+    "dj_baseline": (_decjson(lambda d: d.__setitem__("baseline", "sent1024s")), "decision_json"),
+    "dj_absent": (_unlink(lambda m: Path(m["settings"]["a"]["decision_dir"]) / "decision.json"), "cross_check"),
+    "receipt_error": (lambda m, f, t: _edit_receipt(m, "S", "main-02", _setkey("error", "boom")), "receipt_error"),
+    "chunk_ids_missing": (lambda m, f, t: _edit_receipt(m, "S", "main-02", lambda r: r.pop("chunk_ids")), "chunk_ids"),
+    "stderr_tail": (_write(lambda m: m["arms"]["S"]["sentinel_logs_json"],
+                           json.dumps({"data": {"stderr": "x" * (256 * 1024)}})), "stderr_tail"),
+    "logs_without_stderr": (_write(lambda m: m["arms"]["S"]["sentinel_logs_json"], json.dumps({"data": {"exit": 0}})),
+                            "stderr_agree"),
+    "census_pin_absent": (lambda m, f, t: f["census"].pop("sent1024s"), "census_ids"),
+    "spec_pin_absent": (lambda m, f, t: f["spec"].pop("S"), "registry"),
+    "image_pin_absent": (lambda m, f, t: f["images"].pop("sent1024s"), "image_commit"),
+    "image_commit_uniformly_wrong": (lambda m, f, t: f["images"]["S"].__setitem__("commit", "9" * 40), "image_commit"),
+    "build1_config_absent": (lambda m, f, t: m["settings"]["b"].pop("reporting_config"), "config_pin"),
+    "reembed_pin_absent": (lambda m, f, t: f["reembed"].pop("cosine_threshold"), "reembed"),
+    "reporting_row_decision_arm": (_b2_score_edit("reporting_dir", lambda sc: {**sc, "missing_by_arm": {**sc["missing_by_arm"], "S": 2}}),
+                                   "rows"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(GAP_MUTATIONS))
+def test_gap_gate_mutations(tmp_path, name):
+    fn, code = GAP_MUTATIONS[name]
+    rep = build(*build_fixture(tmp_path, 0.0, mutate=fn, build2="none"))
+    assert rep["row"] == 9 and code in rep["settings"]["a"]["gate_counts"], (name, rep["settings"]["a"]["gate_counts"])
+
+
+def test_reporting_row_failure_on_a_reused_arm_is_an_arm_gate(tmp_path):
+    fn = _b2_score_edit("reporting_dir", lambda sc: {**sc, "missing_by_arm": {**sc["missing_by_arm"], "ft512o0": 2}})
+    rep = build(*build_fixture(tmp_path, 0.0, mutate=fn, build2="none"))
+    a = rep["settings"]["a"]
+    assert rep["row"] == 3 and a["gates"] == []
+    assert "ft512o0" in a["arm_gates"] and "voided_by" in a["contrasts"]["C2"] and "p_holm" not in a["contrasts"]["C2"]
+
+
+def test_s_side_runout_boundary():
+    def rows(k_short):
+        out = []
+        for i in range(200):
+            s = [400 * k for k in range(1, 11)] if i >= k_short else [150 * k for k in range(1, 11)]   # 1,500 < 2,000
+            out.append({"arms": {"S": arm_row(s, 3), "sent1024s": arm_row([800 * k for k in range(1, 11)], 2)}})
+        return out
+    assert R.budget_contrast(rows(10), 2000, ITERS, SEED)["evaluable"] is True       # 5 % of S ran out
+    assert R.budget_contrast(rows(11), 2000, ITERS, SEED)["evaluable"] is False
+
+
+def test_order_c_lower_d_exactly_0_is_not_superior():
+    eq = {"evaluable": True, "HB": True, "E_B": False, "D_B": iv(1.0, 0.1, 2.0)}
+    D = iv(1.0, 0.0, 2.0)
+    res = R.decide(gates=[], D=D, E=iv(-1.0, -2.0, 0.0), strata_failed=[], cheaper=True, eq=eq)
+    assert R.order_c(res, R5=1.5, D=D, eq=eq) == R.STAYS
+
+
+def test_agrees_boundaries_on_the_lower_bounds():
+    ok = {"made": True, "valid": True, "reasons": []}
+    b2 = {"S": ok, "sent1024s": ok}
+    D = iv(0.0, -1.0, 1.0)
+    assert R.replication(b2, D, False, iv(0, -2.0, 1), iv(0, 0.0, 1))["agrees"] is True          # ≥ −2.0; E₂ lo 0 fails
+    assert R.replication(b2, D, False, iv(0, -2.0 - 1e-9, 1), iv(0, -1, 1))["agrees"] is False
+    assert R.replication(b2, D, False, iv(0, -1, 1), iv(0, 1e-9, 1))["agrees"] is False
+    assert R.replication(b2, iv(0, -2.0, 1), True, iv(0, -1, 1), iv(0, 1e-9, 1))["agrees"] is True
+    assert R.replication(b2, iv(0, -2.0 - 1e-9, 1), True, iv(0, -2.0, 1), iv(0, 0.1, 1))["agrees"] is False
+
+
+def test_holm_alpha_and_addition_1_rows():
+    assert R.HOLM_ALPHA == 0.05
+    for eq_case, row in (("hb_holds_eb_fails", 1), ("hb_fails_eb_fails", 2), ("hb_fails_eb_holds", 3), ("not_evaluable", 4)):
+        D, E = D_CASES["tie"]
+        eq = EQ_CASES[eq_case]
+        res = R.decide(gates=[], D=D, E=E, strata_failed=[], cheaper=True, eq=eq)
+        assert res["row"] == row
+        assert any("today's" in a for a in R.additions(res, nb_for(D, E, eq, dt_lo=-2.5))), row
+    res6 = R.decide(gates=[], D=D, E=E, strata_failed=[], cheaper=False, eq=EQ_CASES["hb_holds_eb_fails"])
+    assert not any("today's" in a for a in R.additions(res6, nb_for(D, E, EQ_CASES["hb_holds_eb_fails"], dt_lo=-2.5)))
+
+
+def test_secondary_setting_disagreement_is_listed(tmp_path):
+    def worse_d(man, frozen, tmp):
+        rows = make_rows(2000, 1, -6.0)
+        write_dir(Path(man["settings"]["d"]["decision_dir"]), rows, ["S", "sent1024s"], True)
+    rep = build(*build_fixture(tmp_path, 0.0, mutate=worse_d, build2="none"))
+    assert rep["row"] == 3 and rep["settings"]["d"]["sequence"]["row"] == 7
+    assert rep["secondary_settings_disagreeing_with_a"] == ["d"]
+    ok = build(*build_fixture(tmp_path / "ok", 0.0, build2="none"))
+    assert ok["secondary_settings_disagreeing_with_a"] == []
+
+
+# ------------------------------------------------------------------- review round 3: mutation-sweep gaps
+
+
+def test_budget_match_refuses_nonpositive_context():
+    m = {k: 400.0 * k for k in range(5, 11)}
+    with pytest.raises(R.RuleError):
+        R.budget_match(4000.0, {**m, 5: 0.0})
+    with pytest.raises(R.RuleError):
+        R.budget_match(0.0, m)
+    assert R.budget_match(1e-9, m)["k_star"] == 5
+
+
+def test_descriptives_are_the_recomputed_figures(tie_report):
+    rep, man, _, _ = tie_report
+    a = rep["settings"]["a"]
+    rs = _rows_of(man)
+    iters, seed = ITERS, SEED
+
+    def v(arm, k, metric="primary"):
+        return np.array([r["arms"][arm][str(k)][metric] for r in rs], float)
+    for arm in ("S", "sent1024s"):
+        assert a["hit5"][arm] == round(float(v(arm, 5).mean() * 100), 4)
+        assert a["descriptive"]["hit1"][arm] == round(float(v(arm, 1).mean() * 100), 4)
+        assert a["descriptive"]["hit10"][arm] == round(float(v(arm, 10).mean() * 100), 4)
+        assert a["descriptive"]["strict5"][arm] == round(float(v(arm, 5, "strict").mean() * 100), 4)
+        assert a["descriptive"]["ctx5"][arm] == round(float(np.mean([r["arms"][arm]["5"]["ctx_tokens"] for r in rs])), 2)
+        assert a["descriptive"]["ctx10"][arm] == round(float(np.mean([r["arms"][arm]["10"]["ctx_tokens"] for r in rs])), 2)
+    assert a["descriptive"]["hit1"] != a["hit5"] and a["descriptive"]["strict5"] != a["hit5"]
+    sens = set_rows(R.read_jsonl(Path(man["settings"]["a"]["decision_dir"]) / "per_question.jsonl"), "clean")
+    vs = {x: np.array([r["arms"][x]["5"]["primary"] for r in sens], float) for x in ("S", "sent1024s")}
+    assert a["sensitivity"]["D"]["lo"] == round(paired_diff(vs["sent1024s"], vs["S"], iters, seed)["lo"], 4)
+    disc = [r for r in rs if r["strata"]["section_type"] == "discussion"]
+    dd = paired_diff(np.array([r["arms"]["sent1024s"]["5"]["primary"] for r in disc], float),
+                     np.array([r["arms"]["S"]["5"]["primary"] for r in disc], float), iters, seed)
+    assert a["section_type_D"]["section_type"]["discussion"]["lo"] == round(dd["lo"], 4)
+    vir = [r for r in rs if r["strata"]["journal_family"] == "virology"]
+    db = paired_diff(np.array([r["arms"]["sent1024s"]["5"]["primary"] for r in vir], float),
+                     np.array([r["arms"]["S"]["10"]["primary"] for r in vir], float), iters, seed)
+    assert a["strata_D_B"]["journal_family"]["virology"]["lo"] == round(db["lo"], 4)
+    r5 = set_rows(R.read_jsonl(Path(man["settings"]["a"]["reporting_dir"]) / "per_question.jsonl"), "clean_excl_noise")
+    w = {x: np.array([r["arms"][x]["5"]["primary"] for r in r5], float) for x in ("sent1024s", "ft1024o0", "S")}
+    assert a["contrasts"]["C1"]["lo"] == round(paired_diff(w["sent1024s"], w["ft1024o0"], iters, seed)["lo"], 4)
+    assert a["reporting_hit5"]["ft1024o0"] == round(float(w["ft1024o0"].mean() * 100), 4)
+    assert all(isinstance(x, float) for x in a["reporting_discordance5"].values())
+    assert a["reporting_discordance5"]["S|sent1024s"] == round(float(np.mean(w["S"] != w["sent1024s"])), 6)
+    tb = a["token_budget"]["2000"]
+    bx = R.budget_arm(rs, "sent1024s", 2000)
+    assert tb["hit"]["sent1024s"] == round(float(bx["vec"].mean() * 100), 4)
+    assert a["stratum_guard"]["k"] == 11 and rep["settings"]["a"]["sequence"]["cheaper"] is True
+
+
+@pytest.mark.parametrize("eq_case,row", [("hb_fails_eb_fails", 2), ("hb_fails_eb_holds", 3), ("not_evaluable", 4)])
+def test_rows_2_to_4_print_r5(eq_case, row):
+    res, text = run_path(False, "tie", False, True, eq_case)
+    assert res["row"] == row and "returns 1.98× the text per query" in text
+
+
+ADD_PREFIX = {1: "At today's c", 2: "At this disc", 3: "The arms dif", 4: "The reranker", 5: "The rebuilt ", 6: "The second b"}
+ROW_INPUTS = {1: (False, "tie", False, True, "hb_holds_eb_fails"), 2: (False, "tie", False, True, "hb_fails_eb_fails"),
+              3: (False, "tie", False, True, "hb_fails_eb_holds"), 4: (False, "tie", False, True, "not_evaluable"),
+              5: (False, "inside_lower", False, True, "hb_holds_eb_fails"), 6: (False, "tie", False, False, "hb_holds_eb_fails"),
+              7: (False, "loss_wide", False, True, "hb_holds_eb_fails"), 8: (False, "tie", True, True, "hb_holds_eb_fails"),
+              9: (True, "tie", False, True, "hb_holds_eb_fails")}
+
+
+@pytest.mark.parametrize("row", range(1, 10))
+@pytest.mark.parametrize("pi", [0.01, 0.2])
+def test_every_addition_applies_to_exactly_its_rows(row, pi):
+    gate, d_case, strata, cheaper, eq_case = ROW_INPUTS[row]
+    D, E = D_CASES[d_case]
+    eq = EQ_CASES[eq_case]
+    res = R.decide(gates=["[x] y"] if gate else [], D=D, E=E, strata_failed=FAILED_STRATUM if strata else [],
+                   cheaper=cheaper, eq=eq)
+    assert res["row"] == row
+    nb = nb_for(D, E, eq, pi=pi, dt_lo=-2.5, g1b={"state": "flag", "D": iv(2.5, 2.1, 2.9)})
+    nb["returned_over_W"] = {"S": 0.0, "sent1024s": 0.03}
+    adds = R.additions(res, nb, ["The second build of S did not reproduce the first's chunk ids (1 against 2, 1 shared)."])
+    got = {n for n, p in ADD_PREFIX.items() if any(a.startswith(p) for a in adds)}
+    want = {5, 6}
+    if row <= 4:
+        want.add(1)
+    if row == 7 and pi > 0.15:
+        want.add(2)
+    if row <= 6 and pi < 0.014:
+        want.add(3)
+    if row <= 8:
+        want.add(4)
+    assert got == want, (row, pi, got)
+
+
+def test_census_main_only_rule_and_partial_pins(tmp_path):
+    def main_only(man, frozen, tmp):
+        recs = {lab: json.loads(Path(p).read_text()) for lab, p in man["arms"]["sent1024s"]["receipts"].items()}
+        ids = {i for lab, r in recs.items() if lab != "sentinel" for i in r["chunk_ids"]}
+        frozen["census"]["sent1024s"] = {"n_ids": len(ids), "ids_sha256": G.ids_sha256(ids), "includes_sentinel": False}
+    assert build(*build_fixture(tmp_path / "ok", 0.0, mutate=main_only, build2="none"))["row"] == 3
+
+    def flag_wrong(man, frozen, tmp):
+        frozen["census"]["sent1024s"]["includes_sentinel"] = False
+    assert "census_ids" in build(*build_fixture(tmp_path / "bad", 0.0, mutate=flag_wrong, build2="none"))["settings"]["a"]["gate_counts"]
+    for i, fn in enumerate((lambda m, f, t: f["spec"]["S"].pop("chunk_params"),
+                            lambda m, f, t: f["census"]["S"].pop("n_ids"))):
+        rep = build(*build_fixture(tmp_path / f"p{i}", 0.0, mutate=fn, build2="none"))
+        assert rep["row"] == 9 and ({"registry"} if i == 0 else {"census_ids"}) <= set(rep["settings"]["a"]["gate_counts"])
+
+
+def test_unreadable_logs_message(tmp_path):
+    rep = build(*build_fixture(tmp_path, 0.0, mutate=_write(lambda m: m["arms"]["S"]["sentinel_logs_json"], "{bad"),
+                               build2="none"))
+    assert any("logs-endpoint capture missing or unreadable" in g for g in rep["settings"]["a"]["gates"])
+
+
+def test_one_arm_build2_cost_state_and_no_d2(tmp_path):
+    rep = build(*build_fixture(tmp_path, 0.0, build2="S"))
+    assert rep["build2"]["cost_state"] == "void" and rep["build2"]["withheld"] == {}
+    assert rep["cost"]["qdrant_disk_bytes"]["verdict"] == "single observation; no saving claimed"
+    assert rep["build2"]["per_arm"]["sent1024s"] == {"made": False, "valid": False, "reasons": ["not made"]}
+
+
+def test_cost_table_derived_rows(tie_report, tmp_path):
+    def pts(man, frozen, tmp):
+        for arm, n in (("S", 648), ("sent1024s", 440)):
+            for b in ("1", "2"):
+                man["cost"][arm][b]["qdrant_points"] = n
+    rep = build(*build_fixture(tmp_path, 0.0, mutate=pts))
+    c = rep["cost"]
+    assert c["raw_vector_bytes"]["S_b1"] == 648 * 4096 * 4 and c["raw_vector_bytes"]["sent1024s_b2"] == 440 * 4096 * 4
+    assert c["qdrant_disk_bytes"]["diff_b1"] == -40.0 and c["qdrant_disk_bytes"]["diff_b2"] == -41.0
+    assert c["qdrant_disk_bytes"]["spread_S"] == 2.0 and c["qdrant_disk_bytes"]["spread_sent1024s"] == 1.0
+    assert c["qdrant_disk_bytes"]["ratio_b1"] == 0.6 and c["stored_chunks"]["spread_S"] == 0
+    assert c["es_store_bytes"]["diff_b1"] is None and c["es_store_bytes"]["spread_S"] is None
+
+
+def test_reporting_without_a_reused_arm(tmp_path):
+    def drop(man, frozen, tmp):
+        rows = make_rows(2000, 1, 0.0)
+        write_dir(Path(man["settings"]["a"]["reporting_dir"]), rows, ["S", "sent1024s", "S-prev", "ft1024o0"])
+    rep = build(*build_fixture(tmp_path, 0.0, mutate=drop, build2="none"))
+    con = rep["settings"]["a"]["contrasts"]
+    assert con["C2"] == {"pair": "ft1024o0 − ft512o0", "absent": True} and con["C3"] == {"absent": True}
+    assert "lo" in con["C1"] and "p_holm" in con["C1"]
+
+
+def test_returned_share_bounds(tmp_path):
+    ok = build(*build_fixture(tmp_path / "one", 0.0, build2="none",
+                              mutate=lambda m, f, t: m["reranker"]["returned_over_W"].__setitem__("sent1024s", 1.0)))
+    assert "100.0 % of sent1024s" in ok["sentence"]
+    with pytest.raises(R.ReportError):
+        build(*build_fixture(tmp_path / "neg", 0.0, build2="none",
+                             mutate=lambda m, f, t: m["reranker"]["returned_over_W"].__setitem__("S", -0.01)))
+
+
+def test_version_pin_absent_and_short_sha(tmp_path):
+    rep = build(*build_fixture(tmp_path / "a", 0.0, build2="none",
+                               mutate=lambda m, f, t: f["versions"]["server"].pop("commit")))
+    assert "version_freeze" in rep["settings"]["a"]["gate_counts"]
+
+
+def test_g1b_absent_for_incomplete_s_prev_retrieval(tmp_path):
+    fn = _b2_score_edit("reporting_dir", lambda sc: {**sc, "missing_by_arm": {**sc["missing_by_arm"], "S-prev": 4}})
+    rep = build(*build_fixture(tmp_path, 0.0, mutate=fn, build2="none"))
+    assert rep["row"] == 3 and rep["G1b"]["why"] == ["retrieval"]
+    assert "Continuity with the h2h's S collection was not checked (its retrieval is incomplete)." in rep["sentence"]
+
+
+def test_s_prev_live_count_must_equal_g1a(tmp_path):
+    def m(man, frozen, tmp):
+        frozen["reused_census"]["S-prev"] = {"qdrant": 7, "es": 7}
+        man["reused_census_live"]["S-prev"] = {"qdrant": 7, "es": 7}
+    rep = build(*build_fixture(tmp_path, 0.0, mutate=m, build2="none"))
+    assert rep["G1b"]["why"] == ["count"] and rep["row"] == 3
+
+
+def test_last_sweep_gaps(tie_report, tmp_path):
+    rep, man, _, _ = tie_report
+    rs = _rows_of(man)
+    assert rep["settings"]["a"]["token_budget"]["2000"]["hit"]["S"] == round(float(R.budget_arm(rs, "S", 2000)["vec"].mean() * 100), 4)
+    D, E = D_CASES["tie"]
+    assert R.decide(gates=[], D=D, E=E, strata_failed=[], cheaper=True, eq=EQ_CASES["hb_holds_eb_fails"])["stratum_ok"] is True
+    assert R.decide(gates=[], D=D, E=E, strata_failed=FAILED_STRATUM, cheaper=True, eq=None)["stratum_ok"] is False
+    m = {k: 400.0 * k for k in range(5, 11)}
+    assert R.budget_match(4000.0, {**m, 5: 0.5})["k_star"] == 10                  # positive below 1 is a context
+
+    def no_sprev(man_, frozen, tmp):
+        write_dir(Path(man_["settings"]["a"]["reporting_dir"]), make_rows(2000, 1, 0.0), ["S", "sent1024s", "ft1024o0", "ft512o0"])
+    r2 = build(*build_fixture(tmp_path / "ns", 0.0, mutate=no_sprev, build2="none"))
+    assert r2["G1b"]["why"] == ["retrieval"] and r2["row"] == 3
+    r3 = build(*build_fixture(tmp_path / "nw", 0.0, mutate=lambda m_, f, t: m_["reranker"].pop("W_run"), build2="none"))
+    assert r3["row"] == 9 and "Reranker window absent tokens" in r3["sentence"]

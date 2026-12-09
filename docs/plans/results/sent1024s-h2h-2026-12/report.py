@@ -99,6 +99,7 @@ K_STAR_RANGE = tuple(range(5, 11))  # §3.2, k* ∈ 5…10
 BUDGET_PRIMARY = 2000            # §3.2, D_T reported at l = 2,000
 BUDGET_CURVE = tuple(range(1000, 4001, 500))  # §3.2, descriptive curve
 RUNOUT_MAX = 0.05                # §3.2, > 5 % of either arm ran out → not evaluable
+HOLM_ALPHA = 0.05                # §4.3, Holm across {C1, C2} per setting
 PI_UNRESOLVED = 0.15             # §4.5 fixed addition, failed H1
 PI_LOW = 0.014                   # §4.5 fixed addition, passed H1
 TRUNC_DIFF_PP = 1.0              # §3.3, t1 − t0 above 1 point → stated in the sentence
@@ -375,7 +376,8 @@ def g1b_state(d: dict[str, Any]) -> str:
 
 
 def replication(b2: dict[str, dict[str, Any]], D: dict[str, Any] | None, E_holds: bool | None,
-                D2: dict[str, Any] | None, E2: dict[str, Any] | None) -> dict[str, Any]:
+                D2: dict[str, Any] | None, E2: dict[str, Any] | None,
+                withheld: str | None = None) -> dict[str, Any]:
     """The three states of §2.4. ``b2`` per decision arm: {"made": bool, "valid": bool,
     "reasons": [..]}. *Agrees* = (lower(D₂) ≥ −2.0) == (lower(D) ≥ −2.0) and
     (E₂ holds) == (E holds); the stratum guard is not part of it."""
@@ -392,6 +394,10 @@ def replication(b2: dict[str, dict[str, Any]], D: dict[str, Any] | None, E_holds
         return {"state": "void", "void_arms": void,
                 "clause": f"The second build is void for {arms}: {'; '.join(reasons)}; there is no replication figure.",
                 "agrees": None}
+    if withheld is not None or D2 is None or E2 is None:  # §2.4: both valid, the figure withheld
+        return {"state": "not_computed", "agrees": None, "reason": withheld or "not computed",
+                "clause": f"A second build of both arms was made; its replication figure was not computed "
+                          f"({withheld or 'not computed'})."}
     _need(D2, "D2")
     _need(E2, "E2")
     agrees = ((D2["lo"] >= -M_NI) == (D["lo"] >= -M_NI)) and ((E2["lo"] > 0) == bool(E_holds))
@@ -681,9 +687,16 @@ def check_stderr(spec: dict[str, Any], labels: list[str], w: str) -> tuple[list[
         if n:
             bad.append(f"[stderr_lines] {w}/{label}: {n} warning line(s) (expected 0)")
     if spec.get("sentinel_logs_json"):
-        data = read_json(spec["sentinel_logs_json"])
-        tail = (data.get("data") or data).get("stderr")
-        if tail is None:
+        try:
+            data = read_json(spec["sentinel_logs_json"])
+            body = data.get("data") or data if isinstance(data, dict) else None
+            tail = body.get("stderr") if isinstance(body, dict) else None
+            readable = isinstance(body, dict)
+        except (OSError, ValueError):
+            readable, tail = False, None
+        if not readable:
+            bad.append(f"[stderr_agree] {w}: logs-endpoint capture missing or unreadable (absent)")
+        elif not isinstance(tail, str):
             bad.append(f"[stderr_agree] {w}: logs endpoint capture has no stderr")
         elif len(tail.encode("utf-8")) >= G.GOWE_TAIL_BYTES:
             bad.append(f"[stderr_tail] {w}: logs endpoint tail at the 256 KB limit")
@@ -731,9 +744,13 @@ def arm_build_checks(name: str, spec_name: str, spec: dict[str, Any] | None, fro
     unreadable: list[str] = []
     for label, p in (spec.get("receipts") or {}).items():
         try:
-            receipts[label] = read_json(p)
+            r = read_json(p)
         except (OSError, ValueError):
-            unreadable.append(f"[receipts] {name}/{label}: receipt file missing or unreadable (absent)")
+            r = None
+        if isinstance(r, dict):
+            receipts[label] = r
+        else:
+            unreadable.append(f"[receipts] {name}/{label}: receipt file missing, unreadable or not an object (absent)")
     bad, info = check_receipts(receipts, name, spec_name, frozen)
     bad = unreadable + bad
     info["complete"] = not unreadable and len(receipts) == N_MAIN_SHARDS + 1
@@ -924,7 +941,7 @@ def analyse_setting(setting: str, dec: dict[str, Any], rep: dict[str, Any], froz
     out["n_reporting"] = len(rs5)
     v5r = {a: hits(rs5, a, 5) for a in rep["arms"]}
     out["reporting_hit5"] = {a: round(float(v.mean() * 100), 4) for a, v in v5r.items()}
-    out["reporting_discordance5"] = {f"{x}|{y}": round(discordance(v5r[x], v5r[y]) or 0.0, 6)
+    out["reporting_discordance5"] = {f"{x}|{y}": (None if (dd := discordance(v5r[x], v5r[y])) is None else round(dd, 6))
                                      for x, y in itertools.combinations(rep["arms"], 2)}
     pv: dict[str, float] = {}
     con: dict[str, Any] = {}
@@ -950,7 +967,7 @@ def analyse_setting(setting: str, dec: dict[str, Any], rep: dict[str, Any], froz
     # §4.3: the Holm family per setting is exactly {C1, C2} (what remains of it when a reused arm
     # is missing or gated); C3, D, D_B, D_10 and D_T are reported unadjusted
     if pv:
-        for c, (adj, rej) in holm_bonferroni(pv, alpha=0.05).items():
+        for c, (adj, rej) in holm_bonferroni(pv, alpha=HOLM_ALPHA).items():
             con.setdefault(c, {})
             con[c].update(p_holm=round(adj, 6), holm_sig=bool(rej))
     out["contrasts"] = con
@@ -978,13 +995,13 @@ def _pub_dt(d: dict[str, Any]) -> dict[str, Any]:
 # ------------------------------------------------------------------- run-level
 
 
-def build2_state(man: dict[str, Any], frozen: dict[str, Any], b1_ids: dict[str, set[str]],
-                 b2_dirs: dict[str, dict[str, Any] | None],
-                 extra_void: dict[str, list[str]] | None = None) -> tuple[dict[str, dict[str, Any]], list[str], dict[str, Any]]:
-    """§2.4 per decision arm: made, valid (receipts, stderr, registry, store counts as build
-    1; determinism; retrieval complete in setting (a), read from that arm's two-arm config
-    ``b2-s`` / ``b2-sent1024s``), the reasons when void, and §4.5 addition 6 when the ids
-    differ. ``b2_dirs`` maps an arm to its loaded two-arm score output (None = not run)."""
+def build2_state(man: dict[str, Any], frozen: dict[str, Any],
+                 b1_ids: dict[str, set[str]]) -> tuple[dict[str, dict[str, Any]], list[str], dict[str, Any]]:
+    """§2.4 per decision arm: made, and **valid by the ingest checks alone** (receipts, stderr,
+    registry and store counts as build 1's; determinism). Retrieval and scoring never touch
+    validity: they withhold a figure (see :func:`b2_score_output`). Every read is guarded:
+    anything unreadable voids that build-2 arm and nothing else. Also returns §4.5 addition 6
+    for each arm whose complete receipts do not reproduce build 1's ids."""
     arms = man.get("arms") or {}
     state: dict[str, dict[str, Any]] = {}
     det_lines: list[str] = []
@@ -995,27 +1012,49 @@ def build2_state(man: dict[str, Any], frozen: dict[str, Any], b1_ids: dict[str, 
         if not spec:
             state[a] = {"made": False, "valid": False, "reasons": ["not made"]}
             continue
-        bad, binfo = arm_build_checks(name, a, spec, frozen)
+        try:
+            bad, binfo = arm_build_checks(name, a, spec, frozen)
+        except Exception as exc:  # noqa: BLE001 - build 2 can void its arm, never block the report
+            bad, binfo = [f"[unreadable] {name}: {type(exc).__name__}"], {"_ids": set(), "complete": False}
         reasons = sorted({b.split("]")[0].lstrip("[") for b in bad})
-        reasons += [r for r in (extra_void or {}).get(a, []) if r not in reasons]
         ids2, ids1 = binfo["_ids"], b1_ids.get(a) or set()
-        det = ids2 == ids1 and bool(ids1)
+        det: bool | None = ids2 == ids1 and bool(ids1)
         if not binfo.get("complete"):
             det = None  # receipts incomplete: the determinism check cannot be made (void for "receipts")
         elif not det:
             reasons.append("determinism")
             det_lines.append(f"The second build of {a} did not reproduce the first's chunk ids ({len(ids2):,} against "
                              f"{len(ids1):,}, {len(ids2 & ids1):,} shared).")
-        b2_dir = b2_dirs.get(a)
-        if b2_dir is None:
-            reasons.append("retrieval incomplete")
-        else:
-            if (b2_dir["score"].get("missing_by_arm") or {}).get(name):
-                reasons.append("retrieval incomplete")
         state[a] = {"made": True, "valid": not reasons, "reasons": reasons, "deterministic": det}
         info[name] = {"checks_failed": sorted(set(bad)), "distinct_chunk_ids": len(ids2), "deterministic": det,
                       "complete": bool(binfo.get("complete"))}
     return state, det_lines, info
+
+
+def b2_score_output(sa: dict[str, Any], frozen: dict[str, Any], kind: str, arms_: tuple[str, str],
+                    n_decision: int | None) -> tuple[list[dict[str, Any]] | None, str | None]:
+    """One build-2 scoring config's decision-set rows, or the reason its figure is withheld
+    (§2.4: a retrieval or scoring problem withholds that config's figure and nothing else). The
+    rows must carry both arms at k = 5, the pair's ``missing_by_arm`` must be 0 for both, and the
+    decision set must have exactly ``sets.decision.n`` questions."""
+    if config_pins("a", sa, frozen, (kind,)):
+        return None, f"the {kind} config is not the pinned one"
+    d = sa.get(f"{kind.replace('-', '_')}_dir")
+    if not d or not Path(d, "score.json").exists():
+        return None, f"{kind} was not scored"
+    try:
+        out = load_dir(d, arms_)
+        miss = out["score"].get("missing_by_arm") or {}
+        if not isinstance(miss, dict):
+            return None, f"the {kind} score output is unreadable"
+        rs = set_rows(out["rows"], DECISION_SET)
+        for a in arms_:
+            hits(rs, a, 5)
+    except Exception:  # noqa: BLE001 - wrong type, missing key, malformed file: withheld, never a raise
+        return None, f"the {kind} score output is unreadable"
+    if any(miss.get(a) for a in arms_) or not rs or n_decision is None or len(rs) != int(n_decision):
+        return None, "retrieval incomplete"
+    return rs, None
 
 
 def cost_table(man: dict[str, Any], stored: dict[str, dict[str, int | None]], b2state: str,
@@ -1101,10 +1140,12 @@ def build_report(man: dict[str, Any], frozen: dict[str, Any], prereg: dict[str, 
     re_ = man.get("reembed") or {}
     run_gates += G.check_model_ids(frozen.get("model_ids") or {}, re_.get("run_model_ids") or {})
     reembed_bad: list[str] = []
-    if re_.get("cosines"):
-        fr = frozen.get("reembed") or {}
-        reembed_bad, files["reembed"] = G.check_reembed(read_json(re_["cosines"]), float(fr.get("cosine_threshold", 0.999)),
-                                                        int(fr.get("n", 200)), fr.get("ids_sha256"))
+    fr = frozen.get("reembed") or {}
+    if fr.get("cosine_threshold") is None or fr.get("n") is None:
+        run_gates.append("[reembed] no pinned re-embed n / cosine threshold (absent)")
+    elif re_.get("cosines"):
+        reembed_bad, files["reembed"] = G.check_reembed(read_json(re_["cosines"]), float(fr["cosine_threshold"]),
+                                                        int(fr["n"]), fr.get("ids_sha256"))
     else:
         reembed_bad = ["[reembed] S-prev re-embed cosines absent"]
     run_gates += G.check_provenance(provenance)
@@ -1171,58 +1212,40 @@ def build_report(man: dict[str, Any], frozen: dict[str, Any], prereg: dict[str, 
         d = paired_diff(ai["v5r"][S], ai["v5r"][SPREV], ai["iters"], ai["seed"])
         g1b = {"state": g1b_state(d), "D": raw(d)}
     a["G1b"] = {"state": g1b["state"], "D": pub(g1b.get("D")), "reasons": g1b.get("reasons"), "why": g1b.get("why")}
-    # build 2 (§2.4): three two-arm configs; a config is not run when one of its arms is void
+    # build 2 (§2.4): validity by the ingest checks alone; each b2-* scoring config gives one figure,
+    # which a retrieval or scoring problem withholds. Nothing here can void or block the decision.
     sa = settings["a"]
-
-    # Nothing of build 2 can void or block the decision: every problem here (a config off its pin, a
-    # missing or unreadable score output, empty rows) is a void reason for the build-2 arm it touches.
-    b2_void: dict[str, list[str]] = {S: [], X: []}
-    touches = {"b2-s": (S,), "b2-sent1024s": (X,), "b2-pair": (S, X)}
-
-    def _b2(kind: str, arms_: tuple[str, str]) -> dict[str, Any] | None:
-        d = sa.get(f"{kind.replace('-', '_')}_dir")
-        if not d or not Path(d, "score.json").exists():
-            return None
-        try:
-            out_ = load_dir(d, arms_)
-        except (OSError, ValueError, ReportError):
-            for x in touches[kind]:
-                b2_void[x].append(f"{kind} score output unreadable")
-            return None
-        if not set_rows(out_["rows"], DECISION_SET):
-            for x in touches[kind]:
-                b2_void[x].append("retrieval incomplete")
-            return None
-        return out_
-    for kind in B2_KINDS:  # a build-2 config off its pin (or absent) voids the arms it scores, never more
-        if config_pins("a", sa, frozen, (kind,)):
-            for x in touches[kind]:
-                b2_void[x].append(f"{kind} config pin")
-    b2_dirs = {S: _b2("b2-s", (S, SB2)), X: _b2("b2-sent1024s", (X, XB2))}
-    b2, det_lines, b2info = build2_state(man, frozen, b1_ids, b2_dirs, b2_void)
-    D2 = E2 = None
-    if all(b2[x]["valid"] for x in DECISION_ARMS):
-        pair = _b2("b2-pair", (SB2, XB2))
-        if pair is None:
-            for x in DECISION_ARMS:
-                if "b2-pair" not in " ".join(b2[x]["reasons"]):
-                    b2[x]["reasons"].append("b2-pair not scored")
-                b2[x]["valid"] = False
+    n_dec = (frozen.get("sets") or {}).get("decision", {}).get("n")
+    b2, det_lines, b2info = build2_state(man, frozen, b1_ids)
+    withheld: dict[str, str] = {}
+    b2_disc: dict[str, float] = {}
+    for x, kind in ((S, "b2-s"), (X, "b2-sent1024s")):
+        if not b2[x]["valid"]:
+            continue
+        rs2, why = b2_score_output(sa, frozen, kind, (x, BUILD2_OF[x]), n_dec)
+        if why:
+            withheld[f"discordance_{x}"] = why
         else:
-            rs2 = set_rows(pair["rows"], DECISION_SET)
+            b2_disc[x] = round(float(discordance(hits(rs2, x, 5), hits(rs2, BUILD2_OF[x], 5))), 6)
+    D2 = E2 = None
+    d2_why = None
+    if all(b2[x]["valid"] for x in DECISION_ARMS):
+        rs2, d2_why = b2_score_output(sa, frozen, "b2-pair", (SB2, XB2), n_dec)
+        if d2_why:
+            withheld["D2"] = d2_why
+        else:
             vx2, vs2 = hits(rs2, XB2, 5), hits(rs2, SB2, 5)
             D2 = raw(paired_diff(vx2, vs2, ai["iters"], ai["seed"]))
             E2 = raw(paired_diff(vs2, vx2, ai["iters"], ai["seed"]))
-    repl = replication(b2, ai["D"], ai["E"]["lo"] > 0, D2, E2)
-    b2_disc = {}
-    for x, dd in b2_dirs.items():
-        if dd is not None and b2[x]["valid"]:
-            rs2 = set_rows(dd["rows"], DECISION_SET)
-            b2_disc[x] = round(float(discordance(hits(rs2, x, 5), hits(rs2, BUILD2_OF[x], 5))), 6)
+    repl = replication(b2, ai["D"], ai["E"]["lo"] > 0, D2, E2, d2_why)
     for x in DECISION_ARMS:
         if b2[x]["made"] and b2info[BUILD2_OF[x]]["complete"]:
             stored[x]["2"] = b2info[BUILD2_OF[x]]["distinct_chunk_ids"]
-    b2state = repl["state"]
+    # §4.4 cost wording follows ingest validity: both valid → spreads; any made-but-void or not-made arm
+    # beside a made one → single observation; none made → no spread
+    made = [b2[x]["made"] for x in DECISION_ARMS]
+    b2state = ("dropped" if not any(made) else
+               "replicated" if all(b2[x]["valid"] for x in DECISION_ARMS) else "void")
     # the sentence
     nb = {"n": a["n_decision"], "hit_X": ai["hit"][X], "hit_S": ai["hit"][S], "D": ai["D"], "E": ai["E"],
           "pi": ai["pi"], "bm": ai["bm"], "eq": ai["eq"], "D10": ai["D10"], "DT2000": ai["dt2000"],
@@ -1236,9 +1259,9 @@ def build_report(man: dict[str, Any], frozen: dict[str, Any], prereg: dict[str, 
     return {"schema": "sent1024s-h2h-report/1", "prereg": prereg, "cost_order": "B", "hb_role": "qualifier",
             "server_version": one_version, "decision": res["decision"], "row": res["row"],
             "gate_form_decision": ai["z1"], "order_C_decision": ai["z2"], "sentence": text,
-            "replication": dict(repl), "build2": {"per_arm": b2, "checks": b2info,
-                                                                       "discordance_b1_vs_b2": b2_disc,
-                                                                       "D2": pub(D2), "E2": pub(E2)},
+            "replication": dict(repl), "build2": {"per_arm": b2, "checks": b2info, "cost_state": b2state,
+                                                  "discordance_b1_vs_b2": b2_disc, "withheld": withheld,
+                                                  "D2": pub(D2), "E2": pub(E2)},
             "determinism_lines": det_lines, "G1b": a["G1b"],
             "returned_over_W": rr.get("returned_over_W"), "W": nb["W"],
             "cost": cost_table(man, stored, b2state, per_ctx),

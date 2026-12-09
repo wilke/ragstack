@@ -666,7 +666,200 @@
        "cut_share_of_passage_max": 0.0
       }
      }
-    }
+    },
+    "query_allowances_tokens": {
+     "all_2437_max": 80,
+     "all_2437_median": 35.0,
+     "decision_max": 80,
+     "decision_median": 35.0
+    },
+    "by_allowance": {
+     "all_2437_median": {
+      "S": {
+       "512": {
+        "n_pairs": 767816,
+        "n_over": 134165,
+        "share_over": 0.17473587421986517,
+        "cut_share_of_passage_median": 0.05776892430278884,
+        "cut_share_of_passage_max": 0.5508072174738842
+       },
+       "1024": {
+        "n_pairs": 767816,
+        "n_over": 1,
+        "share_over": 1.3023953655563313e-06,
+        "cut_share_of_passage_median": 0.06457739791073125,
+        "cut_share_of_passage_max": 0.06457739791073125
+       },
+       "2048": {
+        "n_pairs": 767816,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       },
+       "4096": {
+        "n_pairs": 767816,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       }
+      },
+      "sent1024s": {
+       "512": {
+        "n_pairs": 561859,
+        "n_over": 194159,
+        "share_over": 0.3455653464659283,
+        "cut_share_of_passage_median": 0.4005069708491762,
+        "cut_share_of_passage_max": 0.8031627132750728
+       },
+       "1024": {
+        "n_pairs": 561859,
+        "n_over": 38149,
+        "share_over": 0.06789781777990564,
+        "cut_share_of_passage_median": 0.058317399617590825,
+        "cut_share_of_passage_max": 0.5900957136912193
+       },
+       "2048": {
+        "n_pairs": 561859,
+        "n_over": 1,
+        "share_over": 1.7798059655536354e-06,
+        "cut_share_of_passage_median": 0.16396171452351227,
+        "cut_share_of_passage_max": 0.16396171452351227
+       },
+       "4096": {
+        "n_pairs": 561859,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       }
+      },
+      "sent1024s-mp128": {
+       "512": {
+        "n_pairs": 611670,
+        "n_over": 178229,
+        "share_over": 0.2913809734006899,
+        "cut_share_of_passage_median": 0.42105263157894735,
+        "cut_share_of_passage_max": 0.7791783380018674
+       },
+       "1024": {
+        "n_pairs": 611670,
+        "n_over": 35429,
+        "share_over": 0.05792175519479458,
+        "cut_share_of_passage_median": 0.051059730250481696,
+        "cut_share_of_passage_max": 0.5401493930905695
+       },
+       "2048": {
+        "n_pairs": 611670,
+        "n_over": 1,
+        "share_over": 1.6348684748311998e-06,
+        "cut_share_of_passage_median": 0.06209150326797386,
+        "cut_share_of_passage_max": 0.06209150326797386
+       },
+       "4096": {
+        "n_pairs": 611670,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       }
+      }
+     },
+     "all_2437_max": {
+      "S": {
+       "512": {
+        "n_pairs": 767816,
+        "n_over": 241134,
+        "share_over": 0.3140518040780604,
+        "cut_share_of_passage_median": 0.10647181628392484,
+        "cut_share_of_passage_max": 0.5935422602089269
+       },
+       "1024": {
+        "n_pairs": 767816,
+        "n_over": 1,
+        "share_over": 1.3023953655563313e-06,
+        "cut_share_of_passage_median": 0.10731244064577398,
+        "cut_share_of_passage_max": 0.10731244064577398
+       },
+       "2048": {
+        "n_pairs": 767816,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       },
+       "4096": {
+        "n_pairs": 767816,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       }
+      },
+      "sent1024s": {
+       "512": {
+        "n_pairs": 561859,
+        "n_over": 220795,
+        "share_over": 0.3929722581644149,
+        "cut_share_of_passage_median": 0.4088397790055249,
+        "cut_share_of_passage_max": 0.8218893050353725
+       },
+       "1024": {
+        "n_pairs": 561859,
+        "n_over": 58375,
+        "share_over": 0.10389617323919347,
+        "cut_share_of_passage_median": 0.06746031746031746,
+        "cut_share_of_passage_max": 0.6088223054515189
+       },
+       "2048": {
+        "n_pairs": 561859,
+        "n_over": 1,
+        "share_over": 1.7798059655536354e-06,
+        "cut_share_of_passage_median": 0.1826883062838119,
+        "cut_share_of_passage_max": 0.1826883062838119
+       },
+       "4096": {
+        "n_pairs": 561859,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       }
+      },
+      "sent1024s-mp128": {
+       "512": {
+        "n_pairs": 611670,
+        "n_over": 200906,
+        "share_over": 0.32845488580443705,
+        "cut_share_of_passage_median": 0.433112582781457,
+        "cut_share_of_passage_max": 0.800186741363212
+       },
+       "1024": {
+        "n_pairs": 611670,
+        "n_over": 56138,
+        "share_over": 0.0917782464400739,
+        "cut_share_of_passage_median": 0.06281156530408774,
+        "cut_share_of_passage_max": 0.5611577964519141
+       },
+       "2048": {
+        "n_pairs": 611670,
+        "n_over": 1,
+        "share_over": 1.6348684748311998e-06,
+        "cut_share_of_passage_median": 0.08309990662931839,
+        "cut_share_of_passage_max": 0.08309990662931839
+       },
+       "4096": {
+        "n_pairs": 611670,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       }
+      }
+     }
+    },
+    "allowance_note": "PREREG §3.3: the median and the longest question of the 2,437; decision_median kept beside them as the census's rule input"
    },
    "sentinel": {
     "t1": 0.0,

@@ -1,7 +1,7 @@
 # Run plan: sent1024s head-to-head with the adopted 512 spec — DRAFT v9, 2026-12-09
 
-STATUS: **DRAFT, not frozen. The pre-freeze steps P1 to P4 have run (2026-12-09); the census of P2 is being
-re-run inside the tools image (see P2). Nothing of Part R has run.** This is the step-by-step plan for
+STATUS: **DRAFT, not frozen. The pre-freeze steps P1 to P4 have run (2026-12-09); the census of P2 was
+re-run inside the tools image and that run is the pin (see P2). Nothing of Part R has run.** This is the step-by-step plan for
 `PREREG.md`. It is reviewed with
 the pre-registration and frozen with it. Owner decisions of 2026-12-08 are applied: `HB_ROLE` = qualifier,
 `min_piece` 256, S rebuilt with the old S collection re-retrieved, cost order B, k\* for the budget match,
@@ -106,7 +106,8 @@ It is CPU work on a shared host: the operator tells the owner before starting.
      the P1 code path; the share over W and over 512, 1,024, 2,048 and 4,096, and the tokens cut. These
      shares are **lower bounds**: the census has no glossary. The glossary's effect is measured on the 40
      sentinel documents in P3.
-- Record: the public summary → `frozen-inputs.json` (`census`, `reranker_truncation`).
+- Record: the public summary → `frozen-inputs.json` (`census`, `reranker.truncation`; both question
+  allowances, the median of the 2,437 and the longest).
 - Stop if:
   - a shard hash differs;
   - **the census's set of S chunk ids is not equal to the set in the h2h's S receipts** (767,816
@@ -119,10 +120,13 @@ It is CPU work on a shared host: the operator tells the owner before starting.
 - Tell the owner, and proceed (owner decision, Q6): the share of chunks over W for the built arm
   (sent1024s with `min_piece` 256) and for S, and their difference. Above 1 percentage point the decision
   sentence must state it (PREREG §3.3).
-- Outcome so far (2026-12-09): the first run was made on the host, with nltk 3.9.4 where the image has
-  3.10.4; one document of main shard 13 was cut differently and 8 S chunk ids differed from the h2h's
-  receipts. That run is not a valid pin (PREREG §3.3). The census is re-run inside the image and its
-  figures replace the provisional ones before the freeze.
+- Outcome (2026-12-09), the in-image run, which is the pin: S 767,816 + 168 chunks with an id set equal
+  to the h2h's S receipts; sent1024s 561,859 + 120; `min_piece` 128 (description only) 611,670 + 130;
+  66.5 % of sent1024s's ids are also S's and 48.7 % of S's are also sent1024s's; 0 % of either arm over
+  W = 4,096 under both question allowances. No stop condition fired.
+- Superseded: a first run on the host, with nltk 3.9.4 where the image has 3.10.4. Punkt split one
+  document of main shard 13 differently (a full stop followed by a closing guillemet) and 8 S chunk ids
+  differed from the h2h's receipts. No figure of that run is used (PREREG §3.3).
 - Approves: owner (rules on the shared share, with these figures).
 
 ### P3. Sentinel pass on scratch collections — *live*
@@ -193,7 +197,9 @@ It is CPU work on a shared host: the operator tells the owner before starting.
 
 ### P5. Freeze — not live
 
-- Do: regenerate `power.json` from a clean tree and compare bytes; the owner's freeze statement names the
+- Do: **before the freeze commit**, re-record `spec_check` from the final pre-freeze commit (a clean
+  tree) and have `frozen-inputs.json` name that commit. It is not re-recorded inside the freeze commit:
+  that would change the file being frozen. Then regenerate `power.json` from a clean tree and compare bytes; the owner's freeze statement names the
   commit, the nine decisions of PREREG §10, that build 2 is in (or was dropped at P4), the server
   version, the tools tag and the GoWe server version; private
   `PREREG.sha256`; the signed tag `prereg-sent1024s-h2h-2026-12`; **the commit that records the freeze in
@@ -326,7 +332,8 @@ the owner may drop it here: the run then goes to R4 with nothing else changed.
   After a stop the owner decides when to resume. Resumes: at most 3 per setting, each logged. The
   harness counts earlier failures across every arm of the run, so in setting (a) the build-2 arms share
   the failure budget: **on the third resume of setting (a) the build-2 arms are left out with `--arm`**;
-  if their rows are then incomplete, build 2 is void for *retrieval incomplete* and the primary is
+  if their rows are then incomplete, build 2's retrieval figures are withheld (*retrieval incomplete*;
+  its cost figures stay, PREREG §2.4) and the primary is
   unaffected.
 - After the run, *live, read-only*: fetch the stored glossaries of the chunks returned in the top 10 and
   compute, through the P1 code path, the share of returned passages over W per arm and setting. This is
