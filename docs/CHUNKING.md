@@ -63,6 +63,14 @@ What it rests on:
   adopted spec and 90.3 % under the windows: +1.1 points, or a net 50 units.
   The non-inferiority test passed, and so did the superiority test
   (p = 0.0079).
+- **The adopted spec against the eval's winner.** The head-to-head
+  ([REPORT.md](plans/results/adopted-spec-h2h-2026-11/REPORT.md)) compared it
+  with `ft512o64s` on the OA eval's 2,035 questions. hit@5 was 82.85 % against
+  82.51 %, a difference of +0.34 points (95 % CI −0.64 to +1.33): the adopted
+  spec is non-inferior at a 2.0-point margin but not shown better, and the
+  pre-registered cost order sends a tie to it. With the regex segmenter instead
+  of Punkt it scored 0.15 points lower (CI −0.49 to +0.20), with 99.2 % of chunk
+  ids identical, so on this corpus it does not need `nltk` on the worker.
 
 Why it is not the server default yet:
 
