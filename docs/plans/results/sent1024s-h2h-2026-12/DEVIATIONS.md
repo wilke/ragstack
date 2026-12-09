@@ -5,7 +5,8 @@ it touches. None of the elements PREREG §6 lists as deviations changed: the mar
 the cost order, the arms and specs, `min_piece`, the image, the settings and request fields, the decision set, the
 bootstrap, `HB_ROLE`, the qualifier table, the stratum guard, k\*'s rule and the R band, the token budgets, the
 truncation rule, every gate threshold, the §4.5 wording. The entries below are an operational stop rule, a pause, an
-unnamed population in a cost row, and a check that was not made separately. Each says what it touches.
+unnamed population in a cost row, a check that was not made separately, a choice of store read, and a build-2 figure
+the frozen script does not print. Each says what it touches.
 
 Sources: [R] = [`artifacts/report.json`](artifacts/report.json), [IC] =
 [`artifacts/ingest-cost-summary.json`](artifacts/ingest-cost-summary.json). Times are UTC, 2026-12-09.
@@ -34,9 +35,11 @@ Sources: [R] = [`artifacts/report.json`](artifacts/report.json), [IC] =
   frozen configs; the change only governs when the run would have paused. After the resume, **one** per-minute read
   exceeded the new limit (335.9 ms at 16:09:01) and never two in a row, so the re-based rule never fired
   ([IC] `retrieval_run.resume.reads_over_limit_after_resume` 1, `.max_consecutive_over_limit_after_resume` 1). All
-  53,614 calls ended ok, with 0 failures and 0 HTTP 503s ([IC] `retrieval_run.per_setting`). The management session
-  polled the reranker every 30 s from 16:02 to 16:47 (90 polls, all HTTP 200, maximum `probe_ms` 335). No tenant
-  reported slow reranks.
+  53,614 calls ended ok, with 0 failures and 0 HTTP 503s ([IC] `retrieval_run.per_setting`). Separately, the
+  management session's own poller, a different poller from the run's per-minute monitor, read the reranker every
+  30 s from 16:02 to 16:47: 90 polls, all HTTP 200, maximum `probe_ms` 335, and no tenant reported slow reranks
+  ([IC] `retrieval_run.management_reranker_polls`, a relayed statement from the private run notes). The two maxima
+  differ (335.9 against 335) because the pollers read at different moments.
 
 ### Note on the probe baseline (to D-R5-1)
 
@@ -44,7 +47,7 @@ The original stop fired after **3,123 calls** of setting (a) (17,059 planned), a
 the first call was the median of five reads on an idle service: 27.6, 27.7, 28.7, 28.8 and 28.8 ms, median 28.7 ms,
 limit 143.5 ms ([IC] `retrieval_run.reranker_baseline_probe_ms`). The three reads that fired were 196.0, 160.2 and
 193.0 ms ([IC] `retrieval_run.stop.reads_that_fired_ms`). Two earlier over-limit reads (607.1 and 173.3 ms, in the
-first two minutes) had been broken by reads under the limit. PLAN R5 says only "the baseline" and does not say
+first two minutes) had been broken by reads under the limit ([IC] `retrieval_run.health_reads_over_limit.before_stop`). PLAN R5 says only "the baseline" and does not say
 whether it is taken idle or under load. The operator took it idle, before the first call, as written. That reading
 is what made the rule fire on the run's own load. The stop was operational, not a gate, and it was counted as a stop
 with resume 1 of the three allowed in setting (a).
@@ -57,16 +60,30 @@ with resume 1 of the three allowed in setting (a).
   the owner decides when to resume").
 - **Why it is recorded.** PLAN R5 plans for an owner-timed resume but not for a gap of this length. A long pause
   inside one setting could in principle straddle a change in a shared service.
+- **When.** 12:54:58 to 16:03:09, inside setting (a); the other settings ran afterwards without a stop.
 - **What had been seen.** Row counts and statuses only (as D-R5-1).
-- **Which result it touches.** None. The **resume count is 1** ([IC] `retrieval_run.resume.resumes_used`: (a) 1,
-  (d) 0, (b) 0, (c) 0). Retrieval interleaves every arm per question, so the arms of any one question were always
-  retrieved in the same segment, either before or after the pause. Every row before and after carries the same
-  server version `1.6.25+67e53fd4…`, and the server's start time did not change ([R] `server_version`,
-  `settings.a.server_versions`). The `/health` reads taken after the stop name the same reranker model, and the
-  per-minute reads went on answering HTTP 200 through the rest of the run. The W probe was not repeated after the
-  pause (PLAN R5 repeats it once, before the first call). The post-run figure, computed on the stored passages of
-  every returned top 10, found no passage near the window: the longest pair was 1,423 tokens against W = 4,096
-  ([IC] `over_W.table.a`).
+- **Which result it touches.** None found. The **resume count is 1** ([IC] `retrieval_run.resume.resumes_used`:
+  (a) 1, (d) 0, (b) 0, (c) 0).
+  - *Questions across the pause.* Retrieval interleaves every arm per question. For all but one question, every arm
+    was retrieved in the same segment. For one decision-set question S was retrieved before the pause and the other
+    six arms after it; S and sent1024s agree on it at hit@5, so it does not enter D's discordant set (segment 1 wrote
+    447 ok rows for S and 446 for each other arm; [IC] `retrieval_run.stop.rows_by_arm_segment1`,
+    `retrieval_run.pause_split`).
+  - *Server and reranker.* Every row before and after carries the same server version `1.6.25+67e53fd4…` ([R]
+    `server_version`, `settings.a.server_versions`), and the per-minute version read kept the same server start time
+    ([IC] `retrieval_run.server_started_at_unchanged`). The `/health` reads after the stop name the same reranker model,
+    and every per-minute read answered HTTP 200 ([IC] `retrieval_run.health_model_after_stop`,
+    `.health_reads_all_http_200`).
+  - *The reranker window was not re-measured after the pause.* PLAN R5 probes once, before the first call, and about
+    82 % of setting (a)'s calls ran after the pause ([IC] `retrieval_run.pause_split.share_of_setting_a_calls_after_pause`).
+    The returned-passage lengths cannot show that W was unchanged, because they assume it. The evidence is
+    reproduction: S-prev's hit@5 in (a), 82.85 %, equals the h2h's S to four decimals (82.8501; [R]
+    `settings.a.reporting_hit5.S-prev`; `../adopted-spec-h2h-2026-11/artifacts/h2h-report.json`
+    `settings.a.descriptive.hit5.S`); ft1024o0, with returned pairs up to 1,238 tokens, reproduces the OA eval's C2
+    exactly, −0.29 [−1.82, +1.23] ([R] `settings.a.contrasts.C2`); and D is −3.28 on the 366 decision questions
+    retrieved before the pause (S alone 23, sent1024s alone 11) and −2.76 on the 1,668 after it (92 against 46;
+    descriptive, no interval; [IC] `retrieval_run.pause_split`). A shrunken window would have cut sent1024s more than
+    S and widened the loss after the pause; the loss is not larger after it.
 
 ## D-R6-1: the population of the cost table's "reranker input" row was chosen by the operator
 
@@ -80,16 +97,17 @@ with resume 1 of the three allowed in setting (a).
 - **Why.** The row has to be filled before the report runs, and PREREG leaves both choices open. All 2,437 questions
   matches the over-W figure. Passage tokens alone measure what the arm adds to the reranker's work, independent of
   the question.
-- **When.** The count was made at 17:11:54, after R5 and `score`, and before the report ran at 17:13:37. It was
-  written into the run notes at about 17:40.
+- **When.** The count was made at 17:11:54, after R5 and `score`, and recorded in the run notes by 17:13:22, before
+  the report ran at 17:13:37. (The run notes label the entry "~17:40Z"; the file's time shows it was earlier.)
 - **What had been seen.** No hit or score. `score` had run with its logs read filtered (R6); the report had not run.
   The choice concerns context length only and cannot touch a hit contrast.
 - **Which result it touches.** Only the reranker-input row of the cost table, which decides nothing. The alternatives
   are recorded beside it, so the choice changes no conclusion. On the decision set (2,035 questions) the means are
   S 408.15 and sent1024s 750.95 (build 1), against 408.14 and 750.78 on all 2,437. With the question and the four
   special tokens included, the all-question mean pair lengths are 448.19 and 790.84
-  ([IC] `reranker_input_tokens.values.<arm>`). In every case the ratio is 1.84 and the verdict *higher, separated*
-  ([R] `cost.reranker_input_tokens`).
+  ([IC] `reranker_input_tokens.values.<arm>`). The ratio is 1.84 for passage tokens on both populations and 1.76 with
+  the question and special tokens included; in every case sent1024s is higher, by far more than the build-to-build
+  spread ([IC] `reranker_input_tokens.values`; the reported row is [R] `cost.reranker_input_tokens`).
 
 ## D-R6-2: embedding tokens were not counted separately on the exported chunks
 
@@ -98,6 +116,9 @@ with resume 1 of the three allowed in setting (a).
   S 266,656,242, sent1024s 266,530,585, in the SFR-Embedding-Mistral tokenizer). The run records hold no separate
   count over the chunk texts exported from the built collections. This write-up found the gap; it was not a decision
   taken at the time.
+- **Why it happened.** The cost reads of R3 and R3b filled the row from the census pin, and no step of PLAN R3, R3b or
+  R6 names the export count; it was not scripted.
+- **When.** Found at R7 (2026-12-09), after the report.
 - **Why it does not matter for the figure.** A chunk id is a hash of the document id and the chunk's character span
   (`ragstack.ingestion.chunkers._chunk_id`). Each build's set of distinct chunk ids equals the census set for its
   spec, by sha256 ([IC] `build1.<arm>.id_set_sha256`, `build2.<arm>.determinism`). The same spans of the same
@@ -106,6 +127,43 @@ with resume 1 of the three allowed in setting (a).
 - **What had been seen.** Nothing beyond the id-set equality.
 - **Which result it touches.** The embedding-tokens row of the cost table, which decides nothing. Its values stand.
   The separate check PREREG names is *absent*.
+
+## D-R6-3: the Elasticsearch size of build 2 is the settled read, not the first read after a refresh
+
+- **What changed.** PREREG §4.4 measures the Elasticsearch size as "the index's primary store size in bytes and its
+  document count, after a refresh", without saying which read when there are several. Build 1's figures are the first
+  reads after R3's refresh (S 1,320,357,992, sent1024s 1,218,465,499; a re-read two minutes later was identical).
+  For build 2 the operator used the final re-read at 12:39:59, after both build-2 ingests had settled: S
+  1,311,275,659, sent1024s 1,214,659,775 ([IC] `es_read_rule`, `build1.<arm>.elasticsearch`,
+  `build2.<arm>.elasticsearch`).
+- **Why.** The primary store size moves with segment merges for some minutes after an ingest, while the document count
+  stays fixed with 0 deleted. The settled read measures the index rather than a merge in progress, and it was the read
+  taken for both build-2 arms at the same moment.
+- **When.** 12:40, at the end of R3b, before R4 and before any retrieval.
+- **What had been seen.** Cost reads only: store sizes and counts. No retrieval row existed.
+- **The alternative and its verdict.** The first post-refresh reads straight after each build-2 ingest were
+  1,378,120,896 bytes (S, 12:28:44) and 1,323,603,034 (sent1024s, 11:46:51) ([IC]
+  `es_read_rule.first_post_refresh_reads_build2`, `build2.<arm>.elasticsearch.earlier_reads`). With those, sent1024s's
+  range (1,218,465,499 – 1,323,603,034) overlaps S's (1,320,357,992 – 1,378,120,896), and the §4.4 verdict for this
+  row would be *not separated*.
+- **Which result it touches.** Only the Elasticsearch-size row of the cost table, which decides nothing. Its
+  "separated" holds on the settled reads only, and RESULTS.md says so under the table. The document counts, the
+  stored chunks and every other row are unaffected.
+
+## D-R6-4: context per query for build 2 is absent
+
+- **What changed.** PREREG §4.4 has the two retrieval cost quantities, context per query and reranker input, exist
+  "for build 2 in setting (a) only", so build 2's context per query is expected. The frozen report prints context per
+  query for build 1 only ([R] `cost.context_per_query`), and no other run record computes it for build 2.
+- **Why it happened.** The frozen `report.py` takes context per query from the decision configs' scores, which hold
+  build 1's arms; the build-2 scoring configs feed only D₂, E₂ and the between-build discordances. The gap was not
+  caught before the freeze.
+- **When.** Found at R7 (2026-12-09), after the report; not filled afterwards, since that would be a figure computed
+  outside the frozen script.
+- **What had been seen.** The report's output.
+- **Which result it touches.** The context-per-query row of the cost table, which decides nothing. Build 2's figure
+  is *absent*. Build 2 has build 1's chunk ids and its reranker input differs from build 1's by under 0.06 tokens
+  ([R] `cost.reranker_input_tokens.spread_*`), so no different conclusion is expected, but none is claimed.
 
 ## Notes (not deviations)
 
@@ -118,5 +176,7 @@ with resume 1 of the three allowed in setting (a).
   ([R] `harness_provenance.commit`).
 - **Engine retries** (S build 1 shard 14, S build 2 shard 11, one each, then success) are allowed by PLAN R2. Only a
   task that fails *after* the engine's retries pauses an arm. Stores equal receipts on both builds ([IC] `notes`).
-- **Observations without study effect** are in [REPORT.md](REPORT.md) § *Notes on the run*: the GoWe fleet changed
+- **Observations without study effect** are in [RESULTS.md](RESULTS.md) § *Procedural notes*: the GoWe fleet changed
   after both builds had finished, and ephemeral ports piled up in TIME-WAIT during an ingest.
+- **The R6 preflight** imported `report.py` and ran its cross-check before the report; it is listed under *Exposure*
+  in RESULTS.md ([IC] `r6_preflight`).

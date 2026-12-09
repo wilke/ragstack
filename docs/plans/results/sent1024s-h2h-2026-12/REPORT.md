@@ -56,11 +56,13 @@ information, also give S stays, and build 2 agrees with build 1.
   production setting **sent1024s is measurably worse per result slot**. The reverse test E holds, S − sent1024s =
   +2.85 [+1.62, +4.08], though the frozen sequence stopped before it.
 - **At equal context it is worse still.** sent1024s returns 1.86 times S's text at k = 5. Against S at k\* = 9,
-  where the two return about the same text (ratio 1.05), D_B = −5.50 [−6.83, −4.23]. At a 2,000-token budget, the
+  where the two return about the same text (ratio 1.05), D_B = −5.50 [−6.83, −4.23] (85.55 % → 80.05 %). At a 2,000-token budget, the
   context S delivers at k = 5, the difference is −11.06 [−12.68, −9.43].
 - **What it would have saved.** 26.8 % fewer stored chunks (561,979 against 767,984), 25.8 % less Qdrant disk
-  (10.55 against 14.22 GB), 7.7 % less Elasticsearch store, 15.0 % less ingest wall time and 4.1 % less ingest task
-  time. All are separated from the build-to-build spread. Embedded tokens are equal to 0.05 %. It costs **84 % more
+  (10.55 against 14.22 GB) and 4.1 % less ingest task time on build 1 (7.2 % on build 2), the better time figure;
+  each is separated from the build-to-build spread. The Elasticsearch store is 7.7 % smaller, separated only on the
+  settled reads used for build 2 (D-R6-3). Ingest wall time is 15.0 % lower, an indicative figure that favours
+  sent1024s because both S builds include one engine retry. Embedded tokens are equal to 0.05 %. It costs **84 % more
   reranker input per returned passage** (751 against 408 tokens) and 86 % more context per query.
 - **Replication and continuity.** Build 2 of both arms gave D₂ = −2.85 [−4.13, −1.62], the same as build 1, with
   identical chunk-id sets. The rebuilt S equals the h2h's S chunk for chunk (G1a). It retrieves like it too:
@@ -119,14 +121,16 @@ span sections, the place where a larger chunk would be expected to help most.
 | D = sent1024s − S, hit@5 | **−2.85** (82.90 % → 80.05 %) | [−4.13, −1.62] | H1 fails (lower bound < −2.0); interval wholly below 0 |
 | stratum guard on D | length band *medium*: −3.07 (n 783) | Bonferroni [−6.13, −0.13] | fails |
 | E = S − sent1024s | +2.85 | [+1.62, +4.08] | holds (not reached by the sequence) |
-| D_B, sent1024s @5 − S @9 (k\* = 9, R = 1.05) | −5.50 | [−6.83, −4.23] | HB fails, E_B holds (qualifier) |
-| D_10, sent1024s @5 − S @10 | −5.75 | [−7.08, −4.47] | printed beside HB |
+| D_B, sent1024s @5 − S @9 (k\* = 9, R = 1.05) | −5.50 (85.55 % → 80.05 %) | [−6.83, −4.23] | HB fails, E_B holds (qualifier) |
+| D_10, sent1024s @5 − S @10 | −5.75 (85.80 % → 80.05 %) | [−7.08, −4.47] | printed beside HB |
 | D_T, hit at 2,000 est. tokens (secondary) | −11.06 (81.47 % → 70.42 %) | [−12.68, −9.43] | evaluable |
 
-**Descriptives, setting (a)** ([R] `settings.a.descriptive`). sent1024s is lower at every depth. hit@1 is 56.27
-against 60.44 (−4.18). hit@10 is 84.62 against 85.80 (−1.18). The gap narrows with depth because each sent1024s slot
-carries more text. Strict single-chunk containment at 5 is 80.05 against 82.70. *discussion* (−5.36, n 336) and
-*methods* (−3.53, n 368) lose the most among section types. All 11 strata have a negative point.
+**Descriptives, setting (a)** ([R] `settings.a.descriptive`). sent1024s is lower at k = 1, 5 and 10, the depths the
+report prints. hit@1 is 56.27 against 60.44 (−4.18). hit@10 is 84.62 against 85.80 (−1.18). The gap narrows with
+depth, as expected if each sent1024s slot carries more text; that reading was not tested. Strict single-chunk
+containment at 5 is 80.05 against 82.70. Among section types *discussion* loses the most (−5.36, n 336), then
+*abstract* (−3.72, n 511) and *methods* (−3.53, n 368); PREREG named *discussion* and *methods* in advance, not
+*abstract*. All 11 strata have a negative point.
 
 **The four settings** (D tested in (a) only; the rest reported; [R] `settings.<s>`):
 
@@ -139,16 +143,19 @@ carries more text. Strict single-chunk containment at 5 is 80.05 against 82.70. 
 
 Two secondary settings disagree with (a), as PREREG §3.1 requires to be stated. Without the reranker (d) the arms tie
 per slot. Under BM25 alone (c), sent1024s is better per slot. In both, S is measurably better once the two arms return
-the same amount of text. The reranker gains less for sent1024s (+12.6 points over (d)) than for S (+15.7), which is
-how a per-slot tie becomes a per-slot loss. Truncation is not the cause: the longest returned pair is 1,423 reranker
-tokens, a third of the window. Vector-only retrieval (b) loses at equal depth too. **In no setting does sent1024s
+the same amount of text. Descriptively, adding the reranker gains 12.6 points for sent1024s (67.47 % → 80.05 %) and
+15.7 for S (67.22 % → 82.90 %); the difference of the gains was not tested, and S starts nearer the ceiling. At the
+window measured before retrieval, truncation is not the cause: the longest returned pair is 1,423 reranker tokens, a
+third of the 4,096-token window. The window was not re-measured after the three-hour pause; the reproduction of the
+reused arms and an unchanged loss across the pause stand in for that check (RESULTS.md § *Reranker window*). Vector-only retrieval (b) loses at equal depth too. **In no setting does sent1024s
 match S at equal context.**
 
 **Secondary contrasts** (Holm over {C1, C2} per setting; [R] `settings.<s>.contrasts`). C1, sent1024s − ft1024o0, is
 +3.39 [+1.87, +4.91] in (a) and Holm-significant in (a), (d) and (b). At 1,024 tokens, sentences and section cuts beat
 plain windows. C2 re-measured the exploratory fixed-token size contrast exactly as the OA eval had it: −0.29 in (a).
-C3, the difference of differences, is −2.56 [−4.42, −0.69] in (a), descriptive. Doubling the chunk size costs the
-sentence-and-section spec more than it costs fixed-token chunking.
+C3, the difference of differences, is −2.56 [−4.42, −0.69] in (a), descriptive. In (a), doubling the chunk size
+costs the sentence-and-section spec more than it costs fixed-token chunking; in (d) and (c) the C3 interval crosses
+0, and in (b) the sign is reversed (+1.82).
 
 **Cost** (descriptive; build 1, with the build-2 value where it differs; [R] `cost`):
 
@@ -156,12 +163,12 @@ sentence-and-section spec more than it costs fixed-token chunking.
 |---|---|---|---|---|
 | stored chunks (= Qdrant points = Elasticsearch docs) | 767,984 | 561,979 | 0.732 | yes (lower) |
 | Qdrant on disk, GB | 14.22 (14.21) | 10.55 (10.54) | 0.742 | yes (lower) |
-| Elasticsearch primary store, GB | 1.320 (1.311) | 1.218 (1.215) | 0.923 | yes (lower) |
-| ingest wall time, s | 2,431 (2,322) | 2,065 (2,032) | 0.850 | yes (lower) |
-| ingest task time, s | 16,414 (16,649) | 15,740 (15,448) | 0.959 | yes (lower) |
+| Elasticsearch primary store, GB | 1.320 (1.311) | 1.218 (1.215) | 0.923 | on the settled build-2 reads only (D-R6-3) |
+| ingest task time, s (the better figure) | 16,414 (16,649) | 15,740 (15,448) | 0.959 | yes (lower) |
+| ingest wall time, s (indicative; both S builds had one engine retry) | 2,431 (2,322) | 2,065 (2,032) | 0.850 | yes (lower) |
 | embedding tokens | 266,656,242 | 266,530,585 | 0.9995 | yes, by 0.05 % |
 | reranker input per returned passage, tokens | 408 | 751 | 1.840 | yes (**higher**) |
-| context per query at k = 5, est. tokens (a) | 2,016 | 3,742 | 1.856 | (one value per arm) |
+| context per query at k = 5, est. tokens (a) | 2,016 | 3,742 | 1.856 | build 2 absent (D-R6-4) |
 
 Two builds give a range, not a variance. With no true difference, two ranges separate by chance one time in three, so
 "separated" means only that the difference is larger than the spread observed.
@@ -173,17 +180,17 @@ the sentence-and-section spec at 1,024 tokens is **measurably worse** than at 51
 for 2.85 points fewer of the 2,035 questions (82.90 % → 80.05 %), with an interval of 1.62 to 4.13 points. It is not
 merely unproven non-inferior. The frozen sentence's stock clause "this is not evidence that sent1024s is worse"
 belongs to the general row 7 template; on these numbers the data do show it worse at equal depth. Given the same
-amount of text it is 5.5 points worse, and in every retrieval setting S wins at equal context. The result replicated
-on an independent second build of both arms. The rebuilt S is chunk for chunk the S of the record.
+amount of text it is 5.5 points worse, and in every retrieval setting S wins at equal context. A second build of both
+arms, with identical chunk ids, gave the same D. The rebuilt S is chunk for chunk the S of the record.
 
 **Not shown.** Anything about long answers or answers that span sections. Every question here is a short quote cut
 inside one section, the case where a larger chunk has the least to offer. This study cannot say whether sent1024s
 would help a reader that needs a whole section, or a generator judged on answers; no answer was generated or judged.
-It also cannot say why the reranker favours the shorter chunks. Truncation is ruled out, but nothing else was
-tested.
+It also cannot say why the reranker's gain is smaller for sent1024s; that was not tested. Truncation is ruled out at
+the measured window, and nothing else was examined.
 
 **What it means for the adopted default: S stands.** The pre-registered decision is *S stays*. The savings are real
-and measured: about a quarter fewer vectors and a quarter less vector-store disk, with somewhat shorter ingests. But
+and measured: about a quarter fewer vectors and a quarter less vector-store disk, with somewhat less ingest compute. But
 on this evidence they buy a retrieval loss in the production setting, and they are paid back in 84 % more reranker
 input and 86 % more context per query. A deployment that retrieves with BM25 alone (setting (c)) is the one place
 where sent1024s scores better per slot, and even there S is better at equal context. A larger default chunk for this
@@ -192,25 +199,6 @@ pre-registration.
 
 ## Notes on the run
 
-Observations, not deviations. None touches a figure above. The deviations are in [DEVIATIONS.md](DEVIATIONS.md):
-the reranker probe limit re-based under load at the one resume (D-R5-1), the three-hour pause before that resume
-(D-R5-2), the operator's choice of population for the reranker-input row (D-R6-1), and the embedding-token check on
-exported chunks that was not made separately (D-R6-2).
-
-- **The GoWe fleet changed after the ingests.** All four ingests ran on one fleet: server 0.35.0, 10 dev workers, 8
-  on 0.26.1 and 2 on 0.32.0, the baseline read before the freeze ([IC] `gowe`). After both builds had finished, the
-  engine moved to 0.36.0, and two dev workers were restarted on 0.36.0 with changed staging settings. Every time
-  figure in the cost table comes from the single earlier fleet, so the times are comparable with each other. An
-  ingest re-run on the later fleet would not be comparable and would have to be recorded as a deviation.
-- **Ephemeral ports in TIME-WAIT during an ingest.** During sent1024s build 1's main ingest, the GoWe session saw
-  about 13,000 of roughly 28,000 local ephemeral ports in TIME-WAIT towards the dev vector store. The likely cause is
-  the ingest's vector-store client opening a new connection per request. No request failed, and every receipt and
-  count is clean. The image was frozen, so nothing was changed during the study. Connection reuse (keep-alive) in
-  the ingest's vector-store client is the indicated fix, outside this study.
-- **Engine retries.** One `ingest_shard` task of S was retried once by GoWe on each build, then succeeded. Stores
-  equal receipts exactly on every build ([IC] `notes`).
-- **Elasticsearch sizes move after an ingest** as segments merge. Each figure is the one read after a refresh, or
-  after the index had settled, with the document count constant and 0 deleted ([IC] `notes`).
-- **A capture script's store-count wait** in S build 1 compared the store against the main-shard receipts alone, not
-  main plus sentinel, and so ran out its retries. The counts it read were already the right ones. The script was
-  fixed before sent1024s's ingest; the gate check itself always compared the full counts.
+The run's observations (the GoWe fleet change after the ingests, the TIME-WAIT port pile-up, the engine retries, the
+Elasticsearch read rule, the capture-script wait) and the deviations are in the record:
+[RESULTS.md](RESULTS.md) § *Procedural notes* and [DEVIATIONS.md](DEVIATIONS.md) (D-R5-1 to D-R6-4).

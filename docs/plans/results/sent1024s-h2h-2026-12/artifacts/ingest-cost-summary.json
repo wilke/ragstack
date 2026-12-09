@@ -541,6 +541,10 @@
     },
     "ingest_step_wall_s": 2180.006,
     "ingest_task_run_s_sum": 16648.596,
+    "ingest_tasks_by_worker_version": {
+     "0.26.1": 12,
+     "0.32.0": 4
+    },
     "source": "r3b-summary.json arms.S.main, .fleet; submit-main-S.start",
     "submission_wall_s": 2321.578,
     "submitted_utc": "2026-12-09T11:48:24Z",
@@ -726,6 +730,10 @@
     },
     "ingest_step_wall_s": 1886.063,
     "ingest_task_run_s_sum": 15447.89,
+    "ingest_tasks_by_worker_version": {
+     "0.26.1": 12,
+     "0.32.0": 4
+    },
     "source": "r3b-summary.json arms.sent1024s.main, .fleet; submit-main-sent1024s.start",
     "submission_wall_s": 2031.627,
     "submitted_utc": "2026-12-09T11:11:27Z",
@@ -791,12 +799,24 @@
   "before_r1": 46,
   "source": "r2-summary.json identity_check, r1.n_after; r3b-summary.json identity_check"
  },
+ "derived_by": "the R7 write-up of this study, from the private run records, with a script kept beside them (not committed)",
+ "derived_on": "2026-12-09",
  "embedding_tokens": {
   "S": 266656242,
   "how": "offline census in the tools image v1.6.24-b1; each build's distinct chunk-id set equals the census set, and a chunk id is a hash of document id and span, so the same figure holds for every build",
   "sent1024s": 266530585,
   "source": "frozen-inputs.json census.<arm>.embedded_tokens_total_incl_sentinel, census.chunker.token_counter",
   "tokenizer": "the embedding model's own tokenizer, Salesforce/SFR-Embedding-Mistral (census token_counter 'hf')"
+ },
+ "es_read_rule": {
+  "build1": "the first read after R3's refresh (11:06 to 11:08:33)",
+  "build2": "the final re-read after both build-2 ingests had settled (12:39:59); the first post-refresh reads straight after each build-2 ingest are under build2.<arm>.elasticsearch.earlier_reads",
+  "deviation": "D-R6-3",
+  "first_post_refresh_reads_build2": {
+   "S": 1378120896,
+   "sent1024s": 1323603034
+  },
+  "source": "r3-summary.json arms.<arm>.es; r3b-summary.json arms.<arm>.es"
  },
  "gowe": {
   "all_four_ingests_on_p4_fleet": true,
@@ -1050,6 +1070,29 @@
    }
   }
  },
+ "qdrant_common": {
+  "dim": 4096,
+  "distance": "Cosine",
+  "hnsw": {
+   "ef_construct": 100,
+   "m": 16,
+   "on_disk": false
+  },
+  "on_disk_payload": true,
+  "quantization": null,
+  "shards": 1,
+  "source": "qdrant-ondisk-build1.json common; qdrant-ondisk-build2.json common (equal)"
+ },
+ "r6_preflight": {
+  "ok": false,
+  "problems": [
+   "[tag_hashes] worktree files differ from the tag message: ['README.md']"
+  ],
+  "source": "preflight.json ok, problems, info.per_setting; r6-prep-summary.json exposure",
+  "what_it_ran": "imported report.py; checked the PREREG hash against the private PREREG.sha256, the tag message and the tag object (all equal), the tag message's file hashes against the worktree, the manifest, G1a, and in every setting the decision.json cross-check (d_match true, pass/fail only printed) and the gates (none)",
+  "why_not_ok": "README.md differs from the tag message's hash because the freeze-record commit 3de8bd7c edits README.md after the tag (expected; no frozen file differs)",
+  "written_utc": "2026-12-09T17:12:42Z"
+ },
  "reembed_S_prev": {
   "ids_sha256_equals_pin": true,
   "max": 1.0,
@@ -1118,8 +1161,66 @@
   },
   "calls_total": 53614,
   "finished_utc": "2026-12-09T16:55:52Z",
+  "health_model_after_stop": [
+   "BAAI/bge-reranker-v2-m3"
+  ],
+  "health_reads_all_http_200": true,
+  "health_reads_over_limit": {
+   "after_resume": [
+    335.9
+   ],
+   "before_stop": [
+    607.1,
+    173.3,
+    196.0,
+    160.2,
+    193.0
+   ],
+   "note": "per-minute reads of the run's own monitor; 607.1 and 173.3 were followed by reads under the limit"
+  },
+  "management_reranker_polls": {
+   "all_http_200": true,
+   "max_probe_ms": 335,
+   "note": "the management session's own 30-s poller, a different poller from the run's per-minute monitor; relayed statement",
+   "polls": 90,
+   "source": "run-notes.md 17:00Z entry (private)",
+   "window_utc": "16:02 to 16:47"
+  },
   "max_in_flight": 4,
   "order": "a, d, b, c",
+  "pause_split": {
+   "calls_setting_a": 17059,
+   "decision_set_after_pause": {
+    "D_points": -2.76,
+    "S_only": 92,
+    "n": 1668,
+    "sent1024s_only": 46
+   },
+   "decision_set_before_pause": {
+    "D_points": -3.28,
+    "S_only": 23,
+    "n": 366,
+    "sent1024s_only": 11
+   },
+   "of_which_S_and_sent1024s_agree_at_hit5": 1,
+   "of_which_arms_before_pause": [
+    "S"
+   ],
+   "of_which_in_decision_set": 1,
+   "questions_with_arms_on_both_sides": 1,
+   "rows_before_pause": 3123,
+   "rows_before_pause_by_arm": {
+    "S": 447,
+    "S-b2": 446,
+    "S-prev": 446,
+    "ft1024o0": 446,
+    "ft512o0": 446,
+    "sent1024s": 446,
+    "sent1024s-b2": 446
+   },
+   "share_of_setting_a_calls_after_pause": 0.8169,
+   "source": "the setting-(a) retrieval ledgers' row times and the setting-(a) decision per-question file (private), computed by the write-up; aggregates only; no interval is computed on the split, which is descriptive"
+  },
   "pending_before_first_call": {
    "a": 17059,
    "all_match_expected": true,
@@ -1204,6 +1305,8 @@
    },
    "setting": "a"
   },
+  "server_started_at_unchanged": true,
+  "server_version_rows_note": "every row of every setting carries 1.6.25 / 67e53fd4; the per-minute version read kept the same server start time throughout (r5-summary.json run.server_version_rows)",
   "source": "r5-summary.json run, stop, deviations[0]",
   "stop": {
    "at_utc": "2026-12-09T12:54:58Z",
@@ -1219,6 +1322,15 @@
     160.2,
     193.0
    ],
+   "rows_by_arm_segment1": {
+    "S": 447,
+    "S-b2": 446,
+    "S-prev": 446,
+    "ft1024o0": 446,
+    "ft512o0": 446,
+    "sent1024s": 446,
+    "sent1024s-b2": 446
+   },
    "rows_written": 3123,
    "rule": "reranker probe_ms above 5x the idle baseline on three per-minute reads in a row",
    "setting": "a"
@@ -1254,8 +1366,10 @@
  "sources": {
   "budget-match.json": "PLAN R6: k*, R, R5 per setting, written before any hit contrast",
   "frozen-inputs.json": "committed beside this folder (the freeze pins, the census)",
+  "out-ret-a ledgers, out-dec-a per_question.jsonl": "private per-row and per-question files; only aggregates are taken from them (retrieval_run.pause_split)",
   "over-w.json": "PLAN R5 post-run: returned passages over the reranker window",
   "p4-summary.json": "PLAN P4, live read-only reads before the freeze (server, GoWe fleet, reused-arm census, re-embed sample)",
+  "preflight.json": "PLAN R6: the operator's preflight before the report run",
   "qdrant-ondisk-build1.json": "PLAN R3: the management session's on-disk read of the build-1 collections",
   "qdrant-ondisk-build2.json": "PLAN R3b: the management session's on-disk read of the build-2 collections",
   "r2-summary.json": "PLAN R1 and R2, build 1: creates, sentinel and main submissions",
@@ -1265,7 +1379,8 @@
   "r5-summary.json": "PLAN R5: retrieval run record (prechecks, stop and resume, calls)",
   "r6-prep-summary.json": "PLAN R6: score and decide runs, ledger copies, log check",
   "report.json": "committed beside this file (the frozen script's output)",
-  "reranker-tokens.json": "PLAN R6: the cost table's reranker-input row"
+  "reranker-tokens.json": "PLAN R6: the cost table's reranker-input row",
+  "run-notes.md": "the run's private notes (statements relayed from other sessions are marked as such)"
  },
  "staging": {
   "all_ok": true,

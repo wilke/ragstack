@@ -65,7 +65,7 @@ entry in `DEVIATIONS.md` (PREREG §6): what, why, when, what had been seen, whic
 | [artifacts/ingest-cost-summary.json](artifacts/ingest-cost-summary.json) | record | derived by the write-up from the private run records | a counts-only ingest, store, retrieval-run and cost summary, each block naming its source by file key |
 | [RESULTS.md](RESULTS.md) | record | written up | the outcome with the sentence verbatim, every table, the gates, the cost record, an analyst's note labelled as such |
 | [TEST-DATA.md](TEST-DATA.md) | record | written up | how the questions, the corpus and the four built collections were made, counts only |
-| [DEVIATIONS.md](DEVIATIONS.md) | record, append-only | D-R5-1, D-R5-2, D-R6-1, D-R6-2 | post-freeze deviations |
+| [DEVIATIONS.md](DEVIATIONS.md) | record, append-only | D-R5-1, D-R5-2, D-R6-1 to D-R6-4 | post-freeze deviations |
 | [REPORT.md](REPORT.md) | reader's report, revised in place | written up | hypothesis, results summary, how it was tested, results, conclusion |
 
 Reused from the h2h, by reference and sha256, not copied: the study workflow text

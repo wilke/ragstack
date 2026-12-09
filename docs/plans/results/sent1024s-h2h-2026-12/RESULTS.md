@@ -4,9 +4,11 @@
 reached the gold quote in the top 5 for 80.05 % of the 2,035 decision-set questions against 82.90 % for S. The lower
 bound of sent1024s − S is −4.13 points, below the −2.0 margin. sent1024s also failed the stratum guard in one stratum
 (length band *medium*). No gate fired. The equal-context qualifier, the order-C decision and the gate-form decision
-all say S stays as well. Build 2 of both arms replicated D exactly. sent1024s stores 26.8 % fewer chunks, and every
-store and ingest cost is lower for it, separated from the build-to-build spread. It returns 1.86 times S's context
-at k = 5, and its returned passages are 1.84 times as long in reranker tokens. Pre-registration:
+all say S stays as well. A second build of both arms, with identical chunk ids, gave the same D. sent1024s stores
+26.8 % fewer chunks and 25.8 % less Qdrant disk, and its ingest task time is lower (4.1 % on build 1), each separated
+from the build-to-build spread. The Elasticsearch saving is separated only on the settled reads used for build 2
+(D-R6-3). It returns 1.86 times S's context at k = 5, and its returned passages are 1.84 times as long in reranker
+tokens. Pre-registration:
 [`PREREG.md`](PREREG.md), frozen at `cef02bab` (sha256 `dd7f7530…c2c3`, signed tag `prereg-sent1024s-h2h-2026-12`;
 freeze record in [`README.md`](README.md)).
 
@@ -21,7 +23,7 @@ freeze record in [`README.md`](README.md)).
 
 Question counts marked ‡ are derived by this write-up from [R]'s rates and discordances (n × rate, and the
 discordant split from the net difference). They are not read from per-question files. Deviations:
-[DEVIATIONS.md](DEVIATIONS.md), D-R5-1 to D-R6-2.
+[DEVIATIONS.md](DEVIATIONS.md), D-R5-1 to D-R6-4.
 
 ## Provenance
 
@@ -52,7 +54,11 @@ discordant split from the net difference). They are not read from per-question f
 - **Exposure** (PREREG §6, *Operator exposure*). Until the report wrote its output, the operator read row counts and
   statuses of the retrieval ledgers, nothing else. The `score` and `decide` logs were checked with the result
   lines filtered out ([IC] `scoring.log_non_result_lines`). `over_w.py` and the reranker-token count read stored
-  passages programmatically and printed aggregates only. No other look happened.
+  passages programmatically and printed aggregates only. At 17:12:42Z, before the report, the operator's preflight
+  imported `report.py` and ran its checks: the PREREG hash, the tag message's file hashes, the manifest, G1a, and in
+  every setting the `decision.json` cross-check, which computes D from the hit vectors and prints pass/fail only, and
+  the gates (none). It ended `ok: false` on one expected problem: `README.md` differs from the tag message's hash,
+  because the freeze-record commit edits it after the tag ([IC] `r6_preflight`). No other look happened.
 
 ## The decision sentence (PREREG §4.5)
 
@@ -68,9 +74,10 @@ clause):
 > In setting (a), hit@5 was 80.05 % under sent1024s against 82.90 % under S (n = 2,035); sent1024s − S = -2.85 [-4.13, -1.62], discordance 0.085; sent1024s returned 1.86× S's context at k = 5; at equal context (S at k = 9, context ratio 1.05), sent1024s − S = -5.50 [-6.83, -4.23]; against S at k = 10 (the nominal pair), -5.75 [-7.08, -4.47]; at 2,000 estimated tokens, -11.06 [-12.68, -9.43]; S stays: a loss of 2.0 points or more under sent1024s is not ruled out (this is not evidence that sent1024s is worse); and it failed the stratum guard (length_band = medium, point -3.07, upper bound -0.13 at 1 − 0.05/11). Reranker window 4,096 tokens; 0.0 % of sent1024s and 0.0 % of S returned passages exceed it. Stored chunks: 561,979 against 767,984 (-26.8 %). All questions are short quotes inside one section; long or cross-section answers were not tested. Had the equal-context test been a gate, the decision would be S stays; under cost order C it would be S stays. A second build of both arms gave D₂ -2.85 [-4.13, -1.62]; it agrees with the first.
 
 The printed sentence fills the frozen form, including the optional stratum clause. It has not been edited here. Of
-the six fixed additions of PREREG §4.5, none applied: discordance 0.085 is under 0.15 (addition 2) and over 0.014
-(addition 3, which does not apply to row 7 anyway); both returned-over-W shares are 0 (addition 4); G1b held, so
-addition 5 prints nothing; both builds 2 reproduced their chunk ids (addition 6; [R] `determinism_lines` empty).
+the six fixed additions of PREREG §4.5, none applied: additions 1 and 3 apply to rows 1–4 and 1–6 only, and row 7 is
+neither (addition 3's condition, discordance below 0.014, would not have held either: 0.085); discordance 0.085 is
+under 0.15 (addition 2); both returned-over-W shares are 0 (addition 4); G1b held, so addition 5 prints nothing;
+both build-2 arms reproduced their chunk ids (addition 6; [R] `determinism_lines` empty).
 The owner has acknowledged the sentence (PLAN R6).
 
 ### Analysis note (the analyst's reading, not the frozen sentence)
@@ -95,11 +102,13 @@ The owner has acknowledged the sentence (PLAN R6).
      −1.67 [−3.00, −0.39], so S is measurably better given the same amount of text.
    - **(b) vector only** agrees with (a): S stays (row 7). sent1024s − S = −3.98 [−5.65, −2.36], and four strata
      fail the guard.
-   - **The pattern.** The reranker is what turns a per-slot tie (d) into a per-slot loss (a): the gain from adding
-     it is smaller for sent1024s than for S. The truncation mechanism PREREG §3.3 named is ruled out, because no
-     returned passage of either arm exceeds the 4,096-token window in any setting ([IC] `over_W.table`).
-     Why the cross-encoder favours shorter passages is not tested here. **In every setting, S at its matched
-     depth beats sent1024s at k = 5** (E_B holds in all four).
+   - **The pattern (descriptive).** Adding the reranker gains 12.58 points for sent1024s (67.47 % → 80.05 %) and
+     15.68 for S (67.22 % → 82.90 %), from (d) to (a). No interval was computed on the difference of the two gains
+     (−3.10), and S starts nearer the ceiling, so this is a description, not a tested mechanism. Why the reranker's
+     gain is smaller for sent1024s was not tested. The truncation mechanism PREREG §3.3 named is ruled out at the
+     window measured before retrieval (W = 4,096): no returned passage of either arm exceeds it in any setting
+     ([IC] `over_W.table`); see § *Reranker window* for the evidence across the pause. **In every setting, S at its
+     matched depth beats sent1024s at k = 5** (E_B holds in all four).
 
 ## What one point means here
 
@@ -114,9 +123,8 @@ questions (discordance 0.0845, [R] `settings.a.discordance`): S alone on **115**
 
 **The sequence** ([R] `settings.a.sequence`). G: no gate ([R] `settings.a.gates` [], `arm_gates` {}). H1: **fails**
 (`settings.a.H1` false). The pooled lower bound is −4.13 < −2.0, and the stratum guard fails on length band
-*medium*. The sequence stops: row 7, decision **S stays** (`settings.a.sequence.decision`, [R] `row` 7). E, the
-cost check and the qualifier were computed and decided nothing (`settings.a.sequence.cheaper` null, since the cost
-check was not reached). Under the gate form and under cost order C the decision is also S stays ([R]
+*medium*. The sequence stops: row 7, decision **S stays** (`settings.a.sequence.decision`, [R] `row` 7). E and the
+qualifier were computed and decided nothing; the cost check was not reached (`settings.a.sequence.cheaper` null). Under the gate form and under cost order C the decision is also S stays ([R]
 `gate_form_decision`, `order_C_decision`).
 
 | contrast | pair | point | 95 % interval | field |
@@ -178,7 +186,8 @@ all 11 strata, from −3.79 (*multidisciplinary*) to −9.35 (*other*) ([R] `set
 | **methods** | 368 | **−3.53** | [−6.25, −1.09] |
 | results | 374 | −1.07 | [−3.48, +1.34] |
 
-As with the fixed-token 1,024 arm in the OA eval, *discussion* and *methods* lose the most.
+*discussion* loses the most (−5.36), then *abstract* (−3.72) and *methods* (−3.53). PREREG §3.1 named *discussion*
+and *methods* in advance, from the fixed-token 1,024 arm in the OA eval; *abstract* was not named.
 
 **hit @ l tokens, the token-budget curve** (secondary at l = 2,000; descriptive elsewhere; [R]
 `settings.a.token_budget.<l>`). Whole chunks only. A budget is not evaluable when more than 5 % of either arm's
@@ -234,6 +243,12 @@ Questions per setting‡ (S only / sent1024s only): (a) 115 / 57; (d) 125 / 130;
 −6.45, upper −0.59), *multidisciplinary* (−9.09, −0.76), *long* (−5.46, −0.62) and *short* (−5.40, −1.31)
 (`settings.b.stratum_guard.failed[]`). No stratum failed in (d) or (c). Under the gate form and under cost order C,
 every setting gives S stays (`settings.<s>.sequence.gate_form`, `.order_C`).
+
+**Settings (d) and (c) disagree with (a)** ([R] `secondary_settings_disagreeing_with_a` = [`d`, `c`]; PREREG §3.1).
+Both give row 3, sent1024s cleared *at equal depth only* with S measurably better at equal context
+(`settings.d.sequence.row`, `settings.c.sequence.row` 3): in (d) the arms do not separate per slot, and in (c)
+sent1024s is superior per slot (H2). Setting (b) agrees with (a). The settings decide nothing; (a) carries the
+decision.
 
 **Descriptives per setting** ([R] `settings.<s>.descriptive`):
 
@@ -306,7 +321,11 @@ State **replicated** ([R] `replication.state`, `build2.cost_state`). Both build-
 **Between builds** (setting (a), k = 5): S build 1 against S build 2 discordance 0.0034, 7 questions‡; sent1024s
 build 1 against build 2 0.0015, 3 questions‡ ([R] `build2.discordance_b1_vs_b2`). The chunk ids are identical, so
 these few changed outcomes come from the embedding service, the vector index or the reranker. D₂'s point equals
-D's: the few changed outcomes net to the same pooled difference.
+D's: the few changed outcomes net to the same pooled difference. Build 2 re-tests the embedding, index and reranker
+path on the same chunks and questions; it is not an independent sample (PREREG §2.4: descriptive).
+
+**Chunk-id overlap between the arms** (PREREG §4.3; build 1, equal for build 2): 373,711 ids are shared, 66.5 % of
+sent1024s's 561,979 and 48.7 % of S's 767,984 ([R] `files.chunk_id_overlap`).
 
 ## Cost (PREREG §4.4; measured, not a gate)
 
@@ -315,19 +334,19 @@ Per decision arm and build. The ratio is sent1024s / S and the difference is sen
 of S's. All four ingests ran on one GoWe fleet, so the time figures are comparable ([IC] `gowe`,
 `build1.<arm>.gowe.fleet`, `build2.<arm>.gowe.fleet_equals_build1`). [R] `cost.<quantity>`:
 
-| quantity | S build 1 / build 2 | sent1024s build 1 / build 2 | ratio b1 (b2) | difference b1 | verdict ([R] `.verdict`) |
-|---|---|---|---|---|---|
-| stored chunks (distinct ids over 17 receipts) | 767,984 / 767,984 | 561,979 / 561,979 | 0.732 (0.732) | −206,005 | lower, separated |
-| Qdrant points | 767,984 / 767,984 | 561,979 / 561,979 | 0.732 (0.732) | −206,005 | lower, separated |
-| Qdrant on-disk bytes (allocated) | 14,220,902,400 / 14,207,070,208 | 10,553,438,208 / 10,541,387,776 | 0.742 (0.742) | −3,667,464,192 | lower, separated |
-| raw vector bytes (points × 4,096 × 4, derived) | 12,582,649,856 / same | 9,207,463,936 / same | 0.732 (0.732) | −3,375,185,920 | lower, separated |
-| Elasticsearch primary store bytes | 1,320,357,992 / 1,311,275,659 | 1,218,465,499 / 1,214,659,775 | 0.923 (0.926) | −101,892,493 | lower, separated |
-| Elasticsearch documents | 767,984 / 767,984 | 561,979 / 561,979 | 0.732 (0.732) | −206,005 | lower, separated |
-| ingest wall time, s (GoWe submission) | 2,430.9 / 2,321.6 | 2,065.3 / 2,031.6 | 0.850 (0.875) | −365.6 | lower, separated |
-| ingest task run time, s (sum of 16) | 16,414.2 / 16,648.6 | 15,739.9 / 15,447.9 | 0.959 (0.928) | −674.3 | lower, separated |
-| embedding tokens (SFR-Embedding-Mistral tokenizer) | 266,656,242 / same | 266,530,585 / same | 0.9995 (0.9995) | −125,657 | lower, separated |
-| reranker input, mean tokens per returned top-10 passage (bge-reranker-v2-m3 tokenizer; setting (a)) | 408.14 / 408.17 | 750.78 / 750.83 | 1.840 (1.840) | +342.65 | **higher**, separated |
-| context per query, ctx@5 / ctx@10 (est.), setting (a) | 2,015.7 / 3,944.6 | 3,741.6 / 7,303.8 | 1.86 / 1.85 | +1,726.0 / +3,359.2 | (build 1 only; [R] `cost.context_per_query`) |
+| quantity | S build 1 / build 2 | sent1024s build 1 / build 2 | ratio b1 (b2) | difference b1 | difference b2 | verdict ([R] `.verdict`) |
+|---|---|---|---|---|---|---|
+| stored chunks (distinct ids over 17 receipts) | 767,984 / 767,984 | 561,979 / 561,979 | 0.732 (0.732) | −206,005 | −206,005 | lower, separated |
+| Qdrant points | 767,984 / 767,984 | 561,979 / 561,979 | 0.732 (0.732) | −206,005 | −206,005 | lower, separated |
+| Qdrant on-disk bytes (allocated) | 14,220,902,400 / 14,207,070,208 | 10,553,438,208 / 10,541,387,776 | 0.742 (0.742) | −3,667,464,192 | −3,665,682,432 | lower, separated |
+| raw vector bytes (points × 4,096 × 4, derived) | 12,582,649,856 / same | 9,207,463,936 / same | 0.732 (0.732) | −3,375,185,920 | −3,375,185,920 | lower, separated |
+| Elasticsearch primary store bytes (build 2: settled read, D-R6-3) | 1,320,357,992 / 1,311,275,659 | 1,218,465,499 / 1,214,659,775 | 0.923 (0.926) | −101,892,493 | −96,615,884 | lower, separated (on these reads only) |
+| Elasticsearch documents | 767,984 / 767,984 | 561,979 / 561,979 | 0.732 (0.732) | −206,005 | −206,005 | lower, separated |
+| **ingest task run time, s (sum of 16; the better figure, PREREG §4.4)** | 16,414.2 / 16,648.6 | 15,739.9 / 15,447.9 | 0.959 (0.928) | −674.3 | −1,200.7 | lower, separated |
+| ingest wall time, s (GoWe submission; indicative, PREREG §4.4) | 2,430.9 / 2,321.6 | 2,065.3 / 2,031.6 | 0.850 (0.875) | −365.6 | −290.0 | lower, separated; both S builds include one engine retry, sent1024s none |
+| embedding tokens (SFR-Embedding-Mistral tokenizer; census figure, the check on exported chunks is absent, D-R6-2) | 266,656,242 / same | 266,530,585 / same | 0.9995 (0.9995) | −125,657 | −125,657 | lower, separated |
+| reranker input, mean tokens per returned top-10 passage (bge-reranker-v2-m3 tokenizer; setting (a)) | 408.14 / 408.17 | 750.78 / 750.83 | 1.840 (1.840) | +342.65 | +342.66 | **higher**, separated |
+| context per query, ctx@5 / ctx@10 (est.), setting (a) | 2,015.7 / 3,944.6; build 2 absent | 3,741.6 / 7,303.8; build 2 absent | 1.86 / 1.85 | +1,726.0 / +3,359.2 | absent | build 2: *absent*, the frozen script does not print it (D-R6-4); [R] `cost.context_per_query` |
 | retrieval latency | absent | absent | — | — | not recorded by the frozen harness ([R] `cost.retrieval_latency`) |
 
 **Ranges (build 1 to build 2) and spreads** ([R] `cost.<quantity>.spread_S`, `.spread_sent1024s`):
@@ -341,13 +360,26 @@ of S's. All four ingests ran on one GoWe fleet, so the time figures are comparab
 | reranker input, tokens | 408.14 – 408.17 | 750.78 – 750.83 | 0.034 | 0.051 |
 | stored chunks, points, documents, raw vector bytes, embedding tokens | one value | one value | 0 | 0 |
 
+**The Elasticsearch row depends on which read is used** (D-R6-3). Build 1's figures are the first reads after R3's
+refresh; build 2's are the reads after both build-2 ingests had settled. The first post-refresh reads straight after
+the build-2 ingests were 1,378,120,896 bytes (S) and 1,323,603,034 (sent1024s) ([IC] `es_read_rule`,
+`build2.<arm>.elasticsearch.earlier_reads`). With those, sent1024s's range (1,218,465,499 – 1,323,603,034) overlaps
+S's (1,320,357,992 – 1,378,120,896) and the verdict would be *not separated*.
+
+**Wall time against task time.** Wall time is indicative (PREREG §4.4). Both S builds had one engine retry and neither
+sent1024s build had any, and a retry adds wall time to S only. The task-time sums exclude the failed attempts, which
+understates S, so their saving (4.1 % on build 1, 7.2 % on build 2) is the conservative and better figure ([IC]
+`notes`). Ingest tasks by worker version: S build 1 13 on 0.26.1 and 3 on 0.32.0; sent1024s build 1 12 / 4; S build 2
+12 / 4; sent1024s build 2 12 / 4. The version of each shard's worker is beside its run seconds in [IC]
+`build<b>.<arm>.gowe.ingest_run_s_by_shard`.
+
 How weak the separation rule is (PREREG §4.4): with two builds per arm and no true difference, two ranges separate by
 chance one time in three. The rule stops a difference smaller than the spread from being called a saving. It does
 not establish one. For the counted quantities the spread is 0 by construction (identical chunk ids), so their
 "separated" is exact. That includes embedding tokens, where the difference is 0.05 %. Context per query in the other
 settings: [R] `cost.context_per_query.<s>` (ratio at k = 5: (d) 1.56, (b) 1.45, (c) 1.67).
 
-Store details, counts only ([IC] `build1.<arm>.qdrant`, `build2.<arm>.qdrant`). Every Qdrant collection is one shard
+Store details, counts only ([IC] `build1.<arm>.qdrant`, `build2.<arm>.qdrant`, `qdrant_common`). Every Qdrant collection is one shard
 with 7 segments, status green and the optimizer idle at the read. The exception is sent1024s build 1, which has 8
 segments: 612 of its 561,979 points sat in a small appendable segment below the indexing threshold, and the bytes
 include them. Vector storage is 12,583,014,400 allocated bytes for S build 1 and 9,207,844,864 for sent1024s build 1.
@@ -365,9 +397,19 @@ receipts exactly.
 - **Returned passages over W: 0.0 % for both arms** in setting (a) ([R] `returned_over_W`). In every setting and
   every arm, 0 of 24,370 returned top-10 passages exceed W. No returned passage carries a symbol glossary
   ([IC] `over_W.table.<s>.<arm>.over_W`, `.with_glossary`). The longest pair in setting (a) is 744 tokens for S and
-  1,423 for sent1024s (`over_W.table.a.<arm>.max_pair_tokens`), about a third of the window. Truncation is ruled out
-  as a mechanism for this study on the returned passages, not only on the corpus census. The census figure was 0 %
-  for both arms ([FI] `reranker`).
+  1,423 for sent1024s (`over_W.table.a.<arm>.max_pair_tokens`), about a third of the window. At W = 4,096, truncation
+  is ruled out as a mechanism for this study on the returned passages, not only on the corpus census. The census
+  figure was 0 % for both arms ([FI] `reranker`).
+- **W was not re-measured after the three-hour pause** in setting (a) (D-R5-2); PLAN R5 probes once, before the
+  first call. About 82 % of setting (a)'s calls ran after the pause ([IC]
+  `retrieval_run.pause_split.share_of_setting_a_calls_after_pause` 0.8169). Had the window shrunk below about 1,400
+  tokens, sent1024s would have been cut more than S. The evidence that the served path was unchanged is
+  reproduction, not a re-probe: S-prev's hit@5 in (a) is 82.85 %, equal to four decimals to the h2h's S (82.8501;
+  [R] `settings.a.reporting_hit5.S-prev`, `../adopted-spec-h2h-2026-11/artifacts/h2h-report.json`
+  `settings.a.descriptive.hit5.S`); ft1024o0, whose returned pairs reach 1,238 tokens, reproduces C2 at −0.29
+  [−1.82, +1.23] exactly; and D is −3.28 on the 366 decision questions retrieved before the pause (S alone 23,
+  sent1024s alone 11) and −2.76 on the 1,668 after it (92 against 46; descriptive, no interval; [IC]
+  `retrieval_run.pause_split`).
 - **Reranker input** (the cost row above): mean passage length in the reranker's tokenizer, setting (a), all 2,437
   questions' top 10. S 408.14 and sent1024s 750.78 tokens (build 1). On the decision set the means are 408.15 and
   750.95 (descriptive) ([IC] `reranker_input_tokens.values`). The population is the operator's choice
@@ -423,7 +465,31 @@ is {}.
    3,123 calls with 0 failures and 0 HTTP 503s, and the resume at 16:03:09Z. The other settings ran without a stop
    ([IC] `retrieval_run.stop`, `.resume`; D-R5-1, D-R5-2). Both build-2 arms stayed in setting (a) and completed.
    Resume 1 was not the third, so the build-2 arms were not left out.
-5. **Collections listed** on the tenant: 46 before R1, 48 after R1, 50 after R3b ([IC] `collections_listed`). All
-   four study collections are kept until the owner names the ones to remove (PLAN R8).
-6. **Observations without study effect** are in [REPORT.md](REPORT.md) § *Notes on the run*: the GoWe fleet changed
-   after the ingests, and ephemeral ports piled up in TIME-WAIT during an ingest.
+5. **Collections listed** on the tenant: 46 before R1, 48 after R1, 50 after R3b ([IC] `collections_listed`). At
+   this write-up all four study collections were kept, for the owner to name the ones to remove (PLAN R8).
+6. **The preflight** (17:12:42Z) ran the report's checks without writing a report; it ended `ok: false` only on the
+   README hash expected after the freeze-record commit ([IC] `r6_preflight`). See *Exposure* above.
+7. **One question straddled the pause.** In setting (a), segment 1 wrote 447 ok rows for S and 446 for each other arm
+   ([IC] `retrieval_run.stop.rows_by_arm_segment1`). For one decision-set question S was retrieved before the pause
+   and the other six arms after it; S and sent1024s agree on it at hit@5, so it does not enter D's discordant set
+   ([IC] `retrieval_run.pause_split.questions_with_arms_on_both_sides` 1, `.of_which_S_and_sent1024s_agree_at_hit5`
+   1). For every other question all arms were retrieved in the same segment.
+
+**Observations without study effect** (not deviations):
+
+8. **The GoWe fleet changed after the ingests** (run notes, private). All four ingests ran on one fleet: server
+   0.35.0, 10 dev workers, 8 on 0.26.1 and 2 on 0.32.0 ([IC] `gowe`). After both builds had finished, the engine moved
+   to 0.36.0 and two dev workers were restarted on 0.36.0 with changed staging settings. Every time figure above comes
+   from the earlier fleet. An ingest re-run on the later fleet would not be comparable and would be a deviation.
+9. **Ephemeral ports in TIME-WAIT during an ingest** (run notes, private; relayed by the GoWe session). During
+   sent1024s build 1's main ingest, about 13,000 of roughly 28,000 local ephemeral ports were in TIME-WAIT towards the
+   dev vector store, likely because the ingest's vector-store client opens a new connection per request. No request
+   failed and every receipt and count is clean. The image was frozen, so nothing was changed; connection reuse in
+   that client is the indicated fix, outside this study.
+10. **Engine retries.** One `ingest_shard` task of S was retried once on each build, then succeeded; stores equal
+   receipts exactly ([IC] `notes`).
+11. **Elasticsearch sizes move after an ingest** as segments merge, with the document count constant and 0 deleted
+   ([IC] `notes`); the read used per build is D-R6-3.
+12. **A capture script's store-count wait** in S build 1 compared the store with the main-shard receipts alone, not
+   main plus sentinel, and ran out its retries; the counts it read were already right (767,984). It was fixed before
+   sent1024s's ingest; the gate check always compared the full counts (`r2-summary.json` notes, private).
