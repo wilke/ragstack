@@ -70,7 +70,7 @@ What it rests on:
   points (95 % CI −0.64 to +1.33): the adopted spec is non-inferior at a
   2.0-point margin but not shown better. The pre-registered cost order sends
   that tie to the adopted spec; the other order would have sent it to
-  `ft512o64s`. Built on the same tools release without `nltk`, so with the
+  `ft512o64s`. Built on the same tools release (v1.6.24) without `nltk`, so with the
   regex segmenter instead of Punkt, it scored 0.15 points lower (CI −0.49 to
   +0.20), with 99.2 % of chunk ids identical. So on this corpus a worker on
   that release does not need `nltk`. The pre-#816 images below were not
