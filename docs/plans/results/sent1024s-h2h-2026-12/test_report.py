@@ -11,7 +11,7 @@ file, no earlier study's per-question result.
   tie, touching cost ranges);
 * mutations: a flipped gate turns the row to GATE-NOT-EVALUABLE; a CI bound moved across the
   margin changes the row; a dropped input (absent) fails its gate;
-* the qualifier table, both would-be decisions, the replication clause's three forms, the
+* the qualifier table, both would-be decisions, the replication clause's four forms, the
   fixed additions, the cost-saving rule;
 * end to end on synthetic score outputs, receipts and pins; the public-file guard; the CLI
   and the PREREG sha256 refusal; the config derivation; the spec check.
@@ -386,7 +386,7 @@ def test_equal_context_e_b_is_the_reverse_on_the_same_contrast():
 # ------------------------------------------------------------------- replication, cost, additions
 
 
-def test_replication_three_forms():
+def test_replication_four_forms():
     D = iv(0.3, -1.0, 1.6)
     ok = {"made": True, "valid": True, "reasons": []}
     r = R.replication({"S": ok, "sent1024s": ok}, D, False, iv(0.1, -1.2, 1.4), iv(-0.1, -1.4, 1.2))
@@ -1288,7 +1288,7 @@ RECEIPT_MUTATIONS = {
     "receipts_16": (lambda m, f, t: m["arms"]["S"]["receipts"].pop("main-09"), "receipts"),
     "sentinel_missing": (lambda m, f, t: m["arms"]["S"]["receipts"].pop("sentinel"), "receipts"),
     "receipt_file_missing": (lambda m, f, t: Path(m["arms"]["S"]["receipts"]["main-05"]).unlink(), "receipts"),
-    "n_chunks": (lambda m, f, t: _edit_receipt(m, "sent1024s", "main-06", _setkey("n_chunks", 999)), "chunk_ids"),
+    "n_chunks": (lambda m, f, t: _edit_receipt(m, "sent1024s", "main-06", _setkey("n_chunks", 999)), "chunk_id_count"),
     "stderr_missing": (lambda m, f, t: m["arms"]["S"]["stderr"].pop("main-08"), "stderr_missing"),
     "stderr_file_missing": (lambda m, f, t: Path(m["arms"]["S"]["stderr"]["main-08"]).unlink(), "stderr_missing"),
     "logs_disagree": (lambda m, f, t: Path(m["arms"]["S"]["sentinel_logs_json"]).write_text(json.dumps(
@@ -1437,7 +1437,57 @@ B2_CASES = {
     "b2_logs_wrong_type": (_write(lambda m: m["arms"]["S-b2"]["sentinel_logs_json"], '"text"'), "void", ["S"], {}),
     "b2_segmenter": (lambda m, f, t: _edit_receipt(m, "S-b2", "main-01", _prov("segmenter_version", "regex-abbrev-v1")),
                      "void", ["S"], {}),
+    "b2pair_config_file_missing": (_unlink(lambda m: m["settings"]["a"]["b2_pair_config"]), "not_computed", [],
+                                   {"D2": "the b2-pair config is not the pinned one"}),
+    "b2pair_config_is_dir": (lambda m, f, t: m["settings"]["a"].__setitem__("b2_pair_config", str(t)), "not_computed", [],
+                             {"D2": "the b2-pair config is not the pinned one"}),
+    "b2pair_config_not_str": (lambda m, f, t: m["settings"]["a"].__setitem__("b2_pair_config", 7), "not_computed", [],
+                              {"D2": "the b2-pair config is not the pinned one"}),
+    "b2pair_dir_not_str": (lambda m, f, t: m["settings"]["a"].__setitem__("b2_pair_dir", ["x"]), "not_computed", [],
+                           {"D2": "b2-pair was not scored"}),
+    "b2pair_missing_by_arm_absent": (_b2_score_edit("b2_pair_dir", lambda sc: {k: v for k, v in sc.items() if k != "missing_by_arm"}),
+                                     "not_computed", [], {"D2": "retrieval incomplete"}),
+    "b2pair_duplicate_question": (lambda m, f, t: _b2_rows_dup(m, "b2_pair_dir"), "not_computed", [],
+                                  {"D2": "the b2-pair question set is not the decision set"}),
+    "b2pair_other_questions": (lambda m, f, t: _b2_rows_rename(m, "b2_pair_dir"), "not_computed", [],
+                               {"D2": "the b2-pair question set is not the decision set"}),
+    "b2pair_hit_none": (lambda m, f, t: _b2_hit_none(m, "b2_pair_dir", "sent1024s-b2"), "not_computed", [],
+                        {"D2": "the b2-pair score output is unreadable"}),
+    "b2pair_refusal": (_b2_score_edit("b2_pair_dir", lambda sc: {**sc, "refusals": ["S-b2: unlocated_share=0.02 > 0.01"]}),
+                       "not_computed", [], {"D2": "the b2-pair scores were refused or fetched with another request"}),
+    "b2pair_request_mismatch": (_b2_score_edit("b2_pair_dir", lambda sc: {**sc, "request_mismatch_by_arm": {"S-b2": 1}}),
+                                "not_computed", [], {"D2": "the b2-pair scores were refused or fetched with another request"}),
+    "b2pair_other_version": (_b2_score_edit("b2_pair_dir", lambda sc: {**sc, "server_versions": {"S-b2": ["1.6.27+1234567"],
+                                                                                              "sent1024s-b2": [VERSION]}}),
+                             "not_computed", [], {"D2": "the b2-pair rows come from another server version"}),
+    "b2_chunk_ids_not_list": (lambda m, f, t: _edit_receipt(m, "S-b2", "main-02", _setkey("chunk_ids", "abc")),
+                              "void", ["S"], {}),
 }
+
+
+def _b2_rows(m, key):
+    p = Path(m["settings"]["a"][key]) / "per_question.jsonl"
+    return p, [json.loads(x) for x in p.read_text().splitlines() if x.strip()]
+
+
+def _b2_rows_dup(m, key):
+    p, rows = _b2_rows(m, key)
+    clean = next(r for r in rows if not r["noise_subset"] and not r["ambiguous_gold"])
+    p.write_text("".join(json.dumps(r) + "\n" for r in rows[:-1] + [clean]))
+
+
+def _b2_rows_rename(m, key):
+    p, rows = _b2_rows(m, key)
+    clean = next(r for r in rows if not r["noise_subset"] and not r["ambiguous_gold"])
+    clean["question_id"] = "qid-other"
+    p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+def _b2_hit_none(m, key, arm):
+    p, rows = _b2_rows(m, key)
+    clean = next(r for r in rows if not r["noise_subset"] and not r["ambiguous_gold"])
+    clean["arms"][arm]["5"]["primary"] = None
+    p.write_text("".join(json.dumps(r) + "\n" for r in rows))
 
 
 @pytest.mark.parametrize("case", sorted(B2_CASES))
@@ -1455,16 +1505,18 @@ def test_build2_fault_injection(tmp_path, case):
     want_disc = {x for x in ("S", "sent1024s") if per[x]["valid"] and f"discordance_{x}" not in withheld}
     assert set(disc) == want_disc, (case, disc)
     if state == "not_computed":
+        assert rep["replication"]["reason"] == withheld["D2"]
         assert rep["sentence"].endswith(f"A second build of both arms was made; its replication figure was not computed "
                                         f"({withheld['D2']}).")
         assert rep["build2"]["D2"] is None
     # cost wording follows ingest validity only
     assert rep["build2"]["cost_state"] == ("void" if void else "replicated")
     for x in ("S", "sent1024s"):
-        assert (rep["cost"]["stored_chunks"][f"{x}_b2"] is None) == (case in ("b2_receipt_missing", "b2_receipt_wrong_type")
-                                                                     and x == "sent1024s")
-    if case.startswith("b2_receipt"):
-        assert "did not reproduce" not in rep["sentence"]
+        incomplete = {"b2_receipt_missing": "sent1024s", "b2_receipt_wrong_type": "sent1024s", "b2_chunk_ids_not_list": "S"}
+        assert (rep["cost"]["stored_chunks"][f"{x}_b2"] is None) == (incomplete.get(case) == x)
+    if case.startswith("b2_receipt") or case == "b2_chunk_ids_not_list":
+        assert "did not reproduce" not in rep["sentence"]                  # unreadable build 2: no determinism claim
+    assert "nan" not in rep["sentence"]
 
 
 def test_build2_void_reason_strings(tmp_path):
@@ -1514,7 +1566,7 @@ GAP_MUTATIONS = {
     "dj_baseline": (_decjson(lambda d: d.__setitem__("baseline", "sent1024s")), "decision_json"),
     "dj_absent": (_unlink(lambda m: Path(m["settings"]["a"]["decision_dir"]) / "decision.json"), "cross_check"),
     "receipt_error": (lambda m, f, t: _edit_receipt(m, "S", "main-02", _setkey("error", "boom")), "receipt_error"),
-    "chunk_ids_missing": (lambda m, f, t: _edit_receipt(m, "S", "main-02", lambda r: r.pop("chunk_ids")), "chunk_ids"),
+    "chunk_ids_missing": (lambda m, f, t: _edit_receipt(m, "S", "main-02", lambda r: r.pop("chunk_ids")), "chunk_id_count"),
     "stderr_tail": (_write(lambda m: m["arms"]["S"]["sentinel_logs_json"],
                            json.dumps({"data": {"stderr": "x" * (256 * 1024)}})), "stderr_tail"),
     "logs_without_stderr": (_write(lambda m: m["arms"]["S"]["sentinel_logs_json"], json.dumps({"data": {"exit": 0}})),
@@ -1802,3 +1854,62 @@ def test_e_holds_is_strict_and_feeds_agrees(tmp_path, monkeypatch):
     rep = build(*build_fixture(tmp_path, 0.0))
     want = R.e_holds({"lo": rep["settings"]["a"]["E"]["lo"]})
     assert seen == [want] and want is False and rep["replication"]["agrees"] is True
+
+
+# ------------------------------------------------------------------- final review round
+
+
+def test_chunk_id_count_gate_is_reported_end_to_end(tmp_path):
+    fn = lambda m, f, t: _edit_receipt(m, "S", "main-06", _setkey("n_chunks", 999))  # noqa: E731
+    rep = build(*build_fixture(tmp_path, 0.0, mutate=fn, build2="none"))
+    R.assert_public_report(rep)                                  # the gate code is not a private key
+    assert rep["row"] == 9 and "GATE-NOT-EVALUABLE: chunk_id_count ×1." in rep["sentence"]
+
+
+def test_k1_is_the_only_depth_inside_the_budget():
+    """Fallback at l = c where S fits only its top chunk: hit @ l uses k = 1 (K_ALL starts at 1)."""
+    row = arm_row([500 * k for k in range(1, 11)], 1)
+    assert R.hit_at_budget(row, 600) == (1, False, False, 500.0)
+    rows = []
+    for i in range(300):
+        rows.append({"arms": {"S": arm_row([500 * k for k in range(1, 11)], 1 + i % 3),
+                              "sent1024s": arm_row([120 * k for k in range(1, 11)], 1 + i % 7)}})
+    bm = R.budget_match_rows(rows)
+    assert bm["form"] == "fallback" and bm["k_star"] == 5 and bm["R"] < 0.80
+    eq = R.equal_context(rows, bm, ITERS, SEED)
+    assert eq["form"] == "fallback" and eq["HB"] is not None
+    vx = np.array([r["arms"]["sent1024s"]["5"]["primary"] for r in rows], float)
+    vs = np.array([r["arms"]["S"]["1"]["primary"] for r in rows], float)
+    assert eq["D_B"]["lo"] == paired_diff(vx, vs, ITERS, SEED)["lo"]
+    for eq_case_row in (1, 2, 3, 4):
+        D, E = D_CASES["tie"]
+        res = R.decide(gates=[], D=D, E=E, strata_failed=[], cheaper=True,
+                       eq={"evaluable": True, "HB": eq_case_row in (1,), "E_B": eq_case_row == 3}
+                       if eq_case_row != 4 else {"evaluable": False, "HB": None, "E_B": None})
+        assert res["row"] == eq_case_row
+
+
+FINAL_GATES = {
+    "build1_config_pin_absent": (lambda m, f, t: f["configs"]["a"].pop("decision"), "config_pin"),
+    "image_commit_null_everywhere": (lambda m, f, t: [_edit_receipt(m, "S", lab, _prov("image_commit", None))
+                                                      for lab in list(m["arms"]["S"]["receipts"])], "image_commit"),
+    "stderr_block_absent": (lambda m, f, t: m["arms"]["S"].pop("stderr"), "stderr_missing"),
+    "build1_config_not_str": (lambda m, f, t: m["settings"]["a"].__setitem__("decision_config", 7), "config_pin"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(FINAL_GATES))
+def test_final_gate_cases(tmp_path, name):
+    fn, code = FINAL_GATES[name]
+    rep = build(*build_fixture(tmp_path, 0.0, mutate=fn, build2="none"))
+    assert rep["row"] == 9 and code in rep["settings"]["a"]["gate_counts"], (name, rep["settings"]["a"]["gate_counts"])
+    if name == "stderr_block_absent":
+        assert rep["settings"]["a"]["gate_counts"]["stderr_missing"] == 17
+
+
+def test_addition_5_absent_when_g1b_holds():
+    D, E = D_CASES["tie"]
+    eq = EQ_CASES["hb_holds_eb_fails"]
+    res = R.decide(gates=[], D=D, E=E, strata_failed=[], cheaper=True, eq=eq)
+    adds = R.additions(res, nb_for(D, E, eq, g1b={"state": "holds", "D": iv(0.1, -0.5, 0.7)}))
+    assert not any(a.startswith(("The rebuilt", "Continuity")) for a in adds)

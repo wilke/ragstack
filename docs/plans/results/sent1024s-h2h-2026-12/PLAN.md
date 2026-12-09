@@ -1,6 +1,7 @@
-# Run plan: sent1024s head-to-head with the adopted 512 spec — DRAFT v9, 2026-12-09
+# Run plan: sent1024s head-to-head with the adopted 512 spec — v9, frozen 2026-12-09
 
-STATUS: **DRAFT, not frozen. The pre-freeze steps P1 to P4 have run (2026-12-09); the census of P2 was
+STATUS: **FROZEN 2026-12-09 with `PREREG.md`, at the commit that `README.md`'s freeze statement and the
+signed tag `prereg-sent1024s-h2h-2026-12` name. The pre-freeze steps P1 to P4 have run (2026-12-09); the census of P2 was
 re-run inside the tools image and that run is the pin (see P2). Nothing of Part R has run.** This is the step-by-step plan for
 `PREREG.md`. It is reviewed with
 the pre-registration and frozen with it. Owner decisions of 2026-12-08 are applied: `HB_ROLE` = qualifier,
@@ -197,8 +198,9 @@ It is CPU work on a shared host: the operator tells the owner before starting.
 
 ### P5. Freeze — not live
 
-- Do: **before the freeze commit**, re-record `spec_check` from the final pre-freeze commit (a clean
-  tree) and have `frozen-inputs.json` name that commit. It is not re-recorded inside the freeze commit:
+- Do: **before the freeze commit**, `spec_check` is recorded, from a clean tree, from the last commit that
+  changes code `spec_check` reads (`python/ragstack` or `spec_check.py`); `frozen-inputs.json` names it.
+  Later commits that touch neither (checked with `git diff --stat`) do not require a re-record. It is not re-recorded inside the freeze commit:
   that would change the file being frozen. Then regenerate `power.json` from a clean tree and compare bytes; the owner's freeze statement names the
   commit, the nine decisions of PREREG §10, that build 2 is in (or was dropped at P4), the server
   version, the tools tag and the GoWe server version; private

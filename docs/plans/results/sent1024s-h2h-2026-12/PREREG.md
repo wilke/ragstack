@@ -1,8 +1,9 @@
-# Pre-registration: a section-aware 1,024-token chunking (sent1024s) head-to-head with the adopted 512 spec (S) — DRAFT v9, 2026-12-09
+# Pre-registration: a section-aware 1,024-token chunking (sent1024s) head-to-head with the adopted 512 spec (S) — v9, frozen 2026-12-09
 
-STATUS: **DRAFT, not frozen; freeze = owner says freeze.** Nothing in §7 runs before the freeze of §9, and
-nothing in `PLAN.md` that touches live infrastructure runs without the owner's go for that step. Once frozen
-this file is record and is never edited; changes go to `DEVIATIONS.md`. Every owner decision is recorded in §10, with the
+STATUS: **FROZEN 2026-12-09, at the commit that `README.md`'s freeze statement and the signed tag
+`prereg-sent1024s-h2h-2026-12` name.** (This file cannot state the hash of the commit that contains it.) Nothing in §7 runs before the
+record-the-freeze commit of §9, and nothing in `PLAN.md` that touches live infrastructure runs without the
+owner's go for that step. This file is record and is never edited; changes go to `DEVIATIONS.md`. Every owner decision is recorded in §10, with the
 reasoning in `OPEN-QUESTIONS.md`; **no owner question is open.** History: v2 addressed two independent
 reviews of v1 (14 and 11 findings); v3 to v6 recorded the owner's decisions of 2026-12-08 and two
 confirmation reviews; v7 applied the two final reviews of v6; v8 closed the wording gaps found while the
@@ -217,20 +218,22 @@ fails a gate, the decision is GATE-NOT-EVALUABLE; build 2 is not promoted. A pro
 decided by the owner and recorded with what had been seen.
 
 **Build 2 is optional at run time, and each arm's build 2 is judged on its own.** It has its own owner go,
-runs after build 1's ingest gates have been read, and can be dropped without touching the primary. Three
+runs after build 1's ingest gates have been read, and can be dropped without touching the primary. Four
 states, fixed here and used with the same words in §4.4 and §4.5:
 
 | state | when | cost table | replication clause |
 |---|---|---|---|
-| **replicated** | both arms' build 2 are valid | four columns, with spreads | "*A second build of both arms gave D₂ [lo₂, hi₂]; it <agrees / does not agree> with the first.*" |
+| **replicated** | both arms' build 2 are valid and D₂ was computed | four columns, with spreads | "*A second build of both arms gave D₂ [lo₂, hi₂]; it <agrees / does not agree> with the first.*" |
+| **built, not replicated** | both arms' build 2 are valid, but D₂ could not be computed (retrieval rows incomplete, or `b2-pair` could not be scored) | four columns, with spreads | "*A second build of both arms was made; its replication figure was not computed (<reason>).*" |
 | **void for an arm** | that arm's build 2 failed a check below, or was not made because the owner's go covered the other arm only (reason: *not made*); the other arm's build 2 still runs and is still reported | that arm is a single observation; nothing is called a saving | "*The second build is void for <arm or arms>: <reason>; there is no replication figure.*" |
 | **dropped** | no build 2 was made | two columns, *no spread measured*; nothing is called a saving | "*No second build was made.*" |
 
 **Validity is decided by the ingest checks alone.** A retrieval or scoring problem with a build-2 arm
 (rows incomplete, a `b2-*` config that cannot be scored) withholds the figure that config would have given,
 D₂ or a between-build discordance, and nothing else: the arm's build 2 stays valid, its cost figures and
-their spread stay in the table, and the other `b2-*` figures are still reported. The replication clause is
-then: "*A second build of both arms was made; its replication figure was not computed (<reason>).*"
+their spread stay in the table, and the other `b2-*` figures are still reported. If the withheld figure is D₂, the state is *built, not
+replicated*; if it is only a between-build discordance, the state stays *replicated* and that discordance
+is reported as *absent*.
 A build 2 of an arm is **valid** when its ingest completed, its receipts pass the same spec, segmenter,
 image and store-count checks as build 1's, and it passes the determinism check. If sent1024s build 2 fails,
 S build 2 is still ingested (its cost spread is still worth having); the reverse cannot arise, because
@@ -274,7 +277,7 @@ config is simply not run when one of its arms is void or was not made:
 
 No config is edited at run time and there is no four-arm build-2 config.
 
-**The replication clause** (in the sentence's closing, §4.5) is one of the three strings in the table
+**The replication clause** (in the sentence's closing, §4.5) is one of the four strings in the table
 above. *Agrees* means two things come out the same on build 2 as on build 1: whether the pooled lower
 bound is ≥ −2.0 (lower(D₂) against lower(D)), and whether E holds. The stratum guard is applied to build 1
 only and is not part of *agrees*. The clause is information; the decision is build 1's.
@@ -686,7 +689,7 @@ clause and ends with the fixed clauses:
 > *closing:* "Reranker window W tokens; x % of sent1024s and y % of S returned passages exceed it. Stored
 > chunks: N₁ against N₀ (−p %). All questions are short quotes inside one section; long or cross-section
 > answers were not tested. Had the equal-context test been a gate, the decision would be <Z₁>; under cost
-> order C it would be <Z₂>. <the replication clause: one of the three strings of §2.4>"
+> order C it would be <Z₂>. <the replication clause: one of the four strings of §2.4>"
 
 | # | outcome | sentence between the two clauses |
 |---|---|---|

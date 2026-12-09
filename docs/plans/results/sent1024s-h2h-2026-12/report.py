@@ -384,7 +384,8 @@ def g1b_state(d: dict[str, Any]) -> str:
 def replication(b2: dict[str, dict[str, Any]], D: dict[str, Any] | None, E_holds: bool | None,
                 D2: dict[str, Any] | None, E2: dict[str, Any] | None,
                 withheld: str | None = None) -> dict[str, Any]:
-    """The three states of §2.4. ``b2`` per decision arm: {"made": bool, "valid": bool,
+    """The four replication-clause strings of §2.4 (replicated, void, dropped, and both valid
+    with the figure not computed). ``b2`` per decision arm: {"made": bool, "valid": bool,
     "reasons": [..]}. *Agrees* = (lower(D₂) ≥ −2.0) == (lower(D) ≥ −2.0) and
     (E₂ holds) == (E holds); the stratum guard is not part of it."""
     made = {a: bool(b2.get(a, {}).get("made")) for a in DECISION_ARMS}
@@ -649,9 +650,9 @@ def check_receipts(receipts: dict[str, dict[str, Any]], arm: str, spec: str, fro
             bad.append(f"[image_build] {x}: image_build {prov.get('image_build')!r}, expected {want_build!r}")
         ids = r.get("chunk_ids")
         if not isinstance(ids, list):
-            bad.append(f"[chunk_ids] {x}: receipt carries no chunk_ids")
+            bad.append(f"[chunk_id_count] {x}: receipt carries no chunk_ids list")
         elif len(set(ids)) != r.get("n_chunks"):
-            bad.append(f"[chunk_ids] {x}: n_chunks {r.get('n_chunks')} != distinct chunk_ids {len(set(ids))}")
+            bad.append(f"[chunk_id_count] {x}: n_chunks {r.get('n_chunks')} != distinct chunk_ids {len(set(ids))}")
     n_main_docs = sum(int(r.get("n_docs") or 0) for r in main.values())
     if n_main_docs != N_MAIN_DOCS:
         bad.append(f"[docs] {w}: {n_main_docs:,} main documents, expected {N_MAIN_DOCS:,}")
@@ -665,8 +666,11 @@ def check_receipts(receipts: dict[str, dict[str, Any]], arm: str, spec: str, fro
     commits = {(r.get("provenance") or {}).get("image_commit") for r in receipts.values()}
     if len(commits) != 1:
         bad.append(f"[image_commit] {w}: {len(commits)} distinct image_commit values")
-    ids_all = {i for r in receipts.values() for i in (r.get("chunk_ids") or [])}
-    ids_main = {i for k, r in receipts.items() if k != "sentinel" for i in (r.get("chunk_ids") or [])}
+    def _ids(r: dict[str, Any]) -> list[Any]:
+        v = r.get("chunk_ids")
+        return v if isinstance(v, list) else []
+    ids_all = {i for r in receipts.values() for i in _ids(r)}
+    ids_main = {i for k, r in receipts.items() if k != "sentinel" for i in _ids(r)}
     return bad, {"n_receipts": len(receipts), "n_docs_main": n_main_docs, "sentinel_n_chunks": sent.get("n_chunks"),
                  "distinct_chunk_ids": len(ids_all), "_ids": ids_all, "_ids_main": ids_main}
 
@@ -759,7 +763,8 @@ def arm_build_checks(name: str, spec_name: str, spec: dict[str, Any] | None, fro
             unreadable.append(f"[receipts] {name}/{label}: receipt file missing, unreadable or not an object (absent)")
     bad, info = check_receipts(receipts, name, spec_name, frozen)
     bad = unreadable + bad
-    info["complete"] = not unreadable and len(receipts) == N_MAIN_SHARDS + 1
+    info["complete"] = (not unreadable and len(receipts) == N_MAIN_SHARDS + 1
+                        and all(isinstance(r.get("chunk_ids"), list) for r in receipts.values()))
     sb, sinfo = check_stderr(spec, sorted(set(receipts) | {f"main-{i:02d}" for i in range(N_MAIN_SHARDS)} | {"sentinel"}), name)
     bad += sb
     info["stderr"] = sinfo
@@ -819,7 +824,14 @@ def config_pins(setting: str, spec: dict[str, Any], frozen: dict[str, Any],
         want = pins.get(kind)
         if not want:
             bad.append(f"[config_pin] ({setting}) no pinned sha256 for the {kind} config (absent)")
-        elif G.sha256_file(path) != want:
+            continue
+        try:
+            got = G.sha256_file(path) if isinstance(path, str) and Path(path).is_file() else None
+        except OSError:
+            got = None
+        if got is None:
+            bad.append(f"[config_pin] ({setting}) {kind} config path is not a readable file (absent)")
+        elif got != want:
             bad.append(f"[config_pin] ({setting}) {kind} config differs from the pin")
     return bad
 
@@ -1038,28 +1050,45 @@ def build2_state(man: dict[str, Any], frozen: dict[str, Any],
 
 
 def b2_score_output(sa: dict[str, Any], frozen: dict[str, Any], kind: str, arms_: tuple[str, str],
-                    n_decision: int | None) -> tuple[list[dict[str, Any]] | None, str | None]:
+                    server_version: str | None = None) -> tuple[list[dict[str, Any]] | None, str | None]:
     """One build-2 scoring config's decision-set rows, or the reason its figure is withheld
-    (§2.4: a retrieval or scoring problem withholds that config's figure and nothing else). The
-    rows must carry both arms at k = 5, the pair's ``missing_by_arm`` must be 0 for both, and the
-    decision set must have exactly ``sets.decision.n`` questions."""
-    if config_pins("a", sa, frozen, (kind,)):
-        return None, f"the {kind} config is not the pinned one"
-    d = sa.get(f"{kind.replace('-', '_')}_dir")
-    if not d or not Path(d, "score.json").exists():
-        return None, f"{kind} was not scored"
+    (§2.4: a retrieval or scoring problem withholds that config's figure and nothing else; it
+    never raises). Withheld unless: the config is the pinned one; the score output reads; its
+    ``missing_by_arm`` is present and 0 for both arms; it has no refusal and no request
+    mismatch; its rows come from the run's one server version; the decision-set question ids
+    are exactly the frozen decision set (``sets.decision`` n and sha256, no duplicate); and
+    every hit at k = 5 is 0 or 1."""
+    dec = (frozen.get("sets") or {}).get("decision") or {}
     try:
+        if config_pins("a", sa, frozen, (kind,)):
+            return None, f"the {kind} config is not the pinned one"
+        d = sa.get(f"{kind.replace('-', '_')}_dir")
+        if not isinstance(d, str) or not d or not Path(d, "score.json").is_file():
+            return None, f"{kind} was not scored"
         out = load_dir(d, arms_)
-        miss = out["score"].get("missing_by_arm") or {}
-        if not isinstance(miss, dict):
-            return None, f"the {kind} score output is unreadable"
+        score = out["score"]
+        miss = score.get("missing_by_arm")
         rs = set_rows(out["rows"], DECISION_SET)
-        for a in arms_:
-            hits(rs, a, 5)
-    except Exception:  # noqa: BLE001 - wrong type, missing key, malformed file: withheld, never a raise
+        qids = [r["question_id"] for r in rs]
+        vals = [r["arms"][a]["5"]["primary"] for r in rs for a in arms_]
+    except Exception:  # noqa: BLE001 - wrong type, missing key, bad path, malformed file: withheld, never a raise
         return None, f"the {kind} score output is unreadable"
-    if any(miss.get(a) for a in arms_) or not rs or n_decision is None or len(rs) != int(n_decision):
+    if not isinstance(miss, dict) or any(miss.get(a) for a in arms_) or not rs:
         return None, "retrieval incomplete"
+    if any(v is None or v not in (0, 1) for v in vals):  # a None hit would print "+nan"
+        return None, f"the {kind} score output is unreadable"
+    if score.get("refusals") or any((score.get(k) or {}).get(a) for k in ("request_mismatch_by_arm",)
+                                    for a in arms_):
+        return None, f"the {kind} scores were refused or fetched with another request"
+    versions = score.get("server_versions") or {}
+    if server_version is not None and any(versions.get(a) != [server_version] for a in arms_):
+        return None, f"the {kind} rows come from another server version"
+    if len(qids) != len(set(qids)):
+        return None, f"the {kind} question set is not the decision set"
+    if dec.get("n") is None or len(qids) < int(dec["n"]):
+        return None, "retrieval incomplete"
+    if len(qids) != int(dec["n"]) or G.ids_sha256(qids) != dec.get("sha256"):
+        return None, f"the {kind} question set is not the decision set"
     return rs, None
 
 
@@ -1173,7 +1202,11 @@ def build_report(man: dict[str, Any], frozen: dict[str, Any], prereg: dict[str, 
             run_gates.append(f"[settings_missing] ({s}) setting not in the manifest")
             continue
         run_gates += config_pins(s, spec, frozen)
-        api = read_json(spec["decision_config"]).get("api") if spec.get("decision_config") else None
+        dc = spec.get("decision_config")
+        try:  # a bad path is already a config_pin gate; here it only means "no api block" (request gate: absent)
+            api = read_json(dc).get("api") if isinstance(dc, str) and Path(dc).is_file() else None
+        except (OSError, ValueError, AttributeError):
+            api = None
         loaded[s] = (load_dir(spec["decision_dir"], DECISION_ARMS),
                      load_dir(spec["reporting_dir"], DECISION_ARMS, REUSED), api)
     if "a" not in loaded:
@@ -1221,14 +1254,13 @@ def build_report(man: dict[str, Any], frozen: dict[str, Any], prereg: dict[str, 
     # build 2 (§2.4): validity by the ingest checks alone; each b2-* scoring config gives one figure,
     # which a retrieval or scoring problem withholds. Nothing here can void or block the decision.
     sa = settings["a"]
-    n_dec = (frozen.get("sets") or {}).get("decision", {}).get("n")
     b2, det_lines, b2info = build2_state(man, frozen, b1_ids)
     withheld: dict[str, str] = {}
     b2_disc: dict[str, float] = {}
     for x, kind in ((S, "b2-s"), (X, "b2-sent1024s")):
         if not b2[x]["valid"]:
             continue
-        rs2, why = b2_score_output(sa, frozen, kind, (x, BUILD2_OF[x]), n_dec)
+        rs2, why = b2_score_output(sa, frozen, kind, (x, BUILD2_OF[x]), one_version)
         if why:
             withheld[f"discordance_{x}"] = why
         else:
@@ -1236,7 +1268,7 @@ def build_report(man: dict[str, Any], frozen: dict[str, Any], prereg: dict[str, 
     D2 = E2 = None
     d2_why = None
     if all(b2[x]["valid"] for x in DECISION_ARMS):
-        rs2, d2_why = b2_score_output(sa, frozen, "b2-pair", (SB2, XB2), n_dec)
+        rs2, d2_why = b2_score_output(sa, frozen, "b2-pair", (SB2, XB2), one_version)
         if d2_why:
             withheld["D2"] = d2_why
         else:

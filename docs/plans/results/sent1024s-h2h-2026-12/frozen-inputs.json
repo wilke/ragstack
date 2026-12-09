@@ -1,6 +1,6 @@
 {
  "schema": "sent1024s-h2h-frozen-inputs/1",
- "status": "DRAFT: every pin computed 2026-12-09 from the pre-freeze steps P1 to P4 (offline census, sentinel pass on scratch collections, read-only live reads); nothing is null; the owner's freeze statement pins this file by sha256 in the tag message (PREREG §9)",
+ "status": "FROZEN 2026-12-09: every pin computed 2026-12-09 from the pre-freeze steps P1 to P4 (in-image census, sentinel pass on scratch collections, read-only live reads); nothing is null; the owner's freeze statement pins this file by sha256 in the tag message (PREREG §9)",
  "cost_order": "B",
  "hb_role": "qualifier",
  "owner_decisions": {
