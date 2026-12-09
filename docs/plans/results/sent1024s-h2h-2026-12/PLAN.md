@@ -1,4 +1,4 @@
-# Run plan: sent1024s head-to-head with the adopted 512 spec — DRAFT v7, 2026-12-08
+# Run plan: sent1024s head-to-head with the adopted 512 spec — DRAFT v8, 2026-12-09
 
 STATUS: **DRAFT. Nothing here has run.** This is the step-by-step plan for `PREREG.md`. It is reviewed with
 the pre-registration and frozen with it. Owner decisions of 2026-12-08 are applied: `HB_ROLE` = qualifier,
@@ -71,6 +71,8 @@ pre-registration and for the tooling, as for every pre-registration in this repo
      record which member lost tokens and how many. This is the code path P2 uses.
 - Record: W, the probe's pairs and scores (private), the stated value, the library version, the glossary
   flag → `frozen-inputs.json`.
+- Outcome (2026-12-09): W = 4,096; the installed `sentence-transformers` is 5.6.0, outside the range the
+  sidecar's requirements pin. That met the stop condition below; the owner ruled proceed (PREREG §3.3).
 - Stop if: the probe and the statement disagree; W cannot be established; the model id is not
   `BAAI/bge-reranker-v2-m3`; the library version is outside the range the sidecar pins; the tenant does not
   use the sidecar scorer.
@@ -141,13 +143,24 @@ It is CPU work on a shared host: the operator tells the owner before starting.
 ### P4. Tooling, pins and read-only reads — partly *live* (read-only)
 
 - Do, not live: write the census, truncation and report scripts and their tests (PREREG §9); derive the
-  per-setting configs from the h2h's (`ks` 1…10, new `out_dir`s) and write the public key-by-key diff. Per
-  setting: a retrieval config listing every arm retrieved in that setting, a decision config (S and
-  sent1024s, build 1) and a reporting config (build 1 and the reused arms S-prev, ft1024o0, ft512o0). **For
-  setting (a) the retrieval config also lists the two build-2 arms** (`oa-eval-s-r3`,
-  `oa-eval-sent1024s-r2`), and there is a third scoring config, the build-2 config (the four build arms).
-  The configs are frozen as written; an arm that is dropped or void is left out at run time with `--arm`,
-  never by editing a config (PREREG §2.4); list harness changes since the h2h's freeze commit.
+  per-setting configs from the h2h's (`ks` 1…10, new `out_dir`s) and write the public key-by-key diff. **The
+  configs, all of them (15):**
+
+  | config | settings | arms | used by |
+  |---|---|---|---|
+  | retrieval | (a), (d), (b), (c): 4 configs | S, sent1024s (build 1), S-prev, ft1024o0, ft512o0; **in (a) also `oa-eval-s-r3` and `oa-eval-sent1024s-r2`** (build 2) | `retrieve` |
+  | decision | 4 configs | S, sent1024s (build 1) | `score`, `decide`; the decision |
+  | reporting | 4 configs | S, sent1024s (build 1), S-prev, ft1024o0, ft512o0 | `score`; G1b and the secondary contrasts |
+  | `b2-pair` | (a) only | S build 2, sent1024s build 2 | `score`; D₂ and E on build 2 |
+  | `b2-s` | (a) only | S build 1, S build 2 | `score`; S's between-build discordance |
+  | `b2-sent1024s` | (a) only | sent1024s build 1, sent1024s build 2 | `score`; sent1024s's between-build discordance |
+
+  Each has its own `out_dir`. The configs are frozen as written and never edited. At `retrieve`, an arm
+  that is dropped, void or not made is left out with `--arm`. `score` has no arm selection and needs a
+  usable row in every arm of its config, so a build-2 scoring config is **not run** when one of its arms
+  has no complete ledger (PREREG §2.4). A reused arm dropped before the freeze is taken out of the
+  retrieval and reporting configs before they are frozen;
+  list harness changes since the h2h's freeze commit.
 - Do, *live, read-only, owner go*: `/v1/version` of `<dev tenant>`; the `<GoWe engine>` server version and
   the dev worker group's versions; the census of S-prev, ft1024o0 and ft512o0 (registry = Qdrant =
   Elasticsearch; S-prev must be 767,984); the embedding and reranker model ids; the collection count against
@@ -200,7 +213,8 @@ It is CPU work on a shared host: the operator tells the owner before starting.
   2. Read and save the engine version and the worker group's versions.
   3. Submit the sentinel shard; run the P3 checks on it (168 for S; the pinned count for sent1024s).
   4. Submit the 16 main shards in one submission of the study text.
-  5. On completion save **every page of** the task listing (the h2h saved one page, its D-5), the status
+  5. On completion save **every page of** the task listing (the h2h saved one page, its D-5), with the
+     worker and its version for each of the 16 ingest tasks (wall-time figures name it; PREREG §4.4), the status
      listing with retries and run seconds, every receipt and every staged stderr file.
   6. Check **each of the 16 main-shard receipts**, not only the sentinel's: the full `chunking` object of
      PREREG §6 for that arm (`window_budget` 4080 included), `segmenter_version` `punkt-abbrev-v1`,
@@ -212,8 +226,10 @@ It is CPU work on a shared host: the operator tells the owner before starting.
 - Record, tell the owner, continue (a gate; the decision is then GATE-NOT-EVALUABLE): a main-shard receipt
   with a wrong or missing `chunking` key, segmenter or image; a missing stderr file or one with a warning
   line.
-- Tell the owner before sent1024s is submitted if: the engine version or the worker group's versions
-  differ from those read at the start of S's ingest. That is not a gate (the worker only launches the
+- Tell the owner before each submission if: the engine version or the worker group's versions **differ
+  from the baseline recorded at P4** (server 0.35.0; 10 workers, 8 on 0.26.1 and 2 on 0.32.0; PREREG §4.4),
+  or from those read at the start of S's ingest. A mixed group is the baseline and is not itself a reason
+  to stop. That is not a gate (the worker only launches the
   image), but wall time is a study output here; the owner decides between waiting, proceeding with the
   difference recorded as a deviation, and dropping the wall-time comparison.
 - Approves: owner.
@@ -262,7 +278,9 @@ the owner may drop it here: the run then goes to R4 with nothing else changed.
 ### R4. Re-embed check of S-prev — *live*
 
 - Go needed: owner. 200 chunk texts are read from the stores and embedded once.
-- Do: fetch, embed, compare with the stored vectors (cosine ≥ 0.999); re-read both model ids.
+- Do: fetch, embed, compare with the stored vectors (cosine ≥ 0.999); re-read both model ids. The sample
+  is the one drawn at P4 with seed 20261111 (PREREG §6), checked against its pinned id-list sha256 before
+  the fetch; it is not redrawn.
 - If S-prev is gone, or a cosine is below the threshold: G1b is *absent* (or void) and said to be; the
   decision arms are not touched and the run continues.
 - If a model id differs from the freeze: a gate. Record it, tell the owner at once, and continue through
@@ -308,7 +326,8 @@ the owner may drop it here: the run then goes to R4 with nothing else changed.
 
 - Do: copy each arm's ledger into the output directories of the configs that score it; `score` per setting
   with `ks` 1…10 (the decision config with S and sent1024s, build 1; the reporting config with build 1 and
-  the reused arms; in setting (a) also the build-2 config, if any build-2 arm is valid); k\*, R and R₅ are written per setting before any hit contrast; `decide` on the decision config as the cross-check of PREREG §6; fill the private manifest;
+  the reused arms; in setting (a) also each of `b2-pair`, `b2-s` and `b2-sent1024s` whose two arms both have
+  complete ledgers); k\*, R and R₅ are written per setting before any hit contrast; `decide` on the decision config as the cross-check of PREREG §6; fill the private manifest;
   run the report **once**, `--prereg PREREG.md --prereg-sha256 <frozen>`, output outside the checkout.
 - The logs of `score` and `decide` are checked for errors with the hit lines filtered out; nothing is
   changed between `score` and the report.

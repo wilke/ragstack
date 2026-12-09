@@ -1,0 +1,1125 @@
+{
+ "schema": "sent1024s-h2h-config-diff/1",
+ "note": "keys that differ from the adopted-spec h2h's frozen decision config of the same setting; everything else is copied unchanged; out_dir shown as its basename",
+ "source": "../adopted-spec-h2h-2026-11 decision configs (private; sha256 per setting below)",
+ "harness_changes_since_h2h_freeze": {
+  "from_tag": "prereg-adopted-spec-h2h-2026-11",
+  "harness_dir": "python/scripts/eval/oa_chunk_eval/",
+  "commits": []
+ },
+ "settings": {
+  "a": {
+   "h2h_decision_config_sha256": "7524d9b3f6d75ee79ca3dc0e707bf3489f0a8da2fd8528f79053167c02225294",
+   "retrieval": {
+    "sha256": "b12bf9e43ec455fc86e9c4953337c49b771bbaba8597edbce7788af57afa418b",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s-r2",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "sent1024s",
+        "collection_id": "oa-eval-sent1024s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "S-prev",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "ft1024o0",
+        "collection_id": "oa-eval-ft1024o0",
+        "cost_class": "mid",
+        "baseline": false
+       },
+       {
+        "name": "ft512o0",
+        "collection_id": "oa-eval-ft512o0",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "S-b2",
+        "collection_id": "oa-eval-s-r3",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "sent1024s-b2",
+        "collection_id": "oa-eval-sent1024s-r2",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-a",
+      "sent1024s_h2h": "out-ret-a"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   },
+   "decision": {
+    "sha256": "ad2ff4e54bfeb14bfa18b6b93e19c097eb0f6eba24e80c4a243fef7cc7b182f9",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s-r2",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "sent1024s",
+        "collection_id": "oa-eval-sent1024s",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-a",
+      "sent1024s_h2h": "out-dec-a"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   },
+   "reporting": {
+    "sha256": "742368b716644197e0ebf0fe8a867eec9daca9fae476b04d496d6dccb472b1b0",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s-r2",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "sent1024s",
+        "collection_id": "oa-eval-sent1024s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "S-prev",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "ft1024o0",
+        "collection_id": "oa-eval-ft1024o0",
+        "cost_class": "mid",
+        "baseline": false
+       },
+       {
+        "name": "ft512o0",
+        "collection_id": "oa-eval-ft512o0",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-a",
+      "sent1024s_h2h": "out-rep-a"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   },
+   "b2-pair": {
+    "sha256": "2a3b773ef56e37dcf10004f71948bc15f28fd74d868072167264f4479dcca820",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "S-b2",
+        "collection_id": "oa-eval-s-r3",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "sent1024s-b2",
+        "collection_id": "oa-eval-sent1024s-r2",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-a",
+      "sent1024s_h2h": "out-b2pair-a"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   },
+   "b2-s": {
+    "sha256": "7c772af25842d8deaa32362d67dfdc67f985122d9a8ae0844273b418b0498602",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s-r2",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "S-b2",
+        "collection_id": "oa-eval-s-r3",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-a",
+      "sent1024s_h2h": "out-b2s-a"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   },
+   "b2-sent1024s": {
+    "sha256": "bdc335e166f2e5b6799196957d52ba1bd5f2145e8a23315b490c91f2ae50c874",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "sent1024s",
+        "collection_id": "oa-eval-sent1024s",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "sent1024s-b2",
+        "collection_id": "oa-eval-sent1024s-r2",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-a",
+      "sent1024s_h2h": "out-b2sent1024s-a"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   }
+  },
+  "d": {
+   "h2h_decision_config_sha256": "0eebd341969cd45ce0f3ea0f79df41132bedf33fc140a40586e4c916206426a1",
+   "retrieval": {
+    "sha256": "736de821558112a2381998b4d0a12acea83f0c2a57bf20311cd191fd4cf12388",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s-r2",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "sent1024s",
+        "collection_id": "oa-eval-sent1024s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "S-prev",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "ft1024o0",
+        "collection_id": "oa-eval-ft1024o0",
+        "cost_class": "mid",
+        "baseline": false
+       },
+       {
+        "name": "ft512o0",
+        "collection_id": "oa-eval-ft512o0",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-d",
+      "sent1024s_h2h": "out-ret-d"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   },
+   "decision": {
+    "sha256": "a9cab28c960e7ff1f23005bc802abe1a3a4b6ad289466bcac23076998cc3c7ce",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s-r2",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "sent1024s",
+        "collection_id": "oa-eval-sent1024s",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-d",
+      "sent1024s_h2h": "out-dec-d"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   },
+   "reporting": {
+    "sha256": "58ea17204c6b41b2ed5e841f1a9d6f453dad2ffe5152029157e69704d4915c7a",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s-r2",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "sent1024s",
+        "collection_id": "oa-eval-sent1024s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "S-prev",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "ft1024o0",
+        "collection_id": "oa-eval-ft1024o0",
+        "cost_class": "mid",
+        "baseline": false
+       },
+       {
+        "name": "ft512o0",
+        "collection_id": "oa-eval-ft512o0",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-d",
+      "sent1024s_h2h": "out-rep-d"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   }
+  },
+  "b": {
+   "h2h_decision_config_sha256": "e994308b0d269b1edfff4c3234572541ec9df3934ed271fb8d6e932d33481945",
+   "retrieval": {
+    "sha256": "a02b394dabaa7174888048c9584dfdd063905d4d36d6fa6ed2769e5a0b190c4b",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s-r2",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "sent1024s",
+        "collection_id": "oa-eval-sent1024s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "S-prev",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "ft1024o0",
+        "collection_id": "oa-eval-ft1024o0",
+        "cost_class": "mid",
+        "baseline": false
+       },
+       {
+        "name": "ft512o0",
+        "collection_id": "oa-eval-ft512o0",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-b",
+      "sent1024s_h2h": "out-ret-b"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   },
+   "decision": {
+    "sha256": "ca27c3e5c3392099f11cfbd07e052a0694134f8770ebaef37675cc656c09c266",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s-r2",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "sent1024s",
+        "collection_id": "oa-eval-sent1024s",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-b",
+      "sent1024s_h2h": "out-dec-b"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   },
+   "reporting": {
+    "sha256": "e251aac2371dfcdf4af8b81158c2e922cbc78609fb6a0aae497b11cc5935deab",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s-r2",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "sent1024s",
+        "collection_id": "oa-eval-sent1024s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "S-prev",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "ft1024o0",
+        "collection_id": "oa-eval-ft1024o0",
+        "cost_class": "mid",
+        "baseline": false
+       },
+       {
+        "name": "ft512o0",
+        "collection_id": "oa-eval-ft512o0",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-b",
+      "sent1024s_h2h": "out-rep-b"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   }
+  },
+  "c": {
+   "h2h_decision_config_sha256": "4b40f6e55a359f06febb36397b178149dfbd026f1ee3275933abe0368f690104",
+   "retrieval": {
+    "sha256": "6c52eb207ffaaedf5bef65d9aee7f85422deb541a12f1d2e3aa44bbf281bee41",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s-r2",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "sent1024s",
+        "collection_id": "oa-eval-sent1024s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "S-prev",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "ft1024o0",
+        "collection_id": "oa-eval-ft1024o0",
+        "cost_class": "mid",
+        "baseline": false
+       },
+       {
+        "name": "ft512o0",
+        "collection_id": "oa-eval-ft512o0",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-c",
+      "sent1024s_h2h": "out-ret-c"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   },
+   "decision": {
+    "sha256": "f604027acb79e9ebf6b19441c886e65f276c4b15da1588c0a68615bd32aa7043",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s-r2",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "sent1024s",
+        "collection_id": "oa-eval-sent1024s",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-c",
+      "sent1024s_h2h": "out-dec-c"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   },
+   "reporting": {
+    "sha256": "1b25e0b5d7890804cab725ad579ca3926585aa6d592ffcb0aa02cf75b04d46c0",
+    "diff": {
+     "arms": {
+      "h2h": [
+       {
+        "name": "ft512o64",
+        "collection_id": "oa-eval-ft512o64",
+        "cost_class": "cheap",
+        "baseline": true,
+        "cost_rank": 1
+       },
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 2
+       },
+       {
+        "name": "ft512o64s",
+        "collection_id": "oa-eval-ft512o64s",
+        "cost_class": "cheap",
+        "baseline": false,
+        "cost_rank": 3
+       }
+      ],
+      "sent1024s_h2h": [
+       {
+        "name": "S",
+        "collection_id": "oa-eval-s-r2",
+        "cost_class": "cheap",
+        "baseline": true
+       },
+       {
+        "name": "sent1024s",
+        "collection_id": "oa-eval-sent1024s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "S-prev",
+        "collection_id": "oa-eval-s",
+        "cost_class": "cheap",
+        "baseline": false
+       },
+       {
+        "name": "ft1024o0",
+        "collection_id": "oa-eval-ft1024o0",
+        "cost_class": "mid",
+        "baseline": false
+       },
+       {
+        "name": "ft512o0",
+        "collection_id": "oa-eval-ft512o0",
+        "cost_class": "cheap",
+        "baseline": false
+       }
+      ]
+     },
+     "out_dir_basename": {
+      "h2h": "out-h2h-dec-c",
+      "sent1024s_h2h": "out-rep-c"
+     },
+     "score.ks": {
+      "h2h": null,
+      "sent1024s_h2h": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   }
+  }
+ }
+}

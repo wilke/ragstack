@@ -1,11 +1,13 @@
-# Pre-registration: a section-aware 1,024-token chunking (sent1024s) head-to-head with the adopted 512 spec (S) — DRAFT v7, 2026-12-08
+# Pre-registration: a section-aware 1,024-token chunking (sent1024s) head-to-head with the adopted 512 spec (S) — DRAFT v8, 2026-12-09
 
 STATUS: **DRAFT, not frozen; freeze = owner says freeze.** Nothing in §7 runs before the freeze of §9, and
 nothing in `PLAN.md` that touches live infrastructure runs without the owner's go for that step. Once frozen
 this file is record and is never edited; changes go to `DEVIATIONS.md`. Every owner decision is recorded in §10, with the
 reasoning in `OPEN-QUESTIONS.md`; **no owner question is open.** History: v2 addressed two independent
 reviews of v1 (14 and 11 findings); v3 to v6 recorded the owner's decisions of 2026-12-08 and two
-confirmation reviews; v7 applies the two final reviews of v6. In this file "build 1" and "build 2" always
+confirmation reviews; v7 applied the two final reviews of v6; v8 closes the wording gaps found while the
+report script was written (so that the code follows this text) and writes in what the pre-freeze steps P1
+to P3 measured. In this file "build 1" and "build 2" always
 mean the first and second ingest of an arm (§2.4); the tools image is always called **v1.6.24-b1**.
 
 This study is modelled on the adopted-spec head-to-head (`../adopted-spec-h2h-2026-11/PREREG.md`, called
@@ -213,7 +215,7 @@ states, fixed here and used with the same words in §4.4 and §4.5:
 | state | when | cost table | replication clause |
 |---|---|---|---|
 | **replicated** | both arms' build 2 are valid | four columns, with spreads | "*A second build of both arms gave D₂ [lo₂, hi₂]; it <agrees / does not agree> with the first.*" |
-| **void for an arm** | that arm's build 2 failed a check below (the other arm's build 2 still runs and is still reported) | that arm is a single observation; nothing is called a saving | "*The second build is void for <arm or arms>: <reason>; there is no replication figure.*" |
+| **void for an arm** | that arm's build 2 failed a check below, or was not made because the owner's go covered the other arm only (reason: *not made*); the other arm's build 2 still runs and is still reported | that arm is a single observation; nothing is called a saving | "*The second build is void for <arm or arms>: <reason>; there is no replication figure.*" |
 | **dropped** | no build 2 was made | two columns, *no spread measured*; nothing is called a saving | "*No second build was made.*" |
 
 A build 2 of an arm is **valid** when its ingest completed, its receipts pass the same spec, segmenter,
@@ -246,9 +248,18 @@ share setting (a)'s failure budget. Two rules follow. (1) A dropped or void buil
 the harness's arm selection (`--arm`, its `only_arms`), **never by editing the frozen config**. (2) On the
 last allowed resume of setting (a) the build-2 arms are left out the same way, so they cannot use up the
 primary's last attempt; their missing rows then make build 2 void for *retrieval incomplete*. Scoring uses
-separate configs and output directories: the decision config (S and sent1024s, build 1), the reporting
-config (build 1 and the reused arms) and a **build-2 config** for setting (a) (the four build arms), so a
-missing build-2 row can never shrink the decision's paired set.
+separate configs and output directories, so a missing build-2 row can never shrink the decision's paired
+set. The harness's `score` has no arm selection and keeps only questions with a usable row in every arm of
+its config, so build 2 is scored by **three frozen two-arm configs** in setting (a), one per figure, and a
+config is simply not run when one of its arms is void or was not made:
+
+| build-2 config | arms | gives | run when |
+|---|---|---|---|
+| `b2-pair` | S build 2, sent1024s build 2 | D₂ and E on build 2 | both build-2 arms are valid |
+| `b2-s` | S build 1, S build 2 | S's build-1-against-build-2 discordance at k = 5 | S build 2 is valid |
+| `b2-sent1024s` | sent1024s build 1, sent1024s build 2 | sent1024s's build-1-against-build-2 discordance at k = 5 | sent1024s build 2 is valid |
+
+No config is edited at run time and there is no four-arm build-2 config.
 
 **The replication clause** (in the sentence's closing, §4.5) is one of the three strings in the table
 above. *Agrees* means two things come out the same on build 2 as on build 1: whether the pooled lower
@@ -318,14 +329,15 @@ for less; how much less is not in a committed artifact, because only k = 1, 5 an
 stratum at equal depth. D_B compares two different depths; its per-stratum figures are reported and not
 tested.
 
-**When the matched pair is not matched: the fallback.** HB at depth k\* is used when 0.80 ≤ R ≤ 1.25. R
-leaves that band from above when sent1024s at k = 5 returns more than 1.25 times what S returns at k = 10;
-S's lists of 10 need not have run out for that. Then HB, **and E_B with it**, are tested on the token-budget
-metric below **at l = c**, sent1024s's own context: D_B is then hit@c(sent1024s) − hit@c(S), so the question
-stays the same. If that budget is itself not evaluable (more than 5 % of either arm's questions ran out of
-list), **HB is not evaluable**, and neither is E_B: the sentence says the equal-context comparison could not
-be made (§4.5 row 4); the decision is not changed by it. R is not one of §6's validity gates; it selects the
-form of HB.
+**When the matched pair is not matched: the fallback.** HB at depth k\* is used when 0.80 ≤ R ≤ 1.25.
+**Outside the band on either side** (R > 1.25: sent1024s at k = 5 returns more than 1.25 times what S
+returns at its closest depth, which is then k\* = 10; R < 0.80: it returns less than 0.80 times what S
+returns at k\* = 5), HB, **and E_B with it**, are tested on the token-budget metric below **at l = c**,
+sent1024s's own context: D_B is then hit@c(sent1024s) − hit@c(S), so the question stays the same. If that
+budget is itself not evaluable (defined below), **HB is not evaluable**, and neither is E_B: the sentence
+says the equal-context comparison could not be made (§4.5 row 4); the decision is not changed by it. R is
+not one of §6's validity gates; it selects the form of HB. The sentence always prints the k\* and R that
+were computed, whichever form is used.
 
 **Secondary: hit @ l tokens (a token-budget metric, new here, derived from harness fields).** For a
 question, an arm and a budget l, take the deepest k in 1…10 whose `ctx_tokens` at k is ≤ l; the question is a
@@ -336,8 +348,12 @@ when the reader's context is kept at today's size. That is a different question 
 sent1024s's), so it is never HB's fallback; it is read against the same −2.0 and decides nothing. The curve
 at l = 1,000 to 4,000 in steps of 500 is descriptive. Beside each budget: the mean tokens each arm actually
 used, the share of questions whose list of 10 ran out before l, and the share whose top chunk exceeded l.
-Whole chunks only, so the larger-chunk arm wastes more of a budget; that handicap is declared. A budget at
-which more than 5 % of either arm's questions ran out of list is printed as *not evaluable*.
+**A question's list ran out before l, for an arm, when that arm's `ctx_tokens` at k = 10 is strictly less
+than l**: all ten chunks fitted and budget was left over. (Equal to l is not running out.)
+Whole chunks only, so the larger-chunk arm wastes more of a budget; that handicap is declared. **A budget is
+*not evaluable* when, on the decision set, more than 5 % of either arm's questions ran out before it.** That
+applies to l = 2,000 as to any other budget: D_T at 2,000 is then printed as not evaluable (§4.5) and its
+fixed addition is not used.
 
 **Why depth-matched is primary and the token budget secondary.** The depth-matched test uses only quantities
 the frozen harness already computes and the h2h already reported (hit@k, ctx@k); the token-budget metric is
@@ -382,6 +398,29 @@ the chunk's symbol glossary (`scoring/scorers.rerank_passage`, `RERANK_INCLUDE_S
 so the glossary sits at the tail and is cut first. The reranker scores the top 50 fused candidates
 (`config.rerank_candidates`). Chunk sizes are counted in the embedding model's tokens; the reranker has its
 own tokenizer, so a 1,280-token chunk is not 1,280 reranker tokens.
+
+**Measured before the freeze (P1 to P3, 2026-12-09; the values are pinned in `frozen-inputs.json` at the
+freeze).**
+
+- **W = 4,096 tokens**, by the probe and by management's statement, which agree.
+- **Truncation keeps the query and cuts the passage tail** (the library's `longest_first`), confirmed
+  through the library's own code path.
+- **The sidecar's installed library is `sentence-transformers` 5.6.0, outside the `>=3.0,<4` the
+  repository pins** (`sidecars/crossencoder/requirements.txt`). PLAN P1 named this as a stop condition; the
+  owner ruled **proceed** on 2026-12-09. It is recorded here as a departure from the plan made before the
+  freeze: the study measures the served path, whose window and truncation behaviour were established on
+  the installed version itself, so the pin's range is not what the measurement rests on. What the newer
+  version may change in scoring is common to both arms.
+- **No chunk of either arm exceeds W**: 0 % of S's and 0 % of sent1024s's chunks in the corpus census, so
+  the first row of the table below applies and truncation is ruled out as a mechanism for this study on
+  the corpus figure.
+- **The sentinel figure adds nothing about glossaries**: no chunk of the 40 sentinel documents carries a
+  glossary, so the sentinel share equals the census share, 0. How much glossaries lengthen passages is
+  therefore not measured before the run; the required post-run figure below is the only one that covers
+  it, and fixed addition 4 of §4.5 is tied to it.
+- **Census:** S reproduces the h2h's ingest, 767,816 main-shard chunks and 168 sentinel chunks; sent1024s
+  gives 561,859 and **120** (the sentinel pin of §6); S's sentinel chunk ids equal the h2h's. **66.5 % of
+  sent1024s's distinct chunk ids are also S chunk ids**, under the 90 % at which §5 has the owner told.
 
 **Establishing W (PLAN P1, repeated at R5).** A statement is not enough. W is established by a behavioural
 probe of at most 20 pairs against the sidecar, on the owner's go: a filler passage with one relevant
@@ -513,11 +552,19 @@ qualifier), and by the two printed would-be decisions.
 
 ### 4.3 Secondary contrasts (reported; Holm within each setting; not decisions)
 
-C1 sent1024s − ft1024o0 (what sentences, sections and the merge add at 1,024); C2 ft1024o0 − ft512o0 (the
-exploratory size contrast, re-measured); C3 the difference of differences, (sent1024s − S) − (ft1024o0 −
-ft512o0), descriptive with its interval; D, D_B and D_T in settings (d), (b), (c), each with its own k\*. The sensitivity set and
-per-stratum figures are unadjusted and descriptive. Chunk-id overlap between S and sent1024s (the share of
-each arm's chunks that are identical in the other) is reported from the receipts. Per-stratum D_B is reported.
+**The Holm family, per setting, is exactly {C1, C2}**, in each of (a), (d), (b), (c), two-sided, at hit@5 on
+the decision set:
+
+- **C1** sent1024s − ft1024o0 (what sentences, sections and the merge add at 1,024);
+- **C2** ft1024o0 − ft512o0 (the exploratory size contrast, re-measured).
+
+If a reused arm is missing, the family is what remains (one contrast, or none). Everything else is reported
+with an unadjusted 95 % interval and is **not** in the family: C3, the difference of differences
+(sent1024s − S) − (ft1024o0 − ft512o0); D, D_B, D_10 and D_T in settings (d), (b), (c), each with its own
+k\*; the sensitivity set; the per-stratum figures, per-stratum D_B included. In setting (a) D, D_B and E are
+the decision's and the qualifier's and belong to no family. Chunk-id overlap between S and sent1024s is
+reported from build 1's receipts as two shares: the share of sent1024s's distinct chunk ids that are also S
+chunk ids, and the reverse.
 
 ### 4.4 Cost: measured, reported, not a gate
 
@@ -560,8 +607,14 @@ build 1, sent1024s build 1, then, after build 1's gates are read and on a separa
 S build 2**. Build 2 runs as its own block right after build 1's, not interleaved with it, so that it can
 be dropped and so that the primary is complete and checked before anything optional starts. Within the
 block the arm order is reversed, so that each arm is once first and once second and a drift in the fleet
-over the session does not fall on one arm only. The fleet may be mixed: wall time is reported as
-indicative and the sum of the 16 ingest tasks' run seconds as the better figure. Retrieval latency is not
+over the session does not fall on one arm only. The fleet is mixed and that is accepted, as in the
+h2h ([H2H-ING] `gowe.dev_worker_group_by_version`; its PREREG §8): the worker only launches the tools image,
+and chunk identity is gated on the receipts and the store counts, so no gate is placed on worker versions.
+Read at P4 (2026-12-09): GoWe server 0.35.0; the dev worker group has 10 workers, 8 on 0.26.1 and 2 on
+0.32.0. That mix is the recorded baseline. Wall time is reported as indicative and the sum of the 16
+ingest tasks' run seconds as the better figure, **with the worker version that ran each shard beside it**.
+The receipts do not record the worker; the version comes from GoWe's task records joined to the fleet
+listing, and a shard whose worker cannot be established is marked *absent*. Retrieval latency is not
 recorded by the frozen harness and is reported as *absent*. Expected, not yet measured: neither arm
 overlaps and both tile the same text, so embedded tokens should be nearly equal and the saving should be in
 vectors stored and index size, paid for in context per query. For scale, S stored 767,984 chunks in the
@@ -574,15 +627,22 @@ clause and ends with the fixed clauses:
 
 > *counts:* "in setting (a), hit@5 was X % under sent1024s against Y % under S (n = 2,035); sent1024s − S =
 > D [lo, hi], discordance π; sent1024s returned R₅× S's context at k = 5; <equal-context clause>; against S
-> at k = 10 (the nominal pair), D_10 [lo10, hi10]; at 2,000 estimated tokens, D_T [loT, hiT];"
+> at k = 10 (the nominal pair), D_10 [lo10, hi10]; <token-budget clause>;"
 >
-> *equal-context clause, one of three:*
+> *equal-context clause, one of three (k\* and R are the computed values in all three; k\* need not be 10):*
 > - depth form (0.80 ≤ R ≤ 1.25): "at equal context (S at k = k\*, context ratio R), sent1024s − S =
 >   D_B [loB, hiB]"
-> - fallback: "at equal context (both arms at a budget of c estimated tokens; the depth pair was not
->   matched, R at k = 10), sent1024s − S = D_B [loB, hiB]"
-> - not evaluable: "the equal-context comparison could not be made (R at k = 10; at a budget of c
->   estimated tokens q % of S's lists and q′ % of sent1024s's ran out)"
+> - fallback (R outside 0.80…1.25, budget c evaluable): "at equal context (both arms at a budget of c
+>   estimated tokens; the depth pair was not matched: at S's closest depth k = k\* the context ratio was R),
+>   sent1024s − S = D_B [loB, hiB]"
+> - not evaluable: "the equal-context comparison could not be made (at S's closest depth k = k\* the
+>   context ratio was R; at a budget of c estimated tokens q % of S's lists and q′ % of sent1024s's ran
+>   out)"
+>
+> *token-budget clause, one of two:*
+> - "at 2,000 estimated tokens, D_T [loT, hiT]"
+> - "at 2,000 estimated tokens the comparison was not evaluable (q % of S's lists and q′ % of sent1024s's
+>   ran out)"
 >
 > *closing:* "Reranker window W tokens; x % of sent1024s and y % of S returned passages exceed it. Stored
 > chunks: N₁ against N₀ (−p %). All questions are short quotes inside one section; long or cross-section
@@ -599,21 +659,26 @@ clause and ends with the fixed clauses:
 | 6 | **S stays** (not cheaper) | "S stays: <the retrieval steps do not separate the arms / sent1024s is superior at equal depth (lower bound > 0)>, but sent1024s does not store fewer chunks (N₁ against N₀), and this study clears it only as the cheaper arm." |
 | 7 | **S stays** (H1 fails, margin) | "S stays: a loss of 2.0 points or more under sent1024s is not ruled out (this is not evidence that sent1024s is worse)<; and it failed the stratum guard (…)>." |
 | 8 | **S stays** (H1 fails, stratum only) | "S stays: sent1024s is within 2.0 points of S on the pooled set but failed the stratum guard (<dim = value>, point P, upper bound U at 1 − 0.05/11)." |
-| 9 | **GATE-NOT-EVALUABLE** | "GATE-NOT-EVALUABLE: <each gate with its count>. The contrasts were computed (…) and decide nothing; S stays as it is." |
+| 9 | **GATE-NOT-EVALUABLE** | "GATE-NOT-EVALUABLE: <each gate with its count>. The contrasts were computed (sent1024s − S = D [lo, hi]; <the equal-context clause>) and decide nothing; S stays as it is." A figure that could not be computed is written *not computed*. |
 
 **Exactly one row per path (self-check).** G fails → 9. H1 fails → 7 (8 when only a stratum fails). H1
 holds: E holds → 5; else not cheaper → 6 (its second alternative when H2 holds); else cleared, with the
 qualifier: HB not evaluable → 4; E_B holds → 3 (its last clause when HB also fails); HB fails and E_B fails
 → 2; HB holds and E_B fails → 1. No other path exists.
 
-Fixed additions. Any cleared row, if D_T at 2,000 tokens has lower bound < −2.0: "*at today's context size
-(2,000 tokens) a loss of 2.0 points or more is not ruled out*". A failed H1 at an observed discordance
-above 0.15: "*at this discordance the test had power below 0.65 to pass even if the arms were equal; read
-as unresolved*" (§5). A passed H1 at an observed discordance below 0.014: "*the arms differ on fewer than
-1.4 % of questions, so the pooled bound could not have fallen below −2.0 points; the chunk-id overlap (X %)
-carries the finding*" (§5). If G1b flags: "*the rebuilt S differs from the h2h's S by F [loF, hiF]*". If build 2 of an arm fails the
-determinism check: "*the second build of <arm> did not reproduce the first's chunk ids (n₂ against n₁, m
-shared)*", beside the *void* form of the replication clause.
+**Order of the sentence, and the fixed additions.** The sentence is, in this order: the counts clause; the
+row's sentence; the fixed additions that apply, in the order of the table below, each as its own sentence;
+the closing clause. In row 9 the counts clause is printed with *not computed* for anything missing, and
+only additions 5 and 6 can apply.
+
+| # | applies to | condition | text |
+|---|---|---|---|
+| 1 | rows 1 to 4 | D_T at 2,000 tokens is evaluable and its lower bound is < −2.0 | "*At today's context size (2,000 tokens) a loss of 2.0 points or more is not ruled out.*" |
+| 2 | row 7 | the observed discordance of D is above 0.15 | "*At this discordance the test had power below 0.65 to pass even if the arms were equal; read as unresolved.*" (§5) |
+| 3 | rows 1 to 6 | the observed discordance of D is below 0.014 | "*The arms differ on fewer than 1.4 % of questions, so the pooled bound could not have fallen below −2.0 points; the chunk-id overlap (X %) carries the finding.*" X is the share of sent1024s's distinct chunk ids (build 1) that are also S chunk ids (build 1). (§5) |
+| 4 | rows 1 to 8 | among the passages returned in setting (a), sent1024s's share over W exceeds S's by more than 1 percentage point | "*The reranker window cuts x % of sent1024s's and y % of S's returned passages, a difference of more than 1 percentage point; the reranked result compares the chunkings together with that truncation.*" (§3.3) |
+| 5 | every row | G1b | flagged: "*The rebuilt S differs from the h2h's S by F [loF, hiF].*" Absent: "*Continuity with the h2h's S collection was not checked (<the collection is gone / its count differs / its re-embed check failed / its retrieval is incomplete>).*" Held: nothing. |
+| 6 | every row | build 2 of an arm fails the determinism check | "*The second build of <arm> did not reproduce the first's chunk ids (n₂ against n₁, m shared).*" Once per failing arm; the replication clause is then in its *void* form. |
 
 ## 5. Power (planning figures; no new data)
 
@@ -715,7 +780,8 @@ owner says so.
 - **Collections (receipts = store counts).** Per decision arm: 17 receipts complete, 0 failed documents,
   241,930 main documents, 40 sentinel documents; distinct chunk ids = Qdrant = Elasticsearch, exactly. The
   sentinel shard gives **168 chunks under S** ([H2H-FI] `sentinel.n_chunks`) and, under sent1024s, the count
-  fixed by the pre-freeze sentinel pass and pinned in `frozen-inputs.json`; the run must reproduce both.
+  fixed by the pre-freeze sentinel pass (120; §3.3) and pinned in `frozen-inputs.json`; the run must
+  reproduce both.
   **The set of distinct chunk ids of each arm's build 1 equals the set the offline census produced for
   that spec** (PLAN P2; same code, same input), not the count only.
 - **Spec, on every receipt's `chunking` object.** S: `v 1`, `sentence`, `chunk_size 512`, `size_tolerance
@@ -731,8 +797,10 @@ owner says so.
   `server_version.git_sha` across all four settings; request fields equal [H2H-FI] `frozen_request`. Failed
   calls: the h2h's rule (the harness's own waits, then at most 3 logged resumes per setting; a row still
   failed is a gate scoped to its arm and setting).
-- **Embedding drift (S-prev only).** 200 S-prev chunks, drawn by seed from its receipts, re-embedded at
-  cosine ≥ 0.999; the embedding and reranker model ids at the run equal those at the freeze.
+- **Embedding drift (S-prev only).** 200 S-prev chunks, drawn from the sorted distinct chunk ids of its
+  receipts with **seed 20261111** (the h2h's seed and rule, [H2H-FI] `reembed.seed`, `.rule`), re-embedded
+  at cosine ≥ 0.999. The sample was drawn before the freeze (P4, 2026-12-09); its id-list sha256 is pinned
+  in `frozen-inputs.json`, the ids are private; the embedding and reranker model ids at the run equal those at the freeze.
 - **Reranker window.** W from the probe repeated before retrieval (PLAN R5) equals W recorded at the
   freeze.
 - **Not a gate: the budget match.** k\*, R and R₅ are computed by the script per setting before any hit
@@ -742,8 +810,9 @@ owner says so.
   (`max_unlocated_share` 0.01); n = 2,035 and n = 2,335 exactly, by the pinned id hashes; the report embeds
   `experiment_provenance()` of the checkout it runs from and gates on `dirty: false`, `untracked: 0` and a
   commit; `--prereg-sha256` ties the run to the frozen text.
-- **Cross-check.** The harness's `decision.json` (S as baseline) is a cross-check of the estimate only:
-  `arms.sent1024s.{point, lo, hi}` equals D to 4 decimals. Its pass/fail applies the OA eval's class and
+- **Cross-check (a gate).** The harness's `decision.json` (S as baseline) is a cross-check of the estimate
+  only: `arms.sent1024s.{point, lo, hi}` equals D to 4 decimals. **A mismatch is a gate** (the decision is
+  GATE-NOT-EVALUABLE), as in the h2h: two computations of one number from the same rows disagree. Its pass/fail applies the OA eval's class and
   ctx@5 rules, which this study does not use; it is reported and decides nothing.
 
 **Deviations.** After the freeze any change is a dated entry in `DEVIATIONS.md`: what, why, when, what had
@@ -805,7 +874,7 @@ owner's five-part order.
 `python/scripts/eval/oa_chunk_eval/` as on `main` at that commit; the report script and its tests (below);
 and a public `frozen-inputs.json` with, by sha256 or count: the 17 shard files, the workflow text, the image,
 the question-id lists, the per-setting configs and their diff against the h2h's, the frozen `noise.json`
-files, the two create bodies and `spec_hash` values, the four collection ids with their build numbers, the three scoring configs of setting (a) (§2.4), the sentinel chunk counts for both specs, the census
+files, the two create bodies and `spec_hash` values, the four collection ids with their build numbers, the 15 configs (PLAN P4; the three build-2 scoring configs of §2.4 among them), the sentinel chunk counts for both specs, the census
 figures (chunks per arm, shared-chunk share, token-length distribution, the `min_piece` comparison), the
 reranker window and truncation shares, the reused arms' census, the model ids, the S-prev re-embed sample
 hash, and the server and GoWe versions.
