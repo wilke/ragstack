@@ -329,13 +329,13 @@
     }
    },
    "experiment_provenance": {
-    "version": "v1.6.26+6dbbf0bf",
-    "commit": "6dbbf0bfc333d845fbc19f0106f7026163b93d24",
+    "version": "v1.6.26+fcd803c6",
+    "commit": "fcd803c67982296e94c31e6bfe6d5e1eb560a41f",
     "dirty": false,
     "untracked": 0,
     "citable": true,
     "source": "git",
-    "describe": "v1.6.26-142-g6dbbf0bf",
+    "describe": "v1.6.26-144-gfcd803c6",
     "schema": 1
    }
   },
@@ -402,8 +402,12 @@
     "schema": 1
    }
   },
-  "command": "PYTHONPATH=<clean checkout>/python python3 -B spec_check.py --repo <clean checkout>",
-  "note": "ran against the clean trees' own ragstack (imported-from recorded); the script copy that ran is the working-tree version after commit 6dbbf0bf; re-record from the freeze commit"
+  "recorded_at": {
+   "main_clean_tree": "fcd803c67982296e94c31e6bfe6d5e1eb560a41f",
+   "tools_commit_clean_tree": "5d65bead84e65e5fb96f46c3a0d95cd73fa6cad7"
+  },
+  "command": "git worktree add --detach <dir> fcd803c6 && cd <dir> && PYTHONPATH=python python3 -B docs/plans/results/sent1024s-h2h-2026-12/spec_check.py --repo . --out <file> (no -I)",
+  "note": "main_clean_tree recorded at fcd803c6 from a clean detached worktree of that commit, the script and ragstack both from it (ragstack_imported_from); tools_commit_clean_tree recorded at the tools commit 5d65bead with the same script"
  },
  "sentinel_chunks": {
   "S": 168,

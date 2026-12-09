@@ -285,6 +285,12 @@ def _need(iv: dict[str, Any] | None, name: str) -> dict[str, Any]:
     return iv
 
 
+def e_holds(E: dict[str, Any]) -> bool:
+    """E (§1.2, §4.1): lower(S − sent1024s) > 0 at hit@5; strictly above 0. One definition, used by
+    the sequence and by the replication clause's *agrees* (§2.4)."""
+    return E["lo"] > 0
+
+
 def decide(*, gates: list[str], D: dict[str, Any] | None, E: dict[str, Any] | None,
            strata_failed: list[dict[str, Any]], cheaper: bool | None,
            eq: dict[str, Any] | None) -> dict[str, Any]:
@@ -302,7 +308,7 @@ def decide(*, gates: list[str], D: dict[str, Any] | None, E: dict[str, Any] | No
     pooled_ok = D["lo"] >= -M_NI
     h1 = pooled_ok and not strata_failed
     h2 = D["lo"] > 0
-    e = E["lo"] > 0
+    e = e_holds(E)
     out.update(pooled_ok=pooled_ok, stratum_ok=not strata_failed, H1=h1, H2=h2, E=e,
                strata_failed=[dict(s) for s in strata_failed])
     if not h1:
@@ -1237,7 +1243,7 @@ def build_report(man: dict[str, Any], frozen: dict[str, Any], prereg: dict[str, 
             vx2, vs2 = hits(rs2, XB2, 5), hits(rs2, SB2, 5)
             D2 = raw(paired_diff(vx2, vs2, ai["iters"], ai["seed"]))
             E2 = raw(paired_diff(vs2, vx2, ai["iters"], ai["seed"]))
-    repl = replication(b2, ai["D"], ai["E"]["lo"] > 0, D2, E2, d2_why)
+    repl = replication(b2, ai["D"], e_holds(ai["E"]), D2, E2, d2_why)
     for x in DECISION_ARMS:
         if b2[x]["made"] and b2info[BUILD2_OF[x]]["complete"]:
             stored[x]["2"] = b2info[BUILD2_OF[x]]["distinct_chunk_ids"]

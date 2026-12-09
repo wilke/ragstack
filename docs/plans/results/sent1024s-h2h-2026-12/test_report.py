@@ -1786,3 +1786,19 @@ def test_last_sweep_gaps(tie_report, tmp_path):
     assert r2["G1b"]["why"] == ["retrieval"] and r2["row"] == 3
     r3 = build(*build_fixture(tmp_path / "nw", 0.0, mutate=lambda m_, f, t: m_["reranker"].pop("W_run"), build2="none"))
     assert r3["row"] == 9 and "Reranker window absent tokens" in r3["sentence"]
+
+
+def test_e_holds_is_strict_and_feeds_agrees(tmp_path, monkeypatch):
+    assert R.e_holds(iv(1.0, 0.0, 2.0)) is False and R.e_holds(iv(1.0, 1e-9, 2.0)) is True
+    assert R.e_holds(iv(1.0, 0.5, 2.0)) is True
+    # the replication clause receives e_holds(E) of build 1: spy on it end to end
+    seen = []
+    real = R.replication
+
+    def spy(b2, D, E_holds, *a, **k):
+        seen.append(E_holds)
+        return real(b2, D, E_holds, *a, **k)
+    monkeypatch.setattr(R, "replication", spy)
+    rep = build(*build_fixture(tmp_path, 0.0))
+    want = R.e_holds({"lo": rep["settings"]["a"]["E"]["lo"]})
+    assert seen == [want] and want is False and rep["replication"]["agrees"] is True
