@@ -1,4 +1,4 @@
-# Pre-registration: a section-aware 1,024-token chunking (sent1024s) head-to-head with the adopted 512 spec (S) — DRAFT v8, 2026-12-09
+# Pre-registration: a section-aware 1,024-token chunking (sent1024s) head-to-head with the adopted 512 spec (S) — DRAFT v9, 2026-12-09
 
 STATUS: **DRAFT, not frozen; freeze = owner says freeze.** Nothing in §7 runs before the freeze of §9, and
 nothing in `PLAN.md` that touches live infrastructure runs without the owner's go for that step. Once frozen
@@ -140,8 +140,10 @@ GoWe, not how a document is cut. Other files under `ingestion/` also differ (`ja
 `loaders.py`, `enrich.py`, `doi_metadata.py`, `gowe_backend.py`, `gowe_client.py`, `retry.py`,
 `work_identity.py`); they are on the extraction and dispatch side, and this study ingests the pinned,
 already extracted shard files inside the v1.6.24 image. The ingest does not depend on this comparison: the
-image runs its own code, and gate G1a (§6) checks the outcome. The offline census (PLAN P2) runs from a
-checkout of the tools commit, not from `main`, and pins the window at 4,080.
+image runs its own code, and gate G1a (§6) checks the outcome. The offline census (PLAN P2) runs
+**inside the tools image `ragstack-tools-v1.6.24-b1.sif`**, with the image's own code and libraries, and
+pins the window at 4,080. Identical source is not enough: the sentence segmenter's library version is part
+of what cuts a document (§3.3, the note on the first census run).
 
 **How the hash is computed.** `spec_hash` = the first 8 hex digits of
 `sha1("<model>|<dim>|<chunk descriptor>")` (`ragstack.provenance.spec_hash`), with the descriptor from
@@ -177,8 +179,12 @@ referenced, not copied. (owner decision 2026-12-08, Q7: this image for every bui
 | **S-prev** | the h2h's S collection, 767,984 chunks ([H2H] `files.arms.S.census.distinct_chunk_ids`), built 2026-11-11 | continuity: G1a, G1b (§6) |
 | **ft1024o0**, **ft512o0** | the OA eval's fixed-token arms | secondary: what sentences and sections add at 1,024 (sent1024s − ft1024o0), and a re-measurement of the exploratory size contrast on this run's server (settled by the drafter, Q8) |
 
-Each exists only if its collection is still on `<dev tenant>` with its recorded census; that is read at the
-freeze. A missing reused arm drops the contrasts that use it and nothing else.
+Each exists only if its collection is still on `<dev tenant>` with its recorded store count; that is read
+at the freeze. For the two fixed-token arms two counts exist and both are right: the 16 main-shard receipts
+sum to 439,064 (ft1024o0) and 648,660 (ft512o0) chunks ([OA] `chunk_counts.arms.*.chunks`, the figures §1.1
+quotes), while the stores hold 439,153 and 648,801, because they also hold the OA eval's sentinel and
+timing test chunks ([OA] `chunk_counts.store_counts_note`, `chunk_counts.what`). The identity and census
+checks of this study pin the **store counts**, since that is what a live count returns. A missing reused arm drops the contrasts that use it and nothing else.
 
 ### 2.3 Reuse or rebuild S: rebuild, and keep the old collection as a check
 
@@ -418,9 +424,21 @@ freeze).**
   glossary, so the sentinel share equals the census share, 0. How much glossaries lengthen passages is
   therefore not measured before the run; the required post-run figure below is the only one that covers
   it, and fixed addition 4 of §4.5 is tied to it.
-- **Census:** S reproduces the h2h's ingest, 767,816 main-shard chunks and 168 sentinel chunks; sent1024s
-  gives 561,859 and **120** (the sentinel pin of §6); S's sentinel chunk ids equal the h2h's. **66.5 % of
-  sent1024s's distinct chunk ids are also S chunk ids**, under the 90 % at which §5 has the owner told.
+- **Census, first run: made on the host, not in the image, and not valid as a pin.** The first census ran
+  from a checkout of the tools commit in a host environment whose sentence-segmenter library was nltk 3.9.4;
+  the tools image carries nltk 3.10.4. One document of main shard 13 was cut differently, and **8 of S's
+  chunk ids differed from the h2h's S receipts**. Equal source code did not give equal chunks. This is
+  recorded as a departure from the plan made before the freeze, and two things change because of it: the
+  census runs inside the tools image (PLAN P2), and **"S reproduces" means that the census's set of S
+  chunk ids equals the set in the h2h's S receipts**, not that the counts agree. The in-image re-run is
+  what gets pinned.
+- **Census figures, to be re-pinned from the in-image census:** sent1024s's main-shard chunk count (the
+  host run gave 561,859), the share of sent1024s's distinct chunk ids that are also S chunk ids (host run:
+  66.5 %, under the 90 % at which §5 has the owner told), and the token-length and embedded-token figures.
+  They are quoted here as provisional and are not used until the in-image census replaces them. The shares
+  over W were 0 for both arms on the host run; they are re-read from the in-image census too. Not
+  provisional, because they come from real ingests in the image (P3): S's sentinel chunk ids equal the
+  h2h's (168), and sent1024s's sentinel chunk count is **120** (the sentinel pin of §6).
 
 **Establishing W (PLAN P1, repeated at R5).** A statement is not enough. W is established by a behavioural
 probe of at most 20 pairs against the sidecar, on the owner's go: a filler passage with one relevant
@@ -429,14 +447,19 @@ beyond the window. The management session's statement of the configured value is
 the two must agree. The probe is repeated just before retrieval; W at the run must equal W at the freeze
 (gate, §6).
 
-**The pre-freeze measurement (PLAN P2, P3).** For every chunk of S and of sent1024s under **both** `min_piece`
-values: the reranker-tokenizer length of the pair, through the library's own code path, with the longest and
-the median question of the 2,437; compared with W and with reference windows 512, 1,024, 2,048 and 4,096.
-**Reported per arm and per window:** the share of chunks whose pair exceeds the window, and for those the
-median and maximum share of passage tokens cut; the tokenizer's id and revision; W and how it was
-established. **This corpus share is a lower bound**: the census has no glossary, and the glossary lengthens
-the passage. The glossary's effect is measured on the 40 sentinel documents before the freeze (P3) and
-reported beside it. The figures go into `frozen-inputs.json` (`reranker_truncation`).
+**The pre-freeze measurement (PLAN P2, P3), as it was done.** For every chunk of S and of sent1024s under
+**both** `min_piece` values, the census computes the passage's length in the reranker's tokenizer and adds
+an allowance for the query and the separator tokens: once with the median question of the 2,437 and once
+with the longest. A chunk counts as over a window when that sum exceeds it. The additive length was checked
+against the tokenizer's own pair encoding, `tokenizer(query, passage)`, on samples, and agreed. This is a
+length computation; it does not itself pass every pair through the library. That the library, at the
+sidecar's installed version, cuts the passage's tail and keeps the query was confirmed separately in P1
+through its own code path. The lengths are compared with W and with reference windows 512, 1,024, 2,048
+and 4,096. **Reported per arm and per window:** the share of chunks over the window under each question
+allowance, and for those the median and maximum share of passage tokens that would be cut; the tokenizer's
+id and revision; W and how it was established. **This corpus share is a lower bound**: the census has no
+glossary, and the glossary lengthens the passage. All shares at W were 0 under both allowances. The
+figures go into `frozen-inputs.json` (`reranker_truncation`).
 
 **The required post-run figure.** For the chunks actually returned in the top 10, with their real stored
 glossaries, per arm and setting: the share whose pair exceeds W. This figure, not the corpus lower bound,
@@ -611,7 +634,15 @@ over the session does not fall on one arm only. The fleet is mixed and that is a
 h2h ([H2H-ING] `gowe.dev_worker_group_by_version`; its PREREG §8): the worker only launches the tools image,
 and chunk identity is gated on the receipts and the store counts, so no gate is placed on worker versions.
 Read at P4 (2026-12-09): GoWe server 0.35.0; the dev worker group has 10 workers, 8 on 0.26.1 and 2 on
-0.32.0. That mix is the recorded baseline. Wall time is reported as indicative and the sum of the 16
+0.32.0. That mix is the recorded baseline. **A host reboot is scheduled for 2026-12-10, after which the
+management session expects only the 2 workers on 0.32.0 to return.** A fleet change across the reboot is
+therefore expected: it is recorded, not treated as a fault, and every ingest names the fleet it ran on
+(worker count and versions). Wall time depends on how many workers share the 16 shards, so **wall time and
+task run seconds are compared only between ingests that ran on the same fleet**; across fleets the table
+prints both figures and says *not comparable (fleet differs)*, and no saving in ingest time is claimed.
+Both build-1 ingests should run before the reboot, on one fleet; if build 2 runs after it, the
+between-build spread of the time figures is *not measured* and the other cost figures (chunks, sizes) keep
+their spread. Wall time is reported as indicative and the sum of the 16
 ingest tasks' run seconds as the better figure, **with the worker version that ran each shard beside it**.
 The receipts do not record the worker; the version comes from GoWe's task records joined to the fleet
 listing, and a shard whose worker cannot be established is marked *absent*. Retrieval latency is not
@@ -874,13 +905,14 @@ owner's five-part order.
 `python/scripts/eval/oa_chunk_eval/` as on `main` at that commit; the report script and its tests (below);
 and a public `frozen-inputs.json` with, by sha256 or count: the 17 shard files, the workflow text, the image,
 the question-id lists, the per-setting configs and their diff against the h2h's, the frozen `noise.json`
-files, the two create bodies and `spec_hash` values, the four collection ids with their build numbers, the 15 configs (PLAN P4; the three build-2 scoring configs of §2.4 among them), the sentinel chunk counts for both specs, the census
+files, the `chunk` object of the two create bodies (not the whole body: the scratch collections of P3 carry other
+ids and labels, and the `chunk` object is what defines the arm) and the `spec_hash` values, the four collection ids with their build numbers, the 15 configs (PLAN P4; the three build-2 scoring configs of §2.4 among them), the sentinel chunk counts for both specs, the census
 figures (chunks per arm, shared-chunk share, token-length distribution, the `min_piece` comparison), the
 reranker window and truncation shares, the reused arms' census, the model ids, the S-prev re-embed sample
 hash, and the server and GoWe versions.
 
-**Procedure** (the h2h's): the owner says freeze in writing, naming the commit, the eight decisions of §10, whether
-build 2 is in or was dropped at P4, the server version, the tools tag and the GoWe server version; `sha256sum PREREG.md` and a UTC time go into a
+**Procedure** (the h2h's): the owner says freeze in writing, naming the commit, the nine decisions of §10, that
+build 2 is in (or was dropped at P4), the server version, the tools tag and the GoWe server version; `sha256sum PREREG.md` and a UTC time go into a
 private `PREREG.sha256`; a signed annotated tag `prereg-sent1024s-h2h-2026-12` carries every sha256; **one
 commit records the freeze in `README.md` before the run starts** (the h2h missed this, its D-6).
 
@@ -900,7 +932,7 @@ frozen checkout.
 retrieval rows, receipts, worker stderr, census and truncation per-chunk files, the re-embed ids and cosines,
 `PREREG.sha256`.
 
-## 10. Owner decisions (2026-12-08, before the freeze)
+## 10. Owner decisions (2026-12-08 and 2026-12-09, before the freeze)
 
 1. **Q1, the role of the equal-context test:** `HB_ROLE` = qualifier. HB and E_B are always computed and
    printed and choose the wording; they do not gate. What the gate form would have decided is printed as
@@ -919,6 +951,14 @@ retrieval rows, receipts, worker stderr, census and truncation per-chunk files, 
    determinism, one replication figure) and has its own go (§2.4). The owner's first answer, a second pair
    on the newest tools image, could not be applied because v1.6.24-b1 is the newest released tools
    image (`cwl/tool-image.receipt.json` on `main`; v1.6.25 and v1.6.26 cut no tools image).
+
+9. **The reranker sidecar's library version (2026-12-09):** the sidecar runs `sentence-transformers` 5.6.0,
+   outside the `>=3.0,<4` the repository pins; PLAN P1 had this as a stop condition. The owner ruled
+   **proceed**: the study measures the served path, and the window and the truncation behaviour were
+   established on the installed version (§3.3).
+
+**Build 2 is in.** The freeze statement says so beside the nine decisions; it keeps its own go at R3b and
+can still be dropped there (§2.4).
 
 **No owner question is open.** Power (§5) and the decision table (§4.1) are unchanged by the second build:
 every test is on build 1, n is 2,035, and `power.json` is as it was.

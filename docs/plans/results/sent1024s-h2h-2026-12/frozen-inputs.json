@@ -226,11 +226,11 @@
    },
    "create_body_has_embedding_key": false
   },
-  "create_bodies_sha256": {
-   "S": "bd04b8e3d959e8c0f5d8bbbe7c038d8aad9ca68d5db9cb0ce3f952212a800df7",
-   "sent1024s": "d265172a34ece238bbbd075001615722d8944bc8db6f80502a02905c05e631ce",
-   "note": "the P3 scratch create bodies (collection id aside, the run's bodies)"
+  "chunk_object_sha256": {
+   "S": "42fae39b86d877b67d9dd10cb19abdeff6833bc536aa37e2761dd0503629e14b",
+   "sent1024s": "86448e4c1b8bdebce65cfc59d6db085c104cb7efcc4bd3e3adccbe5b7d3b83ee"
   },
+  "chunk_object_rule": "sha256 of the create body's chunk object as canonical JSON (sorted keys, no spaces)",
   "receipt_chunking": {
    "S": {
     "ceiling": 640,
@@ -283,6 +283,7 @@
    "window_budget": 4080,
    "hash_rule": "spec_hash = sha1('<model>|<dim>|<chunk descriptor>')[:8] (ragstack.provenance.spec_hash)",
    "segmenter_version": "punkt-abbrev-v1",
+   "ragstack_imported_from": "python/ragstack/__init__.py",
    "specs": {
     "S": {
      "descriptor": "sentence/512/0/{\"min_piece\":128,\"size_tolerance\":0.25,\"size_unit\":\"tokens\",\"structure_cuts\":\"sections/1\"}",
@@ -328,13 +329,13 @@
     }
    },
    "experiment_provenance": {
-    "version": "v1.6.26+8c347f7d",
-    "commit": "8c347f7d9d8f4895dd74dec3e1fbc79832ef40b6",
+    "version": "v1.6.26+6dbbf0bf",
+    "commit": "6dbbf0bfc333d845fbc19f0106f7026163b93d24",
     "dirty": false,
     "untracked": 0,
     "citable": true,
     "source": "git",
-    "describe": "v1.6.26-141-g8c347f7d",
+    "describe": "v1.6.26-142-g6dbbf0bf",
     "schema": 1
    }
   },
@@ -345,6 +346,7 @@
    "window_budget": 4080,
    "hash_rule": "spec_hash = sha1('<model>|<dim>|<chunk descriptor>')[:8] (ragstack.provenance.spec_hash)",
    "segmenter_version": "punkt-abbrev-v1",
+   "ragstack_imported_from": "python/ragstack/__init__.py",
    "specs": {
     "S": {
      "descriptor": "sentence/512/0/{\"min_piece\":128,\"size_tolerance\":0.25,\"size_unit\":\"tokens\",\"structure_cuts\":\"sections/1\"}",
@@ -400,8 +402,8 @@
     "schema": 1
    }
   },
-  "command": "PYTHONPATH=<clean checkout>/python python3 -I -B spec_check.py --repo <clean checkout>",
-  "note": "spec_check.py itself was not yet committed: it ran from outside both clean trees against their ragstack code; re-record from the freeze commit"
+  "command": "PYTHONPATH=<clean checkout>/python python3 -B spec_check.py --repo <clean checkout>",
+  "note": "ran against the clean trees' own ragstack (imported-from recorded); the script copy that ran is the working-tree version after commit 6dbbf0bf; re-record from the freeze commit"
  },
  "sentinel_chunks": {
   "S": 168,
@@ -423,7 +425,7 @@
  "census": {
   "S": {
    "n_ids": 767984,
-   "ids_sha256": "e3d155e03c492440e1b76f6f286b194bdfdbdc13d4fa0a71cc813beeb726ad26",
+   "ids_sha256": "7ff92244abda972e44472618b085b3cb43217680202a79d354456064edee9fac",
    "includes_sentinel": true,
    "main_chunks": 767816,
    "sentinel_chunks": 168,
@@ -435,16 +437,16 @@
     "median": 362.0,
     "p90": 507.0,
     "max": 640,
-    "mean": 347.21377778009315,
+    "mean": 347.2137725705117,
     "share_over_640": 0.0,
     "share_over_1024": 0.0
    },
-   "embedded_tokens_total_incl_sentinel": 266656246,
+   "embedded_tokens_total_incl_sentinel": 266656242,
    "spec_hash": "29236085"
   },
   "sent1024s": {
    "n_ids": 561979,
-   "ids_sha256": "e19e5518ec3b2ba69bccb5c788b066cf9356ddfc7fb8e1b8424018db5987d544",
+   "ids_sha256": "0de8ba6f306a3424406bc9ff0cc94041228584062ead96695ddf6ce7ce43410c",
    "includes_sentinel": true,
    "main_chunks": 561859,
    "sentinel_chunks": 120,
@@ -456,16 +458,16 @@
     "median": 388.0,
     "p90": 994.0,
     "max": 1280,
-    "mean": 474.2660881110741,
-    "share_over_640": 0.25425596101513015,
+    "mean": 474.2660845514622,
+    "share_over_640": 0.2542541812091646,
     "share_over_1024": 0.04327598205243664
    },
-   "embedded_tokens_total_incl_sentinel": 266530587,
+   "embedded_tokens_total_incl_sentinel": 266530585,
    "spec_hash": "334fc35d"
   },
   "sent1024s-mp128": {
    "n_ids": 611800,
-   "ids_sha256": "c0551fcd3e63015f2a3b998c367af6521284ed2b9aab551a02ed589d481e352d",
+   "ids_sha256": "b11d79cae2685c48dd36e237bd0e6fd26e6dfa68978e173135a9dd7929275d75",
    "includes_sentinel": true,
    "main_chunks": 611670,
    "sentinel_chunks": 130,
@@ -477,17 +479,17 @@
     "median": 347.0,
     "p90": 984.0,
     "max": 1280,
-    "mean": 435.6467686824595,
-    "share_over_640": 0.2210391224026027,
+    "mean": 435.6467654127226,
+    "share_over_640": 0.22103748753412789,
     "share_over_1024": 0.03335131688655648
    },
-   "embedded_tokens_total_incl_sentinel": 266531977,
+   "embedded_tokens_total_incl_sentinel": 266531975,
    "spec_hash": "7a4f09a3"
   },
   "cross_spec": {
-   "mean_emb_tokens_ratio_sent1024s-mp128_over_S": 1.2546932079359336,
-   "mean_emb_tokens_ratio_sent1024s_over_S": 1.365919552914312,
-   "mean_emb_tokens_ratio_sent1024s_over_sent1024s-mp128": 1.088648240282861,
+   "mean_emb_tokens_ratio_sent1024s-mp128_over_S": 1.2546932173442285,
+   "mean_emb_tokens_ratio_sent1024s_over_S": 1.3659195631565821,
+   "mean_emb_tokens_ratio_sent1024s_over_sent1024s-mp128": 1.0886482402828184,
    "share_of_S_ids_in_sent1024s": 0.48661300235421573,
    "share_of_S_ids_in_sent1024s-mp128": 0.6027977145357195,
    "share_of_sent1024s-mp128_ids_in_S": 0.7566835567178817,
@@ -505,7 +507,9 @@
    "expected_sentinel": 168,
    "observed_main": 767816,
    "observed_sentinel": 168,
-   "pass": true
+   "pass": true,
+   "id_set_equals_h2h_receipts": true,
+   "h2h_receipts_population_sha256": "7ff92244abda972e44472618b085b3cb43217680202a79d354456064edee9fac"
   },
   "chunker": {
    "built_by": "scripts/ingest_shard.py _build_chunker + _structure_markers (tools commit), IngestionPipeline.prepare_documents",
@@ -522,11 +526,23 @@
    "version": "v1.6.24",
    "commit": "5d65bead84e65e5fb96f46c3a0d95cd73fa6cad7",
    "dirty": false,
-   "untracked": 0,
    "citable": true,
-   "source": "git",
-   "describe": "v1.6.24-0-g5d65bead",
-   "schema": 1
+   "source": "image",
+   "schema": 1,
+   "in_image": true,
+   "image": {
+    "build": "1",
+    "build_date": "2026-11-05",
+    "commit": "5d65bead84e65e5fb96f46c3a0d95cd73fa6cad7",
+    "version": "v1.6.24"
+   }
+  },
+  "ran_in": "the tools image ragstack-tools-v1.6.24-b1.sif (apptainer, hub offline); an earlier host run with nltk 3.9.4 differed from the h2h receipts by 8 ids in one document and is superseded",
+  "runtime_versions": {
+   "nltk": "3.10.4",
+   "python": "3.12.16",
+   "tokenizers": "0.23.3",
+   "transformers": "5.22.1"
   },
   "id_set_rule": "sha256 of the sorted distinct chunk ids (16 main shards + sentinel), one per line, LF-terminated"
  },
@@ -600,8 +616,8 @@
       },
       "1024": {
        "n_pairs": 561859,
-       "n_over": 38148,
-       "share_over": 0.06789603797394009,
+       "n_over": 38149,
+       "share_over": 0.06789781777990564,
        "cut_share_of_passage_median": 0.058317399617590825,
        "cut_share_of_passage_max": 0.5900957136912193
       },
@@ -630,8 +646,8 @@
       },
       "1024": {
        "n_pairs": 611670,
-       "n_over": 35428,
-       "share_over": 0.05792012032631975,
+       "n_over": 35429,
+       "share_over": 0.05792175519479458,
        "cut_share_of_passage_median": 0.051059730250481696,
        "cut_share_of_passage_max": 0.5401493930905695
       },

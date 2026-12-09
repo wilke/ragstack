@@ -103,6 +103,8 @@ PI_UNRESOLVED = 0.15             # §4.5 fixed addition, failed H1
 PI_LOW = 0.014                   # §4.5 fixed addition, passed H1
 TRUNC_DIFF_PP = 1.0              # §3.3, t1 − t0 above 1 point → stated in the sentence
 DECISION_SET = "clean_excl_noise"
+#: §4: 10,000 resamples, seed 0; score.json's bootstrap block must say so (a gate otherwise)
+BOOTSTRAP = (10_000, 0)
 SETTINGS = ("a", "d", "b", "c")
 
 S, X, SPREV, F1, F0, SB2, XB2 = "S", "sent1024s", "S-prev", "ft1024o0", "ft512o0", "S-b2", "sent1024s-b2"
@@ -123,13 +125,11 @@ EXPECTED_CHUNKING = {
     X: {"v": 1, "method": "sentence", "chunk_size": 1024, "size_tolerance": 0.25, "min_piece": 256,
         "ceiling": 1280, "structure_cuts": "sections/1", "window_budget": 4080},
 }
-#: §4.3: C1, C2 tested with Holm per setting; C3 descriptive. In (d), (b), (c) the family
-#: also holds D, D_B and D_T(2,000) (§4.3 lists them among the secondary contrasts).
+#: §4.3: the Holm family per setting is exactly {C1, C2}; C3 is descriptive
 CONTRASTS = {"C1": (X, F1), "C2": (F1, F0)}
 #: §4.4 cost quantities read from the manifest per arm and build
 COST_KEYS = ("qdrant_points", "qdrant_disk_bytes", "es_store_bytes", "es_docs", "ingest_wall_s",
              "ingest_task_run_s", "embedding_tokens", "reranker_input_tokens")
-#: a quantity where "lower" is the saving direction (every cost row of §4.4)
 PROVENANCE_KEYS = ("version", "commit", "dirty", "untracked", "citable", "source", "describe", "schema")
 
 
@@ -362,6 +362,13 @@ def order_c(res: dict[str, Any], *, R5: float | None, D: dict[str, Any] | None, 
 
 
 SHORT = {GNE: GNE, STAYS: "S stays", CLEARED: "sent1024s is cleared"}
+
+
+def g1b_state(d: dict[str, Any]) -> str:
+    """G1b (§6, a flag): S − S-prev at hit@5, both bounds inside [−2.0, +2.0] (``power.py``
+    ``equiv_power``'s closed band) → "holds", else "flag"."""
+    _need(d, "G1b")
+    return "holds" if (d["lo"] >= -M_NI and d["hi"] <= M_NI) else "flag"
 
 
 # ------------------------------------------------------------------- §2.4 replication clause
@@ -599,7 +606,9 @@ def check_receipts(receipts: dict[str, dict[str, Any]], arm: str, spec: str, fro
         x = f"{w}/{label}"
         if r.get("status") != "completed":
             bad.append(f"[receipt_status] {x}: status {r.get('status')!r}")
-        if r.get("n_docs_failed", 0) != 0:
+        if r.get("n_docs_failed") is None:
+            bad.append(f"[docs_failed] {x}: n_docs_failed missing (absent)")
+        elif r.get("n_docs_failed") != 0:
             bad.append(f"[docs_failed] {x}: n_docs_failed {r.get('n_docs_failed')}")
         if r.get("error"):
             bad.append(f"[receipt_error] {x}: error recorded")
@@ -662,7 +671,12 @@ def check_stderr(spec: dict[str, Any], labels: list[str], w: str) -> tuple[list[
             bad.append(f"[stderr_missing] {w}/{label}: worker stderr not captured")
             counts[label] = None
             continue
-        n = G.punkt_lines(Path(p).read_text(encoding="utf-8", errors="replace"))
+        try:
+            n = G.punkt_lines(Path(p).read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            bad.append(f"[stderr_missing] {w}/{label}: staged stderr file missing")
+            counts[label] = None
+            continue
         counts[label] = n
         if n:
             bad.append(f"[stderr_lines] {w}/{label}: {n} warning line(s) (expected 0)")
@@ -713,8 +727,16 @@ def arm_build_checks(name: str, spec_name: str, spec: dict[str, Any] | None, fro
     """Receipts, stderr, registry, store counts and census set of one arm-build."""
     if not spec:
         return [f"[arm_missing] {name}: not run (no receipts in the manifest)"], {"absent": True, "_ids": set(), "_ids_main": set()}
-    receipts = {label: read_json(p) for label, p in (spec.get("receipts") or {}).items()}
+    receipts: dict[str, dict[str, Any]] = {}
+    unreadable: list[str] = []
+    for label, p in (spec.get("receipts") or {}).items():
+        try:
+            receipts[label] = read_json(p)
+        except (OSError, ValueError):
+            unreadable.append(f"[receipts] {name}/{label}: receipt file missing or unreadable (absent)")
     bad, info = check_receipts(receipts, name, spec_name, frozen)
+    bad = unreadable + bad
+    info["complete"] = not unreadable and len(receipts) == N_MAIN_SHARDS + 1
     sb, sinfo = check_stderr(spec, sorted(set(receipts) | {f"main-{i:02d}" for i in range(N_MAIN_SHARDS)} | {"sentinel"}), name)
     bad += sb
     info["stderr"] = sinfo
@@ -759,10 +781,13 @@ def check_decision_json(dec: dict[str, Any] | None, D: dict[str, Any], n: int) -
                  "note": "the harness's class and ctx@5 rules are not this study's; reported, decide nothing"}
 
 
-def config_pins(setting: str, spec: dict[str, Any], frozen: dict[str, Any]) -> list[str]:
+def config_pins(setting: str, spec: dict[str, Any], frozen: dict[str, Any],
+                kinds: tuple[str, ...] = ("retrieval", "decision", "reporting")) -> list[str]:
+    """§9: the configs the run used are the pinned ones. Called with the build-1 kinds for the
+    gates and with each build-2 kind separately: a build-2 config that differs from its pin
+    voids that build-2 arm only (§2.4), it is never a gate."""
     pins = (frozen.get("configs") or {}).get(setting) or {}
     bad = []
-    kinds = ["retrieval", "decision", "reporting"] + (list(B2_KINDS) if setting == "a" else [])
     for kind in kinds:
         path = spec.get(f"{kind.replace('-', '_')}_config")
         if not path:
@@ -826,6 +851,9 @@ def analyse_setting(setting: str, dec: dict[str, Any], rep: dict[str, Any], froz
                            "bootstrap": {"iters": iters, "seed": seed},
                            "tokenizer": score.get("tokenizer"), "tokens_estimated": score.get("tokens_estimated")}
     gates: list[str] = list(run_gates)
+    if (iters, seed) != tuple(BOOTSTRAP):
+        gates.append(f"[bootstrap] ({setting}) score.json bootstrap iters {iters}, seed {seed}; PREREG §4 fixes "
+                     f"{BOOTSTRAP[0]:,} and {BOOTSTRAP[1]}")
     # setting-level gates on the decision rows
     n_all = int((frozen.get("sets") or {}).get("all_rows") or 0)
     if not n_all:
@@ -847,7 +875,9 @@ def analyse_setting(setting: str, dec: dict[str, Any], rep: dict[str, Any], froz
     D = paired_diff(v5[X], v5[S], iters, seed)
     E = paired_diff(v5[S], v5[X], iters, seed)
     D10 = paired_diff(v5[X], hits(rs, S, 10), iters, seed)
-    pi = discordance(v5[X], v5[S]) or 0.0
+    pi = discordance(v5[X], v5[S])
+    if pi is None:
+        raise ReportError(f"({setting}) discordance of the decision set not computable")
     strata = strata_test(rs, X, S, iters, seed)
     eq = equal_context(rs, bm, iters, seed)
     dts = {l_: budget_contrast(rs, l_, iters, seed) for l_ in sorted(set(BUDGET_CURVE) | {BUDGET_PRIMARY})}
@@ -949,7 +979,8 @@ def _pub_dt(d: dict[str, Any]) -> dict[str, Any]:
 
 
 def build2_state(man: dict[str, Any], frozen: dict[str, Any], b1_ids: dict[str, set[str]],
-                 b2_dirs: dict[str, dict[str, Any] | None]) -> tuple[dict[str, dict[str, Any]], list[str], dict[str, Any]]:
+                 b2_dirs: dict[str, dict[str, Any] | None],
+                 extra_void: dict[str, list[str]] | None = None) -> tuple[dict[str, dict[str, Any]], list[str], dict[str, Any]]:
     """§2.4 per decision arm: made, valid (receipts, stderr, registry, store counts as build
     1; determinism; retrieval complete in setting (a), read from that arm's two-arm config
     ``b2-s`` / ``b2-sent1024s``), the reasons when void, and §4.5 addition 6 when the ids
@@ -966,9 +997,12 @@ def build2_state(man: dict[str, Any], frozen: dict[str, Any], b1_ids: dict[str, 
             continue
         bad, binfo = arm_build_checks(name, a, spec, frozen)
         reasons = sorted({b.split("]")[0].lstrip("[") for b in bad})
+        reasons += [r for r in (extra_void or {}).get(a, []) if r not in reasons]
         ids2, ids1 = binfo["_ids"], b1_ids.get(a) or set()
         det = ids2 == ids1 and bool(ids1)
-        if not det:
+        if not binfo.get("complete"):
+            det = None  # receipts incomplete: the determinism check cannot be made (void for "receipts")
+        elif not det:
             reasons.append("determinism")
             det_lines.append(f"The second build of {a} did not reproduce the first's chunk ids ({len(ids2):,} against "
                              f"{len(ids1):,}, {len(ids2 & ids1):,} shared).")
@@ -979,7 +1013,8 @@ def build2_state(man: dict[str, Any], frozen: dict[str, Any], b1_ids: dict[str, 
             if (b2_dir["score"].get("missing_by_arm") or {}).get(name):
                 reasons.append("retrieval incomplete")
         state[a] = {"made": True, "valid": not reasons, "reasons": reasons, "deterministic": det}
-        info[name] = {"checks_failed": sorted(set(bad)), "distinct_chunk_ids": len(ids2), "deterministic": det}
+        info[name] = {"checks_failed": sorted(set(bad)), "distinct_chunk_ids": len(ids2), "deterministic": det,
+                      "complete": bool(binfo.get("complete"))}
     return state, det_lines, info
 
 
@@ -1074,6 +1109,9 @@ def build_report(man: dict[str, Any], frozen: dict[str, Any], prereg: dict[str, 
         reembed_bad = ["[reembed] S-prev re-embed cosines absent"]
     run_gates += G.check_provenance(provenance)
     rr = man.get("reranker") or {}
+    for arm_, share in (rr.get("returned_over_W") or {}).items():
+        if share is not None and not (isinstance(share, (int, float)) and 0.0 <= float(share) <= 1.0):
+            raise ReportError(f"manifest reranker.returned_over_W.{arm_} = {share!r} is not a share in [0, 1]")
     W_freeze = (frozen.get("reranker") or {}).get("W")
     if W_freeze is None or rr.get("W_run") is None:
         run_gates.append(f"[reranker_window] W at the freeze {W_freeze!r}, at the run {rr.get('W_run')!r} (absent)")
@@ -1098,7 +1136,8 @@ def build_report(man: dict[str, Any], frozen: dict[str, Any], prereg: dict[str, 
     vb, one_version = G.check_one_version(versions)
     run_gates += vb
     want_sha = ((frozen.get("versions") or {}).get("server") or {}).get("commit")
-    if one_version and (not want_sha or one_version.split("+", 1)[-1] not in want_sha):
+    got_sha = one_version.split("+", 1)[-1] if one_version else ""
+    if one_version and (not want_sha or len(got_sha) < 7 or not want_sha.startswith(got_sha)):
         run_gates.append(f"[version_freeze] server {one_version} is not the freeze statement's version (or none pinned)")
     # cost check, order B (§4.2): build 1's distinct chunk counts
     N1, N0 = stored[X].get("1"), stored[S].get("1")
@@ -1130,35 +1169,58 @@ def build_report(man: dict[str, Any], frozen: dict[str, Any], prereg: dict[str, 
         g1b = {"state": "absent", "why": why, "reasons": sorted(set(sp_gates + reembed_bad)) or why}
     else:
         d = paired_diff(ai["v5r"][S], ai["v5r"][SPREV], ai["iters"], ai["seed"])
-        inside = d["lo"] >= -M_NI and d["hi"] <= M_NI
-        g1b = {"state": "holds" if inside else "flag", "D": raw(d)}
+        g1b = {"state": g1b_state(d), "D": raw(d)}
     a["G1b"] = {"state": g1b["state"], "D": pub(g1b.get("D")), "reasons": g1b.get("reasons"), "why": g1b.get("why")}
     # build 2 (§2.4): three two-arm configs; a config is not run when one of its arms is void
     sa = settings["a"]
 
-    def _b2(key: str, arms_: tuple[str, str]) -> dict[str, Any] | None:
-        d = sa.get(f"{key}_dir")
-        return load_dir(d, arms_) if d and Path(d, "score.json").exists() else None
-    b2_dirs = {S: _b2("b2_s", (S, SB2)), X: _b2("b2_sent1024s", (X, XB2))}
-    b2, det_lines, b2info = build2_state(man, frozen, b1_ids, b2_dirs)
+    # Nothing of build 2 can void or block the decision: every problem here (a config off its pin, a
+    # missing or unreadable score output, empty rows) is a void reason for the build-2 arm it touches.
+    b2_void: dict[str, list[str]] = {S: [], X: []}
+    touches = {"b2-s": (S,), "b2-sent1024s": (X,), "b2-pair": (S, X)}
+
+    def _b2(kind: str, arms_: tuple[str, str]) -> dict[str, Any] | None:
+        d = sa.get(f"{kind.replace('-', '_')}_dir")
+        if not d or not Path(d, "score.json").exists():
+            return None
+        try:
+            out_ = load_dir(d, arms_)
+        except (OSError, ValueError, ReportError):
+            for x in touches[kind]:
+                b2_void[x].append(f"{kind} score output unreadable")
+            return None
+        if not set_rows(out_["rows"], DECISION_SET):
+            for x in touches[kind]:
+                b2_void[x].append("retrieval incomplete")
+            return None
+        return out_
+    for kind in B2_KINDS:  # a build-2 config off its pin (or absent) voids the arms it scores, never more
+        if config_pins("a", sa, frozen, (kind,)):
+            for x in touches[kind]:
+                b2_void[x].append(f"{kind} config pin")
+    b2_dirs = {S: _b2("b2-s", (S, SB2)), X: _b2("b2-sent1024s", (X, XB2))}
+    b2, det_lines, b2info = build2_state(man, frozen, b1_ids, b2_dirs, b2_void)
     D2 = E2 = None
     if all(b2[x]["valid"] for x in DECISION_ARMS):
-        pair = _b2("b2_pair", (SB2, XB2))
+        pair = _b2("b2-pair", (SB2, XB2))
         if pair is None:
-            raise ReportError("both build-2 arms are valid but the b2-pair score output is missing (PREREG §2.4): "
-                              "run score on the b2-pair config")
-        rs2 = set_rows(pair["rows"], DECISION_SET)
-        vx2, vs2 = hits(rs2, XB2, 5), hits(rs2, SB2, 5)
-        D2 = raw(paired_diff(vx2, vs2, ai["iters"], ai["seed"]))
-        E2 = raw(paired_diff(vs2, vx2, ai["iters"], ai["seed"]))
-    repl = replication(b2, ai["D"], ai["res"].get("E"), D2, E2)
+            for x in DECISION_ARMS:
+                if "b2-pair" not in " ".join(b2[x]["reasons"]):
+                    b2[x]["reasons"].append("b2-pair not scored")
+                b2[x]["valid"] = False
+        else:
+            rs2 = set_rows(pair["rows"], DECISION_SET)
+            vx2, vs2 = hits(rs2, XB2, 5), hits(rs2, SB2, 5)
+            D2 = raw(paired_diff(vx2, vs2, ai["iters"], ai["seed"]))
+            E2 = raw(paired_diff(vs2, vx2, ai["iters"], ai["seed"]))
+    repl = replication(b2, ai["D"], ai["E"]["lo"] > 0, D2, E2)
     b2_disc = {}
     for x, dd in b2_dirs.items():
         if dd is not None and b2[x]["valid"]:
             rs2 = set_rows(dd["rows"], DECISION_SET)
-            b2_disc[x] = round(discordance(hits(rs2, x, 5), hits(rs2, BUILD2_OF[x], 5)) or 0.0, 6)
+            b2_disc[x] = round(float(discordance(hits(rs2, x, 5), hits(rs2, BUILD2_OF[x], 5))), 6)
     for x in DECISION_ARMS:
-        if b2[x]["made"]:
+        if b2[x]["made"] and b2info[BUILD2_OF[x]]["complete"]:
             stored[x]["2"] = b2info[BUILD2_OF[x]]["distinct_chunk_ids"]
     b2state = repl["state"]
     # the sentence

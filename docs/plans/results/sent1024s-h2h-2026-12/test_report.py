@@ -52,6 +52,9 @@ from oa_chunk_eval.score import set_rows  # noqa: E402
 from oa_chunk_eval.stats import paired_diff  # noqa: E402
 
 ITERS, SEED = 2000, 0
+#: the report gates on PREREG §4's 10,000 resamples; the synthetic fixtures use 2,000 for speed, so
+#: the pin is lowered here and test_bootstrap_pin_is_prereg_s checks the shipped value
+R.BOOTSTRAP = (ITERS, SEED)
 COMMIT = "5d65bead" * 5
 VERSION = "1.6.26+abcdef0"
 CLEAN_PROV = {"version": "v1.6.26", "commit": "8c347f7d" * 5, "dirty": False, "untracked": 0, "citable": True,
@@ -1034,8 +1037,14 @@ def test_committed_config_diff_is_public_and_complete():
     assert pub["harness_changes_since_h2h_freeze"]["commits"] == []
 
 
-def test_spec_check():
-    out = SC.run()
+def test_spec_check(tmp_path):
+    import ragstack
+    # whichever ragstack this interpreter imports (PYTHONPATH, or the env's under -I), name its checkout
+    repo = Path(ragstack.__file__).resolve().parents[2]
+    out = SC.run(repo)
+    assert out["ragstack_imported_from"] == "python/ragstack/__init__.py"
+    with pytest.raises(SystemExit, match="outside --repo"):
+        SC.run(tmp_path)
     assert out["ok"]
     assert out["specs"]["S"]["spec_hash"] == "29236085" and out["specs"]["sent1024s"]["spec_hash"] == "334fc35d"
     assert out["specs"]["sent1024s"]["descriptor"] == ('sentence/1024/0/{"min_piece":256,"size_tolerance":0.25,'
@@ -1066,6 +1075,13 @@ def test_committed_frozen_inputs_has_every_pin_report_reads():
         assert fz["chunk_spec"]["receipt_chunking"][a] == R.EXPECTED_CHUNKING[a]
     assert fz["sentinel_chunks"] == {"S": 168, "sent1024s": 120}
     assert fz["census"]["S"]["n_ids"] == fz["g1a"]["n"] == 767984 == fz["reused_census"]["S-prev"]["qdrant"]
+    # the census reproduces the h2h's S ingest as a set, not only as a count, and ran inside the image
+    assert fz["census"]["S"]["ids_sha256"] == fz["g1a"]["population_sha256"] == fz["reembed"]["population_sha256"]
+    assert fz["census"]["experiment_provenance"]["in_image"] is True
+    assert fz["census"]["experiment_provenance"]["image"]["commit"] == fz["images"]["S"]["commit"]
+    assert set(fz["chunk_spec"]["chunk_object_sha256"]) == {"S", "sent1024s"}
+    assert all(fz["spec_check"][t_]["ragstack_imported_from"] == "python/ragstack/__init__.py"
+               for t_ in ("main_clean_tree", "tools_commit_clean_tree"))
     assert fz["spec"]["S"]["spec_hash"] == "29236085" and fz["spec"]["sent1024s"]["spec_hash"] == "334fc35d"
     assert fz["reranker"]["W"] == 4096 and fz["reembed"]["n"] == 200 and fz["reembed"]["seed"] == 20261111
     assert len(fz["shards"]) == 17 and fz["sets"]["decision"]["n"] == 2035 and fz["sets"]["all_rows"] == 2437
@@ -1078,3 +1094,308 @@ def test_committed_frozen_inputs_has_every_pin_report_reads():
     assert pins == {(s, k): x["sha256"] for s, v in pub["settings"].items() for k, x in v.items() if isinstance(x, dict)}
     assert fz["config_diff"]["sha256"] == hashlib.sha256((HERE / "config-diff.json").read_bytes()).hexdigest()
     assert fz["spec_check"]["main_clean_tree"]["ok"] and fz["spec_check"]["tools_commit_clean_tree"]["ok"]
+
+
+# ------------------------------------------------------------------- review round: thresholds
+
+
+def test_bootstrap_pin_is_prereg_s():
+    fresh = _load("sent1024s_report_pin", "report.py")
+    assert fresh.BOOTSTRAP == (10_000, 0) and fresh.BUDGET_PRIMARY == 2000 and fresh.TRUNC_DIFF_PP == 1.0
+    sys.modules["sent1024s_report"] = R  # _load registered the fresh copy; keep R the module under test
+
+
+def test_bootstrap_mismatch_is_a_gate(tmp_path):
+    def mutate(man, frozen, tmp):
+        p = Path(man["settings"]["a"]["decision_dir"]) / "score.json"
+        sc = json.loads(p.read_text())
+        sc["bootstrap"]["seed"] = 1
+        p.write_text(json.dumps(sc))
+    rep = build(*build_fixture(tmp_path, 0.0, mutate=mutate, build2="none"))
+    assert rep["row"] == 9 and "bootstrap" in rep["settings"]["a"]["gate_counts"]
+
+
+def fixed_paired_diff(table):
+    """A stand-in for paired_diff returning pinned intervals in call order (with a _dist)."""
+    calls = iter(table)
+
+    def f(a, b, iters=0, seed=0, alpha=0.05):
+        p, lo, hi = next(calls)
+        return {"n": len(a), "point": p, "lo": lo, "hi": hi, "_dist": np.array([lo, hi])}
+    return f
+
+
+def test_hb_at_exactly_minus_2_and_e_b_at_0(monkeypatch):
+    rows = make_budget_rows(50, 400, 800)
+    bm = R.budget_match_rows(rows)
+    monkeypatch.setattr(R, "paired_diff", fixed_paired_diff([(-1.0, -2.0, 0.0), (1.0, 0.0, 2.0)]))
+    eq = R.equal_context(rows, bm, ITERS, SEED)
+    assert eq["HB"] is True and eq["E_B"] is False                       # ≥ −2.0 holds; > 0 fails at 0
+    monkeypatch.setattr(R, "paired_diff", fixed_paired_diff([(-1.0, -2.0 - 1e-9, 0.0), (1.0, 1e-9, 2.0)]))
+    eq = R.equal_context(rows, bm, ITERS, SEED)
+    assert eq["HB"] is False and eq["E_B"] is True
+
+
+def test_cost_check_equal_counts_is_not_cheaper(tmp_path):
+    # stored = 16 × per-shard + sentinel (S 168, sent1024s 120): n_x = n_s + 3 gives equal counts
+    eq = build(*build_fixture(tmp_path / "eq", 0.0, n_s=20, n_x=23, build2="none"))
+    assert eq["cost"]["stored_chunks"]["S_b1"] == eq["cost"]["stored_chunks"]["sent1024s_b1"] == 488
+    assert eq["row"] == 6
+    one_less = build(*build_fixture(tmp_path / "lt", 0.0, n_s=20, n_x=22, build2="none"))
+    assert one_less["row"] == 3
+
+
+def test_budget_primary_is_the_counts_clause_figure(tie_report):
+    rep, _, _, _ = tie_report
+    dt = rep["settings"]["a"]["token_budget"]["2000"]
+    assert R.BUDGET_PRIMARY == 2000
+    assert f"at 2,000 estimated tokens, {R.ivs(dt['D_T'])};" in rep["sentence"]
+    other = rep["settings"]["a"]["token_budget"]["2500"]
+    assert R.ivs(other["D_T"]) != R.ivs(dt["D_T"])
+
+
+def test_truncation_addition_threshold_1_point():
+    D, E = D_CASES["tie"]
+    eq = EQ_CASES["hb_fails_eb_holds"]
+    res = R.decide(gates=[], D=D, E=E, strata_failed=[], cheaper=True, eq=eq)
+    nb = nb_for(D, E, eq)
+    nb["returned_over_W"] = {"S": 0.0, "sent1024s": 0.0105}             # 1.05 points: fires at 1.0, not at 1.1
+    assert any("reranker window cuts" in a for a in R.additions(res, nb))
+
+
+def test_additions_2_and_3_rows():
+    eq = EQ_CASES["hb_fails_eb_holds"]
+    D, E = D_CASES["tie"]
+    r8 = R.decide(gates=[], D=D, E=E, strata_failed=FAILED_STRATUM, cheaper=True, eq=eq)
+    assert r8["row"] == 8 and not any("unresolved" in a for a in R.additions(r8, nb_for(D, E, eq, pi=0.2)))
+    Dl, El = D_CASES["loss_wide"]
+    r7 = R.decide(gates=[], D=Dl, E=El, strata_failed=[], cheaper=True, eq=eq)
+    assert r7["row"] == 7 and not any("1.4 %" in a for a in R.additions(r7, nb_for(Dl, El, eq, pi=0.01)))
+    r5 = R.decide(gates=[], D=D_CASES["inside_lower"][0], E=D_CASES["inside_lower"][1], strata_failed=[], cheaper=True, eq=eq)
+    assert any("1.4 %" in a for a in R.additions(r5, nb_for(*D_CASES["inside_lower"], eq, pi=0.01)))
+    r6 = R.decide(gates=[], D=D, E=E, strata_failed=[], cheaper=False, eq=eq)
+    assert any("1.4 %" in a for a in R.additions(r6, nb_for(D, E, eq, pi=0.01)))
+
+
+def test_order_c_needs_lower_d_above_0():
+    D, E = D_CASES["tie"]                                                # lower(D) = −1.2
+    eq = {"evaluable": True, "HB": True, "E_B": False, "D_B": iv(1.0, 0.1, 2.0)}
+    res = R.decide(gates=[], D=D, E=E, strata_failed=[], cheaper=True, eq=eq)
+    assert R.order_c(res, R5=1.5, D=D, eq=eq) == R.STAYS
+    assert R.order_c(res, R5=1.5, D=iv(1.0, 1e-9, 2.0), eq=eq) == R.CLEARED
+
+
+def test_agrees_boundaries():
+    ok = {"made": True, "valid": True, "reasons": []}
+    b2 = {"S": ok, "sent1024s": ok}
+    D = iv(0.0, -1.0, 1.0)
+    assert R.replication(b2, D, False, iv(0, -2.0, 1), iv(0, -1, 0.0))["agrees"] is True
+    assert R.replication(b2, D, False, iv(0, -2.0 - 1e-9, 1), iv(0, -1, 0.0))["agrees"] is False
+    assert R.replication(b2, D, False, iv(0, -1, 1), iv(0, 1e-9, 1))["agrees"] is False
+    assert R.replication(b2, iv(0, -2.5, 1), True, iv(0, -2.6, 1), iv(0, 0.1, 1))["agrees"] is True
+
+
+def test_saving_touching_on_the_high_side():
+    assert R.saving_verdict([10, 11], [11, 12], "replicated") == "not separated from the build-to-build spread"
+    assert R.saving_verdict([10, 11], [11.0001, 12], "replicated").startswith("sent1024s higher")
+    assert R.saving_verdict([10, 11], [9, 9.9999], "replicated").startswith("sent1024s lower")
+
+
+def test_g1b_band_is_closed_and_needs_both_bounds():
+    assert R.g1b_state(iv(0, -2.0, 2.0)) == "holds"
+    assert R.g1b_state(iv(0, -1.0, 2.0 + 1e-9)) == "flag"
+    assert R.g1b_state(iv(0, -2.0 - 1e-9, 1.0)) == "flag"
+
+
+def _rows_of(man):
+    return set_rows(R.read_jsonl(Path(man["settings"]["a"]["decision_dir"]) / "per_question.jsonl"), "clean_excl_noise")
+
+
+def test_d10_is_against_s_at_k10_and_hb_depth_at_k_star_8(tmp_path):
+    man, frozen = build_fixture(tmp_path, 0.0, x_chunk=640, build2="none")
+    rep = build(man, frozen)
+    a = rep["settings"]["a"]
+    assert a["budget_match"]["k_star"] == 8 and a["budget_match"]["form"] == "depth"
+    rs = _rows_of(man)
+    vx = np.array([r["arms"]["sent1024s"]["5"]["primary"] for r in rs], float)
+    for k, key in ((10, "D10"),):
+        vs = np.array([r["arms"]["S"][str(k)]["primary"] for r in rs], float)
+        assert a[key]["lo"] == round(paired_diff(vx, vs, ITERS, SEED)["lo"], 4)
+    vs8 = np.array([r["arms"]["S"]["8"]["primary"] for r in rs], float)
+    want = paired_diff(vx, vs8, ITERS, SEED)
+    assert a["equal_context"]["D_B"]["lo"] == round(want["lo"], 4) and a["equal_context"]["k"] == 8
+    assert "at equal context (S at k = 8, context ratio" in rep["sentence"]
+
+
+def test_fallback_hb_is_tested_when_s_does_not_run_out():
+    """R > 1.25 with k* = 9 (a long chunk at S's tenth rank) and S's ctx@10 above c: the
+    fallback at l = c is evaluable and HB is a real test."""
+    rows = []
+    for i in range(300):
+        s_ctx = [400 * k for k in range(1, 10)] + [400 * 9 + 3000]
+        rows.append({"arms": {"S": arm_row(s_ctx, 3 + i % 5), "sent1024s": arm_row([1000 * k for k in range(1, 11)], 1 + i % 6)}})
+    bm = R.budget_match_rows(rows)
+    assert bm["k_star"] == 9 and bm["R"] > 1.25 and bm["form"] == "fallback"
+    eq = R.equal_context(rows, bm, ITERS, SEED)
+    assert eq["form"] == "fallback" and eq["HB"] is not None and eq["E_B"] is not None
+    assert eq["budget"]["ran_out_share"] == {"S": 0.0, "sent1024s": 0.0}
+
+
+def test_returned_over_w_must_be_a_share(tmp_path):
+    def mutate(man, frozen, tmp):
+        man["reranker"]["returned_over_W"]["sent1024s"] = 1.2
+    with pytest.raises(R.ReportError, match="not a share"):
+        build(*build_fixture(tmp_path, 0.0, mutate=mutate, build2="none"))
+
+
+# ------------------------------------------------------------------- review round: gates
+
+
+def _edit_receipt(man, arm, label, fn):
+    p = man["arms"][arm]["receipts"][label]
+    r = json.loads(Path(p).read_text())
+    fn(r)
+    Path(p).write_text(json.dumps(r))
+
+
+def _setkey(k, v):
+    return lambda r: r.__setitem__(k, v)
+
+
+def _ch(fn):
+    return lambda r: fn(r["chunking"])
+
+
+def _prov(k, v):
+    return lambda r: r["provenance"].__setitem__(k, v)
+
+
+RECEIPT_MUTATIONS = {
+    "status": (lambda m, f, t: _edit_receipt(m, "S", "main-01", _setkey("status", "failed")), "receipt_status"),
+    "failed_docs": (lambda m, f, t: _edit_receipt(m, "S", "main-01", _setkey("n_docs_failed", 1)), "docs_failed"),
+    "failed_docs_absent": (lambda m, f, t: _edit_receipt(m, "S", "main-01", lambda r: r.pop("n_docs_failed")), "docs_failed"),
+    "chunking_object": (lambda m, f, t: _edit_receipt(m, "sent1024s", "main-02", lambda r: r.pop("chunking")), "chunking"),
+    "chunking_key": (lambda m, f, t: _edit_receipt(m, "sent1024s", "main-02", _ch(lambda c: c.pop("structure_cuts"))), "chunking"),
+    "chunking_value": (lambda m, f, t: _edit_receipt(m, "sent1024s", "main-02", _ch(lambda c: c.__setitem__("min_piece", 128))), "chunking"),
+    "image_commit": (lambda m, f, t: _edit_receipt(m, "S", "main-03", _prov("image_commit", "1" * 40)), "image_commit"),
+    "image_commit_null": (lambda m, f, t: _edit_receipt(m, "S", "main-03", _prov("image_commit", None)), "image_commit"),
+    "image_build": (lambda m, f, t: _edit_receipt(m, "S", "main-03", _prov("image_build", "2")), "image_build"),
+    "main_docs": (lambda m, f, t: _edit_receipt(m, "S", "main-04", _setkey("n_docs", 15120)), "docs"),
+    "sentinel_docs": (lambda m, f, t: _edit_receipt(m, "S", "sentinel", _setkey("n_docs", 39)), "docs"),
+    "sentinel_pin_S": (lambda m, f, t: f["sentinel_chunks"].__setitem__("S", 167), "sentinel_chunks"),
+    "sentinel_pin_X": (lambda m, f, t: f["sentinel_chunks"].__setitem__("sent1024s", 121), "sentinel_chunks"),
+    "sentinel_pin_absent": (lambda m, f, t: f["sentinel_chunks"].pop("sent1024s"), "sentinel_chunks"),
+    "receipts_16": (lambda m, f, t: m["arms"]["S"]["receipts"].pop("main-09"), "receipts"),
+    "sentinel_missing": (lambda m, f, t: m["arms"]["S"]["receipts"].pop("sentinel"), "receipts"),
+    "receipt_file_missing": (lambda m, f, t: Path(m["arms"]["S"]["receipts"]["main-05"]).unlink(), "receipts"),
+    "n_chunks": (lambda m, f, t: _edit_receipt(m, "sent1024s", "main-06", _setkey("n_chunks", 999)), "chunk_ids"),
+    "stderr_missing": (lambda m, f, t: m["arms"]["S"]["stderr"].pop("main-08"), "stderr_missing"),
+    "stderr_file_missing": (lambda m, f, t: Path(m["arms"]["S"]["stderr"]["main-08"]).unlink(), "stderr_missing"),
+    "logs_disagree": (lambda m, f, t: Path(m["arms"]["S"]["sentinel_logs_json"]).write_text(json.dumps(
+        {"data": {"stderr": "NLTK Punkt is unavailable\n"}})), "stderr_agree"),
+    "registry_params": (lambda m, f, t: m["arms"]["sent1024s"]["registry"].__setitem__(
+        "chunk_params", {**m["arms"]["sent1024s"]["registry"]["chunk_params"], "min_piece": 128}), "registry"),
+    "registry_absent": (lambda m, f, t: m["arms"]["S"].pop("registry"), "registry"),
+    "segmenter_X": (lambda m, f, t: _edit_receipt(m, "sent1024s", "sentinel", _prov("segmenter_version", "regex-abbrev-v1")), "segmenter"),
+    "qdrant_count": (lambda m, f, t: m["arms"]["S"].__setitem__("qdrant_count", 1), "counts"),
+}
+
+
+def _g1a_one_id(m, f, t):
+    p = m["s_prev_receipts"]["main-00"]
+    r = json.loads(Path(p).read_text())
+    r["chunk_ids"] = r["chunk_ids"][:-1] + ["other-id"]          # same count, different set: the real case
+    Path(p).write_text(json.dumps(r))
+
+
+def _two_versions(m, f, t):
+    p = Path(m["settings"]["b"]["reporting_dir"]) / "score.json"
+    sc = json.loads(p.read_text())
+    sc["server_versions"]["ft512o0"] = ["1.6.26+fedcba9"]
+    p.write_text(json.dumps(sc))
+
+
+def _request(m, f, t):
+    p = Path(m["settings"]["a"]["decision_config"])
+    cfg = json.loads(p.read_text())
+    cfg["api"]["request_extra"]["retrieval_mode"] = "vector"
+    p.write_text(json.dumps(cfg))
+
+
+def _version_substring(m, f, t):
+    f["versions"]["server"]["commit"] = "0abcdef0" + "1" * 32       # contains the run's sha, but not as a prefix
+
+
+RUN_MUTATIONS = {
+    "g1a_same_count": (_g1a_one_id, "G1a"),
+    "one_server_version": (_two_versions, "version"),
+    "request_fields": (_request, "request"),
+    "setting_missing": (lambda m, f, t: m["settings"].pop("c"), "settings_missing"),
+    "version_prefix": (_version_substring, "version_freeze"),
+    "census_set": (lambda m, f, t: f["census"]["S"].__setitem__("n_ids", f["census"]["S"]["n_ids"] + 1), "census_ids"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(RECEIPT_MUTATIONS) + sorted(RUN_MUTATIONS))
+def test_review_gate_mutations(tmp_path, name):
+    fn, code = {**RECEIPT_MUTATIONS, **RUN_MUTATIONS}[name]
+    man, frozen = build_fixture(tmp_path, 0.0, mutate=fn, build2="none")
+    rep = build(man, frozen)
+    assert rep["row"] == 9 and code in rep["settings"]["a"]["gate_counts"], (name, rep["settings"]["a"]["gate_counts"])
+
+
+# ------------------------------------------------------------------- review round: build 2 never voids the decision
+
+
+def _row_and_gates(rep):
+    return rep["row"], rep["settings"]["a"]["gates"]
+
+
+def test_build2_dropped_with_b2_configs_absent_leaves_the_decision(tmp_path):
+    base = build(*build_fixture(tmp_path / "base", 0.0, build2="none"))
+
+    def no_b2_cfg(man, frozen, tmp):
+        for k in ("b2_pair_config", "b2_s_config", "b2_sent1024s_config"):
+            man["settings"]["a"].pop(k)
+        for k in ("b2-pair", "b2-s", "b2-sent1024s"):
+            frozen["configs"]["a"].pop(k)
+    rep = build(*build_fixture(tmp_path / "nocfg", 0.0, build2="none", mutate=no_b2_cfg))
+    assert _row_and_gates(rep) == _row_and_gates(base) == (3, [])
+    assert rep["replication"]["state"] == "dropped"
+
+
+@pytest.mark.parametrize("what", ["edited_b2s_config", "edited_b2pair_config", "b2_receipt_missing", "b2_dir_missing",
+                                  "b2_rows_empty", "b2_score_broken", "b2_segmenter"])
+def test_build2_problems_void_the_arm_only(tmp_path, what):
+    def mutate(man, frozen, tmp):
+        a = man["settings"]["a"]
+        if what == "edited_b2s_config":
+            Path(a["b2_s_config"]).write_text(json.dumps({"api": {}, "edited": True}))
+        elif what == "edited_b2pair_config":
+            Path(a["b2_pair_config"]).write_text(json.dumps({"api": {}, "edited": True}))
+        elif what == "b2_receipt_missing":
+            Path(man["arms"]["sent1024s-b2"]["receipts"]["main-07"]).unlink()
+        elif what == "b2_dir_missing":
+            a["b2_pair_dir"] = str(tmp / "nowhere")
+        elif what == "b2_rows_empty":
+            (Path(a["b2_sent1024s_dir"]) / "per_question.jsonl").write_text("")
+        elif what == "b2_score_broken":
+            p = Path(a["b2_s_dir"]) / "score.json"
+            sc = json.loads(p.read_text())
+            sc["arms"] = ["S"]
+            p.write_text(json.dumps(sc))
+        elif what == "b2_segmenter":
+            _edit_receipt(man, "S-b2", "main-01", _prov("segmenter_version", "regex-abbrev-v1"))
+    rep = build(*build_fixture(tmp_path, 0.0, mutate=mutate))
+    assert _row_and_gates(rep) == (3, []), what
+    assert rep["replication"]["state"] == "void", what
+    void = {"edited_b2s_config": ["S"], "edited_b2pair_config": ["S", "sent1024s"], "b2_receipt_missing": ["sent1024s"],
+            "b2_dir_missing": ["S", "sent1024s"], "b2_rows_empty": ["sent1024s"], "b2_score_broken": ["S"],
+            "b2_segmenter": ["S"]}[what]
+    assert rep["replication"]["void_arms"] == void, (what, rep["build2"]["per_arm"])
+    if what == "b2_receipt_missing":
+        assert "did not reproduce" not in rep["sentence"]          # incomplete receipts: no determinism claim
+    # a void arm reports no between-build discordance, the valid one does
+    disc = rep["build2"]["discordance_b1_vs_b2"]
+    assert not set(disc) & set(void) and set(disc) == {"S", "sent1024s"} - set(void) - (
+        {"S"} if what == "b2_score_broken" else set()), (what, disc)

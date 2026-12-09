@@ -9,8 +9,11 @@ built by the tools commit's own ``scripts/ingest_shard.py`` (``_build_chunker``,
 boilerplate filter; no embed, no store, no network). Writes private per-chunk
 files and sorted distinct chunk-id lists, and a public counts summary.
 
-Run from a clean checkout of the tools commit, its ``python/`` and
-``python/scripts/`` on ``PYTHONPATH``, with the hub offline. Three subcommands:
+Run inside the stamped tools image the ingest used (``apptainer exec``, its own
+Python and ragstack, ``/opt/ragstack/python/scripts`` on ``PYTHONPATH``), with
+the hub offline. A host environment with other nltk / tokenizers versions can
+move sentence boundaries: a run from a host checkout of the tools commit did,
+for one document (Punkt, nltk 3.9 vs the image's 3.10). Three subcommands:
 
   queries    reranker-tokenizer lengths of the question set (private input,
              public median/max only)
@@ -25,7 +28,7 @@ path. Example (placeholders)::
       --ids-sha256 <hex> --all-ids <all ids> --reranker-tokenizer <dir> --out <out>
   census.py chunk --main-dir <shard dir> --sentinel <sentinel shard> \\
       --frozen-inputs <h2h frozen-inputs.json> --out <out> --workers 32
-  census.py summarize --out <out> --tools-checkout <tools checkout> [--window W]
+  census.py summarize --out <out> --query-lengths <json> [--window W]
 
 The truncation figures are pair lengths in the reranker's tokenizer computed
 as ``query tokens + passage tokens + pair specials`` (the tokenizer's own pair
@@ -508,6 +511,7 @@ def cmd_summarize(a) -> int:
         "schema": "sent1024s-h2h/census-summary/v1",
         "step": "PLAN P2 (offline census)",
         "experiment_provenance": prov,
+        "runtime_versions": _runtime_versions(),
         "inputs": {"shards_verified": all(hashes_ok.values()), "n_shards": len(hashes_ok),
                    "shard_sha256_source": "../adopted-spec-h2h-2026-11/frozen-inputs.json shards"},
         "chunker": {"built_by": "scripts/ingest_shard.py _build_chunker + _structure_markers "
@@ -554,9 +558,25 @@ def cmd_summarize(a) -> int:
     return 0
 
 
-def _provenance(checkout: str) -> dict:
+def _provenance(checkout: str | None) -> dict:
+    """From a tools checkout (``--tools-checkout``) or, inside the tools
+    image, from its ``RELEASE`` (no checkout argument)."""
     from ragstack.provenance import experiment_provenance
-    return experiment_provenance(repo=checkout)
+    return experiment_provenance(repo=checkout) if checkout else experiment_provenance()
+
+
+def _runtime_versions() -> dict:
+    """The libraries that set boundaries and counts: Punkt boundaries moved
+    between nltk releases, so the census records what it ran on."""
+    import importlib.metadata as md
+    import platform
+    out = {"python": platform.python_version()}
+    for name in ("nltk", "transformers", "tokenizers"):
+        try:
+            out[name] = md.version(name)
+        except md.PackageNotFoundError:
+            out[name] = None
+    return out
 
 
 def main(argv=None) -> int:
@@ -580,7 +600,8 @@ def main(argv=None) -> int:
     s = sub.add_parser("summarize")
     s.add_argument("--out", required=True)
     s.add_argument("--query-lengths", required=True)
-    s.add_argument("--tools-checkout", required=True)
+    s.add_argument("--tools-checkout", default=None,
+                   help="tools checkout for provenance; omit inside the tools image")
     s.add_argument("--window", type=int, default=None, help="reranker window W (PLAN P1)")
     s.add_argument("--expect-s-main", type=int, default=767816)
     s.add_argument("--expect-s-sentinel", type=int, default=168)

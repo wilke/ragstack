@@ -4,6 +4,9 @@ from a clean tree; PLAN P4). No service, no network, no tokenizer download.
 
     PYTHONPATH=<clean checkout>/python python3 -B spec_check.py --repo <clean checkout> [--out <file>]
 
+(not ``-I``: isolated mode ignores PYTHONPATH, and the script refuses when ``ragstack`` is not
+imported from ``--repo``; the relative path it was imported from is recorded)
+
 Prints, for the three specs the census chunks (S; sent1024s with ``min_piece`` 256, the arm;
 sent1024s with ``min_piece`` 128, description only):
 
@@ -74,14 +77,23 @@ def check(spec_name: str) -> dict[str, Any]:
 
 
 def run(repo: str | Path | None = None) -> dict[str, Any]:
+    import ragstack
     from ragstack.ingestion.chunkers import segmenter_version
     from ragstack.provenance import experiment_provenance
 
-    rec = experiment_provenance(repo=repo or REPO)
+    root = Path(repo or REPO).resolve()
+    ragstack_file = Path(ragstack.__file__).resolve()
+    try:  # the code that computed the hashes must be the checkout the provenance names
+        ragstack_rel = str(ragstack_file.relative_to(root))
+    except ValueError:
+        raise SystemExit(f"spec_check: ragstack is imported from outside --repo ({ragstack_file.parent.name}); "
+                         "run with PYTHONPATH=<repo>/python and without -I (it ignores PYTHONPATH)") from None
+    rec = experiment_provenance(repo=root)
     out = {"schema": "sent1024s-h2h-spec-check/1", "model": MODEL, "dim": DIM, "window_budget": WINDOW,
            "hash_rule": "spec_hash = sha1('<model>|<dim>|<chunk descriptor>')[:8] (ragstack.provenance.spec_hash)",
            "specs": {name: check(name) for name in SPECS},
            "segmenter_version": segmenter_version(),
+           "ragstack_imported_from": ragstack_rel,
            "experiment_provenance": {k: rec.get(k) for k in PROVENANCE_KEYS}}
     out["ok"] = all(s["spec_hash_ok"] and s["chunker_provenance_ok"] for s in out["specs"].values())
     return out

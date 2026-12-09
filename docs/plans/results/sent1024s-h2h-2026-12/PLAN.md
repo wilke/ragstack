@@ -1,6 +1,8 @@
-# Run plan: sent1024s head-to-head with the adopted 512 spec — DRAFT v8, 2026-12-09
+# Run plan: sent1024s head-to-head with the adopted 512 spec — DRAFT v9, 2026-12-09
 
-STATUS: **DRAFT. Nothing here has run.** This is the step-by-step plan for `PREREG.md`. It is reviewed with
+STATUS: **DRAFT, not frozen. The pre-freeze steps P1 to P4 have run (2026-12-09); the census of P2 is being
+re-run inside the tools image (see P2). Nothing of Part R has run.** This is the step-by-step plan for
+`PREREG.md`. It is reviewed with
 the pre-registration and frozen with it. Owner decisions of 2026-12-08 are applied: `HB_ROLE` = qualifier,
 `min_piece` 256, S rebuilt with the old S collection re-retrieved, cost order B, k\* for the budget match,
 proceed-and-state for reranker truncation, run at the stated power (PREREG §10). Q7: every ingest uses the tools
@@ -85,7 +87,8 @@ It is CPU work on a shared host: the operator tells the owner before starting.
 
 - Do:
   1. Check the 17 shard files' sha256 against `../adopted-spec-h2h-2026-11/frozen-inputs.json` `shards`.
-  2. From a clean checkout of the **tools commit** (not `main`), chunk every record with the chunker built
+  2. **Inside the tools image `ragstack-tools-v1.6.24-b1.sif`** (its own code and libraries; not a host
+     environment, not `main`), chunk every record with the chunker built
      exactly as `ingest_shard.py` builds it (`build_chunker`, the `hf` token counter of the embedding model,
      read from the local cache with the hub offline), **with the window pinned at 4,080 tokens** (left
      unset, the factory falls back to another value), under three specs: S, sent1024s with `min_piece` 256
@@ -106,15 +109,20 @@ It is CPU work on a shared host: the operator tells the owner before starting.
 - Record: the public summary → `frozen-inputs.json` (`census`, `reranker_truncation`).
 - Stop if:
   - a shard hash differs;
-  - the S census does not give 767,816 main-shard chunks and 168 sentinel chunks
-    (`../adopted-spec-h2h-2026-11/artifacts/ingest-gates-summary.json` `arms.S.main_chunks`,
-    `.sentinel_chunks`), which would mean the census does not reproduce the ingest;
+  - **the census's set of S chunk ids is not equal to the set in the h2h's S receipts** (767,816
+    main-shard and 168 sentinel ids; `../adopted-spec-h2h-2026-11/artifacts/ingest-gates-summary.json`
+    `arms.S.main_chunks`, `.sentinel_chunks`). Equal counts are not enough: the census then does not
+    reproduce the ingest;
   - a tokenizer is not in the local cache (do not download without asking);
   - **90 % or more of sent1024s's chunk ids are also S chunk ids** (PREREG §5): the owner decides whether
     the run is still worth its ingests (two, four with build 2).
 - Tell the owner, and proceed (owner decision, Q6): the share of chunks over W for the built arm
   (sent1024s with `min_piece` 256) and for S, and their difference. Above 1 percentage point the decision
   sentence must state it (PREREG §3.3).
+- Outcome so far (2026-12-09): the first run was made on the host, with nltk 3.9.4 where the image has
+  3.10.4; one document of main shard 13 was cut differently and 8 S chunk ids differed from the h2h's
+  receipts. That run is not a valid pin (PREREG §3.3). The census is re-run inside the image and its
+  figures replace the provisional ones before the freeze.
 - Approves: owner (rules on the shared share, with these figures).
 
 ### P3. Sentinel pass on scratch collections — *live*
@@ -122,8 +130,8 @@ It is CPU work on a shared host: the operator tells the owner before starting.
 - Go needed: owner, for the creates, the two submissions and the purges.
 - Do:
   1. List collections; record the tenant-wide count and that no id carries the scratch prefix.
-  2. Create `scratch-sent1024s-h2h-s512` and `scratch-sent1024s-h2h-s1024` with the two create bodies of
-     PREREG §2.1 (no `embedding` key).
+  2. Create `scratch-sent1024s-h2h-s512` and `scratch-sent1024s-h2h-s1024` with the `chunk` objects of the two create bodies of
+     PREREG §2.1 (the scratch ids and labels differ from the study's; the pin is on the `chunk` object) (no `embedding` key).
   3. Submit the sentinel shard into each by direct submission of the study workflow text
      (`../adopted-spec-h2h-2026-11/ingest-bulk-h2h.cwl`, sha256 checked first), one after the other.
   4. Check, per arm: 40 documents, 0 failed; the receipt's `chunking` object equals PREREG §6's for that
@@ -186,7 +194,7 @@ It is CPU work on a shared host: the operator tells the owner before starting.
 ### P5. Freeze — not live
 
 - Do: regenerate `power.json` from a clean tree and compare bytes; the owner's freeze statement names the
-  commit, the eight decisions of PREREG §10, whether build 2 is in or was dropped at P4, the server
+  commit, the nine decisions of PREREG §10, that build 2 is in (or was dropped at P4), the server
   version, the tools tag and the GoWe server version; private
   `PREREG.sha256`; the signed tag `prereg-sent1024s-h2h-2026-12`; **the commit that records the freeze in
   `README.md`, before R1**.
@@ -229,7 +237,10 @@ It is CPU work on a shared host: the operator tells the owner before starting.
 - Tell the owner before each submission if: the engine version or the worker group's versions **differ
   from the baseline recorded at P4** (server 0.35.0; 10 workers, 8 on 0.26.1 and 2 on 0.32.0; PREREG §4.4),
   or from those read at the start of S's ingest. A mixed group is the baseline and is not itself a reason
-  to stop. That is not a gate (the worker only launches the
+  to stop. **A change across the host reboot of 2026-12-10 is expected** (the management session expects
+  only the 2 workers on 0.32.0 to return): it is recorded, each ingest names the fleet it ran on, and wall
+  time and run seconds are compared only between ingests on the same fleet (PREREG §4.4). **Both build-1
+  ingests should run before the reboot**; if they cannot, the owner is told before S is submitted. That is not a gate (the worker only launches the
   image), but wall time is a study output here; the owner decides between waiting, proceeding with the
   difference recorded as a deviation, and dropping the wall-time comparison.
 - Approves: owner.
