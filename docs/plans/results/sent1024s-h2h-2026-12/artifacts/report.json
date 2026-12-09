@@ -1,0 +1,2914 @@
+{
+ "G1b": {
+  "D": {
+   "hi": 0.2948,
+   "lo": -0.1474,
+   "n": 2035,
+   "point": 0.0491
+  },
+  "reasons": null,
+  "state": "holds",
+  "why": null
+ },
+ "W": 4096,
+ "arm_gates": {},
+ "build2": {
+  "D2": {
+   "hi": -1.6216,
+   "lo": -4.1278,
+   "n": 2035,
+   "point": -2.8501
+  },
+  "E2": {
+   "hi": 4.0786,
+   "lo": 1.6216,
+   "n": 2035,
+   "point": 2.8501
+  },
+  "checks": {
+   "S-b2": {
+    "checks_failed": [],
+    "complete": true,
+    "deterministic": true,
+    "distinct_chunk_ids": 767984
+   },
+   "sent1024s-b2": {
+    "checks_failed": [],
+    "complete": true,
+    "deterministic": true,
+    "distinct_chunk_ids": 561979
+   }
+  },
+  "cost_state": "replicated",
+  "discordance_b1_vs_b2": {
+   "S": 0.00344,
+   "sent1024s": 0.001474
+  },
+  "per_arm": {
+   "S": {
+    "deterministic": true,
+    "made": true,
+    "reasons": [],
+    "valid": true
+   },
+   "sent1024s": {
+    "deterministic": true,
+    "made": true,
+    "reasons": [],
+    "valid": true
+   }
+  },
+  "withheld": {}
+ },
+ "cost": {
+  "context_per_query": {
+   "a": {
+    "ctx10": {
+     "S": 3944.56,
+     "sent1024s": 7303.8
+    },
+    "ctx5": {
+     "S": 2015.69,
+     "sent1024s": 3741.64
+    }
+   },
+   "b": {
+    "ctx10": {
+     "S": 3311.81,
+     "sent1024s": 4769.77
+    },
+    "ctx5": {
+     "S": 1670.04,
+     "sent1024s": 2423.47
+    }
+   },
+   "c": {
+    "ctx10": {
+     "S": 3830.46,
+     "sent1024s": 6401.49
+    },
+    "ctx5": {
+     "S": 1922.39,
+     "sent1024s": 3215.7
+    }
+   },
+   "d": {
+    "ctx10": {
+     "S": 3560.59,
+     "sent1024s": 5586.54
+    },
+    "ctx5": {
+     "S": 1800.51,
+     "sent1024s": 2817.16
+    }
+   }
+  },
+  "embedding_tokens": {
+   "S_b1": 266656242.0,
+   "S_b2": 266656242.0,
+   "diff_b1": -125657.0,
+   "diff_b2": -125657.0,
+   "ratio_b1": 0.999529,
+   "ratio_b2": 0.999529,
+   "sent1024s_b1": 266530585.0,
+   "sent1024s_b2": 266530585.0,
+   "spread_S": 0.0,
+   "spread_sent1024s": 0.0,
+   "verdict": "sent1024s lower (separated from the build-to-build spread)"
+  },
+  "es_docs": {
+   "S_b1": 767984.0,
+   "S_b2": 767984.0,
+   "diff_b1": -206005.0,
+   "diff_b2": -206005.0,
+   "ratio_b1": 0.731759,
+   "ratio_b2": 0.731759,
+   "sent1024s_b1": 561979.0,
+   "sent1024s_b2": 561979.0,
+   "spread_S": 0.0,
+   "spread_sent1024s": 0.0,
+   "verdict": "sent1024s lower (separated from the build-to-build spread)"
+  },
+  "es_store_bytes": {
+   "S_b1": 1320357992.0,
+   "S_b2": 1311275659.0,
+   "diff_b1": -101892493.0,
+   "diff_b2": -96615884.0,
+   "ratio_b1": 0.92283,
+   "ratio_b2": 0.926319,
+   "sent1024s_b1": 1218465499.0,
+   "sent1024s_b2": 1214659775.0,
+   "spread_S": 9082333.0,
+   "spread_sent1024s": 3805724.0,
+   "verdict": "sent1024s lower (separated from the build-to-build spread)"
+  },
+  "ingest_task_run_s": {
+   "S_b1": 16414.187,
+   "S_b2": 16648.596,
+   "diff_b1": -674.269000000002,
+   "diff_b2": -1200.706000000002,
+   "ratio_b1": 0.958922,
+   "ratio_b2": 0.927879,
+   "sent1024s_b1": 15739.918,
+   "sent1024s_b2": 15447.89,
+   "spread_S": 234.40899999999965,
+   "spread_sent1024s": 292.02800000000025,
+   "verdict": "sent1024s lower (separated from the build-to-build spread)"
+  },
+  "ingest_wall_s": {
+   "S_b1": 2430.867,
+   "S_b2": 2321.578,
+   "diff_b1": -365.55600000000004,
+   "diff_b2": -289.951,
+   "ratio_b1": 0.849619,
+   "ratio_b2": 0.875106,
+   "sent1024s_b1": 2065.311,
+   "sent1024s_b2": 2031.627,
+   "spread_S": 109.28900000000021,
+   "spread_sent1024s": 33.6840000000002,
+   "verdict": "sent1024s lower (separated from the build-to-build spread)"
+  },
+  "qdrant_disk_bytes": {
+   "S_b1": 14220902400.0,
+   "S_b2": 14207070208.0,
+   "diff_b1": -3667464192.0,
+   "diff_b2": -3665682432.0,
+   "ratio_b1": 0.742107,
+   "ratio_b2": 0.741982,
+   "sent1024s_b1": 10553438208.0,
+   "sent1024s_b2": 10541387776.0,
+   "spread_S": 13832192.0,
+   "spread_sent1024s": 12050432.0,
+   "verdict": "sent1024s lower (separated from the build-to-build spread)"
+  },
+  "qdrant_points": {
+   "S_b1": 767984.0,
+   "S_b2": 767984.0,
+   "diff_b1": -206005.0,
+   "diff_b2": -206005.0,
+   "ratio_b1": 0.731759,
+   "ratio_b2": 0.731759,
+   "sent1024s_b1": 561979.0,
+   "sent1024s_b2": 561979.0,
+   "spread_S": 0.0,
+   "spread_sent1024s": 0.0,
+   "verdict": "sent1024s lower (separated from the build-to-build spread)"
+  },
+  "raw_vector_bytes": {
+   "S_b1": 12582649856.0,
+   "S_b2": 12582649856.0,
+   "diff_b1": -3375185920.0,
+   "diff_b2": -3375185920.0,
+   "ratio_b1": 0.731759,
+   "ratio_b2": 0.731759,
+   "sent1024s_b1": 9207463936.0,
+   "sent1024s_b2": 9207463936.0,
+   "spread_S": 0.0,
+   "spread_sent1024s": 0.0,
+   "verdict": "sent1024s lower (separated from the build-to-build spread)"
+  },
+  "reranker_input_tokens": {
+   "S_b1": 408.1358227328683,
+   "S_b2": 408.1693885925318,
+   "diff_b1": 342.64743537135826,
+   "diff_b2": 342.6645055395979,
+   "ratio_b1": 1.839543,
+   "ratio_b2": 1.839515,
+   "sent1024s_b1": 750.7832581042265,
+   "sent1024s_b2": 750.8338941321297,
+   "spread_S": 0.03356585966349712,
+   "spread_sent1024s": 0.05063602790312416,
+   "verdict": "sent1024s higher (separated from the build-to-build spread)"
+  },
+  "retrieval_latency": "absent (not recorded by the frozen harness)",
+  "stored_chunks": {
+   "S_b1": 767984,
+   "S_b2": 767984,
+   "diff_b1": -206005,
+   "diff_b2": -206005,
+   "ratio_b1": 0.731759,
+   "ratio_b2": 0.731759,
+   "sent1024s_b1": 561979,
+   "sent1024s_b2": 561979,
+   "spread_S": 0,
+   "spread_sent1024s": 0,
+   "verdict": "sent1024s lower (separated from the build-to-build spread)"
+  }
+ },
+ "cost_order": "B",
+ "decision": "S stays",
+ "determinism_lines": [],
+ "files": {
+  "G1a": {
+   "holds": true,
+   "n_h2h_S": 767984,
+   "n_rebuilt_S": 767984
+  },
+  "arms": {
+   "S": {
+    "complete": true,
+    "distinct_chunk_ids": 767984,
+    "es": 767984,
+    "n_docs_main": 241930,
+    "n_receipts": 17,
+    "qdrant": 767984,
+    "sentinel_n_chunks": 168,
+    "stderr": {
+     "warning_lines": {
+      "main-00": 0,
+      "main-01": 0,
+      "main-02": 0,
+      "main-03": 0,
+      "main-04": 0,
+      "main-05": 0,
+      "main-06": 0,
+      "main-07": 0,
+      "main-08": 0,
+      "main-09": 0,
+      "main-10": 0,
+      "main-11": 0,
+      "main-12": 0,
+      "main-13": 0,
+      "main-14": 0,
+      "main-15": 0,
+      "sentinel": 0
+     }
+    }
+   },
+   "sent1024s": {
+    "complete": true,
+    "distinct_chunk_ids": 561979,
+    "es": 561979,
+    "n_docs_main": 241930,
+    "n_receipts": 17,
+    "qdrant": 561979,
+    "sentinel_n_chunks": 120,
+    "stderr": {
+     "warning_lines": {
+      "main-00": 0,
+      "main-01": 0,
+      "main-02": 0,
+      "main-03": 0,
+      "main-04": 0,
+      "main-05": 0,
+      "main-06": 0,
+      "main-07": 0,
+      "main-08": 0,
+      "main-09": 0,
+      "main-10": 0,
+      "main-11": 0,
+      "main-12": 0,
+      "main-13": 0,
+      "main-14": 0,
+      "main-15": 0,
+      "sentinel": 0
+     }
+    }
+   }
+  },
+  "chunk_id_overlap": {
+   "n_S": 767984,
+   "n_sent1024s": 561979,
+   "share_of_S": 0.486613,
+   "share_of_sent1024s": 0.664991,
+   "shared": 373711
+  },
+  "reembed": {
+   "min": 0.99999942,
+   "n": 200,
+   "n_below": 0,
+   "threshold": 0.999
+  },
+  "reused_census": {
+   "frozen": {
+    "S-prev": {
+     "collection_id": "oa-eval-s",
+     "es": 767984,
+     "qdrant": 767984,
+     "registry": 767984
+    },
+    "ft1024o0": {
+     "collection_id": "oa-eval-ft1024o0",
+     "es": 439153,
+     "qdrant": 439153,
+     "registry": 439153
+    },
+    "ft512o0": {
+     "collection_id": "oa-eval-ft512o0",
+     "es": 648801,
+     "qdrant": 648801,
+     "registry": 648801
+    }
+   },
+   "live": {
+    "S-prev": {
+     "es": 767984,
+     "qdrant": 767984
+    },
+    "ft1024o0": {
+     "es": 439153,
+     "qdrant": 439153
+    },
+    "ft512o0": {
+     "es": 648801,
+     "qdrant": 648801
+    }
+   }
+  }
+ },
+ "gate_form_decision": "S stays",
+ "harness_provenance": {
+  "citable": true,
+  "commit": "3de8bd7c01b2385e2c0120801f59f4673901b35f",
+  "describe": "v1.6.26-149-g3de8bd7c",
+  "dirty": false,
+  "schema": 1,
+  "source": "git",
+  "untracked": 0,
+  "version": "v1.6.26+3de8bd7c"
+ },
+ "hb_role": "qualifier",
+ "order_C_decision": "S stays",
+ "prereg": {
+  "checked": true,
+  "prereg_sha256": "dd7f7530367de2693e47ba1ebf03609a88077413d4fd6bb02e58a7d3452fc2c3"
+ },
+ "replication": {
+  "agrees": true,
+  "clause": "A second build of both arms gave D₂ -2.85 [-4.13, -1.62]; it agrees with the first.",
+  "state": "replicated"
+ },
+ "returned_over_W": {
+  "S": 0.0,
+  "sent1024s": 0.0
+ },
+ "row": 7,
+ "schema": "sent1024s-h2h-report/1",
+ "secondary_settings_disagreeing_with_a": [
+  "d",
+  "c"
+ ],
+ "sentence": "In setting (a), hit@5 was 80.05 % under sent1024s against 82.90 % under S (n = 2,035); sent1024s − S = -2.85 [-4.13, -1.62], discordance 0.085; sent1024s returned 1.86× S's context at k = 5; at equal context (S at k = 9, context ratio 1.05), sent1024s − S = -5.50 [-6.83, -4.23]; against S at k = 10 (the nominal pair), -5.75 [-7.08, -4.47]; at 2,000 estimated tokens, -11.06 [-12.68, -9.43]; S stays: a loss of 2.0 points or more under sent1024s is not ruled out (this is not evidence that sent1024s is worse); and it failed the stratum guard (length_band = medium, point -3.07, upper bound -0.13 at 1 − 0.05/11). Reranker window 4,096 tokens; 0.0 % of sent1024s and 0.0 % of S returned passages exceed it. Stored chunks: 561,979 against 767,984 (-26.8 %). All questions are short quotes inside one section; long or cross-section answers were not tested. Had the equal-context test been a gate, the decision would be S stays; under cost order C it would be S stays. A second build of both arms gave D₂ -2.85 [-4.13, -1.62]; it agrees with the first.",
+ "server_version": "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738",
+ "settings": {
+  "a": {
+   "D": {
+    "hi": -1.6216,
+    "lo": -4.1278,
+    "n": 2035,
+    "point": -2.8501
+   },
+   "D10": {
+    "hi": -4.4717,
+    "lo": -7.0762,
+    "n": 2035,
+    "point": -5.7494
+   },
+   "E": {
+    "hi": 4.0799,
+    "lo": 1.6216,
+    "n": 2035,
+    "point": 2.8501
+   },
+   "E_holds": true,
+   "G1b": {
+    "D": {
+     "hi": 0.2948,
+     "lo": -0.1474,
+     "n": 2035,
+     "point": 0.0491
+    },
+    "reasons": null,
+    "state": "holds",
+    "why": null
+   },
+   "H1": false,
+   "H2": false,
+   "arm_gates": {},
+   "bootstrap": {
+    "iters": 10000,
+    "seed": 0
+   },
+   "budget_match": {
+    "R": 1.0503,
+    "R5": 1.8563,
+    "c": 3741.6369,
+    "form": "depth",
+    "k_star": 9
+   },
+   "budget_match_m": {
+    "10": 3944.56,
+    "5": 2015.69,
+    "6": 2406.89,
+    "7": 2795.0,
+    "8": 3178.85,
+    "9": 3562.56
+   },
+   "contrasts": {
+    "C1": {
+     "hi": 4.914,
+     "holm_sig": true,
+     "lo": 1.8673,
+     "n": 2035,
+     "p_holm": 0.0008,
+     "p_two_sided": 0.0004,
+     "pair": "sent1024s − ft1024o0",
+     "point": 3.3907
+    },
+    "C2": {
+     "hi": 1.2285,
+     "holm_sig": false,
+     "lo": -1.8182,
+     "n": 2035,
+     "p_holm": 0.721528,
+     "p_two_sided": 0.721528,
+     "pair": "ft1024o0 − ft512o0",
+     "point": -0.2948
+    },
+    "C3": {
+     "descriptive": true,
+     "hi": -0.688,
+     "lo": -4.4226,
+     "n": 2035,
+     "pair": "(sent1024s − S) − (ft1024o0 − ft512o0)",
+     "point": -2.5553
+    }
+   },
+   "cross_check": {
+    "d_match": true,
+    "harness_pass": {
+     "sent1024s": false
+    },
+    "harness_winner": "S",
+    "note": "the harness's class and ctx@5 rules are not this study's; reported, decide nothing"
+   },
+   "descriptive": {
+    "ctx10": {
+     "S": 3944.56,
+     "sent1024s": 7303.8
+    },
+    "ctx5": {
+     "S": 2015.69,
+     "sent1024s": 3741.64
+    },
+    "hit1": {
+     "S": 60.4423,
+     "sent1024s": 56.2654
+    },
+    "hit10": {
+     "S": 85.7985,
+     "sent1024s": 84.6192
+    },
+    "strict5": {
+     "S": 82.7027,
+     "sent1024s": 80.0491
+    }
+   },
+   "discordance": 0.084521,
+   "equal_context": {
+    "D_B": {
+     "hi": -4.226,
+     "lo": -6.8305,
+     "n": 2035,
+     "point": -5.5037
+    },
+    "E_B": true,
+    "E_B_interval": {
+     "hi": 6.8305,
+     "lo": 4.226,
+     "n": 2035,
+     "point": 5.5037
+    },
+    "HB": false,
+    "budget": null,
+    "form": "depth",
+    "k": 9,
+    "l": null
+   },
+   "gate_counts": {},
+   "gates": [],
+   "hit5": {
+    "S": 82.8993,
+    "sent1024s": 80.0491
+   },
+   "n_decision": 2035,
+   "n_reporting": 2035,
+   "n_sensitivity": 2335,
+   "reporting_discordance5": {
+    "S-prev|ft1024o0": 0.137592,
+    "S-prev|ft512o0": 0.124816,
+    "S|S-prev": 0.002457,
+    "S|ft1024o0": 0.137101,
+    "S|ft512o0": 0.124324,
+    "S|sent1024s": 0.084521,
+    "ft1024o0|ft512o0": 0.121867,
+    "sent1024s|S-prev": 0.085012,
+    "sent1024s|ft1024o0": 0.123342,
+    "sent1024s|ft512o0": 0.131204
+   },
+   "reporting_hit5": {
+    "S": 82.8993,
+    "S-prev": 82.8501,
+    "ft1024o0": 76.6585,
+    "ft512o0": 76.9533,
+    "sent1024s": 80.0491
+   },
+   "section_type_D": {
+    "section_type": {
+     "abstract": {
+      "hi": -1.7613,
+      "lo": -5.6751,
+      "n": 511,
+      "point": -3.7182
+     },
+     "body": {
+      "hi": 10.4478,
+      "lo": -7.4627,
+      "n": 67,
+      "point": 1.4925
+     },
+     "discussion": {
+      "hi": -1.7857,
+      "lo": -8.9286,
+      "n": 336,
+      "point": -5.3571
+     },
+     "introduction": {
+      "hi": 2.3747,
+      "lo": -5.0132,
+      "n": 379,
+      "point": -1.3193
+     },
+     "methods": {
+      "hi": -1.087,
+      "lo": -6.25,
+      "n": 368,
+      "point": -3.5326
+     },
+     "results": {
+      "hi": 1.3369,
+      "lo": -3.4759,
+      "n": 374,
+      "point": -1.0695
+     }
+    }
+   },
+   "sensitivity": {
+    "D": {
+     "hi": -1.8415,
+     "lo": -4.2398,
+     "n": 2335,
+     "point": -3.0407
+    },
+    "label": "SENSITIVITY: noise subset included; not the decision",
+    "n": 2335,
+    "set": "clean"
+   },
+   "sequence": {
+    "cheaper": null,
+    "decision": "S stays",
+    "gate_form": "S stays",
+    "order_C": "S stays",
+    "row": 7
+   },
+   "server_versions": {
+    "decision": {
+     "S": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "sent1024s": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ]
+    },
+    "reporting": {
+     "S": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "S-prev": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "ft1024o0": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "ft512o0": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "sent1024s": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ]
+    }
+   },
+   "setting": "a",
+   "strata_D_B": {
+    "journal_family": {
+     "infectious-disease": {
+      "hi": -1.7595,
+      "lo": -7.9179,
+      "n": 341,
+      "point": -4.6921
+     },
+     "microbiology": {
+      "hi": -1.7422,
+      "lo": -8.7108,
+      "n": 287,
+      "point": -5.2265
+     },
+     "molbio-immunology": {
+      "hi": -2.2814,
+      "lo": -8.7452,
+      "n": 263,
+      "point": -5.3232
+     },
+     "multidisciplinary": {
+      "hi": 0.0,
+      "lo": -7.5758,
+      "n": 132,
+      "point": -3.7879
+     },
+     "other": {
+      "hi": -4.3165,
+      "lo": -15.1079,
+      "n": 139,
+      "point": -9.3525
+     },
+     "plos-one": {
+      "hi": -3.2877,
+      "lo": -9.589,
+      "n": 365,
+      "point": -6.3014
+     },
+     "sci-reports": {
+      "hi": -1.4493,
+      "lo": -9.1787,
+      "n": 207,
+      "point": -5.314
+     },
+     "virology": {
+      "hi": -1.3289,
+      "lo": -8.9701,
+      "n": 301,
+      "point": -4.9834
+     }
+    },
+    "length_band": {
+     "long": {
+      "hi": -4.0562,
+      "lo": -8.4243,
+      "n": 641,
+      "point": -6.2402
+     },
+     "medium": {
+      "hi": -3.8314,
+      "lo": -8.1769,
+      "n": 783,
+      "point": -6.0026
+     },
+     "short": {
+      "hi": -1.8003,
+      "lo": -6.383,
+      "n": 611,
+      "point": -4.0917
+     }
+    }
+   },
+   "stratum_guard": {
+    "failed": [
+     {
+      "dim": "length_band",
+      "hi": -0.1277139208173691,
+      "hi95": -1.0217113665389528,
+      "lo": -6.130268199233717,
+      "lo95": -5.108556832694764,
+      "n": 783,
+      "point": -3.0651340996168583,
+      "value": "medium"
+     }
+    ],
+    "k": 11,
+    "level": 0.995455,
+    "not_tested": [],
+    "tested": [
+     {
+      "dim": "journal_family",
+      "hi": 2.346,
+      "hi95": 0.8798,
+      "lo": -6.7449,
+      "lo95": -5.2786,
+      "n": 341,
+      "point": -2.0528,
+      "value": "infectious-disease"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 2.0906,
+      "hi95": 0.6969,
+      "lo": -8.0139,
+      "lo95": -6.2718,
+      "n": 287,
+      "point": -2.7875,
+      "value": "microbiology"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 1.5209,
+      "hi95": 0.0,
+      "lo": -7.2243,
+      "lo95": -5.7034,
+      "n": 263,
+      "point": -2.6616,
+      "value": "molbio-immunology"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 3.0303,
+      "hi95": 1.5152,
+      "lo": -8.3333,
+      "lo95": -6.0606,
+      "n": 132,
+      "point": -2.2727,
+      "value": "multidisciplinary"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 0.0,
+      "hi95": -1.4388,
+      "lo": -12.4281,
+      "lo95": -10.0719,
+      "n": 139,
+      "point": -5.7554,
+      "value": "other"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 0.8219,
+      "hi95": -0.5479,
+      "lo": -9.0411,
+      "lo95": -7.1233,
+      "n": 365,
+      "point": -3.8356,
+      "value": "plos-one"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 2.4155,
+      "hi95": 0.9662,
+      "lo": -8.6957,
+      "lo95": -6.7633,
+      "n": 207,
+      "point": -2.8986,
+      "value": "sci-reports"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 3.6545,
+      "hi95": 1.9934,
+      "lo": -7.309,
+      "lo95": -5.3156,
+      "n": 301,
+      "point": -1.6611,
+      "value": "virology"
+     },
+     {
+      "dim": "length_band",
+      "hi": 0.312,
+      "hi95": -0.78,
+      "lo": -6.0842,
+      "lo95": -5.1482,
+      "n": 641,
+      "point": -2.9641,
+      "value": "long"
+     },
+     {
+      "dim": "length_band",
+      "hi": -0.1277,
+      "hi95": -1.0217,
+      "lo": -6.1303,
+      "lo95": -5.1086,
+      "n": 783,
+      "point": -3.0651,
+      "value": "medium"
+     },
+     {
+      "dim": "length_band",
+      "hi": 0.6547,
+      "hi95": -0.1637,
+      "lo": -5.7283,
+      "lo95": -4.7463,
+      "n": 611,
+      "point": -2.455,
+      "value": "short"
+     }
+    ]
+   },
+   "token_budget": {
+    "1000": {
+     "D_T": {
+      "hi": -19.8526,
+      "lo": -23.8821,
+      "n": 2035,
+      "point": -21.8673
+     },
+     "evaluable": true,
+     "hit": {
+      "S": 71.8919,
+      "sent1024s": 50.0246
+     },
+     "l": 1000,
+     "mean_tokens_used": {
+      "S": 791.43,
+      "sent1024s": 553.41
+     },
+     "ran_out_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.198034
+     }
+    },
+    "1500": {
+     "D_T": {
+      "hi": -11.5971,
+      "lo": -15.0369,
+      "n": 2035,
+      "point": -13.317
+     },
+     "evaluable": true,
+     "hit": {
+      "S": 78.0344,
+      "sent1024s": 64.7174
+     },
+     "l": 1500,
+     "mean_tokens_used": {
+      "S": 1291.06,
+      "sent1024s": 1082.08
+     },
+     "ran_out_share": {
+      "S": 0.000491,
+      "sent1024s": 0.0
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.000983
+     }
+    },
+    "2000": {
+     "D_T": {
+      "hi": -9.4349,
+      "lo": -12.6781,
+      "n": 2035,
+      "point": -11.0565
+     },
+     "evaluable": true,
+     "hit": {
+      "S": 81.4742,
+      "sent1024s": 70.4177
+     },
+     "l": 2000,
+     "mean_tokens_used": {
+      "S": 1787.95,
+      "sent1024s": 1563.94
+     },
+     "ran_out_share": {
+      "S": 0.00344,
+      "sent1024s": 0.000491
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "2500": {
+     "D_T": {
+      "hi": -7.6167,
+      "lo": -10.6143,
+      "n": 2035,
+      "point": -9.0909
+     },
+     "evaluable": true,
+     "hit": {
+      "S": 83.3907,
+      "sent1024s": 74.2998
+     },
+     "l": 2500,
+     "mean_tokens_used": {
+      "S": 2287.8,
+      "sent1024s": 2073.42
+     },
+     "ran_out_share": {
+      "S": 0.025553,
+      "sent1024s": 0.000491
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "3000": {
+     "D_T": {
+      "hi": -6.3882,
+      "lo": -9.1892,
+      "n": 2035,
+      "point": -7.7641
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 84.57,
+      "sent1024s": 76.8059
+     },
+     "l": 3000,
+     "mean_tokens_used": {
+      "S": 2768.64,
+      "sent1024s": 2575.92
+     },
+     "ran_out_share": {
+      "S": 0.094349,
+      "sent1024s": 0.002948
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "3500": {
+     "D_T": {
+      "hi": -5.3071,
+      "lo": -8.1081,
+      "n": 2035,
+      "point": -6.683
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 85.0614,
+      "sent1024s": 78.3784
+     },
+     "l": 3500,
+     "mean_tokens_used": {
+      "S": 3215.17,
+      "sent1024s": 3075.96
+     },
+     "ran_out_share": {
+      "S": 0.246192,
+      "sent1024s": 0.015233
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "4000": {
+     "D_T": {
+      "hi": -4.3735,
+      "lo": -7.027,
+      "n": 2035,
+      "point": -5.7002
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 85.5037,
+      "sent1024s": 79.8034
+     },
+     "l": 4000,
+     "mean_tokens_used": {
+      "S": 3576.04,
+      "sent1024s": 3571.42
+     },
+     "ran_out_share": {
+      "S": 0.481572,
+      "sent1024s": 0.035872
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    }
+   },
+   "tokenizer": "chars/4",
+   "tokens_estimated": true
+  },
+  "b": {
+   "D": {
+    "hi": -2.3587,
+    "lo": -5.6511,
+    "n": 2035,
+    "point": -3.9803
+   },
+   "D10": {
+    "hi": -11.0074,
+    "lo": -14.2998,
+    "n": 2035,
+    "point": -12.629
+   },
+   "E": {
+    "hi": 5.602,
+    "lo": 2.3575,
+    "n": 2035,
+    "point": 3.9803
+   },
+   "E_holds": true,
+   "H1": false,
+   "H2": false,
+   "arm_gates": {},
+   "bootstrap": {
+    "iters": 10000,
+    "seed": 0
+   },
+   "budget_match": {
+    "R": 1.0397,
+    "R5": 1.4511,
+    "c": 2423.4708,
+    "form": "depth",
+    "k_star": 7
+   },
+   "budget_match_m": {
+    "10": 3311.81,
+    "5": 1670.04,
+    "6": 1999.13,
+    "7": 2330.95,
+    "8": 2658.85,
+    "9": 2986.17
+   },
+   "contrasts": {
+    "C1": {
+     "hi": 12.3833,
+     "holm_sig": true,
+     "lo": 8.4029,
+     "n": 2035,
+     "p_holm": 0.0004,
+     "p_two_sided": 0.0002,
+     "pair": "sent1024s − ft1024o0",
+     "point": 10.3686
+    },
+    "C2": {
+     "hi": -3.9312,
+     "holm_sig": true,
+     "lo": -7.6658,
+     "n": 2035,
+     "p_holm": 0.0004,
+     "p_two_sided": 0.0002,
+     "pair": "ft1024o0 − ft512o0",
+     "point": -5.7985
+    },
+    "C3": {
+     "descriptive": true,
+     "hi": 4.226,
+     "lo": -0.4914,
+     "n": 2035,
+     "pair": "(sent1024s − S) − (ft1024o0 − ft512o0)",
+     "point": 1.8182
+    }
+   },
+   "cross_check": {
+    "d_match": true,
+    "harness_pass": {
+     "sent1024s": false
+    },
+    "harness_winner": "S",
+    "note": "the harness's class and ctx@5 rules are not this study's; reported, decide nothing"
+   },
+   "descriptive": {
+    "ctx10": {
+     "S": 3311.81,
+     "sent1024s": 4769.77
+    },
+    "ctx5": {
+     "S": 1670.04,
+     "sent1024s": 2423.47
+    },
+    "hit1": {
+     "S": 30.172,
+     "sent1024s": 25.4054
+    },
+    "hit10": {
+     "S": 67.7641,
+     "sent1024s": 64.5209
+    },
+    "strict5": {
+     "S": 58.9189,
+     "sent1024s": 55.1351
+    }
+   },
+   "discordance": 0.144963,
+   "equal_context": {
+    "D_B": {
+     "hi": -8.059,
+     "lo": -11.1057,
+     "n": 2035,
+     "point": -9.5823
+    },
+    "E_B": true,
+    "E_B_interval": {
+     "hi": 11.1548,
+     "lo": 8.0098,
+     "n": 2035,
+     "point": 9.5823
+    },
+    "HB": false,
+    "budget": null,
+    "form": "depth",
+    "k": 7,
+    "l": null
+   },
+   "gate_counts": {},
+   "gates": [],
+   "hit5": {
+    "S": 59.1155,
+    "sent1024s": 55.1351
+   },
+   "n_decision": 2035,
+   "n_reporting": 2035,
+   "n_sensitivity": 2335,
+   "reporting_discordance5": {
+    "S-prev|ft1024o0": 0.252088,
+    "S-prev|ft512o0": 0.204914,
+    "S|S-prev": 0.008354,
+    "S|ft1024o0": 0.250614,
+    "S|ft512o0": 0.205405,
+    "S|sent1024s": 0.144963,
+    "ft1024o0|ft512o0": 0.189681,
+    "sent1024s|S-prev": 0.145455,
+    "sent1024s|ft1024o0": 0.214742,
+    "sent1024s|ft512o0": 0.214742
+   },
+   "reporting_hit5": {
+    "S": 59.1155,
+    "S-prev": 59.1646,
+    "ft1024o0": 44.7666,
+    "ft512o0": 50.5651,
+    "sent1024s": 55.1351
+   },
+   "section_type_D": {
+    "section_type": {
+     "abstract": {
+      "hi": 7.4364,
+      "lo": 2.7397,
+      "n": 511,
+      "point": 5.0881
+     },
+     "body": {
+      "hi": -1.4925,
+      "lo": -17.9104,
+      "n": 67,
+      "point": -8.9552
+     },
+     "discussion": {
+      "hi": -6.25,
+      "lo": -15.1786,
+      "n": 336,
+      "point": -10.7143
+     },
+     "introduction": {
+      "hi": -5.0132,
+      "lo": -13.9842,
+      "n": 379,
+      "point": -9.4987
+     },
+     "methods": {
+      "hi": 0.2717,
+      "lo": -7.6087,
+      "n": 368,
+      "point": -3.5326
+     },
+     "results": {
+      "hi": -0.8021,
+      "lo": -7.754,
+      "n": 374,
+      "point": -4.2781
+     }
+    }
+   },
+   "sensitivity": {
+    "D": {
+     "hi": -2.9122,
+     "lo": -5.9529,
+     "n": 2335,
+     "point": -4.4111
+    },
+    "label": "SENSITIVITY: noise subset included; not the decision",
+    "n": 2335,
+    "set": "clean"
+   },
+   "sequence": {
+    "cheaper": null,
+    "decision": "S stays",
+    "gate_form": "S stays",
+    "order_C": "S stays",
+    "row": 7
+   },
+   "server_versions": {
+    "decision": {
+     "S": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "sent1024s": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ]
+    },
+    "reporting": {
+     "S": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "S-prev": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "ft1024o0": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "ft512o0": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "sent1024s": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ]
+    }
+   },
+   "setting": "b",
+   "strata_D_B": {
+    "journal_family": {
+     "infectious-disease": {
+      "hi": -7.0381,
+      "lo": -14.6628,
+      "n": 341,
+      "point": -10.8504
+     },
+     "microbiology": {
+      "hi": -6.2718,
+      "lo": -14.6341,
+      "n": 287,
+      "point": -10.453
+     },
+     "molbio-immunology": {
+      "hi": -4.1825,
+      "lo": -13.308,
+      "n": 263,
+      "point": -8.7452
+     },
+     "multidisciplinary": {
+      "hi": -6.0606,
+      "lo": -16.6667,
+      "n": 132,
+      "point": -11.3636
+     },
+     "other": {
+      "hi": -6.4748,
+      "lo": -18.705,
+      "n": 139,
+      "point": -12.2302
+     },
+     "plos-one": {
+      "hi": -3.8356,
+      "lo": -10.6849,
+      "n": 365,
+      "point": -7.1233
+     },
+     "sci-reports": {
+      "hi": -7.2464,
+      "lo": -17.3913,
+      "n": 207,
+      "point": -12.0773
+     },
+     "virology": {
+      "hi": -2.99,
+      "lo": -11.6279,
+      "n": 301,
+      "point": -7.309
+     }
+    },
+    "length_band": {
+     "long": {
+      "hi": -7.8003,
+      "lo": -13.8846,
+      "n": 641,
+      "point": -10.7644
+     },
+     "medium": {
+      "hi": -6.6411,
+      "lo": -11.1111,
+      "n": 783,
+      "point": -8.8123
+     },
+     "short": {
+      "hi": -6.5466,
+      "lo": -12.1113,
+      "n": 611,
+      "point": -9.329
+     }
+    }
+   },
+   "stratum_guard": {
+    "failed": [
+     {
+      "dim": "journal_family",
+      "hi": -0.5865102639296188,
+      "hi95": -2.346041055718475,
+      "lo": -12.397360703812314,
+      "lo95": -10.557184750733137,
+      "n": 341,
+      "point": -6.451612903225806,
+      "value": "infectious-disease"
+     },
+     {
+      "dim": "journal_family",
+      "hi": -0.7575757575757576,
+      "hi95": -3.0303030303030303,
+      "lo": -18.181818181818183,
+      "lo95": -15.151515151515152,
+      "n": 132,
+      "point": -9.090909090909092,
+      "value": "multidisciplinary"
+     },
+     {
+      "dim": "length_band",
+      "hi": -0.62402496099844,
+      "hi95": -2.1840873634945397,
+      "lo": -10.14040561622465,
+      "lo95": -8.736349453978159,
+      "n": 641,
+      "point": -5.46021840873635,
+      "value": "long"
+     },
+     {
+      "dim": "length_band",
+      "hi": -1.309328968903437,
+      "hi95": -2.618657937806874,
+      "lo": -9.492635024549918,
+      "lo95": -8.183306055646481,
+      "n": 611,
+      "point": -5.400981996726678,
+      "value": "short"
+     }
+    ],
+    "k": 11,
+    "level": 0.995455,
+    "not_tested": [],
+    "tested": [
+     {
+      "dim": "journal_family",
+      "hi": -0.5865,
+      "hi95": -2.346,
+      "lo": -12.3974,
+      "lo95": -10.5572,
+      "n": 341,
+      "point": -6.4516,
+      "value": "infectious-disease"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 0.6969,
+      "hi95": -1.3937,
+      "lo": -12.1951,
+      "lo95": -10.1045,
+      "n": 287,
+      "point": -5.5749,
+      "value": "microbiology"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 3.8023,
+      "hi95": 1.9011,
+      "lo": -10.2662,
+      "lo95": -7.9848,
+      "n": 263,
+      "point": -3.0418,
+      "value": "molbio-immunology"
+     },
+     {
+      "dim": "journal_family",
+      "hi": -0.7576,
+      "hi95": -3.0303,
+      "lo": -18.1818,
+      "lo95": -15.1515,
+      "n": 132,
+      "point": -9.0909,
+      "value": "multidisciplinary"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 6.4748,
+      "hi95": 3.5971,
+      "lo": -12.9496,
+      "lo95": -9.3525,
+      "n": 139,
+      "point": -2.8777,
+      "value": "other"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 3.637,
+      "hi95": 2.1918,
+      "lo": -6.8493,
+      "lo95": -4.9315,
+      "n": 365,
+      "point": -1.3699,
+      "value": "plos-one"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 5.314,
+      "hi95": 2.8986,
+      "lo": -10.628,
+      "lo95": -7.7295,
+      "n": 207,
+      "point": -2.4155,
+      "value": "sci-reports"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 2.99,
+      "hi95": 1.3289,
+      "lo": -9.6346,
+      "lo95": -7.309,
+      "n": 301,
+      "point": -2.99,
+      "value": "virology"
+     },
+     {
+      "dim": "length_band",
+      "hi": -0.624,
+      "hi95": -2.1841,
+      "lo": -10.1404,
+      "lo95": -8.7363,
+      "n": 641,
+      "point": -5.4602,
+      "value": "long"
+     },
+     {
+      "dim": "length_band",
+      "hi": 1.788,
+      "hi95": 0.7663,
+      "lo": -5.2714,
+      "lo95": -4.2146,
+      "n": 783,
+      "point": -1.6603,
+      "value": "medium"
+     },
+     {
+      "dim": "length_band",
+      "hi": -1.3093,
+      "hi95": -2.6187,
+      "lo": -9.4926,
+      "lo95": -8.1833,
+      "n": 611,
+      "point": -5.401,
+      "value": "short"
+     }
+    ]
+   },
+   "token_budget": {
+    "1000": {
+     "D_T": {
+      "hi": -13.7592,
+      "lo": -17.6904,
+      "n": 2035,
+      "point": -15.7248
+     },
+     "evaluable": true,
+     "hit": {
+      "S": 46.0934,
+      "sent1024s": 30.3686
+     },
+     "l": 1000,
+     "mean_tokens_used": {
+      "S": 812.18,
+      "sent1024s": 664.33
+     },
+     "ran_out_share": {
+      "S": 0.002457,
+      "sent1024s": 0.002457
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.07027
+     }
+    },
+    "1500": {
+     "D_T": {
+      "hi": -10.6143,
+      "lo": -14.2998,
+      "n": 2035,
+      "point": -12.4816
+     },
+     "evaluable": true,
+     "hit": {
+      "S": 53.7101,
+      "sent1024s": 41.2285
+     },
+     "l": 1500,
+     "mean_tokens_used": {
+      "S": 1301.58,
+      "sent1024s": 1169.95
+     },
+     "ran_out_share": {
+      "S": 0.019165,
+      "sent1024s": 0.016708
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.000491
+     }
+    },
+    "2000": {
+     "D_T": {
+      "hi": -10.172,
+      "lo": -13.7592,
+      "n": 2035,
+      "point": -11.9902
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 59.8526,
+      "sent1024s": 47.8624
+     },
+     "l": 2000,
+     "mean_tokens_used": {
+      "S": 1791.59,
+      "sent1024s": 1649.22
+     },
+     "ran_out_share": {
+      "S": 0.067813,
+      "sent1024s": 0.043735
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "2500": {
+     "D_T": {
+      "hi": -9.2875,
+      "lo": -12.7273,
+      "n": 2035,
+      "point": -11.0074
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 63.8821,
+      "sent1024s": 52.8747
+     },
+     "l": 2500,
+     "mean_tokens_used": {
+      "S": 2242.96,
+      "sent1024s": 2130.36
+     },
+     "ran_out_share": {
+      "S": 0.172482,
+      "sent1024s": 0.0914
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "3000": {
+     "D_T": {
+      "hi": -7.9115,
+      "lo": -11.1548,
+      "n": 2035,
+      "point": -9.5332
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 65.9459,
+      "sent1024s": 56.4128
+     },
+     "l": 3000,
+     "mean_tokens_used": {
+      "S": 2642.38,
+      "sent1024s": 2594.48
+     },
+     "ran_out_share": {
+      "S": 0.331695,
+      "sent1024s": 0.149386
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "3500": {
+     "D_T": {
+      "hi": -6.683,
+      "lo": -9.828,
+      "n": 2035,
+      "point": -8.2555
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 66.8796,
+      "sent1024s": 58.6241
+     },
+     "l": 3500,
+     "mean_tokens_used": {
+      "S": 2970.49,
+      "sent1024s": 3007.33
+     },
+     "ran_out_share": {
+      "S": 0.556757,
+      "sent1024s": 0.247174
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "4000": {
+     "D_T": {
+      "hi": -5.3071,
+      "lo": -8.4521,
+      "n": 2035,
+      "point": -6.8796
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 67.4693,
+      "sent1024s": 60.5897
+     },
+     "l": 4000,
+     "mean_tokens_used": {
+      "S": 3175.69,
+      "sent1024s": 3399.82
+     },
+     "ran_out_share": {
+      "S": 0.783784,
+      "sent1024s": 0.340049
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    }
+   },
+   "tokenizer": "chars/4",
+   "tokens_estimated": true
+  },
+  "c": {
+   "D": {
+    "hi": 4.8649,
+    "lo": 2.3096,
+    "n": 2035,
+    "point": 3.5872
+   },
+   "D10": {
+    "hi": -2.6044,
+    "lo": -5.3071,
+    "n": 2035,
+    "point": -3.9312
+   },
+   "E": {
+    "hi": -2.3096,
+    "lo": -4.8649,
+    "n": 2035,
+    "point": -3.5872
+   },
+   "E_holds": false,
+   "H1": true,
+   "H2": true,
+   "arm_gates": {},
+   "bootstrap": {
+    "iters": 10000,
+    "seed": 0
+   },
+   "budget_match": {
+    "R": 1.0481,
+    "R5": 1.6728,
+    "c": 3215.6983,
+    "form": "depth",
+    "k_star": 8
+   },
+   "budget_match_m": {
+    "10": 3830.46,
+    "5": 1922.39,
+    "6": 2304.05,
+    "7": 2684.09,
+    "8": 3068.12,
+    "9": 3449.14
+   },
+   "contrasts": {
+    "C1": {
+     "hi": 2.6536,
+     "holm_sig": false,
+     "lo": -0.4423,
+     "n": 2035,
+     "p_holm": 0.170583,
+     "p_two_sided": 0.170583,
+     "pair": "sent1024s − ft1024o0",
+     "point": 1.1302
+    },
+    "C2": {
+     "hi": 6.8305,
+     "holm_sig": true,
+     "lo": 3.7838,
+     "n": 2035,
+     "p_holm": 0.0004,
+     "p_two_sided": 0.0002,
+     "pair": "ft1024o0 − ft512o0",
+     "point": 5.3071
+    },
+    "C3": {
+     "descriptive": true,
+     "hi": 0.1966,
+     "lo": -3.5872,
+     "n": 2035,
+     "pair": "(sent1024s − S) − (ft1024o0 − ft512o0)",
+     "point": -1.7199
+    }
+   },
+   "cross_check": {
+    "d_match": true,
+    "harness_pass": {
+     "sent1024s": true
+    },
+    "harness_winner": "sent1024s",
+    "note": "the harness's class and ctx@5 rules are not this study's; reported, decide nothing"
+   },
+   "descriptive": {
+    "ctx10": {
+     "S": 3830.46,
+     "sent1024s": 6401.49
+    },
+    "ctx5": {
+     "S": 1922.39,
+     "sent1024s": 3215.7
+    },
+    "hit1": {
+     "S": 31.8428,
+     "sent1024s": 34.742
+    },
+    "hit10": {
+     "S": 63.8329,
+     "sent1024s": 67.1253
+    },
+    "strict5": {
+     "S": 56.2654,
+     "sent1024s": 59.9017
+    }
+   },
+   "discordance": 0.086978,
+   "equal_context": {
+    "D_B": {
+     "hi": -0.3931,
+     "lo": -2.9975,
+     "n": 2035,
+     "point": -1.6708
+    },
+    "E_B": true,
+    "E_B_interval": {
+     "hi": 2.9484,
+     "lo": 0.3931,
+     "n": 2035,
+     "point": 1.6708
+    },
+    "HB": false,
+    "budget": null,
+    "form": "depth",
+    "k": 8,
+    "l": null
+   },
+   "gate_counts": {},
+   "gates": [],
+   "hit5": {
+    "S": 56.3145,
+    "sent1024s": 59.9017
+   },
+   "n_decision": 2035,
+   "n_reporting": 2035,
+   "n_sensitivity": 2335,
+   "reporting_discordance5": {
+    "S-prev|ft1024o0": 0.144472,
+    "S-prev|ft512o0": 0.131695,
+    "S|S-prev": 0.0,
+    "S|ft1024o0": 0.144472,
+    "S|ft512o0": 0.131695,
+    "S|sent1024s": 0.086978,
+    "ft1024o0|ft512o0": 0.125799,
+    "sent1024s|S-prev": 0.086978,
+    "sent1024s|ft1024o0": 0.131204,
+    "sent1024s|ft512o0": 0.14398
+   },
+   "reporting_hit5": {
+    "S": 56.3145,
+    "S-prev": 56.3145,
+    "ft1024o0": 58.7715,
+    "ft512o0": 53.4644,
+    "sent1024s": 59.9017
+   },
+   "section_type_D": {
+    "section_type": {
+     "abstract": {
+      "hi": 4.3053,
+      "lo": 0.5871,
+      "n": 511,
+      "point": 2.3483
+     },
+     "body": {
+      "hi": 5.9701,
+      "lo": -5.9701,
+      "n": 67,
+      "point": 0.0
+     },
+     "discussion": {
+      "hi": 11.0119,
+      "lo": 2.6786,
+      "n": 336,
+      "point": 6.8452
+     },
+     "introduction": {
+      "hi": 6.3325,
+      "lo": -1.0554,
+      "n": 379,
+      "point": 2.6385
+     },
+     "methods": {
+      "hi": 5.163,
+      "lo": 0.2717,
+      "n": 368,
+      "point": 2.7174
+     },
+     "results": {
+      "hi": 7.4866,
+      "lo": 2.139,
+      "n": 374,
+      "point": 4.8128
+     }
+    }
+   },
+   "sensitivity": {
+    "D": {
+     "hi": 4.8394,
+     "lo": 2.5268,
+     "n": 2335,
+     "point": 3.6831
+    },
+    "label": "SENSITIVITY: noise subset included; not the decision",
+    "n": 2335,
+    "set": "clean"
+   },
+   "sequence": {
+    "cheaper": true,
+    "decision": "sent1024s is cleared to replace S",
+    "gate_form": "S stays",
+    "order_C": "S stays",
+    "row": 3
+   },
+   "server_versions": {
+    "decision": {
+     "S": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "sent1024s": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ]
+    },
+    "reporting": {
+     "S": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "S-prev": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "ft1024o0": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "ft512o0": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "sent1024s": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ]
+    }
+   },
+   "setting": "c",
+   "strata_D_B": {
+    "journal_family": {
+     "infectious-disease": {
+      "hi": -0.2933,
+      "lo": -6.1584,
+      "n": 341,
+      "point": -3.2258
+     },
+     "microbiology": {
+      "hi": 3.4843,
+      "lo": -2.7875,
+      "n": 287,
+      "point": 0.3484
+     },
+     "molbio-immunology": {
+      "hi": -1.1407,
+      "lo": -8.7452,
+      "n": 263,
+      "point": -4.943
+     },
+     "multidisciplinary": {
+      "hi": 3.7879,
+      "lo": -6.0606,
+      "n": 132,
+      "point": -0.7576
+     },
+     "other": {
+      "hi": 1.4388,
+      "lo": -8.6331,
+      "n": 139,
+      "point": -3.5971
+     },
+     "plos-one": {
+      "hi": 0.5479,
+      "lo": -5.7534,
+      "n": 365,
+      "point": -2.4658
+     },
+     "sci-reports": {
+      "hi": 3.8647,
+      "lo": -5.314,
+      "n": 207,
+      "point": -0.4831
+     },
+     "virology": {
+      "hi": 5.3156,
+      "lo": -1.9934,
+      "n": 301,
+      "point": 1.6611
+     }
+    },
+    "length_band": {
+     "long": {
+      "hi": -0.468,
+      "lo": -5.4602,
+      "n": 641,
+      "point": -2.9641
+     },
+     "medium": {
+      "hi": 1.6603,
+      "lo": -2.682,
+      "n": 783,
+      "point": -0.5109
+     },
+     "short": {
+      "hi": 0.3273,
+      "lo": -3.928,
+      "n": 611,
+      "point": -1.8003
+     }
+    }
+   },
+   "stratum_guard": {
+    "failed": [],
+    "k": 11,
+    "level": 0.995455,
+    "not_tested": [],
+    "tested": [
+     {
+      "dim": "journal_family",
+      "hi": 5.5718,
+      "hi95": 4.1056,
+      "lo": -3.2258,
+      "lo95": -1.7595,
+      "n": 341,
+      "point": 1.173,
+      "value": "infectious-disease"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 11.1498,
+      "hi95": 9.7561,
+      "lo": 1.7422,
+      "lo95": 3.1359,
+      "n": 287,
+      "point": 6.2718,
+      "value": "microbiology"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 6.0837,
+      "hi95": 4.5627,
+      "lo": -3.1464,
+      "lo95": -1.5209,
+      "n": 263,
+      "point": 1.5209,
+      "value": "molbio-immunology"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 11.3636,
+      "hi95": 9.0909,
+      "lo": -3.0303,
+      "lo95": -0.7576,
+      "n": 132,
+      "point": 3.7879,
+      "value": "multidisciplinary"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 7.9137,
+      "hi95": 5.7554,
+      "lo": -5.036,
+      "lo95": -2.8777,
+      "n": 139,
+      "point": 1.4388,
+      "value": "other"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 5.7534,
+      "hi95": 4.3836,
+      "lo": -3.0137,
+      "lo95": -1.6438,
+      "n": 365,
+      "point": 1.3699,
+      "value": "plos-one"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 13.5266,
+      "hi95": 11.5942,
+      "lo": 0.0,
+      "lo95": 1.9324,
+      "n": 207,
+      "point": 6.7633,
+      "value": "sci-reports"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 12.2924,
+      "hi95": 10.6312,
+      "lo": 1.9934,
+      "lo95": 3.3223,
+      "n": 301,
+      "point": 6.9767,
+      "value": "virology"
+     },
+     {
+      "dim": "length_band",
+      "hi": 7.6443,
+      "hi95": 6.3963,
+      "lo": 0.468,
+      "lo95": 1.7161,
+      "n": 641,
+      "point": 4.0562,
+      "value": "long"
+     },
+     {
+      "dim": "length_band",
+      "hi": 7.4074,
+      "hi95": 6.3857,
+      "lo": 1.2771,
+      "lo95": 2.2989,
+      "n": 783,
+      "point": 4.3423,
+      "value": "medium"
+     },
+     {
+      "dim": "length_band",
+      "hi": 5.0736,
+      "hi95": 4.2553,
+      "lo": -0.982,
+      "lo95": 0.0,
+      "n": 611,
+      "point": 2.1277,
+      "value": "short"
+     }
+    ]
+   },
+   "token_budget": {
+    "1000": {
+     "D_T": {
+      "hi": -8.2052,
+      "lo": -11.4496,
+      "n": 2035,
+      "point": -9.828
+     },
+     "evaluable": true,
+     "hit": {
+      "S": 43.8329,
+      "sent1024s": 34.0049
+     },
+     "l": 1000,
+     "mean_tokens_used": {
+      "S": 800.57,
+      "sent1024s": 605.91
+     },
+     "ran_out_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.130221
+     }
+    },
+    "1500": {
+     "D_T": {
+      "hi": -4.7174,
+      "lo": -7.7641,
+      "n": 2035,
+      "point": -6.2408
+     },
+     "evaluable": true,
+     "hit": {
+      "S": 51.0565,
+      "sent1024s": 44.8157
+     },
+     "l": 1500,
+     "mean_tokens_used": {
+      "S": 1296.96,
+      "sent1024s": 1123.27
+     },
+     "ran_out_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.000491
+     }
+    },
+    "2000": {
+     "D_T": {
+      "hi": -3.3907,
+      "lo": -6.2899,
+      "n": 2035,
+      "point": -4.8157
+     },
+     "evaluable": true,
+     "hit": {
+      "S": 55.1843,
+      "sent1024s": 50.3686
+     },
+     "l": 2000,
+     "mean_tokens_used": {
+      "S": 1787.46,
+      "sent1024s": 1624.34
+     },
+     "ran_out_share": {
+      "S": 0.002457,
+      "sent1024s": 0.0
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "2500": {
+     "D_T": {
+      "hi": -2.8993,
+      "lo": -5.602,
+      "n": 2035,
+      "point": -4.226
+     },
+     "evaluable": true,
+     "hit": {
+      "S": 58.6241,
+      "sent1024s": 54.398
+     },
+     "l": 2500,
+     "mean_tokens_used": {
+      "S": 2290.2,
+      "sent1024s": 2118.09
+     },
+     "ran_out_share": {
+      "S": 0.02113,
+      "sent1024s": 0.003931
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "3000": {
+     "D_T": {
+      "hi": -2.4558,
+      "lo": -5.0614,
+      "n": 2035,
+      "point": -3.7346
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 60.5897,
+      "sent1024s": 56.855
+     },
+     "l": 3000,
+     "mean_tokens_used": {
+      "S": 2776.34,
+      "sent1024s": 2612.07
+     },
+     "ran_out_share": {
+      "S": 0.09828,
+      "sent1024s": 0.010319
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "3500": {
+     "D_T": {
+      "hi": -1.6708,
+      "lo": -4.226,
+      "n": 2035,
+      "point": -2.9484
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 62.0147,
+      "sent1024s": 59.0663
+     },
+     "l": 3500,
+     "mean_tokens_used": {
+      "S": 3219.14,
+      "sent1024s": 3105.91
+     },
+     "ran_out_share": {
+      "S": 0.273219,
+      "sent1024s": 0.025553
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "4000": {
+     "D_T": {
+      "hi": -0.5405,
+      "lo": -3.1941,
+      "n": 2035,
+      "point": -1.8673
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 62.7027,
+      "sent1024s": 60.8354
+     },
+     "l": 4000,
+     "mean_tokens_used": {
+      "S": 3566.4,
+      "sent1024s": 3584.29
+     },
+     "ran_out_share": {
+      "S": 0.58231,
+      "sent1024s": 0.059951
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    }
+   },
+   "tokenizer": "chars/4",
+   "tokens_estimated": true
+  },
+  "d": {
+   "D": {
+    "hi": 1.769,
+    "lo": -1.2776,
+    "n": 2035,
+    "point": 0.2457
+   },
+   "D10": {
+    "hi": -7.7641,
+    "lo": -10.86,
+    "n": 2035,
+    "point": -9.2875
+   },
+   "E": {
+    "hi": 1.2776,
+    "lo": -1.769,
+    "n": 2035,
+    "point": -0.2457
+   },
+   "E_holds": false,
+   "H1": true,
+   "H2": false,
+   "arm_gates": {},
+   "bootstrap": {
+    "iters": 10000,
+    "seed": 0
+   },
+   "budget_match": {
+    "R": 0.9847,
+    "R5": 1.5646,
+    "c": 2817.1597,
+    "form": "depth",
+    "k_star": 8
+   },
+   "budget_match_m": {
+    "10": 3560.59,
+    "5": 1800.51,
+    "6": 2155.93,
+    "7": 2506.95,
+    "8": 2860.95,
+    "9": 3205.65
+   },
+   "contrasts": {
+    "C1": {
+     "hi": 6.8796,
+     "holm_sig": true,
+     "lo": 3.3415,
+     "n": 2035,
+     "p_holm": 0.0004,
+     "p_two_sided": 0.0002,
+     "pair": "sent1024s − ft1024o0",
+     "point": 5.1106
+    },
+    "C2": {
+     "hi": 4.0786,
+     "holm_sig": true,
+     "lo": 0.6388,
+     "n": 2035,
+     "p_holm": 0.006599,
+     "p_two_sided": 0.006599,
+     "pair": "ft1024o0 − ft512o0",
+     "point": 2.3587
+    },
+    "C3": {
+     "descriptive": true,
+     "hi": 0.1474,
+     "lo": -4.3243,
+     "n": 2035,
+     "pair": "(sent1024s − S) − (ft1024o0 − ft512o0)",
+     "point": -2.113
+    }
+   },
+   "cross_check": {
+    "d_match": true,
+    "harness_pass": {
+     "sent1024s": false
+    },
+    "harness_winner": "S",
+    "note": "the harness's class and ctx@5 rules are not this study's; reported, decide nothing"
+   },
+   "descriptive": {
+    "ctx10": {
+     "S": 3560.59,
+     "sent1024s": 5586.54
+    },
+    "ctx5": {
+     "S": 1800.51,
+     "sent1024s": 2817.16
+    },
+    "hit1": {
+     "S": 35.9214,
+     "sent1024s": 35.43
+    },
+    "hit10": {
+     "S": 76.7568,
+     "sent1024s": 75.5283
+    },
+    "strict5": {
+     "S": 67.1253,
+     "sent1024s": 67.4693
+    }
+   },
+   "discordance": 0.125307,
+   "equal_context": {
+    "D_B": {
+     "hi": -5.0614,
+     "lo": -8.0098,
+     "n": 2035,
+     "point": -6.5356
+    },
+    "E_B": true,
+    "E_B_interval": {
+     "hi": 8.0098,
+     "lo": 5.0123,
+     "n": 2035,
+     "point": 6.5356
+    },
+    "HB": false,
+    "budget": null,
+    "form": "depth",
+    "k": 8,
+    "l": null
+   },
+   "gate_counts": {},
+   "gates": [],
+   "hit5": {
+    "S": 67.2236,
+    "sent1024s": 67.4693
+   },
+   "n_decision": 2035,
+   "n_reporting": 2035,
+   "n_sensitivity": 2335,
+   "reporting_discordance5": {
+    "S-prev|ft1024o0": 0.184767,
+    "S-prev|ft512o0": 0.194595,
+    "S|S-prev": 0.002457,
+    "S|ft1024o0": 0.183292,
+    "S|ft512o0": 0.19312,
+    "S|sent1024s": 0.125307,
+    "ft1024o0|ft512o0": 0.156265,
+    "sent1024s|S-prev": 0.126781,
+    "sent1024s|ft1024o0": 0.167076,
+    "sent1024s|ft512o0": 0.188698
+   },
+   "reporting_hit5": {
+    "S": 67.2236,
+    "S-prev": 67.0762,
+    "ft1024o0": 62.3587,
+    "ft512o0": 60.0,
+    "sent1024s": 67.4693
+   },
+   "section_type_D": {
+    "section_type": {
+     "abstract": {
+      "hi": 8.0235,
+      "lo": 3.3268,
+      "n": 511,
+      "point": 5.6751
+     },
+     "body": {
+      "hi": 11.9403,
+      "lo": -8.9552,
+      "n": 67,
+      "point": 1.4925
+     },
+     "discussion": {
+      "hi": 4.4643,
+      "lo": -4.4643,
+      "n": 336,
+      "point": 0.0
+     },
+     "introduction": {
+      "hi": -2.1108,
+      "lo": -10.2902,
+      "n": 379,
+      "point": -6.3325
+     },
+     "methods": {
+      "hi": 2.9891,
+      "lo": -4.0761,
+      "n": 368,
+      "point": -0.5435
+     },
+     "results": {
+      "hi": 3.4759,
+      "lo": -2.9412,
+      "n": 374,
+      "point": 0.2674
+     }
+    }
+   },
+   "sensitivity": {
+    "D": {
+     "hi": 1.3276,
+     "lo": -1.5418,
+     "n": 2335,
+     "point": -0.0857
+    },
+    "label": "SENSITIVITY: noise subset included; not the decision",
+    "n": 2335,
+    "set": "clean"
+   },
+   "sequence": {
+    "cheaper": true,
+    "decision": "sent1024s is cleared to replace S",
+    "gate_form": "S stays",
+    "order_C": "S stays",
+    "row": 3
+   },
+   "server_versions": {
+    "decision": {
+     "S": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "sent1024s": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ]
+    },
+    "reporting": {
+     "S": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "S-prev": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "ft1024o0": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "ft512o0": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ],
+     "sent1024s": [
+      "1.6.25+67e53fd4d5dd552eb3d22fa4c8554bff1748d738"
+     ]
+    }
+   },
+   "setting": "d",
+   "strata_D_B": {
+    "journal_family": {
+     "infectious-disease": {
+      "hi": -2.9326,
+      "lo": -10.2639,
+      "n": 341,
+      "point": -6.4516
+     },
+     "microbiology": {
+      "hi": -3.4843,
+      "lo": -10.453,
+      "n": 287,
+      "point": -6.9686
+     },
+     "molbio-immunology": {
+      "hi": -2.2814,
+      "lo": -10.2662,
+      "n": 263,
+      "point": -6.0837
+     },
+     "multidisciplinary": {
+      "hi": -0.7576,
+      "lo": -12.1212,
+      "n": 132,
+      "point": -6.0606
+     },
+     "other": {
+      "hi": -2.1583,
+      "lo": -12.9496,
+      "n": 139,
+      "point": -7.1942
+     },
+     "plos-one": {
+      "hi": -1.9178,
+      "lo": -8.7671,
+      "n": 365,
+      "point": -5.2055
+     },
+     "sci-reports": {
+      "hi": -3.8647,
+      "lo": -14.9758,
+      "n": 207,
+      "point": -9.1787
+     },
+     "virology": {
+      "hi": -2.3256,
+      "lo": -10.6312,
+      "n": 301,
+      "point": -6.3123
+     }
+    },
+    "length_band": {
+     "long": {
+      "hi": -4.0562,
+      "lo": -9.2044,
+      "n": 641,
+      "point": -6.5523
+     },
+     "medium": {
+      "hi": -4.7254,
+      "lo": -9.5785,
+      "n": 783,
+      "point": -7.152
+     },
+     "short": {
+      "hi": -2.946,
+      "lo": -8.5106,
+      "n": 611,
+      "point": -5.7283
+     }
+    }
+   },
+   "stratum_guard": {
+    "failed": [],
+    "k": 11,
+    "level": 0.995455,
+    "not_tested": [],
+    "tested": [
+     {
+      "dim": "journal_family",
+      "hi": 5.2786,
+      "hi95": 3.5191,
+      "lo": -5.8651,
+      "lo95": -4.1056,
+      "n": 341,
+      "point": -0.2933,
+      "value": "infectious-disease"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 6.6202,
+      "hi95": 5.2265,
+      "lo": -4.1812,
+      "lo95": -2.0906,
+      "n": 287,
+      "point": 1.3937,
+      "value": "microbiology"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 6.0837,
+      "hi95": 4.1825,
+      "lo": -5.3232,
+      "lo95": -3.4221,
+      "n": 263,
+      "point": 0.3802,
+      "value": "molbio-immunology"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 4.5455,
+      "hi95": 2.2727,
+      "lo": -11.3636,
+      "lo95": -8.3333,
+      "n": 132,
+      "point": -3.0303,
+      "value": "multidisciplinary"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 8.8309,
+      "hi95": 5.7554,
+      "lo": -10.7914,
+      "lo95": -7.9137,
+      "n": 139,
+      "point": -0.7194,
+      "value": "other"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 5.4795,
+      "hi95": 3.8356,
+      "lo": -5.2055,
+      "lo95": -3.5616,
+      "n": 365,
+      "point": 0.274,
+      "value": "plos-one"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 7.7295,
+      "hi95": 5.314,
+      "lo": -8.2126,
+      "lo95": -5.314,
+      "n": 207,
+      "point": 0.0,
+      "value": "sci-reports"
+     },
+     {
+      "dim": "journal_family",
+      "hi": 7.6412,
+      "hi95": 5.9801,
+      "lo": -4.6512,
+      "lo95": -2.6578,
+      "n": 301,
+      "point": 1.6611,
+      "value": "virology"
+     },
+     {
+      "dim": "length_band",
+      "hi": 3.4321,
+      "hi95": 2.3401,
+      "lo": -3.9431,
+      "lo95": -2.9641,
+      "n": 641,
+      "point": -0.312,
+      "value": "long"
+     },
+     {
+      "dim": "length_band",
+      "hi": 4.0868,
+      "hi95": 2.8097,
+      "lo": -3.3206,
+      "lo95": -2.1711,
+      "n": 783,
+      "point": 0.3831,
+      "value": "medium"
+     },
+     {
+      "dim": "length_band",
+      "hi": 4.7463,
+      "hi95": 3.437,
+      "lo": -3.437,
+      "lo95": -2.2913,
+      "n": 611,
+      "point": 0.6547,
+      "value": "short"
+     }
+    ]
+   },
+   "token_budget": {
+    "1000": {
+     "D_T": {
+      "hi": -11.4496,
+      "lo": -15.3808,
+      "n": 2035,
+      "point": -13.4152
+     },
+     "evaluable": true,
+     "hit": {
+      "S": 51.6953,
+      "sent1024s": 38.2801
+     },
+     "l": 1000,
+     "mean_tokens_used": {
+      "S": 806.88,
+      "sent1024s": 623.04
+     },
+     "ran_out_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.099263
+     }
+    },
+    "1500": {
+     "D_T": {
+      "hi": -9.3366,
+      "lo": -12.9238,
+      "n": 2035,
+      "point": -11.1057
+     },
+     "evaluable": true,
+     "hit": {
+      "S": 61.5725,
+      "sent1024s": 50.4668
+     },
+     "l": 1500,
+     "mean_tokens_used": {
+      "S": 1297.08,
+      "sent1024s": 1153.13
+     },
+     "ran_out_share": {
+      "S": 0.000983,
+      "sent1024s": 0.001474
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.000491
+     }
+    },
+    "2000": {
+     "D_T": {
+      "hi": -8.1572,
+      "lo": -11.5971,
+      "n": 2035,
+      "point": -9.8771
+     },
+     "evaluable": true,
+     "hit": {
+      "S": 67.2727,
+      "sent1024s": 57.3956
+     },
+     "l": 2000,
+     "mean_tokens_used": {
+      "S": 1793.57,
+      "sent1024s": 1619.87
+     },
+     "ran_out_share": {
+      "S": 0.013759,
+      "sent1024s": 0.004423
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "2500": {
+     "D_T": {
+      "hi": -6.4373,
+      "lo": -9.6806,
+      "n": 2035,
+      "point": -8.059
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 70.86,
+      "sent1024s": 62.801
+     },
+     "l": 2500,
+     "mean_tokens_used": {
+      "S": 2285.02,
+      "sent1024s": 2136.01
+     },
+     "ran_out_share": {
+      "S": 0.063882,
+      "sent1024s": 0.014251
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "3000": {
+     "D_T": {
+      "hi": -6.1916,
+      "lo": -9.3857,
+      "n": 2035,
+      "point": -7.7641
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 73.8575,
+      "sent1024s": 66.0934
+     },
+     "l": 3000,
+     "mean_tokens_used": {
+      "S": 2743.78,
+      "sent1024s": 2627.21
+     },
+     "ran_out_share": {
+      "S": 0.209828,
+      "sent1024s": 0.039312
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "3500": {
+     "D_T": {
+      "hi": -5.1597,
+      "lo": -8.2064,
+      "n": 2035,
+      "point": -6.683
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 75.2826,
+      "sent1024s": 68.5995
+     },
+     "l": 3500,
+     "mean_tokens_used": {
+      "S": 3123.43,
+      "sent1024s": 3108.69
+     },
+     "ran_out_share": {
+      "S": 0.4457,
+      "sent1024s": 0.084521
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    },
+    "4000": {
+     "D_T": {
+      "hi": -3.6855,
+      "lo": -6.4865,
+      "n": 2035,
+      "point": -5.0614
+     },
+     "evaluable": false,
+     "hit": {
+      "S": 76.3636,
+      "sent1024s": 71.3022
+     },
+     "l": 4000,
+     "mean_tokens_used": {
+      "S": 3388.25,
+      "sent1024s": 3558.66
+     },
+     "ran_out_share": {
+      "S": 0.716462,
+      "sent1024s": 0.153317
+     },
+     "top_over_share": {
+      "S": 0.0,
+      "sent1024s": 0.0
+     }
+    }
+   },
+   "tokenizer": "chars/4",
+   "tokens_estimated": true
+  }
+ }
+}

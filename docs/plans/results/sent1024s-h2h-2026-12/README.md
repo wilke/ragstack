@@ -1,8 +1,10 @@
-<!-- experiment: sent1024s head-to-head with the adopted 512 spec (S): non-inferiority at equal depth, equal-context qualifier, measured cost | 2026-12 | CONFIRMATORY · FROZEN, NOT YET RUN -->
+<!-- experiment: sent1024s head-to-head with the adopted 512 spec (S): non-inferiority at equal depth, equal-context qualifier, measured cost | 2026-12 | CONFIRMATORY · RUN 2026-12-09 · S STAYS -->
 # sent1024s head-to-head: can a section-aware 1,024-token chunking replace the adopted 512 spec, and what does it save?
 
-**Status: FROZEN 2026-12-09 at `cef02babe1721627d2e1535851af03b27d40a4ce` (merge of #1050; head 7f8787ff); not yet run.** No result exists. The run log below is
-empty and is filled as the steps of [PLAN.md](PLAN.md) Part R are carried out.
+**Status: FROZEN 2026-12-09 at `cef02babe1721627d2e1535851af03b27d40a4ce` (merge of #1050; head 7f8787ff); run 2026-12-09; written up.**
+**Decision: S stays** (PREREG §4.5 row 7: sent1024s − S = −2.85 [−4.13, −1.62] hit@5 points, n = 2,035; H1 fails, and
+the stratum guard fails on length band *medium*). The decision sentence is in [RESULTS.md](RESULTS.md) verbatim; the
+reader's report is [REPORT.md](REPORT.md). The run log below records each step of [PLAN.md](PLAN.md) Part R.
 
 The question (PREREG §1): on the OA eval's frozen decision set (n = 2,035 of 2,437 retrieved questions,
 hit@5, hybrid retrieval with the reranker), is **sent1024s** (`sentence`, 1,024 tokens, overlap 0,
@@ -59,10 +61,12 @@ entry in `DEVIATIONS.md` (PREREG §6): what, why, when, what had been seen, whic
 | [p3_check.py](p3_check.py) | code | frozen | the sentinel-shard checks of PLAN P3, reused at R2 and R3b |
 | [report.py](report.py), [test_report.py](test_report.py) | code | frozen | the report: the §4.1 sequence, the qualifier, k\*, the token-budget metric, the cost table, the gates, the §4.5 sentence; its output is the decision |
 | this file | record | freeze statement frozen; run log appended | the freeze statement, the file table, how to reproduce, the run log |
-| `artifacts/` | record | **absent** (after the run) | the report as written, and a counts-only ingest and cost summary |
-| `RESULTS.md`, `TEST-DATA.md` | record | **absent** (after the run) | the outcome with the sentence verbatim; how the test data was made |
-| `REPORT.md` | reader's report, revised in place | **absent** (after the run) | hypothesis, results summary, how it was tested, results, conclusion |
-| `DEVIATIONS.md` | record, append-only | **absent** (created with the first deviation) | post-freeze deviations |
+| [artifacts/report.json](artifacts/report.json) | record | written 2026-12-09 by `report.py`, copied byte for byte (sha256 `4b5e1ace…3d90`) | the report as written: every setting, contrast, gate, the cost table and the §4.5 sentence |
+| [artifacts/ingest-cost-summary.json](artifacts/ingest-cost-summary.json) | record | derived by the write-up from the private run records | a counts-only ingest, store, retrieval-run and cost summary, each block naming its source by file key |
+| [RESULTS.md](RESULTS.md) | record | written up | the outcome with the sentence verbatim, every table, the gates, the cost record, an analyst's note labelled as such |
+| [TEST-DATA.md](TEST-DATA.md) | record | written up | how the questions, the corpus and the four built collections were made, counts only |
+| [DEVIATIONS.md](DEVIATIONS.md) | record, append-only | D-R5-1, D-R5-2, D-R6-1, D-R6-2 | post-freeze deviations |
+| [REPORT.md](REPORT.md) | reader's report, revised in place | written up | hypothesis, results summary, how it was tested, results, conclusion |
 
 Reused from the h2h, by reference and sha256, not copied: the study workflow text
 `../adopted-spec-h2h-2026-11/ingest-bulk-h2h.cwl`, the 17 shard-file pins and the question-set pins of
@@ -102,19 +106,21 @@ embeds `experiment_provenance()`, and one from a dirty tree or with untracked fi
 
 ## Run log
 
-Empty. One row per step of PLAN Part R, added when the step is done: the UTC time, the owner's go, the
-fleet the step ran on (for ingests), the record it left, and any gate, flag or pause.
+One row per step of PLAN Part R: the UTC time (2026-12-09), the owner's go, the fleet the step ran on (for ingests),
+the record it left, and any gate, flag or pause. "Fleet A" is GoWe server 0.35.0 with 10 dev workers, 8 on 0.26.1
+and 2 on 0.32.0, the baseline read at P4. Records: [R] = `artifacts/report.json`, [IC] =
+`artifacts/ingest-cost-summary.json`.
 
 | step | UTC | go | fleet (ingests) | record | gates, flags, pauses |
 |---|---|---|---|---|---|
-| R1 create build-1 collections | | | | | |
-| R2 ingest S build 1 | | | | | |
-| R2 ingest sent1024s build 1 | | | | | |
-| R3 ingest gates and cost reads | | | | | |
-| R3b ingest sent1024s build 2 | | | | | |
-| R3b ingest S build 2 | | | | | |
-| R4 re-embed check of S-prev | | | | | |
-| R5 retrieval | | | | | |
-| R6 score, cross-check, report | | | | | |
-| R7 write-up | | | | | |
+| R1 create build-1 collections | 09:36:51 | owner | — | [IC] `build1.<arm>.registry` | `spec_hash` and `chunk_params` as frozen; server 1.6.25 / `67e53fd4` |
+| R2 ingest S build 1 | 09:37:59 – 10:19:05 | owner | A | [IC] `build1.S` | sentinel 168; receipts clean; one engine retry (shard 14), then success |
+| R2 ingest sent1024s build 1 | 10:27:43 – ≈ 11:02:36 | owner | A | [IC] `build1.sent1024s` | sentinel 120; receipts clean |
+| R3 ingest gates and cost reads | 11:04:44 – 11:08:33 | owner | — | [IC] `build1`; [R] `files` | no gate; G1a holds (767,984 of 767,984); id sets = census sets |
+| R3b ingest sent1024s build 2 | 11:10:48 – ≈ 11:45:19 | owner | A | [IC] `build2.sent1024s` | valid, deterministic |
+| R3b ingest S build 2 | 11:47:49 – ≈ 12:27:06 | owner | A | [IC] `build2.S` | valid, deterministic; one engine retry (shard 11), then success |
+| R4 re-embed check of S-prev | 12:43:41 – 12:44:28 | owner | — | [IC] `reembed_S_prev`; [R] `files.reembed` | 200 cosines, min 0.99999942; model ids as frozen |
+| R5 retrieval | 12:44:36 – 16:55:52 | owner | — | [IC] `retrieval_run` | W 4,096 = frozen; one operational stop in (a) at 12:54:58, resume 1 at 16:03:09 (D-R5-1, D-R5-2); 53,614 calls ok |
+| R6 score, cross-check, report | 17:02:23 – 17:13:37 | operator; the owner acknowledged the sentence | — | [R] | row 7, S stays; no gate; `d_match` in all four settings |
+| R7 write-up | 2026-12-09 | owner | — | `RESULTS.md`, `TEST-DATA.md`, `DEVIATIONS.md`, `REPORT.md`, `artifacts/` | report re-run from the private inputs: byte-identical |
 | R8 after the run | | | | | |

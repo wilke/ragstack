@@ -1,0 +1,1301 @@
+{
+ "budget_match": {
+  "a": {
+   "R": 1.0503,
+   "R5": 1.8563,
+   "c": 3741.64,
+   "form": "depth",
+   "k_star": 9,
+   "m": {
+    "10": 3944.56,
+    "5": 2015.69,
+    "6": 2406.89,
+    "7": 2795.0,
+    "8": 3178.85,
+    "9": 3562.56
+   }
+  },
+  "b": {
+   "R": 1.0397,
+   "R5": 1.4511,
+   "c": 2423.47,
+   "form": "depth",
+   "k_star": 7,
+   "m": {
+    "10": 3311.81,
+    "5": 1670.04,
+    "6": 1999.13,
+    "7": 2330.95,
+    "8": 2658.85,
+    "9": 2986.17
+   }
+  },
+  "c": {
+   "R": 1.0481,
+   "R5": 1.6728,
+   "c": 3215.7,
+   "form": "depth",
+   "k_star": 8,
+   "m": {
+    "10": 3830.46,
+    "5": 1922.39,
+    "6": 2304.05,
+    "7": 2684.09,
+    "8": 3068.12,
+    "9": 3449.14
+   }
+  },
+  "d": {
+   "R": 0.9847,
+   "R5": 1.5646,
+   "c": 2817.16,
+   "form": "depth",
+   "k_star": 8,
+   "m": {
+    "10": 3560.59,
+    "5": 1800.51,
+    "6": 2155.93,
+    "7": 2506.95,
+    "8": 2860.95,
+    "9": 3205.65
+   }
+  },
+  "source": "budget-match.json settings",
+  "tokens": "estimated, chars/4"
+ },
+ "build1": {
+  "S": {
+   "G1a": {
+    "h2h_sha256": "7ff92244abda972e44472618b085b3cb43217680202a79d354456064edee9fac",
+    "holds": true,
+    "n_h2h_S": 767984,
+    "n_rebuilt_S_receipts": 767984,
+    "n_rebuilt_S_store": 767984,
+    "pinned_n": 767984,
+    "receipts_eq_h2h": true,
+    "source": "r3-summary.json arms.S.G1a",
+    "store_eq_h2h": true
+   },
+   "collection_id": "oa-eval-s-r2",
+   "counts": {
+    "census_pin": 767984,
+    "es_count_after_refresh": 767984,
+    "qdrant_exact": 767984,
+    "qdrant_scroll_points": 767984,
+    "receipts_distinct_ids": 767984,
+    "receipts_main_distinct": 767816,
+    "receipts_sentinel_distinct": 168,
+    "source": "r3-summary.json arms.S.counts"
+   },
+   "elasticsearch": {
+    "docs": 767984,
+    "docs_deleted": 0,
+    "primary_store_bytes": 1320357992,
+    "reread_primary_store_bytes": 1320357992,
+    "reread_utc": "2026-12-09T11:08:28Z",
+    "source": "r3-summary.json arms.S.es"
+   },
+   "gowe": {
+    "fleet": {
+     "dev_workers": 10,
+     "equals_p4_baseline": true,
+     "server": "0.35.0",
+     "workers_by_version": {
+      "0.26.1": 8,
+      "0.32.0": 2
+     }
+    },
+    "ingest_run_s_by_shard": {
+     "main-00": {
+      "retry_count": 0,
+      "run_s": 1404.601,
+      "worker_version": "0.26.1"
+     },
+     "main-01": {
+      "retry_count": 0,
+      "run_s": 1425.965,
+      "worker_version": "0.26.1"
+     },
+     "main-02": {
+      "retry_count": 0,
+      "run_s": 1415.844,
+      "worker_version": "0.26.1"
+     },
+     "main-03": {
+      "retry_count": 0,
+      "run_s": 1435.085,
+      "worker_version": "0.26.1"
+     },
+     "main-04": {
+      "retry_count": 0,
+      "run_s": 1317.874,
+      "worker_version": "0.32.0"
+     },
+     "main-05": {
+      "retry_count": 0,
+      "run_s": 940.787,
+      "worker_version": "0.26.1"
+     },
+     "main-06": {
+      "retry_count": 0,
+      "run_s": 1131.975,
+      "worker_version": "0.26.1"
+     },
+     "main-07": {
+      "retry_count": 0,
+      "run_s": 1137.301,
+      "worker_version": "0.26.1"
+     },
+     "main-08": {
+      "retry_count": 0,
+      "run_s": 1124.78,
+      "worker_version": "0.26.1"
+     },
+     "main-09": {
+      "retry_count": 0,
+      "run_s": 1351.262,
+      "worker_version": "0.32.0"
+     },
+     "main-10": {
+      "retry_count": 0,
+      "run_s": 614.639,
+      "worker_version": "0.26.1"
+     },
+     "main-11": {
+      "retry_count": 0,
+      "run_s": 706.243,
+      "worker_version": "0.26.1"
+     },
+     "main-12": {
+      "retry_count": 0,
+      "run_s": 554.179,
+      "worker_version": "0.26.1"
+     },
+     "main-13": {
+      "retry_count": 0,
+      "run_s": 724.026,
+      "worker_version": "0.26.1"
+     },
+     "main-14": {
+      "retry_count": 1,
+      "run_s": 473.945,
+      "worker_version": "0.26.1"
+     },
+     "main-15": {
+      "retry_count": 0,
+      "run_s": 655.681,
+      "worker_version": "0.32.0"
+     }
+    },
+    "ingest_step_wall_s": 2289.021,
+    "ingest_task_run_s_sum": 16414.187,
+    "ingest_tasks_by_worker_version": {
+     "0.26.1": 13,
+     "0.32.0": 3
+    },
+    "source": "r3-summary.json arms.S.gowe; r2-summary.json arms.S.main; submit-main-S.start",
+    "submission_wall_s": 2430.867,
+    "submitted_utc": "2026-12-09T09:38:35Z",
+    "task_retries": 1,
+    "tasks": 33
+   },
+   "id_set_sha256": {
+    "rule": "sha256 of the sorted distinct chunk ids (16 main shards + sentinel), one per line, LF-terminated",
+    "source": "r3-summary.json arms.S.id_sets",
+    "store_qdrant_eq_es_eq_receipts_eq_census": true,
+    "value": "7ff92244abda972e44472618b085b3cb43217680202a79d354456064edee9fac"
+   },
+   "qdrant": {
+    "allocated_bytes": 14220902400,
+    "apparent_bytes": 14499559475,
+    "components_allocated_bytes": {
+     "id_tracker": 22401024,
+     "payload_index": 83111936,
+     "payload_storage": 1434841088,
+     "vector_index": 32894976,
+     "vector_storage": 12583014400,
+     "wal": 64454656
+    },
+    "indexed_vectors": 767984,
+    "points": 767984,
+    "read_utc": "2026-12-09T11:04:44Z/11:04:45Z",
+    "segments": 7,
+    "source": "qdrant-ondisk-build1.json collections.<S build 1>"
+   },
+   "raw_vector_bytes_derived": 12582649856,
+   "registry": {
+    "chunk_params": {
+     "min_piece": 128,
+     "size_tolerance": 0.25,
+     "size_unit": "tokens",
+     "structure_cuts": "sections/1"
+    },
+    "source": "r2-summary.json r1.arms.S",
+    "spec_hash": "29236085"
+   },
+   "sentinel": {
+    "ids_sha256": "bdd7ba095929bd1113d78b08576aaabd026c61beeba00aa837cdbd676517fb54",
+    "n_chunks": 168,
+    "p3_check_ok": true,
+    "source": "r2-summary.json arms.S.sentinel; r3-summary.json arms.S.gowe.sentinel_submission_wall_s",
+    "submission_wall_s": 16.754
+   }
+  },
+  "sent1024s": {
+   "collection_id": "oa-eval-sent1024s",
+   "counts": {
+    "census_pin": 561979,
+    "es_count_after_refresh": 561979,
+    "qdrant_exact": 561979,
+    "qdrant_scroll_points": 561979,
+    "receipts_distinct_ids": 561979,
+    "receipts_main_distinct": 561859,
+    "receipts_sentinel_distinct": 120,
+    "source": "r3-summary.json arms.sent1024s.counts"
+   },
+   "elasticsearch": {
+    "docs": 561979,
+    "docs_deleted": 0,
+    "primary_store_bytes": 1218465499,
+    "reread_primary_store_bytes": 1218465499,
+    "reread_utc": "2026-12-09T11:08:33Z",
+    "source": "r3-summary.json arms.sent1024s.es"
+   },
+   "gowe": {
+    "fleet": {
+     "dev_workers": 10,
+     "equals_p4_baseline": true,
+     "server": "0.35.0",
+     "workers_by_version": {
+      "0.26.1": 8,
+      "0.32.0": 2
+     }
+    },
+    "ingest_run_s_by_shard": {
+     "main-00": {
+      "retry_count": 0,
+      "run_s": 1346.607,
+      "worker_version": "0.26.1"
+     },
+     "main-01": {
+      "retry_count": 0,
+      "run_s": 1359.533,
+      "worker_version": "0.26.1"
+     },
+     "main-02": {
+      "retry_count": 0,
+      "run_s": 1336.073,
+      "worker_version": "0.26.1"
+     },
+     "main-03": {
+      "retry_count": 0,
+      "run_s": 1360.92,
+      "worker_version": "0.26.1"
+     },
+     "main-04": {
+      "retry_count": 0,
+      "run_s": 1076.955,
+      "worker_version": "0.32.0"
+     },
+     "main-05": {
+      "retry_count": 0,
+      "run_s": 739.165,
+      "worker_version": "0.26.1"
+     },
+     "main-06": {
+      "retry_count": 0,
+      "run_s": 1144.774,
+      "worker_version": "0.26.1"
+     },
+     "main-07": {
+      "retry_count": 0,
+      "run_s": 1054.239,
+      "worker_version": "0.26.1"
+     },
+     "main-08": {
+      "retry_count": 0,
+      "run_s": 1180.62,
+      "worker_version": "0.26.1"
+     },
+     "main-09": {
+      "retry_count": 0,
+      "run_s": 1196.266,
+      "worker_version": "0.32.0"
+     },
+     "main-10": {
+      "retry_count": 0,
+      "run_s": 681.724,
+      "worker_version": "0.26.1"
+     },
+     "main-11": {
+      "retry_count": 0,
+      "run_s": 580.589,
+      "worker_version": "0.26.1"
+     },
+     "main-12": {
+      "retry_count": 0,
+      "run_s": 556.901,
+      "worker_version": "0.32.0"
+     },
+     "main-13": {
+      "retry_count": 0,
+      "run_s": 658.009,
+      "worker_version": "0.26.1"
+     },
+     "main-14": {
+      "retry_count": 0,
+      "run_s": 740.154,
+      "worker_version": "0.26.1"
+     },
+     "main-15": {
+      "retry_count": 0,
+      "run_s": 727.389,
+      "worker_version": "0.32.0"
+     }
+    },
+    "ingest_step_wall_s": 1925.01,
+    "ingest_task_run_s_sum": 15739.918,
+    "ingest_tasks_by_worker_version": {
+     "0.26.1": 12,
+     "0.32.0": 4
+    },
+    "source": "r3-summary.json arms.sent1024s.gowe; r2-summary.json arms.sent1024s.main; submit-main-sent1024s.start",
+    "submission_wall_s": 2065.311,
+    "submitted_utc": "2026-12-09T10:28:11Z",
+    "task_retries": 0,
+    "tasks": 33
+   },
+   "id_set_sha256": {
+    "rule": "sha256 of the sorted distinct chunk ids (16 main shards + sentinel), one per line, LF-terminated",
+    "source": "r3-summary.json arms.sent1024s.id_sets",
+    "store_qdrant_eq_es_eq_receipts_eq_census": true,
+    "value": "0de8ba6f306a3424406bc9ff0cc94041228584062ead96695ddf6ce7ce43410c"
+   },
+   "qdrant": {
+    "allocated_bytes": 10553438208,
+    "apparent_bytes": 10977542190,
+    "components_allocated_bytes": {
+     "id_tracker": 16412672,
+     "payload_index": 64606208,
+     "payload_storage": 1189388288,
+     "vector_index": 23244800,
+     "vector_storage": 9207844864,
+     "wal": 51744768
+    },
+    "indexed_vectors": 561367,
+    "points": 561979,
+    "read_utc": "2026-12-09T11:04:44Z/11:04:45Z",
+    "segments": 8,
+    "source": "qdrant-ondisk-build1.json collections.<sent1024s build 1>"
+   },
+   "raw_vector_bytes_derived": 9207463936,
+   "registry": {
+    "chunk_params": {
+     "min_piece": 256,
+     "size_tolerance": 0.25,
+     "size_unit": "tokens",
+     "structure_cuts": "sections/1"
+    },
+    "source": "r2-summary.json r1.arms.sent1024s",
+    "spec_hash": "334fc35d"
+   },
+   "sentinel": {
+    "ids_sha256": "4e086c41577f9405597bce7a7335e44135fff9f6723dbe416617796b30f2a379",
+    "n_chunks": 120,
+    "p3_check_ok": true,
+    "source": "r2-summary.json arms.sent1024s.sentinel; r3-summary.json arms.sent1024s.gowe.sentinel_submission_wall_s",
+    "submission_wall_s": 16.067
+   }
+  }
+ },
+ "build2": {
+  "S": {
+   "collection_id": "oa-eval-s-r3",
+   "counts": {
+    "census_pin": 767984,
+    "es_count_after_refresh": 767984,
+    "qdrant_exact": 767984,
+    "qdrant_scroll_points": 767984,
+    "receipts_distinct_ids": 767984,
+    "receipts_main_distinct": 767816,
+    "receipts_sentinel_distinct": 168,
+    "registry": 767984,
+    "source": "r3b-summary.json arms.S.counts"
+   },
+   "determinism": {
+    "b1_minus_b2": 0,
+    "b2_equals_b1": true,
+    "b2_minus_b1": 0,
+    "deterministic": true,
+    "shared": 767984,
+    "source": "r3b-summary.json arms.S.determinism"
+   },
+   "elasticsearch": {
+    "docs": 767984,
+    "docs_deleted": 0,
+    "earlier_reads": [
+     {
+      "primary_store_bytes": 1378120896,
+      "read_utc": "2026-12-09T12:28:44Z"
+     },
+     {
+      "primary_store_bytes": 1378120896,
+      "read_utc": "2026-12-09T12:29:48Z"
+     }
+    ],
+    "primary_store_bytes": 1311275659,
+    "read_utc": "2026-12-09T12:39:59Z",
+    "source": "r3b-summary.json arms.S.es"
+   },
+   "gowe": {
+    "fleet": {
+     "dev_workers": 10,
+     "server": "0.35.0",
+     "workers_by_version": {
+      "0.26.1": 8,
+      "0.32.0": 2
+     }
+    },
+    "fleet_equals_build1": true,
+    "ingest_run_s_by_shard": {
+     "main-00": {
+      "retry_count": 0,
+      "run_s": 1442.774,
+      "worker_version": "0.26.1"
+     },
+     "main-01": {
+      "retry_count": 0,
+      "run_s": 1461.673,
+      "worker_version": "0.26.1"
+     },
+     "main-02": {
+      "retry_count": 0,
+      "run_s": 1448.551,
+      "worker_version": "0.26.1"
+     },
+     "main-03": {
+      "retry_count": 0,
+      "run_s": 1468.288,
+      "worker_version": "0.26.1"
+     },
+     "main-04": {
+      "retry_count": 0,
+      "run_s": 1155.239,
+      "worker_version": "0.32.0"
+     },
+     "main-05": {
+      "retry_count": 0,
+      "run_s": 808.537,
+      "worker_version": "0.26.1"
+     },
+     "main-06": {
+      "retry_count": 0,
+      "run_s": 1096.784,
+      "worker_version": "0.26.1"
+     },
+     "main-07": {
+      "retry_count": 0,
+      "run_s": 1079.588,
+      "worker_version": "0.26.1"
+     },
+     "main-08": {
+      "retry_count": 0,
+      "run_s": 1200.498,
+      "worker_version": "0.26.1"
+     },
+     "main-09": {
+      "retry_count": 0,
+      "run_s": 1304.44,
+      "worker_version": "0.32.0"
+     },
+     "main-10": {
+      "retry_count": 0,
+      "run_s": 772.212,
+      "worker_version": "0.26.1"
+     },
+     "main-11": {
+      "retry_count": 1,
+      "run_s": 567.125,
+      "worker_version": "0.26.1"
+     },
+     "main-12": {
+      "retry_count": 0,
+      "run_s": 581.516,
+      "worker_version": "0.26.1"
+     },
+     "main-13": {
+      "retry_count": 0,
+      "run_s": 698.933,
+      "worker_version": "0.32.0"
+     },
+     "main-14": {
+      "retry_count": 0,
+      "run_s": 783.332,
+      "worker_version": "0.26.1"
+     },
+     "main-15": {
+      "retry_count": 0,
+      "run_s": 779.106,
+      "worker_version": "0.32.0"
+     }
+    },
+    "ingest_step_wall_s": 2180.006,
+    "ingest_task_run_s_sum": 16648.596,
+    "source": "r3b-summary.json arms.S.main, .fleet; submit-main-S.start",
+    "submission_wall_s": 2321.578,
+    "submitted_utc": "2026-12-09T11:48:24Z",
+    "task_retries": 1,
+    "tasks": 33
+   },
+   "id_set_sha256": {
+    "source": "r3b-summary.json arms.S.id_sets",
+    "value": "7ff92244abda972e44472618b085b3cb43217680202a79d354456064edee9fac"
+   },
+   "qdrant": {
+    "allocated_bytes": 14207070208,
+    "apparent_bytes": 14568542489,
+    "components_allocated_bytes": {
+     "id_tracker": 22401024,
+     "payload_index": 83091456,
+     "payload_storage": 1434861568,
+     "vector_index": 33697792,
+     "vector_storage": 12583010304,
+     "wal": 49827840
+    },
+    "indexed_vectors": 767984,
+    "points": 767984,
+    "read_utc": "2026-12-09T12:40:38Z",
+    "segments": 7,
+    "source": "qdrant-ondisk-build2.json collections.<S build 2>"
+   },
+   "receipt_checks": {
+    "main_documents": 241930,
+    "n_receipts": 17,
+    "ok": true,
+    "source": "r3b-summary.json arms.S.receipt_checks",
+    "stderr_warning_lines_total": 0
+   },
+   "registry": {
+    "chunk_params": {
+     "min_piece": 128,
+     "size_tolerance": 0.25,
+     "size_unit": "tokens",
+     "structure_cuts": "sections/1"
+    },
+    "source": "r3b-summary.json arms.S.registry",
+    "spec_hash": "29236085"
+   },
+   "sentinel": {
+    "ids_sha256": "bdd7ba095929bd1113d78b08576aaabd026c61beeba00aa837cdbd676517fb54",
+    "n_chunks": 168,
+    "p3_check_ok": true,
+    "source": "r3b-summary.json arms.S.sentinel"
+   },
+   "valid": true,
+   "void_reasons": []
+  },
+  "sent1024s": {
+   "collection_id": "oa-eval-sent1024s-r2",
+   "counts": {
+    "census_pin": 561979,
+    "es_count_after_refresh": 561979,
+    "qdrant_exact": 561979,
+    "qdrant_scroll_points": 561979,
+    "receipts_distinct_ids": 561979,
+    "receipts_main_distinct": 561859,
+    "receipts_sentinel_distinct": 120,
+    "registry": 561979,
+    "source": "r3b-summary.json arms.sent1024s.counts"
+   },
+   "determinism": {
+    "b1_minus_b2": 0,
+    "b2_equals_b1": true,
+    "b2_minus_b1": 0,
+    "deterministic": true,
+    "shared": 561979,
+    "source": "r3b-summary.json arms.sent1024s.determinism"
+   },
+   "elasticsearch": {
+    "docs": 561979,
+    "docs_deleted": 0,
+    "earlier_reads": [
+     {
+      "primary_store_bytes": 1323603034,
+      "read_utc": "2026-12-09T11:46:51Z"
+     },
+     {
+      "primary_store_bytes": 1214659775,
+      "read_utc": "2026-12-09T12:29:48Z"
+     }
+    ],
+    "primary_store_bytes": 1214659775,
+    "read_utc": "2026-12-09T12:39:59Z",
+    "source": "r3b-summary.json arms.sent1024s.es"
+   },
+   "gowe": {
+    "fleet": {
+     "dev_workers": 10,
+     "server": "0.35.0",
+     "workers_by_version": {
+      "0.26.1": 8,
+      "0.32.0": 2
+     }
+    },
+    "fleet_equals_build1": true,
+    "ingest_run_s_by_shard": {
+     "main-00": {
+      "retry_count": 0,
+      "run_s": 1317.35,
+      "worker_version": "0.26.1"
+     },
+     "main-01": {
+      "retry_count": 0,
+      "run_s": 1351.767,
+      "worker_version": "0.26.1"
+     },
+     "main-02": {
+      "retry_count": 0,
+      "run_s": 1318.952,
+      "worker_version": "0.26.1"
+     },
+     "main-03": {
+      "retry_count": 0,
+      "run_s": 1363.287,
+      "worker_version": "0.26.1"
+     },
+     "main-04": {
+      "retry_count": 0,
+      "run_s": 1150.342,
+      "worker_version": "0.32.0"
+     },
+     "main-05": {
+      "retry_count": 0,
+      "run_s": 753.489,
+      "worker_version": "0.26.1"
+     },
+     "main-06": {
+      "retry_count": 0,
+      "run_s": 1116.842,
+      "worker_version": "0.26.1"
+     },
+     "main-07": {
+      "retry_count": 0,
+      "run_s": 1067.796,
+      "worker_version": "0.26.1"
+     },
+     "main-08": {
+      "retry_count": 0,
+      "run_s": 1013.418,
+      "worker_version": "0.26.1"
+     },
+     "main-09": {
+      "retry_count": 0,
+      "run_s": 1210.849,
+      "worker_version": "0.32.0"
+     },
+     "main-10": {
+      "retry_count": 0,
+      "run_s": 695.259,
+      "worker_version": "0.26.1"
+     },
+     "main-11": {
+      "retry_count": 0,
+      "run_s": 516.036,
+      "worker_version": "0.26.1"
+     },
+     "main-12": {
+      "retry_count": 0,
+      "run_s": 546.056,
+      "worker_version": "0.26.1"
+     },
+     "main-13": {
+      "retry_count": 0,
+      "run_s": 637.713,
+      "worker_version": "0.26.1"
+     },
+     "main-14": {
+      "retry_count": 0,
+      "run_s": 714.327,
+      "worker_version": "0.32.0"
+     },
+     "main-15": {
+      "retry_count": 0,
+      "run_s": 674.407,
+      "worker_version": "0.32.0"
+     }
+    },
+    "ingest_step_wall_s": 1886.063,
+    "ingest_task_run_s_sum": 15447.89,
+    "source": "r3b-summary.json arms.sent1024s.main, .fleet; submit-main-sent1024s.start",
+    "submission_wall_s": 2031.627,
+    "submitted_utc": "2026-12-09T11:11:27Z",
+    "task_retries": 0,
+    "tasks": 33
+   },
+   "id_set_sha256": {
+    "source": "r3b-summary.json arms.sent1024s.id_sets",
+    "value": "0de8ba6f306a3424406bc9ff0cc94041228584062ead96695ddf6ce7ce43410c"
+   },
+   "qdrant": {
+    "allocated_bytes": 10541387776,
+    "apparent_bytes": 10940896164,
+    "components_allocated_bytes": {
+     "id_tracker": 16412672,
+     "payload_index": 64466944,
+     "payload_storage": 1189347328,
+     "vector_index": 23306240,
+     "vector_storage": 9207808000,
+     "wal": 39866368
+    },
+    "indexed_vectors": 561979,
+    "points": 561979,
+    "read_utc": "2026-12-09T12:40:38Z",
+    "segments": 7,
+    "source": "qdrant-ondisk-build2.json collections.<sent1024s build 2>"
+   },
+   "receipt_checks": {
+    "main_documents": 241930,
+    "n_receipts": 17,
+    "ok": true,
+    "source": "r3b-summary.json arms.sent1024s.receipt_checks",
+    "stderr_warning_lines_total": 0
+   },
+   "registry": {
+    "chunk_params": {
+     "min_piece": 256,
+     "size_tolerance": 0.25,
+     "size_unit": "tokens",
+     "structure_cuts": "sections/1"
+    },
+    "source": "r3b-summary.json arms.sent1024s.registry",
+    "spec_hash": "334fc35d"
+   },
+   "sentinel": {
+    "ids_sha256": "4e086c41577f9405597bce7a7335e44135fff9f6723dbe416617796b30f2a379",
+    "n_chunks": 120,
+    "p3_check_ok": true,
+    "source": "r3b-summary.json arms.sent1024s.sentinel"
+   },
+   "valid": true,
+   "void_reasons": []
+  }
+ },
+ "chunk_id_overlap_build1": {
+  "share_of_S_ids_in_sent1024s": 0.48661300235421573,
+  "share_of_sent1024s_ids_in_S": 0.6649910405904847,
+  "source": "frozen-inputs.json census.cross_spec (census id sets, equal to build 1's; report.json files.chunk_id_overlap)"
+ },
+ "collections_listed": {
+  "after_r1": 48,
+  "after_r3b": 50,
+  "before_r1": 46,
+  "source": "r2-summary.json identity_check, r1.n_after; r3b-summary.json identity_check"
+ },
+ "embedding_tokens": {
+  "S": 266656242,
+  "how": "offline census in the tools image v1.6.24-b1; each build's distinct chunk-id set equals the census set, and a chunk id is a hash of document id and span, so the same figure holds for every build",
+  "sent1024s": 266530585,
+  "source": "frozen-inputs.json census.<arm>.embedded_tokens_total_incl_sentinel, census.chunker.token_counter",
+  "tokenizer": "the embedding model's own tokenizer, Salesforce/SFR-Embedding-Mistral (census token_counter 'hf')"
+ },
+ "gowe": {
+  "all_four_ingests_on_p4_fleet": true,
+  "dev_workers_at_p4": 10,
+  "dev_workers_by_version_at_p4": {
+   "0.26.1": 8,
+   "0.32.0": 2
+  },
+  "server_at_p4": "0.35.0",
+  "source": "p4-summary.json gowe; r3-summary.json arms.<arm>.gowe.fleet; r3b-summary.json arms.<arm>.fleet"
+ },
+ "input_hash_checks": {
+  "build1.S.main": {
+   "shards_equal_pin": 17,
+   "shards_expected": 17,
+   "workflow_equal_pin": true
+  },
+  "build1.S.sentinel": {
+   "shards_equal_pin": 17,
+   "shards_expected": 17,
+   "workflow_equal_pin": true
+  },
+  "build1.sent1024s.main": {
+   "shards_equal_pin": 17,
+   "shards_expected": 17,
+   "workflow_equal_pin": true
+  },
+  "build1.sent1024s.sentinel": {
+   "shards_equal_pin": 17,
+   "shards_expected": 17,
+   "workflow_equal_pin": true
+  },
+  "build2.S.main": {
+   "shards_equal_pin": 17,
+   "shards_expected": 17,
+   "workflow_equal_pin": true
+  },
+  "build2.S.sentinel": {
+   "shards_equal_pin": 17,
+   "shards_expected": 17,
+   "workflow_equal_pin": true
+  },
+  "build2.sent1024s.main": {
+   "shards_equal_pin": 17,
+   "shards_expected": 17,
+   "workflow_equal_pin": true
+  },
+  "build2.sent1024s.sentinel": {
+   "shards_equal_pin": 17,
+   "shards_expected": 17,
+   "workflow_equal_pin": true
+  },
+  "source": "hashes-<arm>-<part>.txt of R2 and R3b against frozen-inputs.json shards, workflow_texts"
+ },
+ "note": "Counts only, derived by the write-up (PLAN R7) from the private run records named in `sources`. No ids, paths, hosts, worker names, submission ids or store-internal collection names. Each block names its source as '<file key> <json pointer>'. The decision artifact is report.json; this file documents the ingest, store, retrieval-run and cost record beside it.",
+ "notes": [
+  "Engine retries: S build 1 main shard 14 and S build 2 main shard 11 were each retried once by GoWe and then succeeded; the engine keeps only the final attempt, so the cause is not in the records and run_s is the final attempt's. Stores equal receipts exactly on both builds. sent1024s had no retry on either build. (r3-summary.json anomalies; r3b-summary.json anomalies)",
+  "Elasticsearch primary store size moves with segment merges after an ingest; document counts were constant with 0 deleted. Build 1 is the read after R3's refresh (an unrefreshed read of sent1024s build 1 shortly before showed 1,287,593,616 bytes). Build 2 is the final re-read after both build-2 ingests had settled; the earlier, larger reads are under build2.<arm>.elasticsearch.earlier_reads. (r3-summary.json anomalies; r3b-summary.json anomalies, arms.<arm>.es)",
+  "Qdrant on-disk bytes are allocated bytes of the collection directory (du -sB1), WAL included, read by the management session with status green and the optimizer idle; sent1024s build 1 held 612 of 561,979 points in a small appendable segment below the indexing threshold, which the bytes include. A third read after R5 found all four collections byte-identical to the earlier reads. (qdrant-ondisk-build1.json caveats, stability_reads; qdrant-ondisk-build2.json caveats, stability_reads)",
+  "Raw vector bytes are derived: points x 4,096 x 4 bytes. (r3-summary.json arms.<arm>.qdrant_on_disk.raw_vector_bytes_derived)"
+ ],
+ "over_W": {
+  "W": 4096,
+  "depth": "top 10 of each question's usable row",
+  "pair_rule": "question plus passage in the reranker tokenizer, with its 4 special tokens; additive rule checked on 10 pairs",
+  "source": "over-w.json table",
+  "table": {
+   "a": {
+    "S": {
+     "max_pair_tokens": 744,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "S-b2": {
+     "max_pair_tokens": 744,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "S-prev": {
+     "max_pair_tokens": 744,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "ft1024o0": {
+     "max_pair_tokens": 1238,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "ft512o0": {
+     "max_pair_tokens": 659,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "sent1024s": {
+     "max_pair_tokens": 1423,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "sent1024s-b2": {
+     "max_pair_tokens": 1423,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    }
+   },
+   "b": {
+    "S": {
+     "max_pair_tokens": 757,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "S-prev": {
+     "max_pair_tokens": 757,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "ft1024o0": {
+     "max_pair_tokens": 2000,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "ft512o0": {
+     "max_pair_tokens": 936,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "sent1024s": {
+     "max_pair_tokens": 1419,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    }
+   },
+   "c": {
+    "S": {
+     "max_pair_tokens": 727,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "S-prev": {
+     "max_pair_tokens": 727,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "ft1024o0": {
+     "max_pair_tokens": 1276,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "ft512o0": {
+     "max_pair_tokens": 638,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "sent1024s": {
+     "max_pair_tokens": 1454,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    }
+   },
+   "d": {
+    "S": {
+     "max_pair_tokens": 757,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "S-prev": {
+     "max_pair_tokens": 757,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "ft1024o0": {
+     "max_pair_tokens": 1276,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "ft512o0": {
+     "max_pair_tokens": 658,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    },
+    "sent1024s": {
+     "max_pair_tokens": 1454,
+     "not_found_in_store": 0,
+     "over_W": 0,
+     "returned_passages": 24370,
+     "share_over_W": 0.0,
+     "with_glossary": 0
+    }
+   }
+  }
+ },
+ "reembed_S_prev": {
+  "ids_sha256_equals_pin": true,
+  "max": 1.0,
+  "median": 1.0,
+  "min": 0.99999942,
+  "model_ids_equal_freeze": true,
+  "n": 200,
+  "n_below": 0,
+  "seed": 20261111,
+  "source": "r4-summary.json cosines, sample, model_ids_equal_freeze",
+  "stored_dims": [
+   4096
+  ],
+  "threshold": 0.999
+ },
+ "reranker_input_tokens": {
+  "definition": "mean length of a returned top-10 passage in the reranker's tokenizer, passage tokens without special tokens; passage = content, plus a newline and the symbol glossary when non-empty (none was)",
+  "population": "setting (a), the top 10 of each of the 2,437 retrieved questions (24,370 passages per arm and build); the decision-set (2,035) means are descriptive",
+  "source": "reranker-tokens.json table, store_reads.with_glossary",
+  "tokenizer": "BAAI/bge-reranker-v2-m3, revision 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+  "values": {
+   "S": {
+    "all_2437": 408.1358227328683,
+    "decision_set_2035_descriptive": 408.14560196560194,
+    "mean_pair_tokens_descriptive": 448.18875666803444,
+    "n_passages": 24370,
+    "not_found_in_store": 0
+   },
+   "S-b2": {
+    "all_2437": 408.1693885925318,
+    "decision_set_2035_descriptive": 408.19174447174447,
+    "mean_pair_tokens_descriptive": 448.222322527698,
+    "n_passages": 24370,
+    "not_found_in_store": 0
+   },
+   "sent1024s": {
+    "all_2437": 750.7832581042265,
+    "decision_set_2035_descriptive": 750.9520884520884,
+    "mean_pair_tokens_descriptive": 790.8361920393927,
+    "n_passages": 24370,
+    "not_found_in_store": 0
+   },
+   "sent1024s-b2": {
+    "all_2437": 750.8338941321297,
+    "decision_set_2035_descriptive": 751.2147911547911,
+    "mean_pair_tokens_descriptive": 790.8868280672958,
+    "n_passages": 24370,
+    "not_found_in_store": 0
+   }
+  },
+  "with_glossary": {
+   "S": 0,
+   "S-b2": 0,
+   "sent1024s": 0,
+   "sent1024s-b2": 0
+  }
+ },
+ "retrieval_run": {
+  "W_probe": {
+   "W_equals_frozen": true,
+   "W_frozen": 4096,
+   "W_run": 4096,
+   "pairs_sent": 10,
+   "scores_identical_to_P1": true,
+   "source": "r5-summary.json prechecks.W_probe"
+  },
+  "calls_total": 53614,
+  "finished_utc": "2026-12-09T16:55:52Z",
+  "max_in_flight": 4,
+  "order": "a, d, b, c",
+  "pending_before_first_call": {
+   "a": 17059,
+   "all_match_expected": true,
+   "b": 12185,
+   "c": 12185,
+   "d": 12185
+  },
+  "per_setting": {
+   "a": {
+    "calls": 17059,
+    "duplicates": 0,
+    "failures": 0,
+    "http_503": 0,
+    "missing": 0,
+    "usable_ok": 17059,
+    "wall_s": {
+     "resume1": 2334.3,
+     "segment1": 422.5,
+     "sum": 2756.8
+    }
+   },
+   "b": {
+    "calls": 12185,
+    "duplicates": 0,
+    "failures": 0,
+    "http_503": 0,
+    "missing": 0,
+    "usable_ok": 12185,
+    "wall_s": 195.4
+   },
+   "c": {
+    "calls": 12185,
+    "duplicates": 0,
+    "failures": 0,
+    "http_503": 0,
+    "missing": 0,
+    "usable_ok": 12185,
+    "wall_s": 225.5
+   },
+   "d": {
+    "calls": 12185,
+    "duplicates": 0,
+    "failures": 0,
+    "http_503": 0,
+    "missing": 0,
+    "usable_ok": 12185,
+    "wall_s": 407.5
+   }
+  },
+  "reranker_baseline_probe_ms": {
+   "limit_5x": 143.5,
+   "median": 28.7,
+   "reads": [
+    27.6,
+    27.7,
+    28.7,
+    28.8,
+    28.8
+   ],
+   "source": "r5-summary.json prechecks.reranker_baseline"
+  },
+  "resume": {
+   "at_utc": "2026-12-09T16:03:09Z",
+   "cap_ms": 1000.0,
+   "deviation": "D-R5-1",
+   "limit_ms": 335.0,
+   "max_consecutive_over_limit_after_resume": 1,
+   "reads_over_limit_after_resume": 1,
+   "rebaseline_median_ms": 67.0,
+   "rebaseline_reads_ms": [
+    46.3,
+    88.2,
+    67.0,
+    15.3,
+    233.2
+   ],
+   "resumes_used": {
+    "a": 1,
+    "b": 0,
+    "c": 0,
+    "d": 0
+   },
+   "setting": "a"
+  },
+  "source": "r5-summary.json run, stop, deviations[0]",
+  "stop": {
+   "at_utc": "2026-12-09T12:54:58Z",
+   "failures": 0,
+   "http_503": 0,
+   "idle_reads_after_stop_ms": [
+    26.5,
+    32.2,
+    30.4
+   ],
+   "reads_that_fired_ms": [
+    196.0,
+    160.2,
+    193.0
+   ],
+   "rows_written": 3123,
+   "rule": "reranker probe_ms above 5x the idle baseline on three per-minute reads in a row",
+   "setting": "a"
+  }
+ },
+ "schema": "sent1024s-h2h-ingest-cost-summary/1",
+ "scoring": {
+  "decide_exit_codes": [
+   0
+  ],
+  "decide_runs": 4,
+  "ledger_copies": 34,
+  "ledger_copies_sha256_equal": true,
+  "log_non_result_lines": "decide, each setting: one warning, 'cannot check that score excluded the noise run's subset (missing noise.json selected_ids_sha256)'; score: none",
+  "score_exit_codes": [
+   0
+  ],
+  "score_runs": 11,
+  "source": "r6-prep-summary.json score, decide, ledger_copies, log_check"
+ },
+ "server": {
+  "equal_at": [
+   "P4",
+   "R1",
+   "R3b",
+   "R4",
+   "every retrieval row"
+  ],
+  "git_sha": "67e53fd4d5dd552eb3d22fa4c8554bff1748d738",
+  "source": "p4-summary.json server_version; r2-summary.json server_version; r3b-summary.json server_version; r4-summary.json server_version_equals_freeze; r5-summary.json run.per_setting.<s>.server_versions",
+  "version": "1.6.25"
+ },
+ "sources": {
+  "budget-match.json": "PLAN R6: k*, R, R5 per setting, written before any hit contrast",
+  "frozen-inputs.json": "committed beside this folder (the freeze pins, the census)",
+  "over-w.json": "PLAN R5 post-run: returned passages over the reranker window",
+  "p4-summary.json": "PLAN P4, live read-only reads before the freeze (server, GoWe fleet, reused-arm census, re-embed sample)",
+  "qdrant-ondisk-build1.json": "PLAN R3: the management session's on-disk read of the build-1 collections",
+  "qdrant-ondisk-build2.json": "PLAN R3b: the management session's on-disk read of the build-2 collections",
+  "r2-summary.json": "PLAN R1 and R2, build 1: creates, sentinel and main submissions",
+  "r3-summary.json": "PLAN R3, build 1: ingest gates and cost reads",
+  "r3b-summary.json": "PLAN R3b, build 2: creates, ingests, counts, determinism",
+  "r4-summary.json": "PLAN R4: the S-prev re-embed check",
+  "r5-summary.json": "PLAN R5: retrieval run record (prechecks, stop and resume, calls)",
+  "r6-prep-summary.json": "PLAN R6: score and decide runs, ledger copies, log check",
+  "report.json": "committed beside this file (the frozen script's output)",
+  "reranker-tokens.json": "PLAN R6: the cost table's reranker-input row"
+ },
+ "staging": {
+  "all_ok": true,
+  "entries_per_dir": 18,
+  "out_dirs": 15,
+  "rule": "17 symlinks per out_dir to the OA eval's inputs (16 files and the extracted text), sha256-equal to the h2h's staged entries; the frozen noise.json copied, sha256 equal to its pin (the h2h's D-2 rule)",
+  "source": "r5-summary.json prechecks.staging"
+ },
+ "timeline_utc": {
+  "S_b1_main_completed": "2026-12-09T10:19:05Z",
+  "S_b1_main_submitted": "2026-12-09T09:38:35Z",
+  "S_b1_sentinel_submitted": "2026-12-09T09:37:59Z",
+  "S_b2_main_submitted": "2026-12-09T11:48:24Z",
+  "S_b2_sentinel_submitted": "2026-12-09T11:47:49Z",
+  "collections_created_build1": "2026-12-09T09:36:51Z",
+  "collections_created_build2": "2026-12-09T11:10:28Z",
+  "r3_reads": "2026-12-09T11:04:44Z to 11:08:33Z",
+  "r3b_reads_final": "2026-12-09T12:40:38Z",
+  "r4_reembed_fetch": "2026-12-09T12:44:01Z",
+  "r5_finished": "2026-12-09T16:55:52Z",
+  "r5_resumed": "2026-12-09T16:03:09Z",
+  "r5_started": "2026-12-09T12:47:56Z",
+  "r5_stopped": "2026-12-09T12:54:58Z",
+  "r5_w_probe": "2026-12-09T12:44:36Z",
+  "r6_score_decide": "2026-12-09T17:02:23Z to 17:08:21Z",
+  "report_written": "2026-12-09T17:13:37Z",
+  "sent1024s_b1_main_submitted": "2026-12-09T10:28:11Z",
+  "sent1024s_b1_sentinel_submitted": "2026-12-09T10:27:43Z",
+  "sent1024s_b2_main_submitted": "2026-12-09T11:11:27Z",
+  "sent1024s_b2_sentinel_submitted": "2026-12-09T11:10:48Z",
+  "source": "the run's .start/.time files, r2-summary.json notes, r3-summary.json arms.<arm>.read, qdrant-ondisk-build2.json read_utc, r4-summary.json times_utc, r5-summary.json, r6-prep-summary.json score.runs, report.json file time"
+ }
+}
