@@ -557,6 +557,23 @@ func TestStoreFindings(t *testing.T) {
 			t.Errorf("dormant with up.sh = %+v, want red naming the script", f)
 		}
 	})
+	t.Run("dormant with an uncheckable up.sh stays red", func(t *testing.T) {
+		if os.Geteuid() == 0 {
+			t.Skip("root traverses a mode-000 directory")
+		}
+		w := newWorld(t)
+		w.tenant.Stores.DormantProvisionedDirs = true
+		bin := filepath.Join(w.tenant.DataDir, "bin")
+		write(t, filepath.Join(bin, "up.sh"), "#!/bin/sh\n")
+		if err := os.Chmod(bin, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(bin, 0o755) })
+		f := byCode(w.run(t))[DormantProvisionedDirs]
+		if f.Level != model.LevelError || !strings.Contains(f.Detail, "cannot be checked") {
+			t.Errorf("dormant with an unreadable bin/ = %+v, want red", f)
+		}
+	})
 	// The coconut deadlock (2026-11-03, 2026-12-10): demo, asm-next and
 	// lucid-next carry the flag with no bin/up.sh, and the op-scoped raise
 	// refused every start and restart although the plan skips shared stores.
