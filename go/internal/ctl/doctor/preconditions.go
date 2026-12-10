@@ -22,25 +22,36 @@ import (
 // reviewer has to check:
 var preconditions = map[string][]string{
 	// Starting a tenant trusts the env file the unit will load, the account
-	// that will own the processes, and the store URLs it will dial; it must
-	// never bring up the dormant pair of a shared-store tenant; and every
+	// that will own the processes, and the store URLs it will dial; and every
 	// directory its units BIND has to exist, because apptainer refuses a bind
 	// whose source is missing — an absent path.repo (es_snapshots_dir_missing)
 	// is an ES service that cannot start, caught before the attempt.
+	//
+	// dormant_provisioned_dirs is deliberately NOT here. A start must never
+	// bring up the dormant pair of a shared-store tenant, but the start plan
+	// cannot: it starts a store leg only when the row owns that store
+	// exclusively (ops.storeLeg), and the flag is only ever set for a SHARED
+	// store's leftover directories. The one real danger is a <data_dir>/bin/
+	// up.sh that would start empty instances on the block's ports, and the
+	// doctor reports that case as an ERROR on its own merits, which blocks
+	// start and restart without a row here. The plain warning (directories on
+	// disk, nothing that would start them) raised to red refused demo,
+	// asm-next and lucid-next on every start after a reboot.
 	//
 	// An image-mode row (PR-F) starts its API from a server image, so the file
 	// must be there and be the bytes the row records.
 	"start": {
 		PortOwnerMismatch, EnvNotSystemdParsable, StoreURLDisallowed,
-		DormantProvisionedDirs, VMMaxMapCountLow, ESSnapshotsDirMissing,
+		VMMaxMapCountLow, ESSnapshotsDirMissing,
 		ServerImageMissing, ServerImageMismatch, QdrantDataDirMissing, QdrantDataDirOutsideRoots,
 	},
 	// Stopping needs to be sure it is stopping THIS tenant's processes.
 	"stop": {PortOwnerMismatch},
-	// Restart is stop then start.
+	// Restart is stop then start (and, like start, does not raise
+	// dormant_provisioned_dirs: see above).
 	"restart": {
 		PortOwnerMismatch, EnvNotSystemdParsable, StoreURLDisallowed,
-		DormantProvisionedDirs, VMMaxMapCountLow, ESSnapshotsDirMissing,
+		VMMaxMapCountLow, ESSnapshotsDirMissing,
 		QdrantDataDirMissing, QdrantDataDirOutsideRoots,
 	},
 	// A backup writes a bundle plus a transient snapshot copy; without the

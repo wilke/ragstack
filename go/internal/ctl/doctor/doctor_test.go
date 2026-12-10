@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -555,6 +557,64 @@ func TestStoreFindings(t *testing.T) {
 			t.Errorf("dormant with up.sh = %+v, want red naming the script", f)
 		}
 	})
+	// The coconut deadlock (2026-11-03, 2026-12-10): demo, asm-next and
+	// lucid-next carry the flag with no bin/up.sh, and the op-scoped raise
+	// refused every start and restart although the plan skips shared stores.
+	for _, op := range []string{"start", "restart"} {
+		t.Run("dormant without up.sh does not block "+op, func(t *testing.T) {
+			w := newWorld(t)
+			w.tenant.Stores.DormantProvisionedDirs = true
+			f, ok := byCode(w.runOpts(t, Options{Op: op, Tenant: "dev"}))[DormantProvisionedDirs]
+			if !ok || f.Level != model.LevelWarn {
+				t.Errorf("--op %s: dormant = %+v (present %v), want it to stay a warning", op, f, ok)
+			}
+		})
+		t.Run("dormant with up.sh blocks "+op, func(t *testing.T) {
+			w := newWorld(t)
+			w.tenant.Stores.DormantProvisionedDirs = true
+			write(t, filepath.Join(w.tenant.DataDir, "bin", "up.sh"), "#!/bin/sh\n")
+			resp := w.runOpts(t, Options{Op: op, Tenant: "dev"})
+			if f := byCode(resp)[DormantProvisionedDirs]; f.Level != model.LevelError {
+				t.Errorf("--op %s: dormant with up.sh = %+v, want an error", op, f)
+			}
+			if resp.Status != model.StatusRed {
+				t.Errorf("--op %s: status = %s, want red", op, resp.Status)
+			}
+		})
+	}
+}
+
+// TestStartRestartPreconditionsPinned pins the start and restart rows, so a
+// change to either is deliberate. dormant_provisioned_dirs left both on
+// 2026-12-10; nothing else changed. Neither op tolerates it, so the bin/up.sh
+// error keeps blocking them.
+func TestStartRestartPreconditionsPinned(t *testing.T) {
+	want := map[string][]string{
+		"start": {
+			PortOwnerMismatch, EnvNotSystemdParsable, StoreURLDisallowed,
+			VMMaxMapCountLow, ESSnapshotsDirMissing,
+			ServerImageMissing, ServerImageMismatch, QdrantDataDirMissing, QdrantDataDirOutsideRoots,
+		},
+		"restart": {
+			PortOwnerMismatch, EnvNotSystemdParsable, StoreURLDisallowed,
+			VMMaxMapCountLow, ESSnapshotsDirMissing,
+			QdrantDataDirMissing, QdrantDataDirOutsideRoots,
+		},
+	}
+	for op, codes := range want {
+		got := RedCodes(op)
+		sort.Strings(got)
+		w := append([]string(nil), codes...)
+		sort.Strings(w)
+		if !reflect.DeepEqual(got, w) {
+			t.Errorf("RedCodes(%s) = %v, want %v", op, got, w)
+		}
+		for _, c := range Tolerated(op) {
+			if c == DormantProvisionedDirs {
+				t.Errorf("%s tolerates %s: the bin/up.sh error must keep blocking it", op, c)
+			}
+		}
+	}
 }
 
 // TestManifestFindings: a row the registry does not know, and a row whose

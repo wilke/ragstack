@@ -173,6 +173,8 @@ const (
 	// per-tenant store directories provisioned. Warn — and error when a
 	// bin/up.sh exists that would start empty instances on the block's store
 	// ports while the config points elsewhere. The ctl never edits that file.
+	// No op raises the warning: the start/restart plan never starts a shared
+	// store, so only the bin/up.sh error blocks them (see preconditions).
 	DormantProvisionedDirs = "dormant_provisioned_dirs"
 
 	// StoreURLDisallowed: a store URL is not loopback http on a port in the
