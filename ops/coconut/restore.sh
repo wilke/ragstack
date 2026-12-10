@@ -12,15 +12,20 @@
 #               SIF and ports come from the row; the tenant's own bin/up.sh runs it when
 #               it has one, because that script owns the binds and the pg password)
 #   sidecars    crossencoder :50052 (GPU 6), embedding :50053 (CPU)
-#   sfr         six SFR-Embedding-Mistral vLLM endpoints :9001–:9006 on GPUs 0–5
+#   sfr         the SFR-Embedding-Mistral vLLM endpoints compose.yaml marks running
+#               (:9001 GPU 0, :9002 GPU 1 since 2026-12-10; :9003–:9006 on GPUs 2–5 are
+#               `stopped`); without a usable compose.yaml, all six :9001–:9006
 #   apis        every registry tenant's API, on the port, bind, pidfile and log its row
 #               records, from the worktree its row records
 #   uis         every registry tenant whose ui.mode is `dev` or `external` — both are a
 #               Vite server THIS account runs (`external` is one the control plane
 #               deliberately does not manage; ui.mode `static` is a build nginx serves
 #               from <data_dir>/ui/dist and has no process at all)
-#   gowe        gowe-server :8091 + 25 workers via /scout/wf/gowe/start-gowe.sh, then prometheus :9090, grafana :3001
-#               (25 = 21 + the four `ragstack-hackathon` workers added 2026-09-15; see #563)
+#   gowe        gowe-server :8091 + its workers via /scout/wf/gowe/start-gowe.sh, then prometheus :9090,
+#               grafana :3001; the expected worker total and per-group counts are compose.yaml's
+#               x-workers (18 = 11 default + 4 ragstack-hackathon + 2 ragstack-dev + 1 model-router)
+#   shock       Shock :7445 + MongoDB :27017 via /qdrant/shock/bin/shockctl start, when compose.yaml
+#               says the `shock` entry is desired running (a test deployment; never fatal)
 #   labelers    the quarantined confirmation-run labelers (Scout/Qwen) via their supervisor
 #   proxy       nginx :9000 — only reports unless --proxy (see below)
 #   legacy-ui   :5173 and :5175 (skipped by default; their APIs :8000/:8010 were already down)
@@ -53,7 +58,9 @@
 #
 # What it still does NOT read from the registry: the shared stores (:6333,
 # :6343, :9200, postgres, redis, neo4j), the sidecars, the SFR fleet and GoWe.
-# None of them is a registry tenant; they are this host's furniture.
+# None of them is a registry tenant; they are this host's furniture. Some of
+# THEIR facts come from ops/coconut/compose.yaml instead (see compose_or below):
+# the SFR ports and GPUs, the GoWe worker counts and whether Shock runs.
 #
 # What it deliberately does NOT do:
 #   - stop anything (see pre-reboot.sh)
@@ -203,6 +210,53 @@ launch() {                    # launch NAME cwd logfile -- cmd...   (detached in
   if (( DRY )); then echo "  [dry-run] $name in $cwd:"; printf '      %q ' "$@"; echo "  >> $log"; return 0; fi
   say "  [$name] launching"; STARTED[$name]=1
   ( cd "$cwd" && exec setsid nohup "$@" >> "$log" 2>&1 < /dev/null ) &
+}
+
+# ---------------------------------------------------------------- compose.yaml
+#
+# A few host facts come from compose.yaml, read through compose_tool.py: the
+# copy next to this script first (ops/coconut/ in a checkout, /rag/bin when
+# deployed), then /rag/bin's. The tool reads the compose.yaml next to ITSELF
+# unless COMPOSE_FILE names another. The stale /rag/repos/ragstack checkout is
+# deliberately not searched: an old file is worse than the built-in value.
+#
+# Every read has a built-in fallback and says so in one line when it is used.
+# A missing, unparsable or invalid file never stops a restore.
+COMPOSE_PYTHON=${COMPOSE_PYTHON:-/usr/bin/python3}
+COMPOSE_STATE=""               # "" = not asked yet, ok, or the reason it is not usable
+compose_tool_path() {
+  local c
+  for c in "${COMPOSE_TOOL:-}" "$(dirname "$0")/compose_tool.py" /rag/bin/compose_tool.py; do
+    [[ -n $c && -f $c ]] && { echo "$c"; return 0; }
+  done
+  return 1
+}
+compose_usable() {             # validates the file once per run; 0 when it may be used
+  local tool
+  if [[ -z $COMPOSE_STATE ]]; then
+    if ! tool=$(compose_tool_path); then COMPOSE_STATE="no compose_tool.py found"
+    elif timeout 60 "$COMPOSE_PYTHON" "$tool" validate >/dev/null 2>&1; then COMPOSE_STATE=ok
+    else COMPOSE_STATE="$tool validate failed (missing, unparsable or invalid compose.yaml, or no PyYAML)"; fi
+  fi
+  [[ $COMPOSE_STATE == ok ]]
+}
+# compose_or VAR LINE-REGEX FALLBACK WHAT -- compose_tool args...
+#   VAR = the tool's output when the file is usable and EVERY line matches
+#   LINE-REGEX (an empty answer is a valid answer); otherwise VAR = FALLBACK and
+#   one warning line.
+compose_or() {
+  local __var=$1 re=$2 fb=$3 what=$4 tool out line ok=0 why; shift 4; [[ ${1:-} == -- ]] && shift
+  if ! compose_usable; then why=$COMPOSE_STATE
+  elif ! tool=$(compose_tool_path) || ! out=$(timeout 60 "$COMPOSE_PYTHON" "$tool" "$@" 2>/dev/null); then
+    why="compose_tool.py $* failed"
+  else
+    ok=1
+    while IFS= read -r line; do [[ -z $line || $line =~ $re ]] || { ok=0; why="unexpected answer to: $*"; break; }; done <<< "$out"
+  fi
+  if (( ok )); then printf -v "$__var" '%s' "$out"; return 0; fi
+  printf -v "$__var" '%s' "$fb"
+  say "  ! $what: compose.yaml not usable ($why) — using the built-in value"
+  return 1
 }
 
 # ---------------------------------------------------------------- the registry
@@ -683,7 +737,7 @@ if want sidecars; then
   # crossencoder on GPU 6 (idle card) since 2026-10-21: it used to share GPU 0 with SFR :9001, and
   # the card filled (130 GB vLLM + 12.7 GB reranker of 143 GB) until cuDNN could not get an attention
   # workspace — every /rerank 500 while /health stayed ok (ragstack #748). GPUs 0–5 are the SFR fleet.
-  say "== sidecars (crossencoder GPU 6; SFR :9001–:9006 own GPUs 0–5)"
+  say "== sidecars (crossencoder GPU 6; GPUs 0–5 belong to the SFR fleet)"
   # SIDECARS_READY_TIMEOUT=0: sidecars-up.sh only starts; the gate below is the one wait.
   if (( DRY )); then echo "  [dry-run] RAG_DATA=$DATA RAG_IMAGES=$IMG CROSSENCODER_GPU=6 SIDECARS_READY_TIMEOUT=0 /rag/repos/ragstack/apptainer/sidecars-up.sh"; else
     RAG_DATA=$DATA RAG_IMAGES=$IMG CROSSENCODER_GPU=6 CROSSENCODER_DEVICE=cuda SIDECARS_READY_TIMEOUT=0 /rag/repos/ragstack/apptainer/sidecars-up.sh 2>&1 | sed 's/^/  /'
@@ -702,20 +756,27 @@ fi
 
 # ---------------------------------------------------------------- sfr
 if want sfr; then
-  say "== SFR-Embedding-Mistral fleet (:9001–:9006 on GPUs 0–5; GPUs 6–7 stay free by convention)"
-  for i in 0 1 2 3 4 5; do
-    port=$((9001 + i))
+  # Which endpoints, and on which GPU: the sfr-* entries of compose.yaml whose
+  # x-desired is running (one "PORT GPU" line each). An entry marked `stopped`
+  # (9003–9006 since 2026-12-10, GPUs 2–5 freed on the owner's order) is not
+  # started. Built-in fallback: all six, :900N on GPU N-1.
+  compose_or SFR_SPECS '^[0-9]+ [0-9]+$' $'9001 0\n9002 1\n9003 2\n9004 3\n9005 4\n9006 5' "SFR ports" -- \
+    list --section host --desired running --match 'sfr-*' --field port --field x-gpu
+  say "== SFR-Embedding-Mistral fleet ($(echo "$SFR_SPECS" | awk 'NF{printf "%s:%s on GPU %s", s, $1, $2; s=", "}'); GPUs 6–7 stay free by convention)"
+  [[ -n ${SFR_SPECS//[[:space:]]/} ]] || say "  (no SFR endpoint is desired running — nothing to start)"
+  while read -r port gpu; do
+    [[ -n $port ]] || continue
     if port_up "$port"; then say "  [sfr $port] already listening — skipping"; continue; fi
     launch "sfr-$port" /rag/repos/ragstack/python "$LOG/sfr-$port.log" -- \
-      env CUDA_VISIBLE_DEVICES=$i HF_HOME=/rag/cache VLLM_CACHE_ROOT=/rag/cache/tmp \
+      env CUDA_VISIBLE_DEVICES="$gpu" HF_HOME=/rag/cache VLLM_CACHE_ROOT=/rag/cache/tmp \
       /rag/envs/vllm/bin/vllm serve Salesforce/SFR-Embedding-Mistral --runner pooling --port "$port" \
       --gpu-memory-utilization 0.9 --served-model-name Salesforce/SFR-Embedding-Mistral
-  done
-  for i in 0 1 2 3 4 5; do
-    port=$((9001+i))
+  done <<< "$SFR_SPECS"
+  while read -r port gpu; do
+    [[ -n $port ]] || continue
     wait_if_started "sfr-$port" "http://127.0.0.1:$port/v1/models" 600 "sfr :$port" || { fail=1; continue; }
     [[ -n ${STARTED[sfr-$port]:-} ]] && (( ! DRY )) && record_pid_by_port "sfr-$port" "$port"
-  done
+  done <<< "$SFR_SPECS"
 fi
 
 # ---------------------------------------------------------------- apis
@@ -807,7 +868,16 @@ fi
 
 # ---------------------------------------------------------------- gowe
 if want gowe; then
-  say "== GoWe (server :8091 + 25 workers, then monitoring) — via the fleet's own launcher"
+  # The expected worker shape: one "GROUP COUNT" line per gowe-worker* entry of
+  # compose.yaml (x-workers). Built-in fallback: what start-gowe.sh launched on
+  # 2026-12-10 — 18 = 11 default + 4 ragstack-hackathon + 2 ragstack-dev + 1
+  # model-router. (It asserted 25 / ragstack 4 / ragstack-hackathon 4 /
+  # ragstack-cpu 1 until then, a shape the launcher no longer produced.)
+  compose_or GOWE_GROUPS '^[A-Za-z0-9_.-]+ [0-9]+$' \
+    $'default 11\nragstack-hackathon 4\nragstack-dev 2\nmodel-router 1' "GoWe worker counts" -- \
+    list --section host --desired running --match 'gowe-worker*' --field x-workers.group --field x-workers.count
+  GOWE_TOTAL=$(echo "$GOWE_GROUPS" | awk 'NF{t+=$2} END{print t+0}')
+  say "== GoWe (server :8091 + $GOWE_TOTAL workers, then monitoring) — via the fleet's own launcher"
   # GoWe was redeployed to v0.19.0 on 2026-09-09 (base path, worker keys). Its operator notes
   # (/scout/wf/gowe/README.md) define the post-reboot procedure and ship an idempotent launcher
   # that reads the worker key from its 0600 file; this script defers to it rather than carrying a
@@ -829,20 +899,42 @@ if want gowe; then
       n=$((n+1)); wn=$(echo "$c" | grep -o -- '--name [^ ]*' | cut -d' ' -f2); [[ -n $wn ]] && echo "${pr#/proc/}" > "$PIDS/$wn.pid"
       wg=$(echo "$c" | grep -o -- '--group [^ ]*' | cut -d' ' -f2); gn[${wg:-default}]=$(( ${gn[${wg:-default}]:-0} + 1 ))
     done
-    say "    $n gowe-worker processes running (expected 25); pids recorded under $PIDS"; (( n == 25 )) || fail=1
-    # The total alone is not enough: 25 is satisfiable with ZERO workers in a
-    # group if four of something else came up, and a labelled submission never
+    say "    $n gowe-worker processes running (expected $GOWE_TOTAL); pids recorded under $PIDS"; (( n == GOWE_TOTAL )) || fail=1
+    # The total alone is not enough: it is satisfiable with ZERO workers in a
+    # group if as many of something else came up, and a labelled submission never
     # falls back to another group — hackathon ingests would queue PENDING
     # forever rather than fail fast (#563). Assert the per-group shape too.
-    for spec in "ragstack 4" "ragstack-hackathon 4" "ragstack-cpu 1"; do
-      set -- $spec
-      if (( ${gn[$1]:-0} == $2 )); then say "    ✓ group $1: ${gn[$1]:-0} worker(s)"
-      else say "    ✗ group $1: ${gn[$1]:-0} worker(s), expected $2 — that group's tenants will queue, not fail"; fail=1; fi
-    done
+    while read -r grp cnt; do
+      [[ -n $grp ]] || continue
+      if (( ${gn[$grp]:-0} == cnt )); then say "    ✓ group $grp: ${gn[$grp]:-0} worker(s)"
+      else say "    ✗ group $grp: ${gn[$grp]:-0} worker(s), expected $cnt — that group's tenants will queue, not fail"; fail=1; fi
+    done <<< "$GOWE_GROUPS"
+  else
+    while read -r grp cnt; do [[ -n $grp ]] && echo "  [dry-run] would expect group $grp: $cnt worker(s)"; done <<< "$GOWE_GROUPS"
   fi
   if (( DRY )); then echo "  [dry-run] $W/start-monitoring.sh"; else "$W/start-monitoring.sh" 2>&1 | sed 's/^/  /'; fi
   wait_http http://127.0.0.1:9090/-/ready 120 "prometheus :9090" || say "    (monitoring only)"
   wait_http http://127.0.0.1:3001/api/health 120 "grafana :3001" || say "    (monitoring only)"
+fi
+
+# ---------------------------------------------------------------- shock
+# Shock :7445 + its MongoDB :27017 — a TEST deployment of the GoWe session
+# (/qdrant/shock/README.md; no backup, nothing starts it at boot). Started by its
+# own idempotent launcher, and only while compose.yaml's `shock` entry is desired
+# running. Built-in fallback: running (the README's post-reboot step). Not fatal:
+# no tenant depends on it.
+if want shock; then
+  SHOCKCTL=${SHOCKCTL:-/qdrant/shock/bin/shockctl}
+  compose_or SHOCK_DESIRED '^(running|stopped)$' running "Shock desired state" -- get shock desired
+  say "== Shock :7445 + MongoDB :27017 (test deployment, desired: $SHOCK_DESIRED)"
+  if [[ $SHOCK_DESIRED != running ]]; then say "  [shock] compose.yaml says $SHOCK_DESIRED — not started"
+  elif [[ ! -x $SHOCKCTL ]]; then say "  [shock] $SHOCKCTL not found (or not executable here) — not started"
+  elif port_up 7445; then say "  [shock] already listening — skipping"
+  elif (( DRY )); then echo "  [dry-run] $SHOCKCTL start"
+  else
+    "$SHOCKCTL" start 2>&1 | sed 's/^/  /'
+    wait_http http://127.0.0.1:7445/ 60 "shock :7445" || say "    (Shock is a test deployment; not fatal)"
+  fi
 fi
 
 # ---------------------------------------------------------------- labelers

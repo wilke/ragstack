@@ -1,0 +1,726 @@
+# ops/coconut/compose.yaml — a DESCRIPTION of the services on coconut that the
+# control plane (ragstack-ctl) does not manage.
+#
+# Nothing on coconut runs this file. The host has rootless Apptainer and no
+# Docker, so `docker compose up` is not the goal. The file is the one place
+# that says, per service: image, ports, data directories, environment, GPU,
+# start order, health check, stop signal and stop grace period. Today those
+# facts are spread over restore.sh, pre-reboot.sh, snapshot.sh, sidecars-up.sh,
+# /scout/wf/gowe/start-gowe.sh, start-monitoring.sh and
+# /qdrant/postgress/start-postgres.sh. THOSE SCRIPTS REMAIN AUTHORITATIVE for
+# everything this file does not yet drive, and this file must be kept in step
+# with them by hand.
+#
+# What reads this file today (through ops/coconut/compose_tool.py, with the
+# script's built-in value as the fallback when the file cannot be read):
+#   restore.sh     which SFR ports to start and on which GPU (x-desired running
+#                  only), the expected GoWe worker total and per-group counts
+#                  (x-workers), and whether to start Shock (x-desired).
+#   pre-reboot.sh  the SFR ports to stop (all of them, whatever x-desired says)
+#                  and how long to wait for each GoWe worker group to exit
+#                  (stop_grace_period).
+#   compose_tool.py check   a read-only comparison of this file with the host.
+#
+# Facts were read from those scripts and from the live host on 2026-12-08 and
+# updated on 2026-12-10 (x-desired, x-health, x-gpu, x-workers, Shock, mango).
+#
+# In scope      shared stores, sidecars, SFR embedding endpoints, GoWe and its
+#               database, Shock + MongoDB, monitoring, the gateway proxy,
+#               hand-started UIs; for reference only, the mango services the
+#               coconut stack calls (x-external-services).
+# Out of scope  the seven tenants and their own stores (the ctl registry,
+#               /rag/data/tenants/registry.json, is their source of truth);
+#               the jv2 rater sheet (owned by another session, not described).
+#
+# Conventions beyond the compose specification (all `x-` fields, which compose
+# tools ignore):
+#   image           the upstream registry reference the cached SIF was built
+#                   from. A translator pulls it (docker://) only when the SIF
+#                   is missing.
+#   x-sif           the cached SIF on disk — what runs today, and the fallback
+#                   when no registry is reachable.
+#   x-run           how Apptainer runs it: `instance` (apptainer instance run),
+#                   `run` (detached `apptainer run`), `exec` (detached
+#                   `apptainer exec`).
+#   x-launcher      the script that starts it today.
+#   x-stopper       the script that stops it today, when one exists.
+#   x-owner         the session or account that operates it.
+#   x-bind          the listen address when it is not all interfaces.
+#   x-fatal         false = a failed health check does not fail a restore.
+#   x-host-services the same vocabulary for processes that run directly on the
+#                   host with no container (vLLM, GoWe binaries, Vite). They sit
+#                   outside `services:` because compose requires an image there.
+#   x-ctl-tenants   which ctl tenants depend on the shared stores described
+#                   here (they are started by svcbvbrc's @reboot line, before
+#                   these stores are up, and need a restart afterwards).
+#   x-desired       `running` (the default when absent), `stopped` (described,
+#                   deliberately not running; restore.sh does not start it,
+#                   pre-reboot.sh still stops it if it is up) or `external`
+#                   (runs elsewhere and is owned by someone else; only entries
+#                   under x-external-services may say this, and it is their
+#                   default).
+#   x-health        the machine-readable probe compose_tool.py check runs —
+#                   exactly one of
+#                     {url: http://..., expect: 200}  HTTP GET, short timeout
+#                                                     (expect defaults to 200)
+#                     {port: N}                       a TCP listener on N
+#                     {process: "substring"}          a /proc cmdline containing
+#                                                     it (a list = all of them)
+#                   `healthcheck` stays the compose-spec form; x-health is the
+#                   one a tool reads. They name the same URL where both exist.
+#   x-gpu           the GPU index the service must run on; check compares it
+#                   with nvidia-smi's compute apps under the port owner's pid.
+#   x-workers       {count: N, group: <name|default>} — how many GoWe worker
+#                   processes of that --group the launcher starts. restore.sh
+#                   asserts the total and each group from these.
+#   x-external-services  services on other hosts this stack calls, for
+#                   reference and health probing only (x-desired: external).
+#   x-check         settings for compose_tool.py check (ports to ignore when
+#                   listing undeclared listeners).
+#
+# All services share the host network (Apptainer does not isolate it), so
+# ports are listed under `expose` and never mapped.
+#
+# Secrets are never written here. `${VAR:?}` names a value that must come from
+# the environment; the comment next to it says which 0600 file holds it.
+
+name: coconut
+
+x-defaults:
+  store: &store
+    network_mode: host
+    user: wilke
+    restart: "no"
+    stop_signal: SIGTERM
+    stop_grace_period: 120s        # pre-reboot.sh: `apptainer instance stop -s SIGTERM -t 120`
+    x-run: instance
+    x-launcher: /rag/bin/restore.sh --only stores
+    x-stopper: /rag/bin/pre-reboot.sh
+    x-owner: ragstack-management
+  monitoring: &monitoring
+    network_mode: host
+    user: wilke
+    restart: "no"
+    x-run: run
+    x-launcher: /scout/wf/gowe/start-monitoring.sh
+    x-owner: Gowe-Coconut-Main
+    x-fatal: false
+  sfr: &sfr
+    user: wilke
+    working_dir: /rag/repos/ragstack/python
+    stop_signal: SIGTERM
+    stop_grace_period: 30s         # pre-reboot.sh stop_port: SIGTERM, wait 30 s
+    x-launcher: /rag/bin/restore.sh --only sfr
+    x-stopper: /rag/bin/pre-reboot.sh
+    x-owner: ragstack-management
+  sfr-env: &sfr-env
+    HF_HOME: /rag/cache
+    VLLM_CACHE_ROOT: /rag/cache/tmp
+  gowe-worker: &gowe-worker
+    user: wilke
+    working_dir: /scout/Experiments/GoWe
+    depends_on:
+      gowe-server: { condition: service_healthy }
+    stop_signal: SIGTERM
+    x-launcher: /scout/wf/gowe/start-gowe.sh    # holds the full argv; not copied here
+    x-owner: Gowe-Coconut-Main
+
+services:
+
+  # ------------------------------------------------------------ shared stores
+  qdrant:
+    <<: *store
+    image: qdrant/qdrant:v1.18.0   # SIF was built from qdrant/qdrant:latest; 1.18.0 is what it reports
+    x-sif: /rag/apptainer/images/qdrant.sif
+    expose: ["6333", "6334"]
+    volumes:
+      - ${SHARED_QDRANT_DIR:-/rag/data/qdrant}/storage:/qdrant/storage
+      - ${SHARED_QDRANT_DIR:-/rag/data/qdrant}/snapshots:/qdrant/snapshots
+      - /rag/cache/load3corpus:/rag/cache/load3corpus
+    environment:
+      QDRANT__STORAGE__PERFORMANCE__OPTIMIZER_CPU_BUDGET: "12"
+      QDRANT__STORAGE__OPTIMIZERS__MAX_OPTIMIZATION_THREADS: "1"
+    command: ["/bin/sh", "-c", "cd /qdrant && exec ./entrypoint.sh"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:6333/collections"]
+      interval: 5s
+      start_period: 120s
+    x-health: { url: "http://127.0.0.1:6333/collections", expect: 200 }
+
+  qdrant2:
+    <<: *store
+    image: qdrant/qdrant:v1.18.0
+    x-sif: /rag/apptainer/images/qdrant.sif
+    expose: ["6343", "6344"]
+    volumes:
+      - ${SHARED_QDRANT2_DIR:-/rag/data/qdrant2}/storage:/qdrant/storage
+      - ${SHARED_QDRANT2_DIR:-/rag/data/qdrant2}/snapshots:/qdrant/snapshots
+    environment:
+      QDRANT__SERVICE__HTTP_PORT: "6343"
+      QDRANT__SERVICE__GRPC_PORT: "6344"
+      QDRANT__STORAGE__PERFORMANCE__OPTIMIZER_CPU_BUDGET: "12"
+      QDRANT__STORAGE__OPTIMIZERS__MAX_OPTIMIZATION_THREADS: "1"
+    command: ["/bin/sh", "-c", "cd /qdrant && exec ./entrypoint.sh"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:6343/collections"]
+      interval: 5s
+      start_period: 120s
+    x-health: { url: "http://127.0.0.1:6343/collections", expect: 200 }
+
+  elasticsearch:
+    <<: *store
+    image: elasticsearch:8.13.4
+    x-sif: /rag/apptainer/images/elasticsearch.sif
+    expose: ["9200", "9300"]
+    volumes:
+      - /rag/data/elasticsearch/data:/usr/share/elasticsearch/data
+      - /rag/data/elasticsearch/logs:/usr/share/elasticsearch/logs
+      - /rag/data/elasticsearch/config:/usr/share/elasticsearch/config   # seeded from the image when empty
+    environment:
+      ES_JAVA_OPTS: "-Xms16g -Xmx16g"     # 16g since 2026-10-17; a 1g heap died under bulk ingest (#741)
+    # Dotted settings go as -E arguments (Apptainer mangles them as env), and the
+    # entrypoint is called directly because tini parses -E as its own option.
+    entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
+    command: ["eswrapper", "-Ediscovery.type=single-node", "-Expack.security.enabled=false"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:9200/"]
+      interval: 5s
+      start_period: 180s
+    x-health: { url: "http://127.0.0.1:9200/", expect: 200 }
+    x-host-requires: "vm.max_map_count >= 262144"
+
+  postgres:
+    <<: *store
+    image: postgres:16             # runs 16.13
+    x-sif: /rag/apptainer/images/postgres.sif
+    expose: ["5432"]
+    volumes:
+      - /rag/data/postgres/data:/var/lib/postgresql/data
+      - /rag/data/postgres/run:/run/postgresql
+    environment:
+      POSTGRES_USER: ragstack
+      POSTGRES_DB: ragstack
+      POSTGRES_PASSWORD: ${SHARED_PG_PASSWORD:?the value restore.sh passes today}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "5432"]
+      interval: 5s
+      start_period: 60s
+    x-health: { port: 5432 }          # pg_isready needs the image; a TCP listener is what a tool can see
+
+  redis:
+    <<: *store
+    image: redis:7-alpine          # runs 7.4.9
+    x-sif: /rag/apptainer/images/redis.sif
+    expose: ["6379"]
+    volumes:
+      - /rag/data/redis/data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "6379", "ping"]
+      interval: 5s
+      start_period: 30s
+    x-health: { port: 6379 }
+
+  neo4j-dev:
+    <<: *store
+    image: neo4j:5                 # runs 5.26.25
+    x-sif: /rag/apptainer/images/neo4j.sif
+    expose: ["24046", "24047"]
+    volumes:
+      - /rag/data/tenants/dev/neo4j/data:/data
+      - /rag/data/tenants/dev/neo4j/logs:/logs
+      - /rag/data/tenants/dev/neo4j/conf:/var/lib/neo4j/conf
+    environment:
+      # NEO4J_PASSWORD from /rag/data/tenants/dev/config/secrets.env
+      NEO4J_AUTH: neo4j/${NEO4J_DEV_PASSWORD:?}
+      NEO4J_server_bolt_listen__address: 0.0.0.0:24047
+      NEO4J_server_http_listen__address: 0.0.0.0:24046
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:24046/"]
+      interval: 5s
+      start_period: 120s
+    x-health: { url: "http://127.0.0.1:24046/", expect: 200 }
+    x-fatal: false                 # every tenant has GRAPH_BACKEND=disabled
+
+  neo4j:
+    <<: *store
+    profiles: [legacy]             # JVM dead since 2026-06-04; started best effort, never fatal
+    image: neo4j:5
+    x-sif: /rag/apptainer/images/neo4j.sif
+    expose: ["7474", "7687"]
+    volumes:
+      - /rag/data/neo4j/data:/data
+      - /rag/data/neo4j/logs:/logs
+      - /rag/data/neo4j/conf:/var/lib/neo4j/conf
+    environment:
+      # NEO4J_PASSWORD from /rag/config/rag.env
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?}
+    x-health: { url: "http://127.0.0.1:7474/", expect: 200 }   # down since 2026-06-04; x-fatal: false keeps check green
+    x-fatal: false
+
+  # ----------------------------------------------------------------- sidecars
+  crossencoder:
+    network_mode: host
+    user: wilke
+    restart: "no"
+    image: python:3.12-slim
+    x-sif: /rag/apptainer/images/python.sif
+    x-run: instance
+    x-launcher: /rag/bin/restore.sh --only sidecars    # calls apptainer/sidecars-up.sh with CROSSENCODER_GPU=6
+    x-stopper: /rag/bin/pre-reboot.sh
+    x-owner: ragstack-management
+    expose: ["50052"]
+    volumes:
+      - /rag/repos/ragstack/sidecars/crossencoder:/app:ro
+      - /rag/data/crossencoder/deps:/deps:ro
+      - /rag/data/crossencoder/cache:/cache
+    environment:
+      PYTHONPATH: /deps
+      HF_HOME: /cache
+      TRANSFORMERS_CACHE: /cache
+      SENTENCE_TRANSFORMERS_HOME: /cache
+      MODEL_NAME: BAAI/bge-reranker-v2-m3
+      DEVICE: cuda
+      PORT: "50052"
+    command: ["/bin/sh", "-c", "cd /app && exec /usr/local/bin/python -m uvicorn main:app --host 0.0.0.0 --port 50052"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            # GPU 6, not 0: sharing a card with SFR broke reranking silently (#748)
+            - { driver: nvidia, device_ids: ["6"], capabilities: [gpu] }
+    healthcheck:
+      # /ready runs one real rerank on the real device (#751); /health can lie
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:50052/ready"]
+      interval: 5s
+      start_period: 300s
+    x-health: { url: "http://127.0.0.1:50052/ready", expect: 200 }
+    x-gpu: 6
+    stop_signal: SIGTERM
+    stop_grace_period: 120s
+
+  embedding:
+    network_mode: host
+    user: wilke
+    restart: "no"
+    image: python:3.12-slim
+    x-sif: /rag/apptainer/images/python.sif
+    x-run: instance
+    x-launcher: /rag/bin/restore.sh --only sidecars
+    x-stopper: /rag/bin/pre-reboot.sh
+    x-owner: ragstack-management
+    expose: ["50053"]
+    volumes:
+      - /rag/repos/ragstack/sidecars/embedding:/app:ro
+      - /rag/data/embedding/deps:/deps:ro
+      - /rag/data/embedding/cache:/cache
+    environment:
+      PYTHONPATH: /deps
+      HF_HOME: /cache
+      TRANSFORMERS_CACHE: /cache
+      SENTENCE_TRANSFORMERS_HOME: /cache
+      PORT: "50053"
+    command: ["/bin/sh", "-c", "cd /app && exec /usr/local/bin/python -m uvicorn main:app --host 0.0.0.0 --port 50053"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:50053/ready"]
+      interval: 5s
+      start_period: 300s
+    x-health: { url: "http://127.0.0.1:50053/ready", expect: 200 }   # CPU, no x-gpu
+    stop_signal: SIGTERM
+    stop_grace_period: 120s
+
+  # ------------------------------------------------------------ GoWe database
+  gowe-postgres:
+    network_mode: host
+    user: wilke
+    restart: "no"
+    image: postgres:17
+    x-sif: /qdrant/postgress/postgres17.sif
+    x-run: exec
+    x-launcher: /qdrant/postgress/start-postgres.sh    # start-gowe.sh calls it first
+    x-stopper: /qdrant/postgress/stop-postgres.sh      # pre-reboot.sh calls it once gowe-server is gone
+    x-owner: Gowe-Coconut-Main
+    x-bind: "unix socket /qdrant/postgress/run, port 5433, no TCP"
+    volumes:
+      - /qdrant/postgress/data:/var/lib/postgresql/data
+      - /qdrant/postgress/run:/var/run/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "/var/run/postgresql", "-p", "5433"]
+      interval: 5s
+      start_period: 60s
+    # No TCP port: the postmaster's own command line is the probe.
+    x-health: { process: "postgres -D /var/lib/postgresql/data -c listen_addresses= -p 5433" }
+    stop_signal: SIGINT            # fast shutdown, to the postmaster
+    stop_grace_period: 60s
+    x-stop-after: [gowe-server]    # GoWe server state since v0.30.0: stop it only once the server is gone
+
+  # --------------------------------------------------------------- monitoring
+  prometheus:
+    <<: *monitoring
+    image: prom/prometheus         # unpinned: start-monitoring.sh runs docker://prom/prometheus
+    x-bind: 127.0.0.1
+    expose: ["9090"]
+    volumes:
+      - /scout/wf/gowe/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - /scout/wf/gowe/monitoring/prometheus/data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.listen-address=127.0.0.1:9090
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      start_period: 120s
+    x-health: { url: "http://127.0.0.1:9090/-/ready", expect: 200 }
+
+  grafana:
+    <<: *monitoring
+    image: grafana/grafana         # unpinned: docker://grafana/grafana
+    x-bind: 127.0.0.1
+    expose: ["3001"]
+    volumes:
+      - /scout/wf/gowe/monitoring/grafana/data:/var/lib/grafana
+      - /scout/wf/gowe/monitoring/grafana/logs:/var/log/grafana
+      - /scout/wf/gowe/monitoring/grafana/provisioning:/etc/grafana/provisioning
+    environment:
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      GF_SERVER_HTTP_PORT: "3001"
+      GF_SERVER_ROOT_URL: https://www.bv-brc.org/ragstack/services/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_CSRF_TRUSTED_ORIGINS: "www.bv-brc.org coconut.cels.anl.gov"
+      # further settings (admin password file) are in start-monitoring.sh and not copied here
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:3001/api/health"]
+      interval: 5s
+      start_period: 120s
+    x-health: { url: "http://127.0.0.1:3001/api/health", expect: 200 }
+
+  node-exporter:
+    <<: *monitoring
+    image: prom/node-exporter:v1.8.2
+    x-sif: /scout/wf/gowe/monitoring/images/node-exporter-v1.8.2.sif
+    x-bind: 127.0.0.1
+    expose: ["9100"]
+    volumes:
+      - /:/host:ro
+    # further collector flags are in start-monitoring.sh
+    command: ["--path.rootfs=/host", "--web.listen-address=127.0.0.1:9100"]
+    x-health: { url: "http://127.0.0.1:9100/metrics", expect: 200 }
+    x-not-stopped-by: /rag/bin/pre-reboot.sh
+
+  nvidia-gpu-exporter:
+    <<: *monitoring
+    image: utkuozdemir/nvidia_gpu_exporter:1.2.1    # upstream name assumed from the SIF name; verify before pulling
+    x-sif: /scout/wf/gowe/monitoring/images/nvidia-gpu-exporter-1.2.1.sif
+    x-bind: 127.0.0.1
+    expose: ["9835"]
+    command: ["--web.listen-address=127.0.0.1:9835"]
+    x-health: { url: "http://127.0.0.1:9835/metrics", expect: 200 }
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - { driver: nvidia, count: all, capabilities: [gpu] }
+    x-not-stopped-by: /rag/bin/pre-reboot.sh
+
+  process-exporter:
+    <<: *monitoring
+    image: ncabatoff/process-exporter:0.7.10        # upstream name assumed from the SIF name; verify before pulling
+    x-sif: /scout/wf/gowe/monitoring/images/process-exporter-0.7.10.sif
+    x-bind: 127.0.0.1
+    expose: ["9256"]
+    volumes:
+      - /proc:/host/proc:ro
+      - /scout/wf/gowe/monitoring/process-exporter:/cfg:ro
+    command: ["-procfs", "/host/proc", "-web.listen-address", "127.0.0.1:9256", "-config.path", "/cfg/config.yml"]
+    x-health: { url: "http://127.0.0.1:9256/", expect: 200 }   # not /metrics: that took 20 s on 2026-12-10
+    x-not-stopped-by: /rag/bin/pre-reboot.sh
+
+  # ------------------------------------------------------- Shock (test only)
+  # MG-RAST Shock object store + its MongoDB, deployed 2026-12-08 by the GoWe
+  # session for TESTING (README: /qdrant/shock/README.md). Everything lives in
+  # /qdrant/shock (mode 0700, owner wilke), loopback only. Test data only, NO
+  # BACKUP, no autostart: nothing starts it at boot; restore.sh --only shock (or
+  # the launcher by hand) does. shockctl stops by recorded pid, never by name:
+  # Shock by SIGINT (waits 60 s), then mongod by SIGTERM (waits 120 s), never
+  # SIGKILL. Secrets are files under /qdrant/shock/conf, mongo-admin, tokens.
+  # The GoWe workers are launched with --shock-host 127.0.0.1:7445; whether they
+  # need Shock at START is not verified, so no depends_on is declared for them.
+  shock-mongodb:
+    network_mode: host
+    user: wilke
+    restart: "no"
+    image: mongo:9.0               # upstream NOT recorded; name inferred from the SIF file name (README: MongoDB 9.0.9)
+    x-sif: /qdrant/shock/images/mongo-9.0.sif
+    x-run: exec
+    x-launcher: /qdrant/shock/bin/shockctl start      # mongod first, then Shock
+    x-stopper: /qdrant/shock/bin/shockctl stop        # Shock first, then mongod
+    x-owner: Gowe-Coconut-Main
+    x-bind: "127.0.0.1 + unix socket /qdrant/shock/run"
+    expose: ["27017"]
+    volumes:
+      - /qdrant/shock/mongo:/data/db
+      - /qdrant/shock/run:/run/shockmongo
+      - /qdrant/shock/logs:/logs
+    # --auth; password files conf/mongo-shock.pw and mongo-admin/mongo-admin.pw (0600)
+    command: ["mongod", "--dbpath", "/data/db", "--port", "27017", "--auth", "--bind_ip", "127.0.0.1,/run/shockmongo/mongodb-27017.sock",
+              "--unixSocketPrefix", "/run/shockmongo", "--filePermissions", "0700", "--logpath", "/logs/mongod.log",
+              "--logappend", "--wiredTigerCacheSizeGB", "16"]
+    x-health: { port: 27017 }
+    stop_signal: SIGTERM
+    stop_grace_period: 120s
+    x-stop-after: [shock]
+    x-backup: none
+
+  shock:
+    network_mode: host
+    user: wilke
+    restart: "no"
+    # Docker Hub `mgrast/shock`, pulled by digest (README); tag v3.0.0-rc2, reports v3.0.0-rc2-0-gb59ebb2.
+    image: mgrast/shock@sha256:89b98f0bfdc746b42055f7e9fce6f94a0bfa595d85f05f33fd21d7d64ca8cae0
+    x-sif: /qdrant/shock/images/shock-current.sif     # symlink -> shock-v3.0.0-rc2.sif (rc1 kept for rollback)
+    x-run: exec
+    x-launcher: /qdrant/shock/bin/shockctl start
+    x-stopper: /qdrant/shock/bin/shockctl stop
+    x-owner: Gowe-Coconut-Main
+    x-bind: 127.0.0.1
+    expose: ["7445"]
+    volumes:
+      - /qdrant/shock/conf:/qdrant/shock/conf:ro    # shock-server.conf; service-tokens holds hashes
+      - /qdrant/shock/data:/qdrant/shock/data
+      - /qdrant/shock/logs:/qdrant/shock/logs
+      - /qdrant/shock/site:/qdrant/shock/site
+      - /qdrant/shock/run:/qdrant/shock/run
+    command: ["/go/bin/shock-server", "--conf", "/qdrant/shock/conf/shock-server.conf"]
+    depends_on:
+      shock-mongodb: { condition: service_healthy }
+    x-health: { url: "http://127.0.0.1:7445/", expect: 200 }
+    stop_signal: SIGINT
+    stop_grace_period: 60s
+    x-backup: none
+
+  # ------------------------------------------------------------ gateway proxy
+  proxy:
+    network_mode: host
+    user: svcbvbrc
+    restart: "no"
+    image: nginx:alpine
+    x-sif: /rag/apptainer/images/nginx.sif
+    x-run: exec
+    x-launcher: /rag/config/proxy/start-proxy.sh    # svcbvbrc crontab, @reboot
+    x-owner: ragstack-management
+    x-config-repo: https://github.com/wilke/coconut-proxy    # deploy.sh rsyncs into /rag/config/proxy
+    expose: ["9000", "9443", "8081", "8444"]
+    volumes:
+      - /rag:/rag
+    healthcheck:
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://127.0.0.1:9000/ragstack/tenants"]
+      interval: 5s
+      start_period: 60s
+    x-health: { url: "http://127.0.0.1:9000/ragstack/tenants", expect: 200 }
+
+# ---------------------------------------------------------------------------
+# Processes that run directly on the host, with no container.
+x-host-services:
+
+  # Six SFR-Embedding-Mistral endpoints, one per GPU 0-5. GPU 6 is the
+  # reranker; GPU 7 is kept free (GoWe's model-router service worker uses it).
+  #
+  # 9001 and 9002 must run: every tenant embeds its queries with them (demo and
+  # lucid-next list 9001-9004 and fail over; asm-next uses 9001 only).
+  # 9003-9006 (GPUs 2-5) were STOPPED 2026-12-10 03:30Z on the owner's order to
+  # free GPUs 2-5 for testing. They are to return later as GoWe services under
+  # model-router control (vllm / Gowe-Coconut-Main sessions), not as these
+  # hand-started processes; restore.sh does not start them while they say
+  # `stopped`, and pre-reboot.sh still stops any SFR port that is listening.
+  sfr-9001: &sfr-endpoint
+    <<: *sfr
+    expose: ["9001"]
+    environment: { <<: *sfr-env, CUDA_VISIBLE_DEVICES: "0" }
+    command: >-
+      /rag/envs/vllm/bin/vllm serve Salesforce/SFR-Embedding-Mistral --runner pooling
+      --port 9001 --gpu-memory-utilization 0.9
+      --served-model-name Salesforce/SFR-Embedding-Mistral
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:9001/v1/models"]
+      interval: 5s
+      start_period: 600s
+    x-health: { url: "http://127.0.0.1:9001/v1/models", expect: 200 }
+    x-gpu: 0
+  sfr-9002:
+    <<: *sfr
+    expose: ["9002"]
+    environment: { <<: *sfr-env, CUDA_VISIBLE_DEVICES: "1" }
+    x-same-as: sfr-9001            # identical command and health check, with port 9002
+    x-health: { url: "http://127.0.0.1:9002/v1/models", expect: 200 }
+    x-gpu: 1
+  sfr-9003:
+    <<: *sfr
+    expose: ["9003"]
+    environment: { <<: *sfr-env, CUDA_VISIBLE_DEVICES: "2" }
+    x-same-as: sfr-9001
+    x-health: { url: "http://127.0.0.1:9003/v1/models", expect: 200 }
+    x-gpu: 2
+    x-desired: stopped             # 2026-12-10 03:30Z, owner's order: GPUs 2-5 freed for testing
+  sfr-9004:
+    <<: *sfr
+    expose: ["9004"]
+    environment: { <<: *sfr-env, CUDA_VISIBLE_DEVICES: "3" }
+    x-same-as: sfr-9001
+    x-health: { url: "http://127.0.0.1:9004/v1/models", expect: 200 }
+    x-gpu: 3
+    x-desired: stopped             # 2026-12-10 03:30Z, owner's order: GPUs 2-5 freed for testing
+  sfr-9005:
+    <<: *sfr
+    expose: ["9005"]
+    environment: { <<: *sfr-env, CUDA_VISIBLE_DEVICES: "4" }
+    x-same-as: sfr-9001
+    x-health: { url: "http://127.0.0.1:9005/v1/models", expect: 200 }
+    x-gpu: 4
+    x-desired: stopped             # 2026-12-10 03:30Z, owner's order: GPUs 2-5 freed for testing
+  sfr-9006:
+    <<: *sfr
+    expose: ["9006"]
+    environment: { <<: *sfr-env, CUDA_VISIBLE_DEVICES: "5" }
+    x-same-as: sfr-9001
+    x-health: { url: "http://127.0.0.1:9006/v1/models", expect: 200 }
+    x-gpu: 5
+    x-desired: stopped             # 2026-12-10 03:30Z, owner's order: GPUs 2-5 freed for testing
+
+  gowe-server:
+    user: wilke
+    working_dir: /scout/Experiments/GoWe
+    x-binary: ./bin/gowe-server-prod       # symlink -> gowe-server-v0.36.0; the server reported 0.36.0+7d064dd on 2026-12-10
+    x-launcher: /scout/wf/gowe/start-gowe.sh
+    x-stopper: /rag/bin/pre-reboot.sh
+    x-owner: Gowe-Coconut-Main
+    expose: ["8091", "9091"]               # API, metrics
+    depends_on:
+      gowe-postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8091/api/v1/health"]
+      interval: 5s
+      start_period: 60s
+    x-health: { url: "http://127.0.0.1:8091/api/v1/health", expect: 200 }
+    stop_signal: SIGTERM
+    stop_grace_period: 30s
+    x-stop-after: [gowe-workers-cpu, gowe-workers-hackathon, gowe-workers-dev, gowe-worker-model-router]
+
+  # Workers: one entry per group. `x-names` lists the processes; the full argv
+  # of each is in start-gowe.sh. 18 in all = 11 default + 4 ragstack-hackathon
+  # + 2 ragstack-dev + 1 model-router (checked against start-gowe.sh 2026-12-10).
+  # pre-reboot.sh sends SIGTERM to every worker and waits for each group up to
+  # its stop_grace_period; it never sends SIGKILL.
+  gowe-workers-cpu:
+    <<: *gowe-worker
+    x-binary: ./bin/gowe-worker-prod       # symlink -> gowe-worker-v0.36.0
+    x-group: default
+    x-workers: { count: 11, group: default }
+    x-names: [cpu-worker-1, cpu-worker-2, cpu-worker-3, cpu-worker-4, cpu-worker-5,
+              cpu-worker-6, cpu-worker-7, cpu-worker-8, cpu-worker-9, cpu-worker-10, cpu-multi-1]
+    # the default group's workers carry no --group; all of them are named cpu-*
+    x-health: { process: ["./bin/gowe-worker", "--name cpu-"] }
+    stop_grace_period: 30s
+  gowe-workers-hackathon:
+    <<: *gowe-worker
+    x-binary: ./bin/gowe-worker-prod
+    x-group: ragstack-hackathon
+    x-workers: { count: 4, group: ragstack-hackathon }
+    x-names: [ragstack-hackathon-1, ragstack-hackathon-2, ragstack-hackathon-3, ragstack-hackathon-4]
+    x-image-dir: /scout/containers/ragstack-hackathon
+    x-health: { process: ["./bin/gowe-worker", "--group ragstack-hackathon "] }
+    stop_grace_period: 30s
+  gowe-workers-dev:
+    <<: *gowe-worker
+    x-binary: ./bin/gowe-worker-prod
+    x-group: ragstack-dev
+    x-workers: { count: 2, group: ragstack-dev }
+    x-names: [ragstack-dev-1, ragstack-dev-2]
+    x-image-dir: /scout/containers/ragstack-dev
+    x-health: { process: ["./bin/gowe-worker", "--group ragstack-dev "] }
+    stop_grace_period: 30s
+    # ragstack-dev-3 … -10 ran on 2026-12-08 on an old 0.26.1 binary and are in
+    # no launcher. They are deliberately not described: the owner decided on
+    # 2026-12-08 not to bring them back (scale up later with the multi-task worker).
+    # They were still running on 2026-12-10, so `check` reports this group's count.
+  gowe-worker-model-router:
+    <<: *gowe-worker
+    x-binary: ./bin/gowe-worker-svc-prod   # symlink -> gowe-worker-v0.36.0; --service-mode --keep-services
+    x-group: model-router
+    x-workers: { count: 1, group: model-router }
+    x-names: [model-router-coconut-svc-1]
+    environment: { CUDA_VISIBLE_DEVICES: "7" }    # the launcher passes --gpu --gpu-id 7
+    # No x-gpu: the worker itself holds no GPU memory; only the model services it
+    # starts on demand do, so an idle worker would read as a GPU mismatch.
+    x-health: { process: ["./bin/gowe-worker-svc-prod", "--name model-router-coconut-svc-1"] }
+    stop_grace_period: 630s                # a service-mode worker may need this long; never SIGKILL earlier
+
+  ui-dev:
+    user: wilke
+    working_dir: /rag/repos/tenants/dev/frontend
+    expose: ["8090"]
+    command: /rag/config/proxy/ui-dev.sh dev 8090 /rag/repos/tenants/dev/frontend
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8090/"]
+      interval: 5s
+      start_period: 120s
+    x-health: { url: "http://127.0.0.1:8090/", expect: 200 }
+    x-fatal: false                 # no supervisor; down on 2026-12-08 and 2026-12-10
+    x-owner: ragstack-management
+    x-note: Vite dev server, no supervisor; was down on 2026-12-08. Needs npx on PATH (login shell).
+
+  ui-vaxpipe:
+    profiles: [personal]
+    user: wilke
+    working_dir: /home/wilke/Development/VaxpipeApp/ui
+    expose: ["5174"]
+    command: npx vite --host --port 5174 --strictPort
+    x-health: { port: 5174 }
+    x-fatal: false
+    x-owner: wilke
+
+# ---------------------------------------------------------------------------
+# Services on mango that the coconut stack calls. Owned and operated by the
+# vllm session; described here for reference and health probing ONLY. Nothing
+# on coconut starts or stops them.
+x-external-services:
+
+  model-router:
+    x-desired: external
+    x-host: mango.cels.anl.gov
+    x-owner: vllm
+    x-note: the model-router front door
+    x-health: { url: "http://mango.cels.anl.gov:8100/healthz", expect: 200 }
+
+  nemotron-rerank:
+    x-desired: external
+    x-host: mango.cels.anl.gov
+    x-owner: vllm
+    x-model: nvidia/Nemotron-3.5-Rerank-8B-BF16
+    # A GoWe service on mango GPU 3, run by worker model-router-mango-svc-1.
+    # Registered on the dev tenant as the per-request reranker
+    # `nemotron-rerank-8b` (in memory only: an API restart forgets it).
+    x-note: Nemotron reranker adapter
+    x-health: { url: "http://mango.cels.anl.gov:8011/health", expect: 200 }
+
+# ---------------------------------------------------------------------------
+# compose_tool.py check lists TCP listeners owned by this account or svcbvbrc
+# that no entry declares (in `expose` or x-health.port). It never lists ports in
+# the kernel's ephemeral range (/proc/sys/net/ipv4/ip_local_port_range: vLLM
+# engine cores, editor helpers) nor these:
+x-check:
+  ignore-ports:
+    - 23990          # ragstack-ctl daemon (svcbvbrc, ctl-daemon.sh; started by its @reboot line)
+  ignore-port-ranges:
+    - "24000-24199"  # ctl tenant port blocks (20 per tenant); the registry is their source of truth
+
+# ---------------------------------------------------------------------------
+# Tenants are NOT described here. They are started at boot by svcbvbrc's
+# crontab (`ctl-daemon.sh start && ragstack-ctl fleet start --all --direct`),
+# which runs before the wilke-owned stores above exist. These four use shared
+# stores and need `tenant restart <name> --direct` once the stores are healthy.
+x-ctl-tenants:
+  source-of-truth: /rag/data/tenants/registry.json
+  depend-on-shared-stores: [demo, asm-next, lucid-next, hackathon]
+  own-stores-only: [dev, clark, elrond]
