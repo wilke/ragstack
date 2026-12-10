@@ -314,7 +314,7 @@ else
     sleep 5; t=$((t+5))
   done
   if (( ${#overdue[@]} )); then
-    for pid in "${overdue[@]}"; do say "    ✗ gowe-worker ${WNAME[$pid]} (pid $pid) still running after its ${WGRACE[$pid]}s grace period — NOT killed"; done
+    for pid in "${overdue[@]}"; do say "    ✗ gowe-worker ${WNAME[$pid]} (pid $pid) still running after its ${WGRACE[$pid]}s grace period — NOT killed"; done; rc=1
   else say "    ✓ all ${#WGRACE[@]} worker(s) exited (${t}s)"; fi
 fi
 gowe_server_gone=1
@@ -337,7 +337,7 @@ for p in /proc/[0-9]*; do
   [[ $c == *" -p 5433"* ]] && pgleft+=" $pid" || pgother+=" $pid"
 done
 if [[ -n $pgleft ]]; then
-  (( DRY )) && say "  [dry-run] GoWe postgres -D running now: pid$pgleft" || say "    ✗ GoWe postgres -D still running: pid$pgleft"
+  (( DRY )) && say "  [dry-run] GoWe postgres -D running now: pid$pgleft" || { say "    ✗ GoWe postgres -D still running: pid$pgleft"; rc=1; }
 else (( DRY )) || say "    ✓ no GoWe postgres -D process left"; fi
 [[ -n $pgother ]] && say "    (other postgres -D processes, not GoWe's: pid$pgother)"
 stop_port 9090 prometheus prometheus
