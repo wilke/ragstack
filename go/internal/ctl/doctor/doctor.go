@@ -1137,9 +1137,16 @@ func (d *run) storeChecks(t *registry.Tenant) {
 		return
 	}
 	up := filepath.Join(t.DataDir, "bin", "up.sh")
+	// Only a proven absence clears the error. A stat that fails for any other
+	// reason (an untraversable bin/, say) must not read as "no up.sh": this
+	// error is the only thing that blocks start and restart for such a row.
 	if _, err := os.Stat(up); err == nil {
 		d.add(model.LevelError, DormantProvisionedDirs, t.Name, fmt.Sprintf(
 			"%s runs on shared stores but %s would start empty instances on its block ports; the ctl never edits that file — retire it by hand", t.Name, up))
+		return
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		d.add(model.LevelError, DormantProvisionedDirs, t.Name, fmt.Sprintf(
+			"%s runs on shared stores and %s cannot be checked (%v); the ctl cannot prove no script would start empty instances on its block ports", t.Name, up, err))
 		return
 	}
 	d.add(model.LevelWarn, DormantProvisionedDirs, t.Name, fmt.Sprintf("%s has provisioned store directories it does not use", t.Name))
