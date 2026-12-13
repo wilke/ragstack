@@ -400,6 +400,7 @@ def test_build_reranker_for_override_surfaces_registry_error():
     "status,etype,level",
     [
         (401, "authentication_error", logging.ERROR),
+        (403, "model_not_allowed", logging.ERROR),
         (404, "model_not_found", logging.ERROR),
         (413, None, logging.ERROR),
         (429, "busy", logging.WARNING),

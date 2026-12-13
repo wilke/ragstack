@@ -236,9 +236,10 @@ VLLM_RERANK_TRUNCATE_PROMPT_TOKENS = 8192
 #: reranker is unavailable — ragstack does its own falling back.
 VLLM_RERANK_FALLBACK_HEADER = ("X-Model-Router-Fallback", "off")
 #: Non-200 statuses that mean the deployment is misconfigured (body too large,
-#: bad/missing key, unknown model id) rather than a transient outage: logged at
+#: bad/missing key, a key not allowed to use this model, unknown model id)
+#: rather than a transient outage: logged at
 #: ERROR. Every other non-200 is logged at WARNING.
-VLLM_RERANK_CONFIG_ERROR_STATUSES = frozenset({401, 404, 413})
+VLLM_RERANK_CONFIG_ERROR_STATUSES = frozenset({401, 403, 404, 413})
 #: Whole-call and connect bounds (seconds) for :class:`VllmReranker`. Well
 #: below the sidecar's 120 s: the router answers 429 itself once its line is
 #: full, and a search request must not wait for a model to load.
@@ -320,7 +321,7 @@ class VllmReranker:
     ``ValueError`` before any HTTP call.
 
     Every request carries ``X-Model-Router-Fallback: off``. Every non-200
-    raises :class:`RerankerHTTPError` (logged first: ERROR for 401/404/413,
+    raises :class:`RerankerHTTPError` (logged first: ERROR for 401/403/404/413,
     which are configuration errors, WARNING otherwise; never the key);
     transport errors and the whole-call timeout propagate as raised. No
     retry: the query path degrades to the fused order
