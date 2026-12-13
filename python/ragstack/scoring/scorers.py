@@ -1,7 +1,12 @@
 """Scoring and reranking of retrieved chunks."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import asyncio
+import logging
+import math
+from collections.abc import Mapping
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any
 
 import httpx
 
@@ -10,6 +15,8 @@ from ragstack.sidecar_http import DEFAULT_TIMEOUT, SidecarClient
 
 if TYPE_CHECKING:
     from sentence_transformers import CrossEncoder
+
+log = logging.getLogger(__name__)
 
 
 def rerank_passage(chunk: Chunk, include_symbol_glossary: bool) -> str:
@@ -218,4 +225,260 @@ class SidecarReranker:
                 chunk=candidates[i], score=float(s), retrieval_method="reranked"
             )
             for s, i in zip(scores, indices, strict=True)
+        ]
+
+
+#: vLLM's ``/v1/rerank`` truncation, as the model router's reranker is called
+#: (the spec's ``truncate_prompt_tokens``): a passage longer than this many
+#: tokens is cut by the server instead of refused.
+VLLM_RERANK_TRUNCATE_PROMPT_TOKENS = 8192
+#: Sent on every call: the router must not answer from another model when the
+#: reranker is unavailable — ragstack does its own falling back.
+VLLM_RERANK_FALLBACK_HEADER = ("X-Model-Router-Fallback", "off")
+#: Non-200 statuses that mean the deployment is misconfigured (body too large,
+#: bad/missing key, unknown model id) rather than a transient outage: logged at
+#: ERROR. Every other non-200 is logged at WARNING.
+VLLM_RERANK_CONFIG_ERROR_STATUSES = frozenset({401, 404, 413})
+#: Whole-call and connect bounds (seconds) for :class:`VllmReranker`. Well
+#: below the sidecar's 120 s: the router answers 429 itself once its line is
+#: full, and a search request must not wait for a model to load.
+VLLM_RERANK_DEFAULT_TIMEOUT = 30.0
+VLLM_RERANK_CONNECT_TIMEOUT = 2.0
+
+
+class RerankerHTTPError(RuntimeError):
+    """A reranker endpoint answered with a non-200 status.
+
+    Carries the HTTP ``status_code`` and, when the body has the model router's
+    ``{"error": {"type": ...}}`` shape, its ``error_type`` (``busy``,
+    ``model_starting``, ``model_not_running``, ``authentication_error``, ...)
+    so the degrade log says WHY the fused order was used. The message holds
+    only those two facts (and the router's request id when present) — never
+    the request headers, so the bearer key cannot reach a log line or a
+    ``degraded`` reason. Not a ``ValueError``: ``_maybe_rerank`` files it as
+    the reranker being *down*, not as a malformed answer."""
+
+    def __init__(
+        self, status_code: int, error_type: str | None = None, request_id: str | None = None
+    ) -> None:
+        self.status_code = status_code
+        self.error_type = error_type
+        self.request_id = request_id
+        msg = f"reranker answered HTTP {status_code}"
+        if error_type:
+            msg += f" ({error_type})"
+        if request_id:
+            msg += f" request_id={request_id}"
+        super().__init__(msg)
+
+
+def _router_error_type(response: httpx.Response) -> str | None:
+    """``error.type`` of a model-router error body, or None for any other body."""
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    err = body.get("error") if isinstance(body, dict) else None
+    etype = err.get("type") if isinstance(err, dict) else None
+    # Bounded and single-line: it goes into an exception message.
+    return etype.strip().splitlines()[0][:64] if isinstance(etype, str) and etype.strip() else None
+
+
+def _is_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+class VllmReranker:
+    """Cross-encoder reranker reached through vLLM's rerank API
+    (``POST <base>/v1/rerank``), e.g. behind the model router.
+
+    Same public surface as :class:`SidecarReranker` (``score``,
+    ``include_symbol_glossary``, ``base_url``, ``http``) so it drops in
+    wherever the API holds a reranker. Differences from the sidecar contract:
+
+    * the request names a ``model`` and sends ``truncate_prompt_tokens``; it
+      never sends ``top_n``/``top_k`` — the whole pool is scored and this
+      client cuts to ``top_k`` itself after sorting;
+    * the answer is ``results[]`` of ``{index, relevance_score}`` in no
+      guaranteed order: they are sorted by score descending, ties by index
+      ascending (the ``rerank_adapter.py`` rule, so both paths agree);
+    * scores are returned unchanged — raw logits, which may be negative and
+      are NOT on the bge reranker's scale;
+    * ``api_key`` (from ``settings.reranker_api_key``, never from a registry
+      entry) is sent as ``Authorization: Bearer``; empty sends no header.
+
+    Validation is stricter than the sidecar's: every result must name a
+    distinct in-range ``int`` index with a finite number as its score, and
+    the result count must EQUAL the pool size. A short list is refused
+    (``ValueError``) whatever ``top_k`` is: nothing is asked to be cut
+    server-side, so a missing index is a document whose score is unknown and
+    which might have ranked first — the caller degrades to the fused order
+    rather than serve a ranking that silently skipped it.
+
+    ``top_k``: ``None`` keeps the whole ranked pool, ``0`` returns ``[]``
+    (no call); a negative value or a ``bool`` is a caller bug and raises
+    ``ValueError`` before any HTTP call.
+
+    Every request carries ``X-Model-Router-Fallback: off``. Every non-200
+    raises :class:`RerankerHTTPError` (logged first: ERROR for 401/404/413,
+    which are configuration errors, WARNING otherwise; never the key);
+    transport errors and the whole-call timeout propagate as raised. No
+    retry: the query path degrades to the fused order
+    (``routers/query.py::_maybe_rerank``).
+
+    :attr:`last_response_meta` holds which reranker answered the most recent
+    call (``model``, router ``config`` fingerprint, ``request_id``,
+    ``backend``, ``status``). It is per client, and the API shares one client
+    across concurrent requests, so it is "the last answer seen", not a
+    per-request record."""
+
+    #: Path deep health GETs when the request path's verdict is stale
+    #: (``routers/health_deep.py``). The router's ``/healthz`` needs no key and
+    #: proves only that the router is up — not that the model is running.
+    ready_path = "/healthz"
+
+    def __init__(
+        self,
+        base_url: str,
+        http: httpx.AsyncClient,
+        *,
+        model: str,
+        api_key: str | None = None,
+        timeout: float = VLLM_RERANK_DEFAULT_TIMEOUT,
+        connect_timeout: float = VLLM_RERANK_CONNECT_TIMEOUT,
+        include_symbol_glossary: bool = False,
+        truncate_prompt_tokens: int = VLLM_RERANK_TRUNCATE_PROMPT_TOKENS,
+    ) -> None:
+        if not model or not model.strip():
+            raise ValueError("VllmReranker needs a model id")
+        self._base_url = base_url.rstrip("/")
+        self._http = http
+        self.model = model
+        self._api_key = api_key or None
+        #: Whole call, enforced by ``asyncio.timeout`` on top of httpx's
+        #: per-phase bounds (an httpx read timeout is per chunk, not total).
+        self.timeout = timeout
+        self._httpx_timeout = httpx.Timeout(timeout, connect=connect_timeout)
+        self.truncate_prompt_tokens = truncate_prompt_tokens
+        #: See :attr:`SidecarReranker.include_symbol_glossary`.
+        self.include_symbol_glossary = include_symbol_glossary
+        self._last_router_config: str | None = None
+        self._last_response_meta: dict[str, Any] = {}
+
+    def __repr__(self) -> str:
+        # Never the key.
+        return f"VllmReranker(base_url={self._base_url!r}, model={self.model!r})"
+
+    @property
+    def base_url(self) -> str:
+        return self._base_url
+
+    @property
+    def http(self) -> httpx.AsyncClient:
+        return self._http
+
+    @property
+    def last_response_meta(self) -> Mapping[str, Any]:
+        """Read-only view of the most recent answer's identity (see class doc)."""
+        return MappingProxyType(self._last_response_meta)
+
+    def _record_response(self, response: httpx.Response, answered_model: Any) -> None:
+        h = response.headers
+        self._last_response_meta = {
+            "status": response.status_code,
+            "model": answered_model if isinstance(answered_model, str) else None,
+            "config": h.get("X-Model-Router-Config"),
+            "request_id": h.get("X-Model-Router-Request-Id"),
+            "backend": h.get("X-Model-Router-Backend"),
+        }
+        log.debug("reranker response %s", self._last_response_meta)
+
+    def _note_router_config(self, response: httpx.Response) -> None:
+        """Log ``X-Model-Router-Config`` (the serving copy's configuration
+        fingerprint) so a run can pin the reranker build: INFO the first time
+        and whenever it changes, DEBUG otherwise — one line per change, not
+        per query."""
+        fingerprint = response.headers.get("X-Model-Router-Config")
+        if not fingerprint:
+            return
+        backend = response.headers.get("X-Model-Router-Backend")
+        if fingerprint != self._last_router_config:
+            self._last_router_config = fingerprint
+            log.info(
+                "reranker %s @ %s: router config %s (backend %s)",
+                self.model, self._base_url, fingerprint, backend,
+            )
+        else:
+            log.debug("reranker router config %s (backend %s)", fingerprint, backend)
+
+    async def score(
+        self, query: str, candidates: list[Chunk], top_k: int | None = None
+    ) -> list[ScoredChunk]:
+        if top_k is not None:
+            # bool is an int subclass: refuse it explicitly, as a negative cut.
+            if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 0:
+                raise ValueError(f"top_k must be None or an int >= 0, got {top_k!r}")
+            if top_k == 0:
+                return []
+        if not candidates:
+            return []
+        headers = dict([VLLM_RERANK_FALLBACK_HEADER])
+        if self._api_key:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+        body = {
+            "model": self.model,
+            "query": query,
+            "documents": [rerank_passage(c, self.include_symbol_glossary) for c in candidates],
+            "truncate_prompt_tokens": self.truncate_prompt_tokens,
+        }
+        async with asyncio.timeout(self.timeout):
+            r = await self._http.post(
+                f"{self._base_url}/v1/rerank",
+                json=body,
+                headers=headers,
+                timeout=self._httpx_timeout,
+            )
+        if r.status_code != 200:
+            self._record_response(r, None)
+            err = RerankerHTTPError(
+                r.status_code, _router_error_type(r), r.headers.get("X-Model-Router-Request-Id")
+            )
+            level = (
+                logging.ERROR
+                if r.status_code in VLLM_RERANK_CONFIG_ERROR_STATUSES
+                else logging.WARNING
+            )
+            log.log(level, "reranker %s @ %s: %s", self.model, self._base_url, err)
+            raise err
+        data = r.json()
+        self._record_response(r, data.get("model") if isinstance(data, dict) else None)
+        self._note_router_config(r)
+        if not isinstance(data, dict):
+            raise ValueError("rerank answer is not a JSON object")
+        results = data["results"]
+        n = len(candidates)
+        if not isinstance(results, list):
+            raise ValueError("rerank results is not a list")
+        if len(results) > n:
+            raise ValueError(f"rerank returned {len(results)} results for a pool of {n}")
+        pairs: list[tuple[float, int]] = []
+        for item in results:
+            if not isinstance(item, dict):
+                raise ValueError("rerank returned a result that is not an object")
+            i, s = item["index"], item["relevance_score"]
+            if not isinstance(i, int) or isinstance(i, bool) or not (0 <= i < n):
+                raise ValueError(f"rerank returned an out-of-range index (pool size {n})")
+            if not _is_number(s) or not math.isfinite(s):
+                raise ValueError("rerank returned a non-numeric relevance_score")
+            pairs.append((float(s), i))
+        if len({i for _, i in pairs}) != len(pairs):
+            raise ValueError("rerank returned duplicate indices")
+        if len(pairs) != n:
+            raise ValueError(f"rerank returned {len(pairs)} results for a pool of {n}")
+        pairs.sort(key=lambda p: (-p[0], p[1]))
+        if top_k is not None:
+            pairs = pairs[:top_k]
+        return [
+            ScoredChunk(chunk=candidates[i], score=s, retrieval_method="reranked")
+            for s, i in pairs
         ]

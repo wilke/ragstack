@@ -113,6 +113,10 @@ class ModelRegistry:
                 )
         if entry.task == "embedding" and not (entry.dim and entry.dim > 0):
             raise RegistryError("embedding models require a positive 'dim'")
+        # vLLM's /v1/rerank names the model in every request (deps._reranker_from_entry
+        # sends entry.model); without one the router refuses every call.
+        if entry.task == "reranker" and entry.provider == "vllm" and not entry.model.strip():
+            raise RegistryError("a vllm reranker requires 'model' (the served model id)")
 
     # --- CRUD ------------------------------------------------------------- #
     def entries(self) -> list[ModelEntry]:

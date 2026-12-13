@@ -337,3 +337,24 @@ async def test_admin_body_validates_against_the_contract(client, monkeypatch):
         (Path(__file__).resolve().parents[3] / "contracts/schemas/deep_health_response.json").read_text()
     )
     jsonschema.validate(body, schema)
+
+
+async def test_vllm_reranker_is_probed_at_its_ready_path_without_a_key(client, monkeypatch):
+    """A VllmReranker is probed at the router's keyless /healthz (its
+    ``ready_path``), not the sidecar's /ready, and the probe sends no key."""
+    from ragstack.scoring.scorers import VllmReranker
+
+    _configure(monkeypatch, {"adm": ROLE_ADMIN})
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((str(request.url), request.headers.get("authorization")))
+        return httpx.Response(200, json={"status": "ok"})
+
+    async with _mock_http(handler) as http:
+        rr = VllmReranker("http://router.test:8100", http, model="m", api_key="sk-SECRET")
+        monkeypatch.setattr(app.state, "reranker", rr)
+        monkeypatch.setattr(app.state, "http_client", http)
+        body = (await client.get("/v1/health/deep", headers={"X-API-Key": "adm"})).json()
+    assert _check(body, "reranker")["state"] == "ok"
+    assert seen == [("http://router.test:8100/healthz", None)]

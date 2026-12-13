@@ -23,6 +23,7 @@ from ragstack.api.security import (
 _SECRET_FIELDS = {
     "api_keys", "api_key_tenants", "api_key_roles", "qdrant_api_key",
     "elasticsearch_api_key", "neo4j_password", "postgres_dsn", "openai_api_key",
+    "reranker_api_key",
     "redis_url",
 }
 # Credential-like field names (precise, so it doesn't false-match the safe
