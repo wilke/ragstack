@@ -285,8 +285,13 @@ def _router_error_type(response: httpx.Response) -> str | None:
     return etype.strip().splitlines()[0][:64] if isinstance(etype, str) and etype.strip() else None
 
 
-def _is_number(v: Any) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+def _is_finite_number(v: Any) -> bool:
+    if not isinstance(v, (int, float)) or isinstance(v, bool):
+        return False
+    try:
+        return math.isfinite(v)
+    except OverflowError:  # an int too large for a float
+        return False
 
 
 class VllmReranker:
@@ -469,7 +474,7 @@ class VllmReranker:
             i, s = item["index"], item["relevance_score"]
             if not isinstance(i, int) or isinstance(i, bool) or not (0 <= i < n):
                 raise ValueError(f"rerank returned an out-of-range index (pool size {n})")
-            if not _is_number(s) or not math.isfinite(s):
+            if not _is_finite_number(s):
                 raise ValueError("rerank returned a non-numeric relevance_score")
             pairs.append((float(s), i))
         if len({i for _, i in pairs}) != len(pairs):

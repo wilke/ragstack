@@ -447,3 +447,56 @@ async def test_last_response_meta_records_who_answered(caplog):
     debug = [r for r in caplog.records if r.levelno == logging.DEBUG and "req-7" in r.getMessage()]
     assert debug
     assert KEY not in caplog.text
+
+
+# --- review fixes (PR #1055) ------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_whole_call_timeout_raises_timeout_error():
+    """The whole-call bound is enforced even when the server never answers."""
+    import asyncio
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(5)
+        return httpx.Response(200, json={"results": []})
+
+    with pytest.raises(TimeoutError):
+        await _score(handler, timeout=0.05)
+
+
+@pytest.mark.asyncio
+async def test_huge_integer_score_is_a_bad_answer_not_an_overflow():
+    huge = int("9" * 400)
+    with pytest.raises(ValueError, match="relevance_score"):
+        await _score(_answer([(0, 1.0), (1, huge), (2, 0.5)]))
+
+
+def test_assignment_refuses_a_loaded_vllm_reranker_without_model(tmp_path):
+    """``load`` does not validate, so an entry written before the rule can be
+    in the registry; assigning it must fail BEFORE anything is recorded."""
+    path = tmp_path / "registry.json"
+    path.write_text(
+        json.dumps(
+            {
+                "models": [
+                    {
+                        "id": "old-vllm-rr",
+                        "task": "reranker",
+                        "provider": "vllm",
+                        "base_urls": ["http://localhost:8011"],
+                        "model": "",
+                    }
+                ],
+                "assignments": {},
+            }
+        )
+    )
+    reg = ModelRegistry.load(str(path), allowlist=["http://localhost"])
+    assert reg.get("old-vllm-rr") is not None
+    with pytest.raises(RegistryError, match="requires 'model'") as exc:
+        reg.resolve_assignment("reranker", "old-vllm-rr")
+    assert exc.value.status_code == 400
+    with pytest.raises(RegistryError):
+        reg.set_assignment("reranker", "old-vllm-rr")
+    assert reg.assignments == {}

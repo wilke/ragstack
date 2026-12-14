@@ -115,8 +115,18 @@ class ModelRegistry:
             raise RegistryError("embedding models require a positive 'dim'")
         # vLLM's /v1/rerank names the model in every request (deps._reranker_from_entry
         # sends entry.model); without one the router refuses every call.
+        self._check_reranker_model(entry)
+
+    @staticmethod
+    def _check_reranker_model(entry: ModelEntry) -> None:
+        """A ``vllm`` reranker must name its served model. Checked at
+        create/update AND at assignment: :meth:`load` does not validate, so an
+        entry from a registry file written before this rule (or edited by hand)
+        must be refused before an assignment is recorded, not after."""
         if entry.task == "reranker" and entry.provider == "vllm" and not entry.model.strip():
-            raise RegistryError("a vllm reranker requires 'model' (the served model id)")
+            raise RegistryError(
+                f"model {entry.id!r}: a vllm reranker requires 'model' (the served model id)"
+            )
 
     # --- CRUD ------------------------------------------------------------- #
     def entries(self) -> list[ModelEntry]:
@@ -167,6 +177,7 @@ class ModelRegistry:
             raise RegistryError(f"unknown model {model_id!r}", status_code=404)
         if entry.task != task:
             raise RegistryError(f"model {model_id!r} serves task {entry.task!r}, not {task!r}")
+        self._check_reranker_model(entry)
         return entry
 
     def set_assignment(self, task: str, model_id: str | None) -> ModelEntry | None:
