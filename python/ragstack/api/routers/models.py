@@ -152,8 +152,16 @@ async def stats_models(request: Request) -> ModelsStatusResponse:
             reachable=False, note="not configured",
         ))
 
-    # Reranker — optional final stage.
-    if settings.rerank_enabled:
+    # Reranker — optional final stage. A reranker that describes itself (the
+    # vllm client, or the configured chain with its sidecar fallback) is
+    # reported from the live object: the primary's readiness (router
+    # /setup: is the model RUNNING), the fallback sidecar's /health, and a
+    # note with provider, fallback model, breaker state and timeout. The
+    # plain sidecar is reported exactly as before.
+    live = getattr(request.app.state, "reranker", None)
+    if settings.rerank_enabled and callable(getattr(live, "describe", None)):
+        out.append(await _reranker_status(http, live))
+    elif settings.rerank_enabled:
         rr = await _probe(http, settings.crossencoder_sidecar_url, "/health")
         out.append(ModelStatus(
             role="reranker", model=settings.reranker_model, backend="sidecar",
@@ -166,6 +174,28 @@ async def stats_models(request: Request) -> ModelsStatusResponse:
         ))
 
     return ModelsStatusResponse(models=out)
+
+
+async def _reranker_status(http: httpx.AsyncClient, reranker: Any) -> ModelStatus:
+    from ragstack.api.routers.health_deep import describe_reranker
+
+    desc = reranker.describe()
+    primary = getattr(reranker, "primary", reranker)
+    start = perf_counter()
+    r = await primary.ready()
+    endpoints = [EndpointStatus(
+        url=desc.get("base_url") or "", reachable=r.ready,
+        latency_ms=round((perf_counter() - start) * 1000, 1), detail=r.detail,
+    )]
+    fallback = getattr(reranker, "fallback", None)
+    fb_base = getattr(fallback, "base_url", None)
+    if fb_base:
+        endpoints.append(await _probe(http, fb_base, "/health"))
+    return ModelStatus(
+        role="reranker", model=str(desc.get("model")), backend=str(desc.get("provider")),
+        endpoints=endpoints, reachable=any(e.reachable for e in endpoints),
+        note=describe_reranker(desc),
+    )
 
 
 # --- throughput benchmark -------------------------------------------------

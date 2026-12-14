@@ -5,6 +5,7 @@ import asyncio
 import functools
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -61,7 +62,13 @@ from ragstack.retrieval.retriever import (
     MultiCollectionRetriever,
     expand_context,
 )
-from ragstack.scoring.scorers import RRFScorer
+from ragstack.scoring.scorers import (
+    RerankOutcome,
+    RerankUnavailable,
+    RRFScorer,
+    reranker_id,
+    score_strict,
+)
 from ragstack.stores.filters import (
     InvalidFilterValue,
     Not,
@@ -126,6 +133,7 @@ def _degrade(
     exc: BaseException,
     *,
     prefix: str = "",
+    reason: str | None = None,
 ) -> None:
     """Record one fallback (#748, #751 principle 4): on the response (the
     ``degraded`` list the handler emits), on the per-request summary line
@@ -133,7 +141,9 @@ def _degrade(
     (``ragstack_fallback_total{component}``). ``degraded`` is ``None`` for a
     caller outside a request (none today; the parameter is optional so the
     helpers stay callable from tests without a list)."""
-    reason = degraded_reason(exc)
+    if reason is None:
+        reason = degraded_reason(exc)
+    reason = reason[:200]
     if prefix:
         reason = f"{prefix}: {reason}"[:200]
     if degraded is not None:
@@ -287,6 +297,13 @@ class QueryRequest(BaseModel):
     template: str | None = None
     template_vars: dict[str, str] = Field(default_factory=dict)
     reranker: str | None = None
+    # Strict rerank (evaluation runs): only the first-choice reranker may rank
+    # this response — the configured chain's primary, or the hot-swapped /
+    # per-request client. No fallback reranker, no fused order: it waits
+    # through 429/503 (Retry-After, bounded by RERANKER_STRICT_MAX_WAIT) and
+    # otherwise fails with 503 `rerank_unavailable`. With no active reranker
+    # (disabled server-side, or `rerank: false`) it is a 400.
+    rerank_required: bool = False
 
     @field_validator("top_k")
     @classmethod
@@ -336,11 +353,21 @@ class QueryResponse(BaseModel):
     # empty list — when nothing did, by the same rule as the provenance fields,
     # so an undegraded response is byte-identical to one from before the field.
     degraded: list[DegradedEntry] | SkipJsonSchema[None] = None
+    # The model that actually RERANKED this response: the configured primary,
+    # the fallback sidecar's model when it stood in (then `degraded` says so),
+    # or the per-request / hot-swapped registry reranker's model. Omitted when
+    # no rerank happened (disabled, `rerank: false`, empty pool, or the fused
+    # order after a failure) — so a response without reranking is
+    # byte-identical to one from before the field.
+    reranker_model: str | SkipJsonSchema[None] = None
 
     @model_serializer(mode="wrap")
     def _omit_absent_provenance(self, handler: SerializerFunctionWrapHandler):
         data = handler(self)
-        for key in ("template", "template_version", "template_hash", "model", "truncated"):
+        for key in (
+            "template", "template_version", "template_hash", "model", "truncated",
+            "reranker_model",
+        ):
             if data.get(key) is None:
                 data.pop(key, None)
         if not data.get("degraded"):
@@ -382,6 +409,8 @@ class RetrieveRequest(BaseModel):
     # — on EVERY source, ``""`` when the chunk has none. /v1/retrieve only; the
     # default leaves the response byte-identical. See _glossary_for_sources.
     include_symbol_glossary: bool = False
+    # See QueryRequest — strict rerank (no fallback reranker, no fused order).
+    rerank_required: bool = False
 
     @field_validator("top_k")
     @classmethod
@@ -398,12 +427,16 @@ class RetrieveResponse(BaseModel):
     sources: list[Source]
     # See QueryResponse.degraded — same field, same omit-when-empty rule.
     degraded: list[DegradedEntry] | SkipJsonSchema[None] = None
+    # See QueryResponse.reranker_model — same field, same omit-when-absent rule.
+    reranker_model: str | SkipJsonSchema[None] = None
 
     @model_serializer(mode="wrap")
     def _omit_absent_degraded(self, handler: SerializerFunctionWrapHandler):
         data = handler(self)
         if not data.get("degraded"):
             data.pop("degraded", None)
+        if data.get("reranker_model") is None:
+            data.pop("reranker_model", None)
         return data
 
 
@@ -458,6 +491,8 @@ async def _maybe_rerank(
     *,
     shared: bool = True,
     hydrate: Callable[[list[ScoredChunk]], Awaitable[list[ScoredChunk]]] | None = None,
+    strict: bool = False,
+    report: RerankReport | None = None,
 ) -> list[ScoredChunk]:
     """Rescore the fused candidate pool with the cross-encoder, if one is wired.
 
@@ -484,13 +519,35 @@ async def _maybe_rerank(
     actually happens. It is timed inside the ``rerank`` stage: it is part of what
     reranking costs, and an ES round trip, so it belongs with the external time
     ADR-0006 subtracts. It never raises and is bounded by
-    ``RERANK_GLOSSARY_TIMEOUT``; a failed lookup reranks without it."""
+    ``RERANK_GLOSSARY_TIMEOUT``; a failed lookup reranks without it.
+
+    A reranker with ``score_with_outcome`` (the configured
+    :class:`~ragstack.scoring.scorers.ChainReranker`) says which reranker
+    answered: when its fallback stood in, the response still gets a
+    ``degraded`` rerank entry (``"<primary reason>; reranked by <fallback>"``,
+    or ``"primary reranker skipped (circuit open); …"``) and the shared
+    reranker's verdict is ``degraded``; both failing is the fused order and
+    ``down``. ``report.model`` receives the model that actually reranked
+    (omitted from the response when nothing did).
+
+    ``strict`` (``rerank_required``): only the first-choice reranker, waiting
+    through 429/503; a failure raises
+    :class:`~ragstack.scoring.scorers.RerankUnavailable` (→ 503) instead of
+    degrading."""
     if reranker is None or not scored:
         return scored
+    if strict:
+        return await _rerank_strict(reranker, query, scored, top_k, shared, hydrate, report)
+    chained = hasattr(reranker, "score_with_outcome")
+    outcome: RerankOutcome | None = None
     try:
         with stage("rerank"):
             pool = await hydrate(scored) if hydrate is not None else scored
-            reranked = await reranker.score(query, [s.chunk for s in pool], top_k=top_k)
+            chunks = [s.chunk for s in pool]
+            if chained:
+                reranked, outcome = await reranker.score_with_outcome(query, chunks, top_k=top_k)
+            else:
+                reranked = await reranker.score(query, chunks, top_k=top_k)
     except asyncio.CancelledError:
         raise
     except (KeyError, ValueError) as e:
@@ -500,7 +557,9 @@ async def _maybe_rerank(
         log.error("rerank response invalid (%s); using fused order", e, exc_info=True)
         _degrade(degraded, "rerank", e)
         if shared:
-            dependency_health.record(RERANKER_DEPENDENCY, STATE_DEGRADED, degraded_reason(e))
+            # A chain only raises when BOTH rerankers failed: that is `down`.
+            state = STATE_DOWN if chained else STATE_DEGRADED
+            dependency_health.record(RERANKER_DEPENDENCY, state, degraded_reason(e))
         return scored
     except Exception as e:
         rate_limited.warning(
@@ -510,8 +569,77 @@ async def _maybe_rerank(
         if shared:
             dependency_health.record(RERANKER_DEPENDENCY, STATE_DOWN, degraded_reason(e))
         return scored
+    if outcome is not None and outcome.fell_back:
+        reason = _fallback_reason(outcome)
+        rate_limited.warning(log, _RERANK_WARN_KEY, "rerank fell back: %s", reason)
+        _degrade(degraded, "rerank", outcome.primary_error or RuntimeError(reason), reason=reason)
+        if shared:
+            dependency_health.record(RERANKER_DEPENDENCY, STATE_DEGRADED, reason)
+    elif shared:
+        dependency_health.record(RERANKER_DEPENDENCY, STATE_OK, "last rerank call succeeded")
+    if report is not None:
+        report.model = outcome.used if outcome is not None else reranker_id(reranker)
+    return _restamp(pool, reranked)
+
+
+@dataclass
+class RerankReport:
+    """Out-parameter of :func:`_maybe_rerank`: the model that actually
+    reranked this request (``reranker_model`` on the response), ``None`` when
+    nothing did. A per-request object, never shared state."""
+
+    model: str | None = None
+
+
+def _fallback_reason(outcome: RerankOutcome) -> str:
+    """The ``degraded`` reason for a rerank the chain's FALLBACK answered,
+    bounded to the contract's 200 characters with the "reranked by" suffix
+    kept whole (the primary's reason is what gets cut)."""
+    suffix = f"; reranked by {outcome.used}"
+    if outcome.breaker_open or outcome.primary_error is None:
+        return f"primary reranker skipped (circuit open){suffix}"[:200]
+    primary = degraded_reason(outcome.primary_error)
+    room = max(0, 200 - len(suffix))
+    if len(primary) > room:
+        primary = primary[: max(0, room - 1)] + "…"
+    return f"{primary}{suffix}"[:200]
+
+
+async def _rerank_strict(
+    reranker: Any,
+    query: str,
+    scored: list[ScoredChunk],
+    top_k: int | None,
+    shared: bool,
+    hydrate: Callable[[list[ScoredChunk]], Awaitable[list[ScoredChunk]]] | None,
+    report: RerankReport | None,
+) -> list[ScoredChunk]:
+    """``rerank_required``: the first-choice reranker or a 503. No fallback
+    reranker, no fused order, no ``degraded`` entry on success."""
+    try:
+        with stage("rerank"):
+            pool = await hydrate(scored) if hydrate is not None else scored
+            chunks = [s.chunk for s in pool]
+            if hasattr(reranker, "score_with_outcome"):
+                reranked, outcome = await reranker.score_with_outcome(
+                    query, chunks, top_k=top_k, strict=True
+                )
+                used = outcome.used
+            else:
+                used = reranker_id(reranker)
+                reranked = await score_strict(
+                    reranker, query, chunks, top_k,
+                    max_wait=settings.reranker_strict_max_wait, scorer_id=used,
+                )
+    except RerankUnavailable as e:
+        log.warning("rerank_required: %s", e)
+        if shared:
+            dependency_health.record(RERANKER_DEPENDENCY, STATE_DOWN, degraded_reason(e))
+        raise
     if shared:
         dependency_health.record(RERANKER_DEPENDENCY, STATE_OK, "last rerank call succeeded")
+    if report is not None:
+        report.model = used
     return _restamp(pool, reranked)
 
 
@@ -549,6 +677,8 @@ async def _retrieve_fused(
     mode: str = "hybrid",
     degraded: list[DegradedEntry] | None = None,
     rerank_shared: bool = True,
+    rerank_required: bool = False,
+    rerank_report: RerankReport | None = None,
 ) -> list[ScoredChunk]:
     """Hybrid-retrieve each query variant, RRF-fuse, optionally rerank, truncate.
 
@@ -629,6 +759,7 @@ async def _retrieve_fused(
     scored = await _maybe_rerank(
         active, query, scored, None if shaping else top_k, degraded,
         shared=rerank_shared, hydrate=hydrate,
+        strict=rerank_required, report=rerank_report,
     )
     if shaping:
         scored = retriever.shape(scored)
@@ -953,6 +1084,24 @@ async def _resolve_retrieval(
     return retriever, filters, targets
 
 
+def _check_rerank_required(required: bool, reranker: Any, rerank: bool | None) -> None:
+    """``rerank_required`` with no reranker to require is the caller's error
+    (400), knowable before any retrieval runs."""
+    if not required:
+        return
+    if reranker is None:
+        raise HTTPException(
+            status_code=400,
+            detail="rerank_required: this server has no reranker (RERANK_ENABLED=false); "
+            "drop rerank_required or name a registered `reranker`",
+        )
+    if rerank is False:
+        raise HTTPException(
+            status_code=400,
+            detail="rerank_required contradicts rerank=false in the same request",
+        )
+
+
 def _override_model(builder, models: ModelRegistry, http, model_id: str | None, default):
     """Per-request model override: build from the registered ``model_id`` when
     given (via ``builder`` — build_generator_for / build_reranker_for), else return
@@ -1006,6 +1155,8 @@ async def retrieve(
         )
     shared_reranker = reranker
     reranker = _override_model(build_reranker_for, models, http, request.reranker, reranker)
+    _check_rerank_required(request.rerank_required, reranker, request.rerank)
+    rerank_report = RerankReport()
     # The fallbacks this request takes (#748). Emitted only when non-empty.
     degraded: list[DegradedEntry] = []
     # Same expansion as /query, after authz so a refused request costs no LLM
@@ -1029,6 +1180,8 @@ async def retrieve(
         mode=request.retrieval_mode,
         degraded=degraded,
         rerank_shared=reranker is shared_reranker,
+        rerank_required=request.rerank_required,
+        rerank_report=rerank_report,
     )
     # The glossary read (#754) is one more batched text-index round trip over
     # the FINAL sources — after the rerank and the top_k cut, so it can touch
@@ -1045,6 +1198,7 @@ async def retrieve(
             scored, context, include_symbol_glossary=request.include_symbol_glossary
         ),
         degraded=degraded or None,
+        reranker_model=rerank_report.model,
     )
 
 
@@ -1211,6 +1365,8 @@ async def query(
         _validate_template_vars(template, request.template_vars)
     shared_reranker = reranker
     reranker = _override_model(build_reranker_for, models, http, request.reranker, reranker)
+    _check_rerank_required(request.rerank_required, reranker, request.rerank)
+    rerank_report = RerankReport()
     # The fallbacks this request takes (#748). Emitted only when non-empty.
     degraded: list[DegradedEntry] = []
     # `authz` is not an optional stage: since #419 _resolve_retrieval is a
@@ -1241,6 +1397,8 @@ async def query(
         mode=request.retrieval_mode,
         degraded=degraded,
         rerank_shared=reranker is shared_reranker,
+        rerank_required=request.rerank_required,
+        rerank_report=rerank_report,
     )
 
     # Context expansion is strictly post-rank: it reads the final ``scored``
@@ -1319,4 +1477,5 @@ async def query(
         model=_resolved_model(generator) if used_template else None,
         truncated=True if (used_template and truncated) else None,
         degraded=degraded or None,
+        reranker_model=rerank_report.model,
     )

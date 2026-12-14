@@ -364,14 +364,21 @@ def _reset_fallback_state():
     dependency-verdict cache (#751 PR-3) are process-wide by design — one fact
     for the whole server. Between tests that is leakage: a rerank failure in
     one test would show as a cached ``down`` verdict in the next test's deep
-    health. Reset all three on both sides of every test."""
+    health. Reset all three on both sides of every test.
+
+    Also the router-config fingerprint memo (``scorers._ROUTER_CONFIG_SEEN``):
+    it is per process and per base URL, so a test that saw a fingerprint would
+    otherwise silence the "router config" INFO line in the next."""
     from ragstack.observability.dependencies import dependency_health
     from ragstack.observability.fallbacks import rate_limited, reset_fallbacks
+    from ragstack.scoring.scorers import _ROUTER_CONFIG_SEEN
 
     dependency_health.reset()
     reset_fallbacks()
     rate_limited.reset()
+    _ROUTER_CONFIG_SEEN.clear()
     yield
     dependency_health.reset()
     reset_fallbacks()
     rate_limited.reset()
+    _ROUTER_CONFIG_SEEN.clear()

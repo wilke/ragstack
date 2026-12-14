@@ -3,9 +3,51 @@ from __future__ import annotations
 
 import json
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
-from pydantic import Field, PrivateAttr, field_validator
+from pydantic import Field, PrivateAttr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode
+
+
+def url_allowed(url: str, allowlist: list[str]) -> bool:
+    """Whether ``url`` passes the ``MODEL_URL_ALLOWLIST`` SSRF gate.
+
+    The one rule for every URL the server is configured to *call* through the
+    model machinery: registry entries (``ModelRegistry._url_allowed``) and the
+    configured default reranker (``RERANKER_BASE_URL``). Fail closed: with no
+    allowlist, nothing is permitted.
+
+    Match on parsed (scheme, host[, port]) rather than a raw string prefix: a
+    prefix check lets ``http://localhost.evil.com`` slip past an allowed
+    ``http://localhost`` prefix. An allowlist entry with no explicit port
+    permits any port on that host (so ``http://localhost`` allows
+    ``http://localhost:9005``); an entry that pins a port requires a match."""
+    if not allowlist:
+        return False
+    try:
+        u = urlsplit(url)
+        if not u.scheme or not u.hostname:
+            return False
+        u_port = u.port
+        for prefix in allowlist:
+            p = urlsplit(prefix)
+            if u.scheme != p.scheme or u.hostname != p.hostname:
+                continue
+            if p.port is not None and u_port != p.port:
+                continue
+            return True
+    except ValueError:
+        # Malformed URL / out-of-range port → reject.
+        return False
+    return False
+
+
+#: ``RERANKER_PROVIDER`` values: ``sidecar`` (the crossencoder sidecar, the
+#: behaviour before the setting existed) or ``vllm`` (vLLM's ``/v1/rerank``,
+#: e.g. the model router, with the sidecar as fallback).
+RERANKER_PROVIDERS = ("sidecar", "vllm")
+#: ``RERANKER_FALLBACK`` values (read only with provider ``vllm``).
+RERANKER_FALLBACKS = ("sidecar", "none")
 
 
 def _split_list_env(value: object) -> object:
@@ -1211,6 +1253,78 @@ class Settings(BaseSettings):
     # sidecar client keeps its 120 s. On timeout the query degrades to the
     # fused order.
     reranker_timeout: float = Field(default=30.0, gt=0)
+    # Which client the DEFAULT reranker is (docs/model-registry.md, "Nemotron
+    # as the default reranker"):
+    #   sidecar (default)  the crossencoder sidecar at CROSSENCODER_SIDECAR_URL,
+    #                      byte for byte the behaviour before this setting.
+    #   vllm               vLLM's /v1/rerank at RERANKER_BASE_URL (the model
+    #                      router) asking for RERANKER_MODEL, chained to the
+    #                      sidecar per RERANKER_FALLBACK, then the fused order.
+    reranker_provider: str = "sidecar"
+    # Router base for provider vllm (e.g. http://mango.cels.anl.gov:8100).
+    # Required with vllm, and held to MODEL_URL_ALLOWLIST like a registry
+    # entry's base_urls. Executable surface in the ctl: CLI-only.
+    reranker_base_url: str = ""
+    # With provider vllm: `sidecar` chains to the crossencoder sidecar when the
+    # primary fails; `none` has no second reranker (straight to fused order).
+    reranker_fallback: str = "sidecar"
+    # The model the fallback sidecar is expected to serve: checked against the
+    # sidecar's /health at startup and echoed as `reranker_model` on a response
+    # the fallback reranked.
+    reranker_fallback_model: str = "BAAI/bge-reranker-v2-m3"
+    # Circuit breaker on the vllm primary: this many CONSECUTIVE failures open
+    # it (every failure counts, 429 included; a success resets). 0 disables it.
+    reranker_breaker_threshold: int = Field(default=3, ge=0)
+    # Seconds the breaker stays open (primary skipped, fallback answers) before
+    # one trial call goes to the primary.
+    reranker_breaker_cooldown: float = Field(default=60.0, ge=0)
+    # Upper bound, seconds, on the total time a `rerank_required` request waits
+    # through the primary's 429/503 (Retry-After) before failing with 503.
+    reranker_strict_max_wait: float = Field(default=120.0, ge=0)
+
+    @field_validator("reranker_provider", "reranker_fallback", mode="before")
+    @classmethod
+    def _lower_reranker_choice(cls, value: object) -> object:
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("reranker_provider")
+    @classmethod
+    def _validate_reranker_provider(cls, value: str) -> str:
+        if value not in RERANKER_PROVIDERS:
+            raise ValueError(
+                f"RERANKER_PROVIDER={value!r} is not one of {'|'.join(RERANKER_PROVIDERS)}"
+            )
+        return value
+
+    @field_validator("reranker_fallback")
+    @classmethod
+    def _validate_reranker_fallback(cls, value: str) -> str:
+        if value not in RERANKER_FALLBACKS:
+            raise ValueError(
+                f"RERANKER_FALLBACK={value!r} is not one of {'|'.join(RERANKER_FALLBACKS)}"
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _validate_vllm_reranker(self) -> Settings:
+        """Provider ``vllm`` needs a router base and a served model id, and the
+        base must pass the same allow-list a registry entry does. A missing
+        ``RERANKER_API_KEY`` is NOT an error here (a router without auth is
+        legal); ``api/deps.py`` warns about it at startup."""
+        if self.reranker_provider != "vllm":
+            return self
+        if not self.reranker_base_url.strip():
+            raise ValueError("RERANKER_PROVIDER=vllm requires RERANKER_BASE_URL (the router base)")
+        if not self.reranker_model.strip():
+            raise ValueError(
+                "RERANKER_PROVIDER=vllm requires RERANKER_MODEL (the served model id)"
+            )
+        if not url_allowed(self.reranker_base_url, self.model_url_allowlist):
+            raise ValueError(
+                f"RERANKER_BASE_URL {self.reranker_base_url!r} is not permitted by "
+                f"MODEL_URL_ALLOWLIST (configured prefixes: {self.model_url_allowlist or '<none>'})"
+            )
+        return self
 
     # Observability
     # Honoured since #427 — before that this was echoed by GET /v1/config and

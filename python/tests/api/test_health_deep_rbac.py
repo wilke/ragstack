@@ -339,9 +339,12 @@ async def test_admin_body_validates_against_the_contract(client, monkeypatch):
     jsonschema.validate(body, schema)
 
 
-async def test_vllm_reranker_is_probed_at_its_ready_path_without_a_key(client, monkeypatch):
-    """A VllmReranker is probed at the router's keyless /healthz (its
-    ``ready_path``), not the sidecar's /ready, and the probe sends no key."""
+async def test_vllm_reranker_is_probed_at_router_setup_with_its_key(client, monkeypatch):
+    """A VllmReranker is probed with its own ``ready()``: the router's
+    ``GET /setup?model=<id>`` (is the model RUNNING), with the bearer key —
+    not the keyless ``/healthz``, which only says the router process is up
+    (step 2 spec section 5; this replaced the #1055 ``/healthz`` assertion).
+    The key never reaches the response."""
     from ragstack.scoring.scorers import VllmReranker
 
     _configure(monkeypatch, {"adm": ROLE_ADMIN})
@@ -349,12 +352,17 @@ async def test_vllm_reranker_is_probed_at_its_ready_path_without_a_key(client, m
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append((str(request.url), request.headers.get("authorization")))
-        return httpx.Response(200, json={"status": "ok"})
+        return httpx.Response(
+            200, json={"models": [{"id": "m", "backends": [{"name": "b0", "state": "running"}]}]}
+        )
 
     async with _mock_http(handler) as http:
         rr = VllmReranker("http://router.test:8100", http, model="m", api_key="sk-SECRET")
         monkeypatch.setattr(app.state, "reranker", rr)
         monkeypatch.setattr(app.state, "http_client", http)
-        body = (await client.get("/v1/health/deep", headers={"X-API-Key": "adm"})).json()
+        resp = await client.get("/v1/health/deep", headers={"X-API-Key": "adm"})
+    body = resp.json()
     assert _check(body, "reranker")["state"] == "ok"
-    assert seen == [("http://router.test:8100/healthz", None)]
+    assert seen == [("http://router.test:8100/setup?model=m", "Bearer sk-SECRET")]
+    assert "sk-SECRET" not in resp.text
+    assert "api_key=set" in _check(body, "reranker")["detail"]

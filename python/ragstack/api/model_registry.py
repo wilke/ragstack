@@ -16,9 +16,10 @@ import json
 import logging
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field
+
+from ragstack.config import url_allowed
 
 log = logging.getLogger(__name__)
 
@@ -71,32 +72,10 @@ class ModelRegistry:
 
     # --- validation ------------------------------------------------------- #
     def _url_allowed(self, url: str) -> bool:
-        # Fail closed: with no allowlist configured, nothing is permitted — the
-        # server would otherwise call an operator-supplied URL unchecked (SSRF).
-        #
-        # Match on parsed (scheme, host[, port]) rather than a raw string prefix:
-        # a prefix check lets ``http://localhost.evil.com`` slip past an allowed
-        # ``http://localhost`` prefix. An allowlist entry with no explicit port
-        # permits any port on that host (so ``http://localhost`` allows
-        # ``http://localhost:9005``); an entry that pins a port requires a match.
-        if not self._allowlist:
-            return False
-        try:
-            u = urlsplit(url)
-            if not u.scheme or not u.hostname:
-                return False
-            u_port = u.port
-            for prefix in self._allowlist:
-                p = urlsplit(prefix)
-                if u.scheme != p.scheme or u.hostname != p.hostname:
-                    continue
-                if p.port is not None and u_port != p.port:
-                    continue
-                return True
-        except ValueError:
-            # Malformed URL / out-of-range port → reject.
-            return False
-        return False
+        # The SSRF rule lives in ``ragstack.config.url_allowed`` so the
+        # configured default reranker (RERANKER_BASE_URL) is held to exactly
+        # the check a registry entry gets. Fail closed on an empty allowlist.
+        return url_allowed(url, self._allowlist)
 
     def _validate(self, entry: ModelEntry) -> None:
         if entry.task not in TASKS:

@@ -81,7 +81,13 @@ from ragstack.rewriting.rewriters import (
     MultiQueryRewriter,
     PassthroughRewriter,
 )
-from ragstack.scoring.scorers import RRFScorer, SidecarReranker, VllmReranker
+from ragstack.scoring.scorers import (
+    ChainReranker,
+    CircuitBreaker,
+    RRFScorer,
+    SidecarReranker,
+    VllmReranker,
+)
 from ragstack.store_routing import es_url_for, qdrant_url_for
 from ragstack.stores import InMemoryGraphStore, InMemoryTextIndex, InMemoryVectorStore
 from ragstack.stores.errors import VectorDimMismatch
@@ -1506,19 +1512,78 @@ def _build_rewriters(llm: OpenAILLM | None) -> dict[str, QueryRewriter]:
     return rewriters
 
 
-def _build_reranker(http: httpx.AsyncClient) -> SidecarReranker | None:
-    """The cross-encoder reranker (sidecar HTTP client), or None when disabled.
+def _build_reranker(
+    http: httpx.AsyncClient,
+) -> SidecarReranker | VllmReranker | ChainReranker | None:
+    """The configured default reranker, or None when disabled.
 
-    Opt-in via ``rerank_enabled``; an unreachable sidecar is *not* fatal here —
+    Opt-in via ``rerank_enabled``; an unreachable reranker is *not* fatal here —
     the query path catches rerank failures and falls back to the fused order, so
-    a reranker outage degrades quality rather than availability."""
+    a reranker outage degrades quality rather than availability.
+
+    ``RERANKER_PROVIDER=sidecar`` (default): the crossencoder sidecar, exactly
+    as before the setting existed. ``vllm``: a :class:`VllmReranker` at
+    ``RERANKER_BASE_URL`` asking for ``RERANKER_MODEL``, wrapped in a
+    :class:`ChainReranker` whose fallback is the sidecar (expected to serve
+    ``RERANKER_FALLBACK_MODEL``) — or the bare client with
+    ``RERANKER_FALLBACK=none``. Only this configured default is a chain: a
+    hot-swapped or per-request registry reranker is a single client
+    (:func:`_reranker_from_entry`)."""
     if not settings.rerank_enabled:
         return None
-    log.info("reranker enabled: %s @ %s", settings.reranker_model, settings.crossencoder_sidecar_url)
-    return SidecarReranker(
+    if settings.reranker_provider != "vllm":
+        log.info(
+            "reranker enabled: %s @ %s", settings.reranker_model, settings.crossencoder_sidecar_url
+        )
+        return SidecarReranker(
+            base_url=settings.crossencoder_sidecar_url,
+            http=http,
+            include_symbol_glossary=settings.rerank_include_symbol_glossary,
+            model=settings.reranker_model,
+        )
+    if not settings.reranker_api_key:
+        log.warning(
+            "RERANKER_API_KEY is unset: the vllm reranker at %s is called without an "
+            "Authorization header (fine for a router without auth; a keyed router answers 401)",
+            settings.reranker_base_url,
+        )
+    primary = VllmReranker(
+        base_url=settings.reranker_base_url,
+        http=http,
+        model=settings.reranker_model,
+        api_key=settings.reranker_api_key or None,
+        timeout=settings.reranker_timeout,
+        include_symbol_glossary=settings.rerank_include_symbol_glossary,
+    )
+    if settings.reranker_fallback == "none":
+        log.info(
+            "reranker enabled: vllm %s @ %s, no fallback (RERANKER_FALLBACK=none)",
+            settings.reranker_model, settings.reranker_base_url,
+        )
+        return primary
+    fallback = SidecarReranker(
         base_url=settings.crossencoder_sidecar_url,
         http=http,
         include_symbol_glossary=settings.rerank_include_symbol_glossary,
+        model=settings.reranker_fallback_model,
+    )
+    log.info(
+        "reranker enabled: vllm %s @ %s, fallback %s @ %s, breaker %d failures / %gs",
+        settings.reranker_model, settings.reranker_base_url,
+        settings.reranker_fallback_model, settings.crossencoder_sidecar_url,
+        settings.reranker_breaker_threshold, settings.reranker_breaker_cooldown,
+    )
+    return ChainReranker(
+        primary,
+        fallback,
+        primary_id=settings.reranker_model,
+        fallback_id=settings.reranker_fallback_model,
+        breaker=CircuitBreaker(
+            settings.reranker_breaker_threshold,
+            settings.reranker_breaker_cooldown,
+            name=f"{settings.reranker_model} @ {settings.reranker_base_url}",
+        ),
+        strict_max_wait=settings.reranker_strict_max_wait,
     )
 
 
@@ -1547,7 +1612,13 @@ def _reranker_from_entry(
     because the registry is served by ``GET /v1/admin/models/registry``. An
     entry without a model is refused by ``ModelRegistry._validate``; the
     ``RegistryError`` here catches one that bypassed it (a hand-edited
-    registry file is loaded without validation)."""
+    registry file is loaded without validation).
+
+    Always ONE client, never a :class:`ChainReranker`: choosing a registry
+    reranker is an operator's explicit choice, so it is not silently replaced
+    by the sidecar when it fails (the request degrades to the fused order and
+    says so). ``model`` is the entry's served model id, else its id — what a
+    response it reranked echoes as ``reranker_model``."""
     if getattr(entry, "provider", None) == "vllm":
         if not (entry.model or "").strip():
             raise RegistryError(
@@ -1565,6 +1636,7 @@ def _reranker_from_entry(
         base_url=entry.base_urls[0],
         http=http,
         include_symbol_glossary=settings.rerank_include_symbol_glossary,
+        model=(getattr(entry, "model", "") or "").strip() or getattr(entry, "id", None),
     )
 
 
@@ -1572,7 +1644,8 @@ def apply_assignment(app: Any, task: str, entry: ModelEntry | None) -> None:
     """Rebuild and atomically swap the ``app.state`` singleton for a hot-swappable
     task (llm / reranker). ``entry`` is a ``ModelEntry`` to apply, or ``None`` to
     revert the task to its settings-configured default (which may itself be None →
-    the task disabled). Attribute assignment is atomic in CPython; in-flight
+    the task disabled; for the reranker with ``RERANKER_PROVIDER=vllm`` it is the
+    configured chain, with a fresh breaker). Attribute assignment is atomic in CPython; in-flight
     requests already captured the prior object via Depends, so the swap needs no
     lock.
 
@@ -2653,7 +2726,9 @@ async def lifespan(app: FastAPI):
     # deploy would silently rerank with a different model than config advertises.
     # Probe /health at startup and warn loudly on a mismatch (don't fail — the
     # sidecar may still be warming up).
-    if app.state.reranker is not None:
+    if app.state.reranker is not None and settings.reranker_provider == "vllm":
+        await _check_vllm_reranker_at_startup(app.state.reranker, http_client)
+    elif app.state.reranker is not None:
         try:
             resp = await http_client.get(
                 f"{settings.crossencoder_sidecar_url.rstrip('/')}/health", timeout=5.0
@@ -2857,6 +2932,50 @@ def get_workspace(request: Request) -> WorkspaceClient:
 
 def get_model_registry(request: Request) -> ModelRegistry:
     return request.app.state.model_registry
+
+
+async def _check_vllm_reranker_at_startup(reranker: Any, http: httpx.AsyncClient) -> None:
+    """Startup check for ``RERANKER_PROVIDER=vllm``. Never fatal.
+
+    One readiness call to the primary (``VllmReranker.ready``: is the model
+    RUNNING behind the router) and one log line saying so; then — when the
+    chain has the sidecar fallback — the sidecar's ``/health`` model compared
+    with ``RERANKER_FALLBACK_MODEL``, as the sidecar provider's check does
+    with ``RERANKER_MODEL``. A persisted registry assignment may have replaced
+    the chain already; whatever is wired is what gets checked."""
+    primary = getattr(reranker, "primary", reranker)
+    ready = getattr(primary, "ready", None)
+    if callable(ready):
+        try:
+            result = await ready()
+            log.info(
+                "reranker primary %s: %s @ %s%s",
+                "ready" if result.ready else "not ready",
+                getattr(primary, "model", "?"),
+                getattr(primary, "base_url", "?"),
+                "" if result.ready else f" ({result.detail})",
+            )
+        except Exception as e:  # ready() does not raise; belt and braces
+            log.warning("could not check the reranker primary at startup: %s", e)
+    fallback = getattr(reranker, "fallback", None)
+    base = getattr(fallback, "base_url", None)
+    if fallback is None or not base:
+        return
+    try:
+        resp = await http.get(f"{base.rstrip('/')}/health", timeout=5.0)
+        actual = resp.json().get("model")
+        if actual and actual != settings.reranker_fallback_model:
+            log.warning(
+                "reranker fallback model mismatch: sidecar loaded %r but "
+                "RERANKER_FALLBACK_MODEL is %r — fallback scores will not reflect the "
+                "advertised model",
+                actual,
+                settings.reranker_fallback_model,
+            )
+        else:
+            log.info("reranker fallback model confirmed: %s", actual)
+    except Exception as e:
+        log.warning("could not verify the reranker fallback model at startup: %s", e)
 
 
 def get_http_client(request: Request) -> httpx.AsyncClient:

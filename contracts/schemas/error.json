@@ -17,12 +17,13 @@
       "pattern": "^[0-9a-f]{16}$"
     },
     "reason": {
-      "description": "Machine-readable failure class for a store-unavailable 503, from `StoreUnavailable.kind`. The distinction is load-bearing for what a user should be told: `timeout` means we CONNECTED and the search was too slow, so a retry hits a warm read and often succeeds within seconds; `unreachable` means we never reached the store at all, so a retry probably will not help; `error` means the store answered unhappily. A `ConnectTimeout` is classified `unreachable`, not `timeout`, precisely so the UI does not promise a warm second read that will not happen.\n\nAbsent from the other 503 causes on the same endpoints (authorization store fail-closed, a dormant or restoring collection, tenant at capacity), which are `detail`-only. A consumer must treat an absent OR unrecognised value as the conservative case.",
+      "description": "Machine-readable failure class for a store-unavailable 503, from `StoreUnavailable.kind`. The distinction is load-bearing for what a user should be told: `timeout` means we CONNECTED and the search was too slow, so a retry hits a warm read and often succeeds within seconds; `unreachable` means we never reached the store at all, so a retry probably will not help; `error` means the store answered unhappily. A `ConnectTimeout` is classified `unreachable`, not `timeout`, precisely so the UI does not promise a warm second read that will not happen.\n\nAbsent from the other 503 causes on the same endpoints (authorization store fail-closed, a dormant or restoring collection, tenant at capacity), which are `detail`-only. A consumer must treat an absent OR unrecognised value as the conservative case.\n\n`rerank_unavailable` is NOT a store failure: it answers a `rerank_required` request whose first-choice reranker could not rank it (an error other than 429/503, or the server's RERANKER_STRICT_MAX_WAIT spent waiting through 429/503). `detail` carries the scrubbed reason and the upstream request id when there is one; nothing is served from the fused order.",
       "type": "string",
       "enum": [
         "timeout",
         "unreachable",
-        "error"
+        "error",
+        "rerank_unavailable"
       ]
     }
   },

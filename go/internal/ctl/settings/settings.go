@@ -112,6 +112,12 @@ var executableSurface = set(
 	"GOWE_IMAGE_DIRS",
 	"QDRANT_URL", "ELASTICSEARCH_URL", "NEO4J_URI", "REDIS_URL",
 	"EMBEDDING_ENDPOINTS", "EMBEDDING_SIDECAR_URL", "CROSSENCODER_SIDECAR_URL",
+	// The configured default reranker's router base (RERANKER_PROVIDER=vllm).
+	// The API sends RERANKER_API_KEY to it as a bearer on every rerank, so it
+	// decides where a credential goes: CROSSENCODER_SIDECAR_URL's class,
+	// CLI-only, held to CTL_ALLOWED_ENDPOINT_HOSTS (and, in the API, to
+	// MODEL_URL_ALLOWLIST).
+	"RERANKER_BASE_URL",
 	"LLM_ENDPOINT", "GOWE_URL", "WORKSPACE_URL", "MODEL_URL_ALLOWLIST",
 	// #847 G2b: the glossary step's model endpoint. The API sends it to every
 	// gowe ingest as a workflow input, so it decides where the WORKERS connect:
@@ -282,8 +288,16 @@ var public = set(
 	// The reranker reads the chunk's symbol glossary (#754; value rule in rules.go).
 	"RERANK_GLOSSARY_TIMEOUT",
 	"RERANK_INCLUDE_SYMBOL_GLOSSARY",
+	// The configured default reranker and its fallback chain (value rules in
+	// rules.go). RERANKER_BASE_URL is executable surface (above).
+	"RERANKER_BREAKER_COOLDOWN",
+	"RERANKER_BREAKER_THRESHOLD",
+	"RERANKER_FALLBACK",
+	"RERANKER_FALLBACK_MODEL",
 	"RERANKER_MODEL",
-	// Whole-call bound on a registered `vllm` reranker (model router /v1/rerank).
+	"RERANKER_PROVIDER",
+	"RERANKER_STRICT_MAX_WAIT",
+	// Whole-call bound on a `vllm` reranker (model router /v1/rerank).
 	// Its key, RERANKER_API_KEY, is a secret by the API_KEY pattern.
 	"RERANKER_TIMEOUT",
 	"RETRIEVAL_CANDIDATE_MULTIPLIER",

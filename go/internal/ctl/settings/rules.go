@@ -295,6 +295,36 @@ func glossaryExtraBody(s string) error {
 	return nil
 }
 
+// decimalInt is the DECIMAL int syntax pydantic accepts from a string: an
+// optional sign and digits with single underscores between them.
+var decimalInt = regexp.MustCompile(`^[+-]?\d(_?\d)*$`)
+
+// nonNegativeInt is a decimal int >= 0.
+func nonNegativeInt(v string) error {
+	if !decimalInt.MatchString(v) {
+		return fmt.Errorf("%q is not an integer", v)
+	}
+	n, err := strconv.ParseInt(strings.ReplaceAll(v, "_", ""), 10, 64)
+	if err != nil || n < 0 {
+		return fmt.Errorf("%q must be an integer >= 0", v)
+	}
+	return nil
+}
+
+// servedModel is a model id the API sends verbatim (or compares with what a
+// sidecar reports): non-empty, no whitespace, no control character.
+func servedModel(v string) error {
+	if v == "" {
+		return fmt.Errorf("empty: name the served model id")
+	}
+	for _, r := range v {
+		if unicode.IsSpace(r) || unicode.IsControl(r) {
+			return fmt.Errorf("a model id has no whitespace or control character")
+		}
+	}
+	return nil
+}
+
 // glossaryModel is a served model id: non-empty, no whitespace, no control
 // character (it is sent verbatim as the request's `model`).
 func glossaryModel(v string) error {
@@ -408,6 +438,52 @@ var publicRules = map[string]PublicRule{
 			"down or slow a reranked query waits at most this long and reranks without the glossary. 0 turns " +
 			"the lookup off (only BM25 hits are scored with their glossary). Query-time: it takes effect at " +
 			"`tenant restart <t> --only api`, with no re-ingest." + glossaryNote,
+	},
+	// The configured default reranker and its fallback chain
+	// (docs/model-registry.md, "Nemotron as the default reranker").
+	"RERANKER_PROVIDER": {
+		Check: oneOfFold("sidecar", "vllm"),
+		Scope: ScopeAPIRestart,
+		Help: "sidecar|vllm (default sidecar). vllm makes the model router's /v1/rerank at RERANKER_BASE_URL " +
+			"(executable surface: `env set-surface`) the default reranker, asking for RERANKER_MODEL, with the " +
+			"crossencoder sidecar as fallback (RERANKER_FALLBACK) and the fused order last. With vllm the API " +
+			"refuses to boot without RERANKER_BASE_URL and RERANKER_MODEL, or with a base outside " +
+			"MODEL_URL_ALLOWLIST; RERANKER_API_KEY (secret) is sent as the bearer. Changes which model ranks " +
+			"every reranked response — tell evaluation users. Applies at `tenant restart <t> --only api`.",
+	},
+	"RERANKER_FALLBACK": {
+		Check: oneOfFold("sidecar", "none"),
+		Scope: ScopeAPIRestart,
+		Help: "sidecar|none (default sidecar); read only with RERANKER_PROVIDER=vllm. sidecar: when the router " +
+			"reranker fails (or its circuit is open) the crossencoder sidecar reranks, and the response says so " +
+			"in `degraded`; none: straight to the fused order. Applies at `tenant restart <t> --only api`.",
+	},
+	"RERANKER_FALLBACK_MODEL": {
+		Check: servedModel,
+		Scope: ScopeAPIRestart,
+		Help: "the model the fallback sidecar serves (default BAAI/bge-reranker-v2-m3): checked against the " +
+			"sidecar's /health at startup and echoed as `reranker_model` when the fallback reranked. Applies " +
+			"at `tenant restart <t> --only api`.",
+	},
+	"RERANKER_BREAKER_THRESHOLD": {
+		Check: nonNegativeInt,
+		Scope: ScopeAPIRestart,
+		Help: "an integer >= 0 (default 3): consecutive router-reranker failures (429 included) that open the " +
+			"circuit, so requests skip straight to the fallback. 0 disables the breaker. Applies at " +
+			"`tenant restart <t> --only api`.",
+	},
+	"RERANKER_BREAKER_COOLDOWN": {
+		Check: nonNegativeFloat,
+		Scope: ScopeAPIRestart,
+		Help: "seconds, a number >= 0 (default 60): how long an open circuit skips the router reranker before " +
+			"one trial call. Applies at `tenant restart <t> --only api`.",
+	},
+	"RERANKER_STRICT_MAX_WAIT": {
+		Check: nonNegativeFloat,
+		Scope: ScopeAPIRestart,
+		Help: "seconds, a number >= 0 (default 120): the most a `rerank_required` request waits in total " +
+			"through the reranker's 429/503 (Retry-After) before it fails with 503 rerank_unavailable. " +
+			"Applies at `tenant restart <t> --only api`.",
 	},
 	// #747: the duplicate-paper guard.
 	"DUPLICATE_POLICY": {

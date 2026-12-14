@@ -68,7 +68,9 @@ paths:
             strings and integers, or a string where the field is an integer
             (`{"year": "2025"}`). Refused rather than coerced or silently
             matched against nothing. Also raised when the resolved store
-            rejects a scope filter KEY while `context_window > 0` (#197).
+            rejects a scope filter KEY while `context_window > 0` (#197), and
+            for `rerank_required: true` with no active reranker (reranking
+            disabled on the server, or `rerank: false` in the same request).
         "404":
           description: >-
             Unknown collection, or one the caller may not read — a read denial is
@@ -104,8 +106,17 @@ paths:
             keep a second copy.
         "503":
           description: >-
-            FOUR distinct causes answer with this status; the body's `reason`
+            FIVE distinct causes answer with this status; the body's `reason`
             field (see the `Error` schema) is what tells them apart.
+
+
+            **The required reranker could not rank** (`rerank_required: true`
+            only): the first-choice reranker failed with something other than a
+            429/503, or the server spent RERANKER_STRICT_MAX_WAIT waiting through
+            429/503. `reason: rerank_unavailable`, with `request_id`; `detail`
+            names the reranker, the scrubbed reason and the upstream request id
+            when there is one. Nothing is served from the fused order. No
+            `Retry-After`.
 
 
             **A backing store did not answer** (#427) — Qdrant or Elasticsearch
@@ -146,7 +157,7 @@ paths:
                 Seconds to wait before retrying. A fixed 5 for the
                 store-unavailable case; the configured lifecycle delay for the
                 dormant / restoring / at-capacity case; absent for the
-                authorization-store case.
+                authorization-store and rerank_unavailable cases.
               required: false
               schema:
                 type: integer
@@ -184,7 +195,9 @@ paths:
             strings and integers, or a string where the field is an integer
             (`{"year": "2025"}`). Refused rather than coerced or silently
             matched against nothing. Also raised when the resolved store
-            rejects a scope filter KEY while `context_window > 0` (#197).
+            rejects a scope filter KEY while `context_window > 0` (#197), and
+            for `rerank_required: true` with no active reranker (reranking
+            disabled on the server, or `rerank: false` in the same request).
         "404":
           description: >-
             Unknown collection, or one the caller may not read (a read denial is a
@@ -219,8 +232,17 @@ paths:
             keep a second copy.
         "503":
           description: >-
-            FOUR distinct causes answer with this status; the body's `reason`
+            FIVE distinct causes answer with this status; the body's `reason`
             field (see the `Error` schema) is what tells them apart.
+
+
+            **The required reranker could not rank** (`rerank_required: true`
+            only): the first-choice reranker failed with something other than a
+            429/503, or the server spent RERANKER_STRICT_MAX_WAIT waiting through
+            429/503. `reason: rerank_unavailable`, with `request_id`; `detail`
+            names the reranker, the scrubbed reason and the upstream request id
+            when there is one. Nothing is served from the fused order. No
+            `Retry-After`.
 
 
             **A backing store did not answer** (#427) — Qdrant or Elasticsearch
@@ -261,7 +283,7 @@ paths:
                 Seconds to wait before retrying. A fixed 5 for the
                 store-unavailable case; the configured lifecycle delay for the
                 dormant / restoring / at-capacity case; absent for the
-                authorization-store case.
+                authorization-store and rerank_unavailable cases.
               required: false
               schema:
                 type: integer
@@ -3452,8 +3474,16 @@ components:
             Absent from the other 503 causes on the same endpoints, which are
             `detail`-only. A consumer must treat an absent OR unrecognised value
             as the conservative case.
+
+
+            `rerank_unavailable` is NOT a store failure: it answers a
+            `rerank_required` request whose first-choice reranker could not
+            rank it (an error other than 429/503, or the server's
+            RERANKER_STRICT_MAX_WAIT spent waiting through 429/503). `detail`
+            carries the scrubbed reason and the upstream request id when there
+            is one; nothing is served from the fused order.
           type: string
-          enum: [timeout, unreachable, error]
+          enum: [timeout, unreachable, error, rerank_unavailable]
       additionalProperties: false
 
     ConfigResponse:
@@ -3528,6 +3558,35 @@ components:
         rerank_candidates: { type: integer }
         reranker_model: { type: string }
         crossencoder_sidecar_url: { type: string }
+        reranker_provider:
+          type: string
+          enum: [sidecar, vllm]
+          description: >-
+            RERANKER_PROVIDER: `sidecar` (the crossencoder sidecar) or `vllm`
+            (vLLM /v1/rerank at reranker_base_url, e.g. the model router, with
+            the sidecar fallback per reranker_fallback).
+        reranker_base_url:
+          type: string
+          description: RERANKER_BASE_URL, userinfo redacted; empty with provider sidecar.
+        reranker_fallback:
+          type: string
+          enum: [sidecar, none]
+          description: RERANKER_FALLBACK; read only with provider vllm.
+        reranker_fallback_model: { type: string }
+        reranker_timeout: { type: number }
+        reranker_breaker_threshold: { type: integer }
+        reranker_breaker_cooldown: { type: number }
+        reranker_strict_max_wait: { type: number }
+        reranker_auth_configured:
+          type: boolean
+          description: Whether RERANKER_API_KEY is set. The key itself is never returned.
+        reranker_breaker_state:
+          type: [string, "null"]
+          enum: [closed, open, half-open, disabled, null]
+          description: >-
+            The live circuit breaker of the wired reranker; null when it has
+            none (provider sidecar, RERANKER_FALLBACK=none, a hot-swapped
+            registry reranker, or reranking disabled).
         kg_extraction_enabled: { type: boolean }
         ingest_concurrency: { type: integer }
         ingest_shard_size: { type: integer }
@@ -3900,6 +3959,23 @@ components:
             404; non-reranker model 400. See GET /v1/models/available.
           type: [string, "null"]
           default: null
+        rerank_required:
+          description: >-
+            Strict rerank, for evaluation runs. true: only the reranker that
+            would be first choice may rank this response — the server's
+            configured primary (with RERANKER_PROVIDER=vllm, the model-router
+            reranker; never its sidecar fallback) or the per-request /
+            hot-swapped `reranker`. No fallback reranker and no fused order: on
+            a 429 or 503 from the reranker the server waits the answer's
+            Retry-After (default 5 s, clamped 1–30 s) and retries, up to the
+            server's RERANKER_STRICT_MAX_WAIT in total; any other failure, or
+            that bound, answers 503 with `reason: rerank_unavailable`. A strict
+            success carries no `degraded` rerank entry and its `reranker_model`
+            is the primary. true with no active reranker (reranking disabled on
+            the server, or `rerank: false` in the same request) is a 400. false
+            (default) leaves the request exactly as before.
+          type: boolean
+          default: false
         template:
           type: [string, "null"]
           default: null
@@ -3971,6 +4047,18 @@ components:
             resolved. Echoed rather than assumed: a template does NOT pin a
             model (ADR-0008 decision 5), so this is how a degraded result is
             attributed to a swapped default instead of a prompt regression.
+        reranker_model:
+          type: string
+          description: >-
+            The model that actually reranked this response: the configured
+            primary's served model id, the fallback reranker's model when it
+            stood in (then `degraded` carries a `rerank` entry saying so), or
+            the per-request / hot-swapped registry reranker's `model` (its id
+            when it names none). OMITTED when no rerank happened — reranking
+            disabled, `rerank: false`, an empty candidate pool, or the fused
+            order after every reranker failed — so a response without
+            reranking is byte-identical to one from a server that predates the
+            field.
         degraded:
           $ref: "#/components/schemas/Degraded"
 
@@ -3992,10 +4080,13 @@ components:
       type: object
       required: [component, reason]
       description: >-
-        One stage that fell back. `rerank`: the cross-encoder sidecar did not
-        answer or answered badly, so `sources` are in the fused (RRF) order and
-        each `score` is an RRF score (roughly 0.01–0.1), not a cross-encoder
-        relevance (roughly 0–1) — the #748 signature. `generation`: the LLM
+        One stage that fell back. `rerank`: either the configured primary
+        reranker failed (or its circuit breaker is open) and the FALLBACK
+        reranker ranked the response instead (`reason` ends `; reranked by
+        <fallback model>` and `reranker_model` names it), or no reranker
+        answered, so `sources` are in the fused (RRF) order and each `score`
+        is an RRF score (roughly 0.01–0.1), not a cross-encoder relevance
+        (roughly 0–1) — the #748 signature. `generation`: the LLM
         call failed, so `answer` is the retrieval-only placeholder and no
         template provenance is set. `rewrite`: a requested rewrite strategy
         raised and was skipped, so fewer query variants were retrieved (an
@@ -4154,6 +4245,23 @@ components:
             404; non-reranker model 400. See GET /v1/models/available.
           type: [string, "null"]
           default: null
+        rerank_required:
+          description: >-
+            Strict rerank, for evaluation runs. true: only the reranker that
+            would be first choice may rank this response — the server's
+            configured primary (with RERANKER_PROVIDER=vllm, the model-router
+            reranker; never its sidecar fallback) or the per-request /
+            hot-swapped `reranker`. No fallback reranker and no fused order: on
+            a 429 or 503 from the reranker the server waits the answer's
+            Retry-After (default 5 s, clamped 1–30 s) and retries, up to the
+            server's RERANKER_STRICT_MAX_WAIT in total; any other failure, or
+            that bound, answers 503 with `reason: rerank_unavailable`. A strict
+            success carries no `degraded` rerank entry and its `reranker_model`
+            is the primary. true with no active reranker (reranking disabled on
+            the server, or `rerank: false` in the same request) is a 400. false
+            (default) leaves the request exactly as before.
+          type: boolean
+          default: false
         include_symbol_glossary:
           description: >-
             Return each source's symbol glossary (#754: the per-chunk
@@ -4187,6 +4295,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Source"
+        reranker_model:
+          type: string
+          description: >-
+            The model that actually reranked this response: the configured
+            primary's served model id, the fallback reranker's model when it
+            stood in (then `degraded` carries a `rerank` entry saying so), or
+            the per-request / hot-swapped registry reranker's `model` (its id
+            when it names none). OMITTED when no rerank happened — reranking
+            disabled, `rerank: false`, an empty candidate pool, or the fused
+            order after every reranker failed — so a response without
+            reranking is byte-identical to one from a server that predates the
+            field.
         degraded:
           $ref: "#/components/schemas/Degraded"
 

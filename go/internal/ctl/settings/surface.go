@@ -127,6 +127,7 @@ var surfaceURLKeys = map[string][]string{
 	"REDIS_URL":                    redisSchemes,
 	"EMBEDDING_SIDECAR_URL":        httpSchemes,
 	"CROSSENCODER_SIDECAR_URL":     httpSchemes,
+	"RERANKER_BASE_URL":            httpSchemes,
 	"OTEL_EXPORTER_OTLP_ENDPOINT":  httpSchemes,
 }
 

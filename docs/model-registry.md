@@ -79,7 +79,7 @@ So: embedding + chunking are compared **as collections**; LLM + reranker are com
 
 Every route requires the **admin** role (`require_role(ROLE_ADMIN)`), like `GET /v1/config`.
 
-**Apply semantics** (`deps.apply_assignment`): for `llm`, rebuild `OpenAILLM(base_url, model, http, api_key)` → set `app.state.generator = RagGenerator(llm)` and `app.state.rewriters = _build_rewriters(llm)`. For `reranker`, set `app.state.reranker = SidecarReranker(base_url, http)`, or — when the entry's `provider` is `vllm` — `VllmReranker(base_url, http, model=entry.model)`, which calls vLLM's `POST /v1/rerank` (e.g. through the model router) with `settings.reranker_api_key` as its bearer and `RERANKER_TIMEOUT` as its bound. A `vllm` reranker entry without `model` is refused (400). A `null` value reverts the task to its settings-configured default (which may itself be `None` → task disabled). Attribute assignment is atomic in CPython and in-flight requests already captured the prior object via `Depends`, so no lock is needed.
+**Apply semantics** (`deps.apply_assignment`): for `llm`, rebuild `OpenAILLM(base_url, model, http, api_key)` → set `app.state.generator = RagGenerator(llm)` and `app.state.rewriters = _build_rewriters(llm)`. For `reranker`, set `app.state.reranker = SidecarReranker(base_url, http)`, or — when the entry's `provider` is `vllm` — `VllmReranker(base_url, http, model=entry.model)`, which calls vLLM's `POST /v1/rerank` (e.g. through the model router) with `settings.reranker_api_key` as its bearer and `RERANKER_TIMEOUT` as its bound. A `vllm` reranker entry without `model` is refused (400). A `null` value reverts the task to its settings-configured default (which may itself be `None` → task disabled; with `RERANKER_PROVIDER=vllm` it is the configured chain, with a fresh breaker — see [Nemotron as the default reranker](#nemotron-as-the-default-reranker)). A hot-swapped or per-request registry reranker is **always one client, never a chain**: choosing it is an operator's explicit decision, so when it fails the request degrades to the fused order rather than being quietly re-ranked by the sidecar. Attribute assignment is atomic in CPython and in-flight requests already captured the prior object via `Depends`, so no lock is needed.
 
 > ⚠️ **Single-endpoint in Phase 1.** `ModelEntry.base_urls` is a list, but the hot-swap clients (`OpenAILLM`, `SidecarReranker`) are single-endpoint, so `apply_assignment` uses **`base_urls[0]` only** — extra endpoints are ignored (and logged as a warning). Multi-endpoint fan-out / failover for a task is **not** a hand-rolled pool here; it belongs in the **Go embedding-router sidecar** ([ADR-0001](adr/0001-execution-topology.md)) — the registry stays the control plane (it holds `base_urls`), the router becomes the data plane that consumes them. Registering extra URLs today is forward-compatible config, not live fan-out. (The existing `PooledEmbedder` fans out only for the build-time **embedding** task, which is not registry-driven.)
 
@@ -129,6 +129,31 @@ curl -X PATCH "$API/v1/admin/config/assignments" -H 'content-type: application/j
 | Keyless-non-admin | ✅ `403` |
 | **Real generation via the hot-swapped LLM** | ✅ `/v1/query` → grounded 703-char answer citing `[1]`, ~1.6 s (mango up) |
 | `app.state.generator` None→RagGenerator on assign | ✅ asserted by `test_assign_llm_hot_swaps` |
+
+### Nemotron as the default reranker
+
+Since the step-2 change (after v1.6.26) the **configured default** reranker can be a `vllm` reranker — in practice the Nemotron reranker behind the model router — instead of only a registry entry (in memory on dev, lost at restart). `provider: vllm` rerankers, configured or registered, speak vLLM's `POST /v1/rerank` (`{model, query, documents, truncate_prompt_tokens}` → `results[{index, relevance_score}]`); this is the case since v1.6.26+ (#1055).
+
+**Settings** (`tenant.env`; all public in the ctl except `RERANKER_BASE_URL`, which is executable surface — `env set-surface`, CLI-only — and the key, which is a secret):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `RERANKER_PROVIDER` | `sidecar` | `sidecar` = the crossencoder sidecar, byte for byte the old behaviour. `vllm` = the chain below. |
+| `RERANKER_BASE_URL` | `""` | router base, e.g. `http://mango.cels.anl.gov:8100`. Required with `vllm`; must pass `MODEL_URL_ALLOWLIST` (the same check a registry entry gets). |
+| `RERANKER_MODEL` | `BAAI/bge-reranker-v2-m3` | with `vllm`: the served model id sent in every request, e.g. `nvidia/Nemotron-3.5-Rerank-8B-BF16`. Required (non-empty) with `vllm`. |
+| `RERANKER_API_KEY` | `""` | bearer for the router (secret). Missing → a startup WARNING, not an error. |
+| `RERANKER_TIMEOUT` | `30` | whole-call bound per rerank (connect 2 s). |
+| `RERANKER_FALLBACK` | `sidecar` | `sidecar` = chain to `CROSSENCODER_SIDECAR_URL`; `none` = no second reranker. |
+| `RERANKER_FALLBACK_MODEL` | `BAAI/bge-reranker-v2-m3` | what the fallback sidecar should serve (checked at startup, echoed as `reranker_model`). |
+| `RERANKER_BREAKER_THRESHOLD` | `3` | consecutive primary failures (429 included) that open the breaker; `0` disables it. |
+| `RERANKER_BREAKER_COOLDOWN` | `60` | seconds the breaker stays open before one trial call. |
+| `RERANKER_STRICT_MAX_WAIT` | `120` | total seconds a `rerank_required` request waits through 429/503. |
+
+**Order of fallbacks.** (1) the router model; on any failure — HTTP error, timeout, transport error, malformed answer — (2) the bge sidecar; if that fails too, (3) the fused (RRF) order, exactly as before. After `RERANKER_BREAKER_THRESHOLD` consecutive primary failures the breaker opens: requests go straight to the sidecar for `RERANKER_BREAKER_COOLDOWN` seconds, then exactly one trial call goes to the router (concurrent requests keep using the sidecar); success closes it, failure re-opens it. One WARNING when it opens, one INFO when it closes.
+
+**Seeing which reranker answered.** Per response: `reranker_model`, plus a `degraded` rerank entry whenever the sidecar stood in (`"…; reranked by BAAI/bge-reranker-v2-m3"` or `"primary reranker skipped (circuit open); …"`). Per server: `GET /v1/health/deep` (`reranker` is `ok` when the primary answered or is RUNNING behind the router — `GET <base>/setup?model=…`, not `/healthz` — `degraded` when only the fallback is, `down` when neither; the detail names provider, models, base URL, breaker state and timeout), `GET /v1/stats/models` (the router's readiness and the sidecar's `/health`), and `GET /v1/config` (`reranker_provider`, `reranker_base_url`, `reranker_fallback*`, `reranker_breaker_*`, `reranker_breaker_state`, `reranker_auth_configured` — never the key). At startup: `reranker primary ready|not ready: <model> @ <base>`, then the fallback sidecar's model check. Never fatal.
+
+**Strict mode for evaluation.** Send `rerank_required: true` on `/v1/query` or `/v1/retrieve`. Only the primary ranks (no bge, no fused order, breaker bypassed); 429/503 are waited out per `Retry-After` (default 5 s, clamped 1–30 s) up to `RERANKER_STRICT_MAX_WAIT`; anything else is a `503` with `reason: rerank_unavailable` and the router's request id in `detail`. With no active reranker it is a `400`. A run that does not use strict mode should still stop on any `degraded` entry.
 
 ---
 

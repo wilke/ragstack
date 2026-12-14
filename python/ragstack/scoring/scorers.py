@@ -4,13 +4,17 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-from collections.abc import Mapping
+import time
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 import httpx
 
 from ragstack.models import Chunk, ScoredChunk
+from ragstack.observability.fallbacks import degraded_reason, rate_limited
 from ragstack.sidecar_http import DEFAULT_TIMEOUT, SidecarClient
 
 if TYPE_CHECKING:
@@ -168,8 +172,15 @@ class SidecarReranker:
         *,
         timeout: float = DEFAULT_TIMEOUT,
         include_symbol_glossary: bool = False,
+        model: str | None = None,
     ) -> None:
         self._client = SidecarClient(base_url, http, timeout=timeout)
+        #: The model this sidecar is expected to serve, as configured
+        #: (``RERANKER_MODEL`` / ``RERANKER_FALLBACK_MODEL`` / a registry
+        #: entry's ``model``). Echoed as ``reranker_model`` on a response it
+        #: reranked; ``None`` (a library caller) omits the echo. The sidecar
+        #: picks its own model, so the startup check compares the two.
+        self.model = model
         #: Score content plus the chunk's symbol glossary (see
         #: :func:`rerank_passage`). The API passes
         #: ``settings.rerank_include_symbol_glossary`` (default ON) from
@@ -245,6 +256,14 @@ VLLM_RERANK_CONFIG_ERROR_STATUSES = frozenset({401, 403, 404, 413})
 #: full, and a search request must not wait for a model to load.
 VLLM_RERANK_DEFAULT_TIMEOUT = 30.0
 VLLM_RERANK_CONNECT_TIMEOUT = 2.0
+#: Whole-call bound (seconds) on :meth:`VllmReranker.ready`'s ``GET /setup``.
+VLLM_READY_TIMEOUT = 3.0
+
+#: ``X-Model-Router-Config`` fingerprint last logged per router base URL. Module
+#: level, not per client: the API builds a new client for every hot swap and
+#: every per-request override, and the INFO line is about the ROUTER's serving
+#: configuration, which those clients share.
+_ROUTER_CONFIG_SEEN: dict[str, str] = {}
 
 
 class RerankerHTTPError(RuntimeError):
@@ -260,17 +279,41 @@ class RerankerHTTPError(RuntimeError):
     the reranker being *down*, not as a malformed answer."""
 
     def __init__(
-        self, status_code: int, error_type: str | None = None, request_id: str | None = None
+        self,
+        status_code: int,
+        error_type: str | None = None,
+        request_id: str | None = None,
+        retry_after: int | None = None,
     ) -> None:
         self.status_code = status_code
         self.error_type = error_type
         self.request_id = request_id
+        #: The answer's ``Retry-After`` in whole seconds (the router never
+        #: sends a date), or ``None`` when absent or unparseable. Read by the
+        #: strict-mode wait (:func:`score_strict`); not part of the message.
+        self.retry_after = retry_after
         msg = f"reranker answered HTTP {status_code}"
         if error_type:
             msg += f" ({error_type})"
         if request_id:
             msg += f" request_id={request_id}"
         super().__init__(msg)
+
+
+def parse_retry_after(value: str | None) -> int | None:
+    """``Retry-After`` as whole seconds, or ``None`` for a missing, empty,
+    non-integer or negative value. The model router only ever sends whole
+    seconds (429 always 5; 503 ``model_starting`` 5 s .. 5 min); an HTTP date
+    or anything else is treated as absent, so the caller's default applies."""
+    if value is None:
+        return None
+    v = value.strip()
+    if not v.isdigit():
+        return None
+    try:
+        return int(v)
+    except ValueError:  # pragma: no cover - isdigit() admits only ASCII-ish digits
+        return None
 
 
 def _router_error_type(response: httpx.Response) -> str | None:
@@ -329,19 +372,20 @@ class VllmReranker:
     raises :class:`RerankerHTTPError` (logged first: ERROR for 401/403/404/413,
     which are configuration errors, WARNING otherwise; never the key);
     transport errors and the whole-call timeout propagate as raised. No
-    retry: the query path degrades to the fused order
-    (``routers/query.py::_maybe_rerank``).
+    retry here: the query path chains to the fallback or degrades to the
+    fused order (``routers/query.py::_maybe_rerank``); only a
+    ``rerank_required`` request waits through 429/503 (:func:`score_strict`,
+    reading :attr:`RerankerHTTPError.retry_after`).
+
+    :meth:`ready` asks the router whether the model has a running backend
+    (``GET <base>/setup?model=…``); deep health uses it instead of the
+    router's ``/healthz``, which proves only that the router process is up.
 
     :attr:`last_response_meta` holds which reranker answered the most recent
     call (``model``, router ``config`` fingerprint, ``request_id``,
     ``backend``, ``status``). It is per client, and the API shares one client
     across concurrent requests, so it is "the last answer seen", not a
     per-request record."""
-
-    #: Path deep health GETs when the request path's verdict is stale
-    #: (``routers/health_deep.py``). The router's ``/healthz`` needs no key and
-    #: proves only that the router is up — not that the model is running.
-    ready_path = "/healthz"
 
     def __init__(
         self,
@@ -368,7 +412,6 @@ class VllmReranker:
         self.truncate_prompt_tokens = truncate_prompt_tokens
         #: See :attr:`SidecarReranker.include_symbol_glossary`.
         self.include_symbol_glossary = include_symbol_glossary
-        self._last_router_config: str | None = None
         self._last_response_meta: dict[str, Any] = {}
 
     def __repr__(self) -> str:
@@ -402,20 +445,101 @@ class VllmReranker:
     def _note_router_config(self, response: httpx.Response) -> None:
         """Log ``X-Model-Router-Config`` (the serving copy's configuration
         fingerprint) so a run can pin the reranker build: INFO the first time
-        and whenever it changes, DEBUG otherwise — one line per change, not
-        per query."""
+        this PROCESS sees it for this base URL and whenever it changes there,
+        DEBUG otherwise — one line per change, not per query and not per
+        client instance (:data:`_ROUTER_CONFIG_SEEN`)."""
         fingerprint = response.headers.get("X-Model-Router-Config")
         if not fingerprint:
             return
         backend = response.headers.get("X-Model-Router-Backend")
-        if fingerprint != self._last_router_config:
-            self._last_router_config = fingerprint
+        if fingerprint != _ROUTER_CONFIG_SEEN.get(self._base_url):
+            _ROUTER_CONFIG_SEEN[self._base_url] = fingerprint
             log.info(
                 "reranker %s @ %s: router config %s (backend %s)",
                 self.model, self._base_url, fingerprint, backend,
             )
         else:
             log.debug("reranker router config %s (backend %s)", fingerprint, backend)
+
+    def describe(self) -> dict[str, Any]:
+        """What this client is, for deep health / model status / startup logs.
+        Never the key — only whether one is set."""
+        return {
+            "provider": "vllm",
+            "model": self.model,
+            "base_url": self._base_url,
+            "timeout": self.timeout,
+            "api_key_set": self._api_key is not None,
+        }
+
+    async def ready(self) -> ReadyResult:
+        """Whether the router has the model RUNNING: ``GET <base>/setup?model=<id>``.
+
+        200 with ``models[0].backends[]`` holding at least one entry whose
+        ``state`` is ``running`` → ready (``partial`` is ignored; a backend
+        with a non-empty ``mismatch`` list still counts, with one rate-limited
+        WARNING). ``starting``/``registered``/``down``/``unknown``, an empty
+        list or no ``backends`` key → not ready. 404 ``model_not_found`` →
+        not ready and a CONFIGURATION error (ERROR log: ``RERANKER_MODEL`` names
+        a model the router does not serve). Anything else — another status,
+        a transport error, the :data:`VLLM_READY_TIMEOUT` bound — → not ready.
+        Never raises except on cancellation; the key is sent and never logged."""
+        where = f"{self.model} @ {self._base_url}"
+        headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
+        url = f"{self._base_url}/setup?model={quote(self.model, safe='')}"
+        try:
+            async with asyncio.timeout(VLLM_READY_TIMEOUT):
+                r = await self._http.get(
+                    url,
+                    headers=headers,
+                    timeout=httpx.Timeout(
+                        VLLM_READY_TIMEOUT, connect=min(VLLM_READY_TIMEOUT, VLLM_RERANK_CONNECT_TIMEOUT)
+                    ),
+                )
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # transport error / the whole-call bound
+            return ReadyResult(False, f"{where}: {type(e).__name__}: {e}".rstrip(": "))
+        if r.status_code == 404 and _router_error_type(r) == "model_not_found":
+            log.error(
+                "reranker %s: the router does not serve this model (404 model_not_found) — "
+                "check RERANKER_MODEL / the registry entry's model",
+                where,
+            )
+            return ReadyResult(
+                False, f"{where}: model_not_found (configuration error)", config_error=True
+            )
+        if r.status_code != 200:
+            etype = _router_error_type(r)
+            return ReadyResult(
+                False, f"{where}: /setup answered HTTP {r.status_code}" + (f" ({etype})" if etype else "")
+            )
+        try:
+            body = r.json()
+        except ValueError:
+            return ReadyResult(False, f"{where}: /setup answer is not JSON")
+        models = body.get("models") if isinstance(body, dict) else None
+        first = models[0] if isinstance(models, list) and models else None
+        backends = first.get("backends") if isinstance(first, dict) else None
+        if not isinstance(backends, list):
+            backends = []
+        entries = [b for b in backends if isinstance(b, dict)]
+        running = [b for b in entries if b.get("state") == "running"]
+        mismatched = [b for b in entries if b.get("mismatch")]
+        if mismatched:
+            rate_limited.warning(
+                log,
+                f"rerank.ready.mismatch:{self._base_url}",
+                "reranker %s: backend %s reports a configuration mismatch %s",
+                where,
+                mismatched[0].get("name"),
+                mismatched[0].get("mismatch"),
+            )
+        if running:
+            names = ",".join(str(b.get("name") or "?") for b in running)
+            return ReadyResult(True, f"{where}: running on {names}")
+        states = ",".join(sorted({str(b.get("state")) for b in entries})) or "no backends"
+        return ReadyResult(False, f"{where}: not running ({states})")
 
     async def score(
         self, query: str, candidates: list[Chunk], top_k: int | None = None
@@ -447,7 +571,10 @@ class VllmReranker:
         if r.status_code != 200:
             self._record_response(r, None)
             err = RerankerHTTPError(
-                r.status_code, _router_error_type(r), r.headers.get("X-Model-Router-Request-Id")
+                r.status_code,
+                _router_error_type(r),
+                r.headers.get("X-Model-Router-Request-Id"),
+                parse_retry_after(r.headers.get("Retry-After")),
             )
             level = (
                 logging.ERROR
@@ -488,3 +615,449 @@ class VllmReranker:
             ScoredChunk(chunk=candidates[i], score=s, retrieval_method="reranked")
             for s, i in pairs
         ]
+
+
+@dataclass(frozen=True)
+class ReadyResult:
+    """A reranker's readiness, as deep health and the startup check read it.
+
+    ``ready``: the reranker can answer now. ``degraded``: it can, but not as
+    configured (a chain whose primary is not ready and whose fallback is).
+    ``config_error``: not ready because of the configuration (an unknown
+    model), not an outage. ``detail`` is admin-facing text; never a key."""
+
+    ready: bool
+    detail: str
+    config_error: bool = False
+    degraded: bool = False
+
+
+# --------------------------------------------------------------------------- #
+# Chain + circuit breaker + strict mode (the configured default reranker)
+# --------------------------------------------------------------------------- #
+
+#: Statuses a ``rerank_required`` request waits through (Retry-After).
+STRICT_RETRY_STATUSES = frozenset({429, 503})
+#: Wait used when a 429/503 carries no usable ``Retry-After``.
+STRICT_DEFAULT_RETRY_AFTER = 5
+#: Clamp on one strict wait, seconds.
+STRICT_RETRY_AFTER_MIN = 1
+STRICT_RETRY_AFTER_MAX = 30
+
+#: The sleep strict mode uses between retries. A module attribute so a test can
+#: replace it with a fake that records the waits instead of taking them.
+_strict_sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
+
+
+def _check_top_k(top_k: int | None) -> None:
+    """The caller-bug rule :class:`VllmReranker` applies, checked BEFORE any
+    call so a bad argument is never counted as a reranker failure."""
+    if top_k is not None and (isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 0):
+        raise ValueError(f"top_k must be None or an int >= 0, got {top_k!r}")
+
+
+def reranker_id(reranker: Any) -> str | None:
+    """The model id a reranker reports as ``reranker_model``: its ``model``
+    attribute when that is a non-empty string, else ``None`` (no echo)."""
+    model = getattr(reranker, "model", None)
+    return model if isinstance(model, str) and model.strip() else None
+
+
+#: The error envelope's ``reason`` for a failed ``rerank_required`` request
+#: (contracts/schemas/error.json; NOT one of the store-failure kinds).
+RERANK_UNAVAILABLE_REASON = "rerank_unavailable"
+
+
+class RerankUnavailable(RuntimeError):
+    """A ``rerank_required`` request could not be reranked by the first-choice
+    reranker. The API answers 503 with ``reason: rerank_unavailable``
+    (``api/main.py``); nothing is served from the fused order.
+
+    ``message`` carries the scrubbed reason (:func:`degraded_reason`), the
+    time spent waiting through 429/503, and the router's request id when the
+    upstream answer had one. Never a key: the reason is built from the
+    exception, which never holds request headers."""
+
+    def __init__(
+        self,
+        reranker: str,
+        reason: str,
+        *,
+        request_id: str | None = None,
+        waited: float = 0.0,
+    ) -> None:
+        self.reranker = reranker
+        self.reason = reason
+        self.request_id = request_id
+        self.waited = waited
+        msg = f"reranker {reranker} unavailable: {reason}"
+        if waited:
+            msg += f"; waited {waited:g}s through 429/503"
+        if request_id and f"request_id={request_id}" not in reason:
+            msg += f"; upstream request_id={request_id}"
+        super().__init__(msg)
+
+
+async def score_strict(
+    scorer: Any,
+    query: str,
+    candidates: list[Chunk],
+    top_k: int | None = None,
+    *,
+    max_wait: float,
+    scorer_id: str | None = None,
+    sleep: Callable[[float], Awaitable[None]] | None = None,
+    on_failure: Callable[[BaseException], None] | None = None,
+    on_success: Callable[[], None] | None = None,
+) -> list[ScoredChunk]:
+    """Rerank with ``scorer`` and nothing else (``rerank_required``).
+
+    A :class:`RerankerHTTPError` 429 or 503 sleeps ``Retry-After`` seconds
+    (default :data:`STRICT_DEFAULT_RETRY_AFTER` when absent, clamped to
+    [:data:`STRICT_RETRY_AFTER_MIN`, :data:`STRICT_RETRY_AFTER_MAX`]) and
+    tries again, as long as the TOTAL of the waits stays within ``max_wait``.
+    Any other error, or a wait that would cross the bound, raises
+    :class:`RerankUnavailable`. Cancellation propagates (the sleep is a
+    cancellation point). ``on_failure``/``on_success`` are called per attempt
+    (the chain's breaker counts every primary failure)."""
+    do_sleep = sleep if sleep is not None else _strict_sleep
+    name = scorer_id or reranker_id(scorer) or type(scorer).__name__
+    waited = 0.0
+    while True:
+        try:
+            results = await scorer.score(query, candidates, top_k=top_k)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            if on_failure is not None:
+                on_failure(e)
+            rid = getattr(e, "request_id", None)
+            if isinstance(e, RerankerHTTPError) and e.status_code in STRICT_RETRY_STATUSES:
+                delay = e.retry_after if e.retry_after is not None else STRICT_DEFAULT_RETRY_AFTER
+                delay = max(STRICT_RETRY_AFTER_MIN, min(STRICT_RETRY_AFTER_MAX, delay))
+                if waited + delay <= max_wait:
+                    await do_sleep(float(delay))
+                    waited += delay
+                    continue
+                raise RerankUnavailable(
+                    name,
+                    f"{degraded_reason(e)} (wait bound {max_wait:g}s reached)",
+                    request_id=rid,
+                    waited=waited,
+                ) from e
+            raise RerankUnavailable(
+                name, degraded_reason(e), request_id=rid if isinstance(rid, str) else None,
+                waited=waited,
+            ) from e
+        if on_success is not None:
+            on_success()
+        return results
+
+
+#: Statuses that say THIS request was wrong (bad body, body over the router's
+#: size limit), not that the reranker is unwell: they still fall back, but do
+#: not count toward the breaker — three oversized requests must not move every
+#: other request to the fallback.
+BREAKER_IGNORED_STATUSES = frozenset({400, 413})
+
+
+def counts_for_breaker(exc: BaseException) -> bool:
+    """Whether a primary failure says something about the primary's health."""
+    return not (
+        isinstance(exc, RerankerHTTPError) and exc.status_code in BREAKER_IGNORED_STATUSES
+    )
+
+
+#: Breaker states, as deep health / ``/v1/config`` / model status report them.
+BREAKER_CLOSED = "closed"
+BREAKER_OPEN = "open"
+BREAKER_HALF_OPEN = "half-open"
+#: ``RERANKER_BREAKER_THRESHOLD=0``: no breaker, the primary is always called.
+BREAKER_DISABLED = "disabled"
+
+#: :meth:`CircuitBreaker.acquire` decisions.
+CALL, TRIAL, SKIP = "call", "trial", "skip"
+
+
+class CircuitBreaker:
+    """Consecutive-failure breaker for the chain's primary.
+
+    * closed → ``threshold`` consecutive primary failures → open (one WARNING);
+    * open: the primary is skipped for ``cooldown`` seconds;
+    * then half-open: exactly ONE trial call goes to the primary — concurrent
+      requests during the trial keep skipping; success closes (one INFO),
+      failure re-opens for another ``cooldown``;
+    * every primary failure counts (429 included); a success resets the count;
+    * ``threshold == 0`` disables it (always call).
+
+    Single event loop, synchronous transitions: no lock needed. ``clock`` is
+    injectable for tests (monotonic seconds)."""
+
+    def __init__(
+        self,
+        threshold: int = 3,
+        cooldown: float = 60.0,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        name: str = "reranker",
+    ) -> None:
+        self.threshold = threshold
+        self.cooldown = cooldown
+        self.name = name
+        self._clock = clock
+        self._failures = 0
+        self._opened_at: float | None = None
+        self._trial_in_flight = False
+
+    @property
+    def consecutive_failures(self) -> int:
+        return self._failures
+
+    @property
+    def state(self) -> str:
+        if self.threshold <= 0:
+            return BREAKER_DISABLED
+        if self._opened_at is None:
+            return BREAKER_CLOSED
+        if self._trial_in_flight or self._clock() - self._opened_at >= self.cooldown:
+            return BREAKER_HALF_OPEN
+        return BREAKER_OPEN
+
+    def acquire(self) -> str:
+        """Decide this request's route: :data:`CALL` (closed), :data:`TRIAL`
+        (the one half-open probe — the caller MUST report its outcome, or
+        :meth:`release_trial` on cancellation) or :data:`SKIP` (open)."""
+        if self.threshold <= 0 or self._opened_at is None:
+            return CALL
+        if self._trial_in_flight or self._clock() - self._opened_at < self.cooldown:
+            return SKIP
+        self._trial_in_flight = True
+        return TRIAL
+
+    def release_trial(self) -> None:
+        """A trial that ended without an outcome (cancelled): let the next
+        request take the trial instead."""
+        self._trial_in_flight = False
+
+    def record_success(self) -> None:
+        was_open = self._opened_at is not None
+        self._failures = 0
+        self._opened_at = None
+        self._trial_in_flight = False
+        if was_open:
+            log.info("reranker circuit closed: %s answered again", self.name)
+
+    def record_failure(self, *, trial: bool = False) -> None:
+        self._failures += 1
+        if self.threshold <= 0:
+            return
+        if trial:
+            self._trial_in_flight = False
+            self._opened_at = self._clock()
+            log.info(
+                "reranker circuit re-opened: %s failed its trial call; next trial in %gs",
+                self.name, self.cooldown,
+            )
+            return
+        if self._opened_at is None and self._failures >= self.threshold:
+            self._opened_at = self._clock()
+            log.warning(
+                "reranker circuit OPEN: %s failed %d times in a row; skipping it for %gs "
+                "(the fallback reranks meanwhile)",
+                self.name, self._failures, self.cooldown,
+            )
+
+
+@dataclass(frozen=True)
+class RerankOutcome:
+    """Which reranker answered ONE call (returned, never stored on the shared
+    chain — concurrent requests). ``primary_error`` is set when the primary
+    was tried and failed; ``breaker_open`` when it was skipped."""
+
+    used: str
+    primary_error: BaseException | None = None
+    breaker_open: bool = False
+
+    @property
+    def fell_back(self) -> bool:
+        return self.primary_error is not None or self.breaker_open
+
+
+class ChainReranker:
+    """The configured default with ``RERANKER_PROVIDER=vllm``: ``primary``
+    (a :class:`VllmReranker`) first, ``fallback`` (the crossencoder sidecar)
+    when the primary fails or its breaker is open; when both fail the
+    fallback's error is raised (``from`` the primary's, with a note naming
+    it) and the query path degrades to the fused order, as before.
+
+    A failure is any exception except cancellation; a bad ``top_k`` is
+    refused with ``ValueError`` before either is called. ``strict=True`` (a
+    ``rerank_required`` request) uses only the primary, bypassing the breaker
+    (a success still closes it) — see :func:`score_strict`.
+
+    Only the configured default is a chain: a hot-swapped or per-request
+    registry reranker stays a single client (``api/deps.py``)."""
+
+    def __init__(
+        self,
+        primary: Any,
+        fallback: Any,
+        *,
+        primary_id: str,
+        fallback_id: str,
+        breaker: CircuitBreaker,
+        strict_max_wait: float = 120.0,
+        sleep: Callable[[float], Awaitable[None]] | None = None,
+    ) -> None:
+        self.primary = primary
+        self.fallback = fallback
+        self.primary_id = primary_id
+        self.fallback_id = fallback_id
+        self.breaker = breaker
+        self.strict_max_wait = strict_max_wait
+        self._sleep = sleep
+
+    def __repr__(self) -> str:
+        return f"ChainReranker(primary={self.primary!r}, fallback={self.fallback!r})"
+
+    # The surface the API reads off "a reranker": the router hydrates the
+    # glossary when ``include_symbol_glossary`` is on; deep health reads
+    # ``base_url``; the response echo reads ``model`` (the first choice).
+    @property
+    def include_symbol_glossary(self) -> bool:
+        return bool(
+            getattr(self.primary, "include_symbol_glossary", False)
+            or getattr(self.fallback, "include_symbol_glossary", False)
+        )
+
+    @property
+    def model(self) -> str:
+        return self.primary_id
+
+    @property
+    def base_url(self) -> str | None:
+        return getattr(self.primary, "base_url", None)
+
+    @property
+    def http(self) -> Any:
+        return getattr(self.primary, "http", None)
+
+    def describe(self) -> dict[str, Any]:
+        primary = self.primary.describe() if hasattr(self.primary, "describe") else {}
+        return {
+            **primary,
+            "model": self.primary_id,
+            "fallback_model": self.fallback_id,
+            "fallback_base_url": getattr(self.fallback, "base_url", None),
+            "breaker": self.breaker.state,
+            "breaker_threshold": self.breaker.threshold,
+            "breaker_cooldown": self.breaker.cooldown,
+            "strict_max_wait": self.strict_max_wait,
+        }
+
+    async def score(
+        self,
+        query: str,
+        candidates: list[Chunk],
+        top_k: int | None = None,
+        *,
+        strict: bool = False,
+    ) -> list[ScoredChunk]:
+        results, _ = await self.score_with_outcome(query, candidates, top_k, strict=strict)
+        return results
+
+    def _strict_failure(self, exc: BaseException) -> None:
+        if counts_for_breaker(exc):
+            self.breaker.record_failure()
+
+    async def score_with_outcome(
+        self,
+        query: str,
+        candidates: list[Chunk],
+        top_k: int | None = None,
+        *,
+        strict: bool = False,
+    ) -> tuple[list[ScoredChunk], RerankOutcome]:
+        _check_top_k(top_k)
+        if strict:
+            results = await score_strict(
+                self.primary, query, candidates, top_k,
+                max_wait=self.strict_max_wait,
+                scorer_id=self.primary_id,
+                sleep=self._sleep,
+                on_failure=self._strict_failure,
+                on_success=self.breaker.record_success,
+            )
+            return results, RerankOutcome(used=self.primary_id)
+        decision = self.breaker.acquire()
+        if decision == SKIP:
+            results = await self.fallback.score(query, candidates, top_k=top_k)
+            return results, RerankOutcome(used=self.fallback_id, breaker_open=True)
+        try:
+            results = await self.primary.score(query, candidates, top_k=top_k)
+        except asyncio.CancelledError:
+            if decision == TRIAL:
+                self.breaker.release_trial()
+            raise
+        except Exception as e:
+            if counts_for_breaker(e):
+                self.breaker.record_failure(trial=decision == TRIAL)
+            elif decision == TRIAL:
+                # A request-specific refusal is no verdict on the primary:
+                # hand the trial to the next request.
+                self.breaker.release_trial()
+            primary_error: BaseException = e
+        else:
+            self.breaker.record_success()
+            return results, RerankOutcome(used=self.primary_id)
+        try:
+            results = await self.fallback.score(query, candidates, top_k=top_k)
+        except asyncio.CancelledError:
+            raise
+        except Exception as fb_error:
+            fb_error.add_note(
+                f"primary reranker {self.primary_id} failed first: {degraded_reason(primary_error)}"
+            )
+            raise fb_error from primary_error
+        return results, RerankOutcome(used=self.fallback_id, primary_error=primary_error)
+
+    async def ready(self) -> ReadyResult:
+        """Ready when the primary OR the fallback is; ``degraded`` when only
+        the fallback is. The detail names both, and the breaker state."""
+        p, f = await asyncio.gather(_ready_of(self.primary), _ready_of(self.fallback))
+        detail = (
+            f"primary {'ready' if p.ready else 'NOT ready'} ({p.detail}); "
+            f"fallback {'ready' if f.ready else 'NOT ready'} ({f.detail}); "
+            f"breaker {self.breaker.state}"
+        )
+        return ReadyResult(
+            ready=p.ready or f.ready,
+            detail=detail,
+            config_error=p.config_error,
+            degraded=(not p.ready) and f.ready,
+        )
+
+
+async def _ready_of(reranker: Any) -> ReadyResult:
+    """A reranker's own :meth:`ready`, or — for the crossencoder sidecar —
+    ``GET <base>/ready`` (#760: 200 when the model is loaded)."""
+    ready = getattr(reranker, "ready", None)
+    if callable(ready):
+        result: ReadyResult = await ready()
+        return result
+    base = getattr(reranker, "base_url", None)
+    http = getattr(reranker, "http", None)
+    model = reranker_id(reranker)
+    where = f"{model} @ {base}" if model else str(base)
+    if not base or http is None:
+        return ReadyResult(True, f"{type(reranker).__name__}: in-process, nothing to probe")
+    try:
+        async with asyncio.timeout(VLLM_READY_TIMEOUT):
+            r = await http.get(f"{base.rstrip('/')}/ready", timeout=VLLM_READY_TIMEOUT)
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:
+        return ReadyResult(False, f"{where}: {type(e).__name__}: {e}".rstrip(": "))
+    if 200 <= r.status_code < 300:
+        return ReadyResult(True, f"{where}: ready")
+    return ReadyResult(False, f"{where}: /ready answered HTTP {r.status_code}")

@@ -50,18 +50,23 @@ type DegradedEntry struct {
 // Degraded is omitted when empty: the contract gives it minItems 1, so an
 // undegraded response carries no `degraded` key at all. The Go stub handlers
 // never degrade and never set it.
+//
+// RerankerModel names the model that actually reranked the response; omitted
+// when no rerank happened. The Go API does not rerank, so it is never set.
 type QueryResponse struct {
 	Answer           string          `json:"answer"`
 	Sources          []Source        `json:"sources"`
 	RewrittenQueries []string        `json:"rewritten_queries"`
+	RerankerModel    string          `json:"reranker_model,omitempty"`
 	Degraded         []DegradedEntry `json:"degraded,omitempty"`
 }
 
-// RetrieveResponse is the response for POST /v1/retrieve. Degraded follows
-// the same rule as on QueryResponse.
+// RetrieveResponse is the response for POST /v1/retrieve. Degraded and
+// RerankerModel follow the same rules as on QueryResponse.
 type RetrieveResponse struct {
-	Sources  []Source        `json:"sources"`
-	Degraded []DegradedEntry `json:"degraded,omitempty"`
+	Sources       []Source        `json:"sources"`
+	RerankerModel string          `json:"reranker_model,omitempty"`
+	Degraded      []DegradedEntry `json:"degraded,omitempty"`
 }
 
 // DeepHealthCheck is one dependency verdict in a DeepHealthResponse
