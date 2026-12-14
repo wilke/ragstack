@@ -28,7 +28,7 @@ from ragstack.api.collections import (
     CollectionSpec,
 )
 from ragstack.api.lifecycle import LifecycleGate, reset_lifecycle_gate, set_lifecycle_gate
-from ragstack.api.model_registry import ModelEntry, ModelRegistry
+from ragstack.api.model_registry import ModelEntry, ModelRegistry, RegistryError
 from ragstack.api.security import ROLE_ADMIN, Principal, resolve_principal
 from ragstack.collection_store import (
     CollectionStore,
@@ -81,7 +81,7 @@ from ragstack.rewriting.rewriters import (
     MultiQueryRewriter,
     PassthroughRewriter,
 )
-from ragstack.scoring.scorers import RRFScorer, SidecarReranker
+from ragstack.scoring.scorers import RRFScorer, SidecarReranker, VllmReranker
 from ragstack.store_routing import es_url_for, qdrant_url_for
 from ragstack.stores import InMemoryGraphStore, InMemoryTextIndex, InMemoryVectorStore
 from ragstack.stores.errors import VectorDimMismatch
@@ -1534,9 +1534,33 @@ def _llm_from_entry(entry: Any, http: httpx.AsyncClient) -> OpenAILLM:
     )
 
 
-def _reranker_from_entry(entry: Any, http: httpx.AsyncClient) -> SidecarReranker:
-    # A registered reranker (hot swap or per-request override) reads the
-    # glossary under the same setting as the default one.
+def _reranker_from_entry(
+    entry: Any, http: httpx.AsyncClient
+) -> SidecarReranker | VllmReranker:
+    """The reranker client a registered entry describes (hot swap or
+    per-request override), dispatched on ``entry.provider``: ``vllm`` → vLLM's
+    ``/v1/rerank`` (e.g. through the model router) with ``entry.model``;
+    anything else → the crossencoder sidecar's ``/rerank``, as before. Both
+    read the glossary under the same setting as the default reranker.
+
+    The vllm key is ``settings.reranker_api_key`` — never ``entry.params``,
+    because the registry is served by ``GET /v1/admin/models/registry``. An
+    entry without a model is refused by ``ModelRegistry._validate``; the
+    ``RegistryError`` here catches one that bypassed it (a hand-edited
+    registry file is loaded without validation)."""
+    if getattr(entry, "provider", None) == "vllm":
+        if not (entry.model or "").strip():
+            raise RegistryError(
+                f"model {entry.id!r}: a vllm reranker needs 'model' (the served model id)"
+            )
+        return VllmReranker(
+            base_url=entry.base_urls[0],
+            http=http,
+            model=entry.model,
+            api_key=settings.reranker_api_key or None,
+            timeout=settings.reranker_timeout,
+            include_symbol_glossary=settings.rerank_include_symbol_glossary,
+        )
     return SidecarReranker(
         base_url=entry.base_urls[0],
         http=http,
@@ -1601,9 +1625,10 @@ def build_generator_for(
 
 def build_reranker_for(
     registry: ModelRegistry, http: httpx.AsyncClient, model_id: str
-) -> SidecarReranker:
+) -> SidecarReranker | VllmReranker:
     """A one-off reranker for a per-request ``reranker`` override. Raises
-    ``RegistryError`` (unknown id → 404, non-reranker model → 400)."""
+    ``RegistryError`` (unknown id → 404, non-reranker model or a vllm entry
+    without a model → 400)."""
     entry = registry.resolve_assignment("reranker", model_id)
     assert entry is not None  # non-None model_id → resolve returns the entry or raises
     return _reranker_from_entry(entry, http)

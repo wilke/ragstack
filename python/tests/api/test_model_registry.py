@@ -192,3 +192,25 @@ async def test_registry_requires_admin(client, monkeypatch):
 
     monkeypatch.setattr(security.settings, "default_role", ROLE_USER)
     assert (await client.get("/v1/admin/models/registry")).status_code == 403
+
+
+async def test_vllm_reranker_requires_model(client):
+    entry = {**RR, "id": "router-rr", "provider": "vllm"}
+    resp = await client.post("/v1/admin/models/registry", json=entry)
+    assert resp.status_code == 400
+    assert "requires 'model'" in resp.json()["detail"]
+    ok = await client.post("/v1/admin/models/registry", json={**entry, "model": "org/rr"})
+    assert ok.status_code == 201
+
+
+async def test_assign_vllm_reranker_hot_swaps_to_vllm_client(client):
+    from ragstack.scoring.scorers import VllmReranker
+
+    await client.post(
+        "/v1/admin/models/registry",
+        json={**RR, "id": "router-rr", "provider": "vllm", "model": "org/rr"},
+    )
+    resp = await client.patch("/v1/admin/config/assignments", json={"reranker": "router-rr"})
+    assert resp.status_code == 200
+    assert isinstance(app.state.reranker, VllmReranker)
+    assert app.state.reranker.model == "org/rr"

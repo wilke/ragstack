@@ -283,6 +283,9 @@ var public = set(
 	"RERANK_GLOSSARY_TIMEOUT",
 	"RERANK_INCLUDE_SYMBOL_GLOSSARY",
 	"RERANKER_MODEL",
+	// Whole-call bound on a registered `vllm` reranker (model router /v1/rerank).
+	// Its key, RERANKER_API_KEY, is a secret by the API_KEY pattern.
+	"RERANKER_TIMEOUT",
 	"RETRIEVAL_CANDIDATE_MULTIPLIER",
 	"RETRIEVAL_DEMOTE_BOILERPLATE",
 	"RETRIEVAL_MAX_PER_DOC",

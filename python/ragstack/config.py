@@ -34,6 +34,11 @@ _DEFAULT_CHUNK_METHOD = "fixed_token"
 class Settings(BaseSettings):
     # LLM / Embeddings
     openai_api_key: str = ""
+    # Bearer key for a registered `vllm` reranker (the model router's
+    # /v1/rerank). A secret: kept here, never in a registry entry or its params
+    # (GET /v1/admin/models/registry returns those). Empty → no Authorization
+    # header.
+    reranker_api_key: str = ""
     embedding_model: str = "text-embedding-3-small"
     llm_model: str = "gpt-4o-mini"  # must name the model the llm_endpoint serves
     # OpenAI-compatible chat endpoint for answer generation (e.g. vLLM serving
@@ -1201,6 +1206,11 @@ class Settings(BaseSettings):
     # already, are scored with it.
     rerank_glossary_timeout: float = 2.0
     crossencoder_sidecar_url: str = "http://localhost:50052"
+    # Whole-call bound, in seconds, on one rerank through a registered `vllm`
+    # reranker (connect is bounded at 2 s on its own). The crossencoder
+    # sidecar client keeps its 120 s. On timeout the query degrades to the
+    # fused order.
+    reranker_timeout: float = Field(default=30.0, gt=0)
 
     # Observability
     # Honoured since #427 — before that this was echoed by GET /v1/config and

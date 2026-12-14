@@ -164,14 +164,16 @@ def _in_process(name: str, what: str) -> DeepCheck:
 async def _reranker(app_state: Any, http: httpx.AsyncClient, health: DependencyHealth) -> DeepCheck:
     """The cross-encoder sidecar. The verdict is the one the request path
     writes on every real rerank (``routers/query.py::_maybe_rerank``); only
-    when that is stale does this GET ``<sidecar>/ready``."""
+    when that is stale does this GET ``<sidecar>/ready`` — or the client's own
+    ``ready_path`` (``VllmReranker``: the router's keyless ``/healthz``)."""
     reranker = getattr(app_state, "reranker", None)
     if reranker is None:
         return _disabled("reranker", "RERANK_ENABLED=false or no reranker wired")
     base = getattr(reranker, "base_url", None)
     if not base:
         return _in_process("reranker", type(reranker).__name__)
-    return await _verdict_check(health, "reranker", _http_check(http, f"{base.rstrip('/')}/ready"))
+    path = getattr(reranker, "ready_path", "/ready")
+    return await _verdict_check(health, "reranker", _http_check(http, f"{base.rstrip('/')}{path}"))
 
 
 def _embedder_target(embedder: Any) -> tuple[str | None, str | None]:
