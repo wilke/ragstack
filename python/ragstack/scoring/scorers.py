@@ -718,18 +718,23 @@ async def score_strict(
     tries again, as long as the TOTAL of the waits stays within ``max_wait``.
     Any other error, or a wait that would cross the bound, raises
     :class:`RerankUnavailable`. Cancellation propagates (the sleep is a
-    cancellation point). ``on_failure``/``on_success`` are called per attempt
+    cancellation point). ``on_failure`` is called at most once per call and ``on_success`` on success
     (the chain's breaker counts every primary failure)."""
     do_sleep = sleep if sleep is not None else _strict_sleep
     name = scorer_id or reranker_id(scorer) or type(scorer).__name__
     waited = 0.0
+    reported = False
     while True:
         try:
             results = await scorer.score(query, candidates, top_k=top_k)
         except asyncio.CancelledError:
             raise
         except Exception as e:
-            if on_failure is not None:
+            # One strict request counts as at most ONE failure, however many
+            # 429s it waits through: an evaluation run against a busy router
+            # must not open the breaker for everyone else on its own.
+            if on_failure is not None and not reported:
+                reported = True
                 on_failure(e)
             rid = getattr(e, "request_id", None)
             if isinstance(e, RerankerHTTPError) and e.status_code in STRICT_RETRY_STATUSES:
@@ -851,6 +856,11 @@ class CircuitBreaker:
         self._failures += 1
         if self.threshold <= 0:
             return
+        if trial and self._opened_at is None:
+            # The breaker was closed while this trial was in flight (a strict
+            # request or an older call succeeded): the late failure is an
+            # ordinary one, not a reason to re-open after a single failure.
+            trial = False
         if trial:
             self._trial_in_flight = False
             self._opened_at = self._clock()
@@ -995,7 +1005,8 @@ class ChainReranker:
             return results, RerankOutcome(used=self.fallback_id, breaker_open=True)
         try:
             results = await self.primary.score(query, candidates, top_k=top_k)
-        except asyncio.CancelledError:
+        except (asyncio.CancelledError, KeyboardInterrupt, SystemExit, GeneratorExit):
+            # No verdict on the primary: never leave the trial slot held.
             if decision == TRIAL:
                 self.breaker.release_trial()
             raise

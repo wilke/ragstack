@@ -684,3 +684,87 @@ async def test_chain_ready_names_which_side_is_ready():
 
 def test_module_sleep_is_patchable():
     assert scorers._strict_sleep is asyncio.sleep
+
+
+# --- review fixes (PR #1056) -------------------------------------------------
+
+
+def test_a_late_trial_failure_does_not_reopen_a_closed_breaker():
+    """The trial is in flight, something else succeeds and closes the breaker,
+    then the trial fails: that is one ordinary failure, not a re-open."""
+    clock = _Clock()
+    b = CircuitBreaker(threshold=3, cooldown=60, clock=clock)
+    for _ in range(3):
+        b.record_failure()
+    clock.t += 61
+    assert b.acquire() == "trial"
+    b.record_success()  # e.g. a strict request answered meanwhile
+    b.record_failure(trial=True)
+    assert b.state == BREAKER_CLOSED
+    assert b.consecutive_failures == 1
+    assert b.acquire() == "call"
+
+
+@pytest.mark.asyncio
+async def test_a_non_exception_abort_of_the_trial_frees_the_trial_slot():
+    clock = _Clock()
+    p = _Scorer("nemo", [RerankerHTTPError(503), KeyboardInterrupt(), None])
+    chain = _chain(p, _Scorer("bge"), threshold=1, cooldown=60, clock=clock)
+    await chain.score_with_outcome("q", _chunks(1))
+    clock.t += 61
+    with pytest.raises(KeyboardInterrupt):
+        await chain.score_with_outcome("q", _chunks(1))
+    _, o = await chain.score_with_outcome("q", _chunks(1))
+    assert o.used == "nemo"
+
+
+@pytest.mark.asyncio
+async def test_one_strict_request_counts_as_one_breaker_failure():
+    """Three 429s inside ONE strict request must not open a threshold-3
+    breaker for everyone else."""
+    slept: list[float] = []
+
+    async def sleep(d: float) -> None:
+        slept.append(d)
+
+    p = _Scorer("nemo", [RerankerHTTPError(429, "busy", retry_after=5)] * 3 + [None])
+    chain = _chain(p, _Scorer("bge"), threshold=3, cooldown=60, clock=_Clock())
+    chain._sleep = sleep
+    _, o = await chain.score_with_outcome("q", _chunks(1), strict=True)
+    assert o.used == "nemo" and len(slept) == 3
+    assert chain.breaker.state == BREAKER_CLOSED
+
+    p2 = _Scorer("nemo", default=RerankerHTTPError(401, "authentication_error"))
+    chain2 = _chain(p2, _Scorer("bge"), threshold=3, cooldown=60, clock=_Clock())
+    with pytest.raises(RerankUnavailable):
+        await chain2.score_with_outcome("q", _chunks(1), strict=True)
+    assert chain2.breaker.consecutive_failures == 1
+
+
+@pytest.mark.parametrize("key", ["RERANKER_BREAKER_COOLDOWN", "RERANKER_STRICT_MAX_WAIT"])
+def test_infinite_waits_are_refused(monkeypatch, key):
+    from pydantic import ValidationError
+
+    from ragstack.config import Settings
+
+    monkeypatch.setenv(key, "inf")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_settings_errors_never_print_the_input(monkeypatch):
+    """A model-level validation error must not echo the settings input, whose
+    first fields are API keys."""
+    from pydantic import ValidationError
+
+    from ragstack.config import Settings
+
+    monkeypatch.setenv("OPENAI_API_KEY", "ABCDEFGHIJ-not-a-real-key")
+    monkeypatch.setenv("RERANKER_API_KEY", "KLMNOPQRST-not-a-real-key")
+    monkeypatch.setenv("RERANKER_PROVIDER", "vllm")
+    monkeypatch.delenv("RERANKER_BASE_URL", raising=False)
+    with pytest.raises(ValidationError) as ei:
+        Settings(_env_file=None)
+    text = str(ei.value)
+    assert "RERANKER_BASE_URL" in text
+    assert "ABCDE" not in text and "KLMNO" not in text and "input_value" not in text

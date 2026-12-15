@@ -1277,10 +1277,10 @@ class Settings(BaseSettings):
     reranker_breaker_threshold: int = Field(default=3, ge=0)
     # Seconds the breaker stays open (primary skipped, fallback answers) before
     # one trial call goes to the primary.
-    reranker_breaker_cooldown: float = Field(default=60.0, ge=0)
+    reranker_breaker_cooldown: float = Field(default=60.0, ge=0, allow_inf_nan=False)
     # Upper bound, seconds, on the total time a `rerank_required` request waits
     # through the primary's 429/503 (Retry-After) before failing with 503.
-    reranker_strict_max_wait: float = Field(default=120.0, ge=0)
+    reranker_strict_max_wait: float = Field(default=120.0, ge=0, allow_inf_nan=False)
 
     @field_validator("reranker_provider", "reranker_fallback", mode="before")
     @classmethod
@@ -1433,7 +1433,14 @@ class Settings(BaseSettings):
     # The worker group comes from `gowe_worker_group`.
     collection_restore_inputs_json: str = "{}"
 
-    model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+    # hide_input_in_errors: a model-level validator's error would otherwise
+    # print the head of the whole input dict — whose first fields are API keys
+    # — into the startup log.
+    model_config = {
+        "env_file": ".env",
+        "env_file_encoding": "utf-8",
+        "hide_input_in_errors": True,
+    }
 
 
 settings = Settings()
