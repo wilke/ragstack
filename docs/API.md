@@ -248,6 +248,7 @@ gracefully** (HTTP 200 with sources) rather than erroring.
 | `exclude_boilerplate` | bool | false | drop chunks the ingester stamped `metadata.is_boilerplate` — reference lists, licence footers, acknowledgements — from retrieval (#597). See [Excluding boilerplate](#excluding-boilerplate-exclude_boilerplate) |
 | `llm` | string \| null | null | registered model id to generate with, this request only (`GET /v1/models/available`); unknown → 404, wrong task → 400 |
 | `reranker` | string \| null | null | registered model id to rerank with, this request only |
+| `rerank_required` | bool | false | strict rerank for evaluation runs: only the first-choice reranker may rank this response (the configured primary — never its sidecar fallback — or the `reranker` override). It waits through the reranker's `429`/`503` (`Retry-After`, default 5 s, clamped 1–30 s, at most `RERANKER_STRICT_MAX_WAIT` in total) and otherwise fails with **`503`** `reason: rerank_unavailable`; nothing is served from the fused order. With no active reranker (disabled on the server, or `rerank: false`) → `400`. See [Which reranker answered](#which-reranker-answered-reranker_model-rerank_required) |
 
 **Response** (`QueryResponse`): `{ answer, sources[], rewritten_queries[] }`. Each
 source is `{ doc_id, chunk_id, content, score, metadata, context?, collection? }`; on API-ingested and
@@ -275,6 +276,9 @@ quality signal, not an error: an eval harness should not compare a degraded run
 against an undegraded one. No LLM configured is the server's normal, not a
 fallback, and is not reported here.
 
+`reranker_model` names the model that actually reranked the response — see
+[Which reranker answered](#which-reranker-answered-reranker_model-rerank_required).
+
 ```bash
 curl -s "$BASE"/v1/query \
   -H 'X-API-Key: kp' -H 'Content-Type: application/json' \
@@ -289,15 +293,17 @@ generation — `/v1/retrieve` never writes an answer.
 **Request** (`RetrieveRequest`): `query` (required), `top_k` (5), `filters` (`{}`),
 `use_graph` (true), plus the same `rewrite_strategies`, `collection`, `collections`,
 `retrieval_mode`, `rerank`, `rerank_candidates`, `context_window`,
-`exclude_boilerplate` and `reranker` fields as `/v1/query`, and one of its own:
+`exclude_boilerplate`, `reranker` and `rerank_required` fields as `/v1/query`,
+and one of its own:
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
 | `include_symbol_glossary` | bool | false | return each source's [symbol glossary](#symbol-glossary-include_symbol_glossary) as `symbol_glossary` — on **every** source, `""` when the chunk has none. `false` = response unchanged (no key). `/v1/retrieve` only |
 
 **Response**
-(`RetrieveResponse`): `{ sources[], degraded? }` — `degraded` exactly as on
-`/v1/query` (no `generation` entry, since nothing generates here).
+(`RetrieveResponse`): `{ sources[], reranker_model?, degraded? }` — `degraded`
+and `reranker_model` exactly as on `/v1/query` (no `generation` entry, since
+nothing generates here).
 
 `rewrite_strategies` (#750) runs exactly what `/v1/query` runs before generation:
 expand the query (`multiquery` paraphrases, a `hyde` hypothetical passage),
@@ -332,6 +338,39 @@ curl -s "$BASE"/v1/retrieve \
   -d '{"query": "mean droplet radius", "top_k": 10,
        "rewrite_strategies": ["hyde"]}'
 ```
+
+### Which reranker answered (`reranker_model`, `rerank_required`)
+
+A server can run a **chain** of rerankers (`RERANKER_PROVIDER=vllm`): the model
+router's reranker first (e.g. Nemotron), the local bge sidecar second, the fused
+(RRF) order last. Every reranked response says which model ranked it:
+
+* `reranker_model` — the configured primary's served model id, the fallback's
+  model when it stood in, or the registry reranker's `model` for a `reranker`
+  override. **Omitted** when no rerank happened (reranking disabled,
+  `rerank: false`, an empty pool, or the fused order after every reranker
+  failed), so a response without reranking is byte-identical to before.
+  *Release note:* a response that **was** reranked now carries this key.
+* `degraded` — a fallback to the second reranker **is** a degradation:
+  `{component: "rerank", reason: "<primary's error>; reranked by <fallback model>"}`,
+  or `"primary reranker skipped (circuit open); reranked by <fallback model>"`
+  while the primary's circuit breaker is open. Both failing is the usual
+  fused-order entry. An evaluation that stops on `degraded` stops on either.
+
+`rerank_required: true` is for evaluation runs that must be ranked by the
+primary and nothing else. It bypasses the circuit breaker, waits through the
+primary's `429`/`503` (`Retry-After`) up to `RERANKER_STRICT_MAX_WAIT` seconds
+in total, and otherwise answers:
+
+```json
+HTTP/1.1 503
+{"detail": "reranker nvidia/Nemotron-3.5-Rerank-8B-BF16 unavailable: RerankerHTTPError: reranker answered HTTP 401 (authentication_error) request_id=…",
+ "reason": "rerank_unavailable", "request_id": "3f9c…"}
+```
+
+A strict success carries no `degraded` rerank entry and its `reranker_model` is
+the primary. Operators: see [docs/model-registry.md § Nemotron as the default
+reranker](model-registry.md#nemotron-as-the-default-reranker).
 
 ### Multi-collection retrieval (`collections`)
 

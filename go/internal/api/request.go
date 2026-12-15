@@ -40,6 +40,12 @@ type QueryRequest struct {
 	// LLM / Reranker are per-request model overrides (registered model ids); nil = default.
 	LLM      *string `json:"llm,omitempty"`
 	Reranker *string `json:"reranker,omitempty"`
+	// RerankRequired: strict rerank — only the first-choice reranker may rank
+	// the response, never a fallback reranker or the fused order (Python:
+	// waits through 429/503, else 503 `rerank_unavailable`; 400 with no active
+	// reranker). Schema mirror only: the Go handler is a stub that reranks
+	// nothing and returns no sources, so there is nothing to be strict about.
+	RerankRequired bool `json:"rerank_required,omitempty"`
 }
 
 // RetrieveRequest is the request body for POST /v1/retrieve.
@@ -67,6 +73,8 @@ type RetrieveRequest struct {
 	ExcludeBoilerplate bool `json:"exclude_boilerplate,omitempty"`
 	// Reranker is a per-request reranker model override (registered id); nil = default.
 	Reranker *string `json:"reranker,omitempty"`
+	// RerankRequired mirrors QueryRequest.RerankRequired. Schema mirror only.
+	RerankRequired bool `json:"rerank_required,omitempty"`
 	// IncludeSymbolGlossary (#754): true asks for each returned Source to
 	// carry `symbol_glossary` (the chunk's ingest-time symbol definitions, ""
 	// when it has none), filled after rerank and the top_k cut from each

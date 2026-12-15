@@ -139,6 +139,11 @@
       ],
       "default": null
     },
+    "rerank_required": {
+      "description": "Strict rerank, for evaluation runs. true: only the reranker that would be first choice may rank this response \u2014 the server's configured primary (with RERANKER_PROVIDER=vllm, the model-router reranker; never its sidecar fallback) or the per-request / hot-swapped `reranker`. No fallback reranker and no fused order: on a 429 or 503 from the reranker the server waits the answer's Retry-After (default 5 s, clamped 1\u201330 s) and retries, up to the server's RERANKER_STRICT_MAX_WAIT in total; any other failure, or that bound, answers 503 with `reason: rerank_unavailable`. A strict success carries no `degraded` rerank entry and its `reranker_model` is the primary. true with no active reranker (reranking disabled on the server, or `rerank: false` in the same request) is a 400. false (default) leaves the request exactly as before.",
+      "type": "boolean",
+      "default": false
+    },
     "template": {
       "description": "Named server-side prompt template to render the GENERATION prompt with (ADR-0008). Templates are per-tenant deployment config; see GET /v1/prompt-templates for the ids and their declared slots. Unknown id -> 404. NOT the retrieval string: `query` is what gets embedded and BM25'd, while this shapes only what the model is asked to do with the passages that come back. The server never derives one from the other, and a caller must not put an instruction block in `query`. null/absent (the default) leaves generation byte-identical to a server without templates. Bounded by the same pattern as `id` in prompt_templates_response.json \u2014 it is the same identifier, it is caller-supplied, and it is reflected into the 404 body and the logs.",
       "type": [

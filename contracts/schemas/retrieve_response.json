@@ -12,6 +12,10 @@
         "$ref": "source.json"
       }
     },
+    "reranker_model": {
+      "description": "The model that actually reranked this response: the configured primary's served model id, the fallback reranker's model when it stood in (then `degraded` carries a `rerank` entry saying so), or the per-request / hot-swapped registry reranker's `model` (its id when it names none). OMITTED when no rerank happened — reranking disabled, `rerank: false`, an empty candidate pool, or the fused order after every reranker failed — so a response without reranking is byte-identical to one from a server that predates the field.",
+      "type": "string"
+    },
     "degraded": {
       "description": "The stages that fell back to a lower-quality path on this request (#748). OMITTED — never an empty array — when nothing degraded, so an undegraded response is byte-identical to one from a server that predates the field. Present means: still a 200, still real results, but lower quality than this server normally produces (see degraded_entry.json for what each component means). Callers should not treat it as an error.",
       "type": "array",

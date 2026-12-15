@@ -161,17 +161,64 @@ def _in_process(name: str, what: str) -> DeepCheck:
     return DeepCheck(name=name, ok=True, state=STATE_OK, detail=f"{what}: in-process, nothing to probe")
 
 
+def describe_reranker(desc: dict[str, Any]) -> str:
+    """One admin-facing line from a reranker's ``describe()``: provider,
+    primary model and base URL, fallback model, breaker state, timeout and
+    whether a key is set — never the key."""
+    parts = [f"provider={desc.get('provider', '?')}", f"model={desc.get('model')} @ {desc.get('base_url')}"]
+    if "fallback_model" in desc:
+        parts.append(f"fallback={desc['fallback_model']} @ {desc.get('fallback_base_url')}")
+        parts.append(
+            f"breaker={desc.get('breaker')} ({desc.get('breaker_threshold')} failures / "
+            f"{desc.get('breaker_cooldown')}s)"
+        )
+    else:
+        parts.append("fallback=none")
+    parts.append(f"timeout={desc.get('timeout')}s")
+    if "strict_max_wait" in desc:
+        parts.append(f"strict_max_wait={desc['strict_max_wait']}s")
+    parts.append(f"api_key={'set' if desc.get('api_key_set') else 'unset'}")
+    return " ".join(parts)
+
+
+def _ready_op(reranker: Any) -> Callable[[], Awaitable[tuple[str, str]]]:
+    """A probe op over a reranker's own ``ready()`` (``VllmReranker``: the
+    router's ``/setup`` says the model is RUNNING; ``ChainReranker``: the
+    primary or the fallback is, and which)."""
+
+    async def op() -> tuple[str, str]:
+        r = await reranker.ready()
+        if not r.ready:
+            return STATE_DOWN, r.detail
+        return (STATE_DEGRADED if r.degraded else STATE_OK), r.detail
+
+    return op
+
+
 async def _reranker(app_state: Any, http: httpx.AsyncClient, health: DependencyHealth) -> DeepCheck:
-    """The cross-encoder sidecar. The verdict is the one the request path
-    writes on every real rerank (``routers/query.py::_maybe_rerank``); only
-    when that is stale does this GET ``<sidecar>/ready`` — or the client's own
-    ``ready_path`` (``VllmReranker``: the router's keyless ``/healthz``)."""
+    """The reranker. The verdict is the one the request path writes on every
+    real rerank (``routers/query.py::_maybe_rerank``); only when that is stale
+    does this probe: the sidecar's ``<base>/ready`` (its ``ready_path``), or —
+    for a ``VllmReranker`` / the configured ``ChainReranker`` — the client's
+    own ``ready()``, which asks the router whether the model is RUNNING
+    (``/healthz`` would only say the router process is up). A chain is ``ok``
+    when the primary is ready, ``degraded`` when only the fallback is, and
+    ``down`` when neither is; its detail also names provider, models, base
+    URL, breaker state and timeout (never the key)."""
     reranker = getattr(app_state, "reranker", None)
     if reranker is None:
         return _disabled("reranker", "RERANK_ENABLED=false or no reranker wired")
     base = getattr(reranker, "base_url", None)
     if not base:
         return _in_process("reranker", type(reranker).__name__)
+    ready = getattr(reranker, "ready", None)
+    if callable(ready):
+        check = await _verdict_check(health, "reranker", _ready_op(reranker))
+        describe = getattr(reranker, "describe", None)
+        if callable(describe):
+            summary = describe_reranker(describe())
+            check.detail = f"{check.detail} | {summary}" if check.detail else summary
+        return check
     path = getattr(reranker, "ready_path", "/ready")
     return await _verdict_check(health, "reranker", _http_check(http, f"{base.rstrip('/')}{path}"))
 

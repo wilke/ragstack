@@ -33,6 +33,7 @@ import pytest
 import yaml
 
 from ragstack.api.main import app
+from ragstack.scoring.scorers import RERANK_UNAVAILABLE_REASON
 from ragstack.stores.errors import KIND_TIMEOUT, STORE_FAILURE_KINDS, StoreUnavailable
 
 _CONTRACTS = Path(__file__).resolve().parents[3] / "contracts"
@@ -117,7 +118,9 @@ def test_openapi_error_component_matches_error_json():
     assert (
         component["properties"]["reason"]["enum"]
         == ERROR_SCHEMA["properties"]["reason"]["enum"]
-        == list(STORE_FAILURE_KINDS)
+        # The store kinds, then the strict-rerank 503's reason (step 2 of the
+        # router-rerank work: `rerank_required` failing is not a store failure).
+        == [*STORE_FAILURE_KINDS, RERANK_UNAVAILABLE_REASON]
     )
     assert (
         component["properties"]["request_id"]["pattern"]
