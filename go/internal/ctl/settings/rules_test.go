@@ -35,6 +35,11 @@ func TestValidatePublic(t *testing.T) {
 		"RERANK_INCLUDE_SYMBOL_GLOSSARY": {"true", "false", "1", "0", "no", "On", "FALSE"},
 		"RERANK_GLOSSARY_TIMEOUT":        {"0", "2", "0.5", "10"},
 		"LOG_LEVEL":                      {"anything", ""}, // no rule: any string
+		"EMBEDDING_EXTRA_BODY":           {"", `{}`, `{"modality":"codon"}`, `{"modality":"aminoacid","opts":{"a":[1,2.5,null,true]}}`},
+		"EMBEDDING_INPUT_NORMALIZE": {"", "strip_whitespace", "uppercase", "uppercase,strip_whitespace",
+			"strip_whitespace, uppercase", `["uppercase"]`, `[]`},
+		"EMBEDDING_MAX_INPUT_CHARS": {"0", "1000", "1_000"},
+		"EMBEDDING_INPUT_OVERFLOW":  {"warn", "refuse", "Refuse"},
 	}
 	for k, vs := range ok {
 		for _, v := range vs {
@@ -58,6 +63,11 @@ func TestValidatePublic(t *testing.T) {
 		"DOI_ENRICHMENT_PUBMED_IDS":      {"maybe", "", " true ", "1 ", "true\n", "\ttrue"},
 		"RERANK_INCLUDE_SYMBOL_GLOSSARY": {"maybe", "", " false", "false\n", "2"},
 		"RERANK_GLOSSARY_TIMEOUT":        {"-1", "x", "", "2s", "inf"},
+		"EMBEDDING_EXTRA_BODY": {"{", "null", "[]", `"x"`, `{"model":"m"}`, `{"input":"x"}`,
+			`{"api_key":"x"}`, `{"opts":{"accessToken":"x"}}`, `{"pad":"` + strings.Repeat("x", 4100) + `"}`},
+		"EMBEDDING_INPUT_NORMALIZE": {"lowercase", "strip", "uppercase,trim", `["uppercase",1]`, "[", `{"a":1}`},
+		"EMBEDDING_MAX_INPUT_CHARS": {"-1", "x", "", "1.5"},
+		"EMBEDDING_INPUT_OVERFLOW":  {"cut", "", "truncate"},
 	}
 	for k, vs := range bad {
 		for _, v := range vs {

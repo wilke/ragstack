@@ -77,6 +77,7 @@ from ragstack.api.security import (
 from ragstack.authz import AuthzUnavailable, resolve_access
 from ragstack.collection_store import CollectionRecord, CollectionStore, CreateOutcome
 from ragstack.config import settings
+from ragstack.embed_input import resolve_policy
 from ragstack.group_store import get_group_store
 from ragstack.ingestion import chunker_config
 from ragstack.ingestion.backends import ingest_backend_name
@@ -169,6 +170,13 @@ class CollectionInfo(BaseModel):
     count: int | None = None  # vector-store tenant-filtered count; null when unavailable
     text_count: int | None = None  # text-index (BM25) tenant-filtered count; for a vector↔text parity check
     provenance: Provenance | None = None  # verified lineage from the manifest
+    # The EFFECTIVE embedding input policy (the spec's fields over the tenant
+    # settings; ragstack/embed_input.py): extra request fields, normalisation
+    # of the embedded text, and the input length guard (0 = off).
+    embedding_extra_body: dict[str, Any] = {}
+    embedding_input_normalize: list[str] = []
+    embedding_max_input_chars: int = 0
+    embedding_input_overflow: str = "warn"
 
 
 class CollectionsResponse(BaseModel):
@@ -217,6 +225,7 @@ def _collection_info(
         if m is not None
         else None
     )
+    policy = entry.input_policy or resolve_policy(settings)
     return CollectionInfo(
         id=entry.id,
         label=entry.label,
@@ -232,6 +241,10 @@ def _collection_info(
         count=count,
         text_count=text_count,
         provenance=prov,
+        embedding_extra_body=dict(policy.extra_body),
+        embedding_input_normalize=list(policy.normalize),
+        embedding_max_input_chars=policy.max_chars,
+        embedding_input_overflow=policy.overflow,
     )
 
 

@@ -66,7 +66,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Protocol, runtime_checkable
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 try:  # POSIX only; Windows has no flock and the JSON path degrades to unlocked.
     import fcntl
@@ -123,6 +123,53 @@ class CollectionSpec(BaseModel):
     # registry file ONLY when set (:func:`spec_row`), so an existing file stays
     # byte-identical until an admin actually sets an override.
     max_chunks: int | None = Field(default=None, ge=0)
+    # What this collection's embedding requests carry (ragstack/embed_input.py).
+    # Each ``None`` (the default) INHERITS the tenant setting of the same name
+    # (EMBEDDING_EXTRA_BODY, EMBEDDING_INPUT_NORMALIZE, EMBEDDING_MAX_INPUT_CHARS,
+    # EMBEDDING_INPUT_OVERFLOW); a value REPLACES it (no deep merge): ``{}`` sends
+    # no extra field, ``[]`` normalises nothing, ``0`` turns the guard off.
+    # Serialised into the JSON registry file only when set (:func:`spec_row`),
+    # the ``max_chunks`` precedent, so existing files stay byte-identical.
+    embedding_extra_body: dict[str, Any] | None = None
+    embedding_input_normalize: list[str] | None = None
+    embedding_max_input_chars: int | None = Field(default=None, ge=0)
+    embedding_input_overflow: str | None = None
+
+    @field_validator("embedding_extra_body", mode="before")
+    @classmethod
+    def _validate_extra_body(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        from ragstack.embed_input import validate_extra_body
+
+        return validate_extra_body(value)
+
+    @field_validator("embedding_input_normalize", mode="before")
+    @classmethod
+    def _validate_normalize(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        from ragstack.embed_input import validate_normalize
+
+        return validate_normalize(value)
+
+    @field_validator("embedding_input_overflow", mode="before")
+    @classmethod
+    def _validate_overflow(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        from ragstack.embed_input import validate_overflow
+
+        return validate_overflow(value)
+
+    @model_validator(mode="after")
+    def _refuse_sidecar_extra_body(self) -> CollectionSpec:
+        if self.embedding_api == "sidecar" and self.embedding_extra_body:
+            raise ValueError(
+                f"collection {self.id!r}: embedding_api 'sidecar' cannot send "
+                "embedding_extra_body (the sidecar's /embed has no extra fields)"
+            )
+        return self
 
     def es_index(self) -> str:
         """The ES index this entry's BM25 leg reads/writes. It rides on
@@ -146,12 +193,25 @@ class CollectionSpec(BaseModel):
         path could, and no longer can."""
         return self.text_index or self.collection
 
-    def emb_signature(self) -> tuple[str, str, tuple[str, ...], str]:
+    def emb_signature(self, settings: Any = None) -> tuple[Any, ...]:
         """Identity of the embedding backend — entries that share it reuse one
         embedder instance (one pool), so N same-model collections don't spin up N
-        redundant connection pools."""
+        redundant connection pools.
+
+        Includes the EFFECTIVE input policy (extra body as canonical JSON,
+        normalisation ops, length guard; ``settings`` supplies what the spec
+        inherits, default the process settings): two collections on the same
+        endpoint and model that send different extra fields are two backends,
+        never one shared client."""
+        from ragstack.embed_input import resolve_policy
+
+        if settings is None:
+            from ragstack.config import settings as process_settings
+
+            settings = process_settings
         eps = tuple(sorted(self.embedding_endpoints)) or (self.embedding_sidecar_url,)
-        return (self.embedding_api, self.embedding_model, eps, str(self.embedding_model_dim))
+        return (self.embedding_api, self.embedding_model, eps, str(self.embedding_model_dim),
+                resolve_policy(settings, self).signature())
 
     def chunk_descriptor(self) -> str:
         """This spec's canonical chunk descriptor (see
@@ -620,9 +680,17 @@ def spec_row(spec: CollectionSpec) -> dict[str, Any]:
     is ``None``) are dropped so the file format is unchanged for every entry
     that does not use them — an override appears in the file only once set."""
     row = spec.model_dump()
-    if row.get("max_chunks") is None:
-        row.pop("max_chunks", None)
+    for name in _OPTIONAL_SPEC_FIELDS:
+        if row.get(name) is None:
+            row.pop(name, None)
     return row
+
+
+#: Spec fields written to a registry-file row only when set (``None`` = absent).
+_OPTIONAL_SPEC_FIELDS = (
+    "max_chunks", "embedding_extra_body", "embedding_input_normalize",
+    "embedding_max_input_chars", "embedding_input_overflow",
+)
 
 
 def read_json_file(path: str) -> list[dict[str, Any]]:
@@ -1179,6 +1247,10 @@ _COLLECTIONS_DDL = (
     "  updated_at TEXT NOT NULL DEFAULT '',"
     "  owner TEXT NOT NULL DEFAULT '',"
     "  max_chunks INTEGER,"
+    "  embedding_extra_body TEXT,"
+    "  embedding_input_normalize TEXT,"
+    "  embedding_max_input_chars INTEGER,"
+    "  embedding_input_overflow TEXT,"
     "  archive_version INTEGER NOT NULL DEFAULT 0,"
     "  state TEXT NOT NULL DEFAULT 'active',"
     "  state_reason TEXT NOT NULL DEFAULT '',"
@@ -1213,6 +1285,12 @@ _COLLECTIONS_COLUMNS: dict[str, str] = {
     "owner": "TEXT NOT NULL DEFAULT ''",
     # #291: the admin-set chunk-cap override (NULL = derive; see CollectionSpec).
     "max_chunks": "INTEGER",
+    # The per-collection embedding input policy (NULL = inherit the tenant
+    # setting; see CollectionSpec). JSON text for the object / the list.
+    "embedding_extra_body": "TEXT",
+    "embedding_input_normalize": "TEXT",
+    "embedding_max_input_chars": "INTEGER",
+    "embedding_input_overflow": "TEXT",
     # #203/#353: the last archive version number handed out by next_version().
     # Store bookkeeping, deliberately NOT in _COLUMNS — put()/create() must never
     # rewrite (reset) it when a spec is upserted.
@@ -1238,6 +1316,8 @@ _COLUMNS = (
     "embedding_model_dim", "embedding_endpoints", "embedding_sidecar_url",
     "chunk_method", "chunk_size", "chunk_overlap", "chunk_params",
     "spec_hash", "created_at", "updated_at", "owner", "max_chunks",
+    "embedding_extra_body", "embedding_input_normalize", "embedding_max_input_chars",
+    "embedding_input_overflow",
     *LIFECYCLE_FIELDS,
 )
 #: Columns a spec upsert (``put``) must NOT overwrite: the lifecycle is store
@@ -1291,6 +1371,16 @@ async def ensure_columns_postgres(conn: Any, table: str, cols: dict[str, str]) -
         await conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {name} {ddl}")
 
 
+def _json_or_null(value: Any) -> str | None:
+    """A nullable JSON column: ``None`` stays NULL (= inherit), anything else
+    is its JSON text (``{}`` / ``[]`` are values: "send none")."""
+    return None if value is None else json.dumps(value, sort_keys=True)
+
+
+def _json_from_column(raw: Any) -> Any:
+    return None if raw is None else json.loads(raw)
+
+
 def _record_to_row(rec: CollectionRecord) -> tuple:
     s = rec.spec
     return (
@@ -1298,6 +1388,8 @@ def _record_to_row(rec: CollectionRecord) -> tuple:
         s.embedding_model_dim, json.dumps(s.embedding_endpoints), s.embedding_sidecar_url,
         s.chunk_method, s.chunk_size, s.chunk_overlap, json.dumps(s.chunk_params),
         rec.spec_hash, rec.created_at, rec.updated_at, s.owner, s.max_chunks,
+        _json_or_null(s.embedding_extra_body), _json_or_null(s.embedding_input_normalize),
+        s.embedding_max_input_chars, s.embedding_input_overflow,
         rec.state, rec.state_reason, rec.state_changed_at, json.dumps(rec.versions),
         1 if rec.archive_pending else 0, rec.last_accessed_at,
         json.dumps(rec.graph_archived_versions),
@@ -1321,6 +1413,7 @@ def _row_to_record(row: Any) -> CollectionRecord:
     (
         rid, label, collection, text_index, api, model, dim, endpoints, sidecar,
         method, size, overlap, params, shash, created, updated, owner, max_chunks,
+        extra_body, normalize, max_input_chars, overflow,
         state, state_reason, state_changed, versions, pending, accessed, graph_versions,
     ) = tuple(row)
     rec = CollectionRecord(
@@ -1333,6 +1426,12 @@ def _row_to_record(row: Any) -> CollectionRecord:
             chunk_size=size, chunk_overlap=overlap,
             chunk_params=json.loads(params or "{}"),
             max_chunks=int(max_chunks) if max_chunks is not None else None,
+            embedding_extra_body=_json_from_column(extra_body),
+            embedding_input_normalize=_json_from_column(normalize),
+            embedding_max_input_chars=(
+                int(max_input_chars) if max_input_chars is not None else None
+            ),
+            embedding_input_overflow=overflow,
         ),
         spec_hash=shash, created_at=created, updated_at=updated,
     )

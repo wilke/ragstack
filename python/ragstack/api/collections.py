@@ -36,6 +36,7 @@ from ragstack.collection_store import (
     append_spec_to_file,
     remove_spec_from_file,
 )
+from ragstack.embed_input import EmbedInputPolicy
 from ragstack.tenancy import allowed_collection_ids
 
 log = logging.getLogger(__name__)
@@ -119,6 +120,12 @@ class CollectionEntry:
     # es_index``), and dropping the index out from under the other entry would
     # destroy data nobody asked to destroy. "" → same name as ``collection``.
     text_index_name: str = ""
+    # The EFFECTIVE embedding input policy (extra body, normalisation, length
+    # guard; :mod:`ragstack.embed_input`) — the spec's fields over the tenant
+    # settings. ``None`` (test doubles) = the tenant settings. Reported by the
+    # collection listing and read by the semantic-chunking bridge; the routes and
+    # the pipeline read the guard off ``embedder.input_policy``, the same value.
+    input_policy: EmbedInputPolicy | None = None
 
     def es_index(self) -> str:
         """The physical ES index this entry reads/writes — mirrors

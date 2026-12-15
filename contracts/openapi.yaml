@@ -71,6 +71,21 @@ paths:
             rejects a scope filter KEY while `context_window > 0` (#197), and
             for `rerank_required: true` with no active reranker (reranking
             disabled on the server, or `rerank: false` in the same request).
+
+
+            **`reason: embedding_input_too_long`**: the query has more
+            non-whitespace characters (counted on the text the embedder would
+            receive, after EMBEDDING_INPUT_NORMALIZE) than a target
+            collection's EMBEDDING_MAX_INPUT_CHARS, and that collection's
+            EMBEDDING_INPUT_OVERFLOW is `refuse`. The body is an `Error` with
+            `reason` set and `detail` stating the length and the limit; nothing
+            was embedded or retrieved. Never raised for `retrieval_mode: bm25`.
+            Under `warn` the same query is answered 200 with a `degraded` entry
+            of component `embedding`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: >-
             Unknown collection, or one the caller may not read — a read denial is
@@ -198,6 +213,21 @@ paths:
             rejects a scope filter KEY while `context_window > 0` (#197), and
             for `rerank_required: true` with no active reranker (reranking
             disabled on the server, or `rerank: false` in the same request).
+
+
+            **`reason: embedding_input_too_long`**: the query has more
+            non-whitespace characters (counted on the text the embedder would
+            receive, after EMBEDDING_INPUT_NORMALIZE) than a target
+            collection's EMBEDDING_MAX_INPUT_CHARS, and that collection's
+            EMBEDDING_INPUT_OVERFLOW is `refuse`. The body is an `Error` with
+            `reason` set and `detail` stating the length and the limit; nothing
+            was embedded or retrieved. Never raised for `retrieval_mode: bm25`.
+            Under `warn` the same query is answered 200 with a `degraded` entry
+            of component `embedding`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: >-
             Unknown collection, or one the caller may not read (a read denial is a
@@ -3432,9 +3462,10 @@ components:
         Adding `store` later is additive.
 
 
-        `content:` references this schema only from the 503 responses of
+        `content:` references this schema from the 503 responses of
         POST /v1/query and POST /v1/retrieve — the responses #427's incident
-        produced. Every other error body in the API validates against it too
+        produced — and from their 400s, whose `embedding_input_too_long` body
+        carries `reason`. Every other error body in the API validates against it too
         (including the hand-built 411/413 the upload guard emits without ever
         reaching the router), so widening later is a documentation change.
       required: [detail]
@@ -3482,8 +3513,15 @@ components:
             RERANKER_STRICT_MAX_WAIT spent waiting through 429/503). `detail`
             carries the scrubbed reason and the upstream request id when there
             is one; nothing is served from the fused order.
+
+
+            `embedding_input_too_long` is a 400, not a 503: the caller's query
+            is over the target collection's embedding input limit
+            (EMBEDDING_MAX_INPUT_CHARS, non-whitespace characters after
+            EMBEDDING_INPUT_NORMALIZE) under EMBEDDING_INPUT_OVERFLOW=refuse.
+            `detail` states the length and the limit; nothing was embedded.
           type: string
-          enum: [timeout, unreachable, error, rerank_unavailable]
+          enum: [timeout, unreachable, error, rerank_unavailable, embedding_input_too_long]
       additionalProperties: false
 
     ConfigResponse:
@@ -3548,6 +3586,31 @@ components:
           type: array
           items: { type: string }
         embedding_max_concurrency: { type: integer }
+        embedding_extra_body:
+          type: object
+          description: >-
+            EMBEDDING_EXTRA_BODY: extra JSON fields merged into every
+            OpenAI-style /v1/embeddings request body (`model` and `input`
+            always win and cannot be set); `{}` when unset. Not a secret:
+            credential-like keys are refused at config load.
+        embedding_input_normalize:
+          type: array
+          items: { type: string, enum: [strip_whitespace, uppercase] }
+          description: >-
+            EMBEDDING_INPUT_NORMALIZE: ops applied, in this order, to the text
+            SENT to the embedder only (never stored content, BM25 text or a
+            response). `strip_whitespace` removes every whitespace character.
+        embedding_max_input_chars:
+          type: integer
+          minimum: 0
+          description: EMBEDDING_MAX_INPUT_CHARS, non-whitespace characters of the normalised text; 0 = off.
+        embedding_input_overflow:
+          type: string
+          enum: [warn, refuse]
+          description: >-
+            EMBEDDING_INPUT_OVERFLOW: over the limit, `refuse` answers a query
+            400 `embedding_input_too_long` and quarantines an ingest chunk;
+            `warn` proceeds unchanged (the service cuts).
         chunk_method: { type: string }
         chunk_size: { type: integer }
         chunk_overlap: { type: integer }
@@ -4091,15 +4154,22 @@ components:
         template provenance is set. `rewrite`: a requested rewrite strategy
         raised and was skipped, so fewer query variants were retrieved (an
         unknown or unconfigured strategy is still skipped silently, as
-        documented on `rewrite_strategies`). `graph` and `context` are
-        reserved for a graph-leg or context-expansion fallback; neither
-        implementation emits them today. `reason` is the exception class and
+        documented on `rewrite_strategies`). `embedding`: the query was longer
+        than the collection's embedding input limit (EMBEDDING_MAX_INPUT_CHARS,
+        non-whitespace characters after EMBEDDING_INPUT_NORMALIZE) under
+        EMBEDDING_INPUT_OVERFLOW=warn, so it was embedded unchanged and the
+        embedding service will have cut it — the vector leg ranked against a
+        truncated query; `reason` is then `embedding_input_too_long:
+        chars=<N> limit=<M>[ collection=<id>]; …` (N the query's length, M the
+        limit; `collection` only on a multi-collection request). `graph` and
+        `context` are reserved for a graph-leg or context-expansion fallback;
+        neither implementation emits them today. `reason` is the exception class and
         the first line of its message, at most 200 characters, with any URL
         credentials removed.
       properties:
         component:
           type: string
-          enum: [rerank, generation, rewrite, graph, context]
+          enum: [rerank, generation, rewrite, graph, context, embedding]
         reason:
           type: string
           maxLength: 200
@@ -4372,6 +4442,28 @@ components:
         text_count:
           description: Text-index (BM25) tenant-scoped count; compare with `count` for a vector↔text parity check. Null when unavailable.
           type: [integer, "null"]
+        embedding_extra_body:
+          description: >-
+            The EFFECTIVE extra JSON fields this collection's embedding
+            requests carry: the registry entry's `embedding_extra_body` when set
+            (it replaces the tenant's; `{}` sends none), else the tenant's
+            EMBEDDING_EXTRA_BODY. Not a secret. Optional.
+          type: object
+        embedding_input_normalize:
+          description: >-
+            The EFFECTIVE normalisation ops, applied in this order to the text
+            this collection sends to its embedder (never to stored content).
+            Optional.
+          type: array
+          items: { type: string, enum: [strip_whitespace, uppercase] }
+        embedding_max_input_chars:
+          description: The EFFECTIVE embedding input length limit (non-whitespace characters of the normalised text); 0 = off. Optional.
+          type: integer
+          minimum: 0
+        embedding_input_overflow:
+          description: The EFFECTIVE over-limit behaviour (`refuse` | `warn`). Optional.
+          type: string
+          enum: [warn, refuse]
         provenance:
           description: Verified build lineage from the collection's manifest; null when none.
           type: [object, "null"]

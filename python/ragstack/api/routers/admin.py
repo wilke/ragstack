@@ -71,6 +71,13 @@ class ConfigResponse(BaseModel):
     embedding_model_dim: int
     embedding_endpoints: list[str]
     embedding_max_concurrency: int
+    # What every embedding request carries / is checked against
+    # (ragstack/embed_input.py). Not secrets: credential-like keys are refused
+    # in the extra body at config load.
+    embedding_extra_body: dict[str, Any]
+    embedding_input_normalize: list[str]
+    embedding_max_input_chars: int
+    embedding_input_overflow: str
     # chunking
     chunk_method: str
     chunk_size: int

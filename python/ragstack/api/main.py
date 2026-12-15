@@ -37,6 +37,7 @@ from ragstack.api.security import (
 )
 from ragstack.api.upload_guard import UploadContentLengthMiddleware
 from ragstack.config import settings
+from ragstack.embed_input import INPUT_TOO_LONG_REASON, EmbeddingInputTooLong
 from ragstack.observability import (
     RequestContextMiddleware,
     configure_logging,
@@ -124,6 +125,19 @@ async def _rerank_unavailable(_: Request, exc: RerankUnavailable) -> JSONRespons
     if ctx is not None:
         body["request_id"] = ctx.request_id
     return JSONResponse(status_code=503, content=body)
+
+
+@app.exception_handler(EmbeddingInputTooLong)
+async def _embedding_input_too_long(_: Request, exc: EmbeddingInputTooLong) -> JSONResponse:
+    """A caller's query over the embedder's input limit under
+    ``EMBEDDING_INPUT_OVERFLOW=refuse`` (ragstack/embed_input.py): 400 in the
+    error envelope with ``reason: embedding_input_too_long``; ``detail`` states
+    the measured length and the limit. Nothing was embedded or retrieved."""
+    ctx = current_context()
+    body: dict[str, object] = {"detail": str(exc), "reason": INPUT_TOO_LONG_REASON}
+    if ctx is not None:
+        body["request_id"] = ctx.request_id
+    return JSONResponse(status_code=400, content=body)
 
 
 @app.exception_handler(Exception)

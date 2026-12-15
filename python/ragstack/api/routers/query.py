@@ -42,6 +42,7 @@ from ragstack.api.model_registry import ModelRegistry, RegistryError
 from ragstack.api.scope import shared_scope
 from ragstack.api.security import Principal, resolve_principal, resolve_tenant
 from ragstack.config import settings
+from ragstack.embed_input import INPUT_TOO_LONG_REASON, EmbeddingInputTooLong, resolve_policy
 from ragstack.ingestion.boilerplate import BOILERPLATE_KEY
 from ragstack.models import ContextChunk, DegradedComponent, DegradedEntry, ScoredChunk, Source
 from ragstack.observability.context import current_context
@@ -1001,6 +1002,7 @@ async def _resolve_retrieval(
     tenant: str,
     filters: dict[str, Any],
     exclude_boilerplate: bool = False,
+    entries_out: list[CollectionEntry] | None = None,
 ) -> tuple[Any, dict[str, Any], dict[str | None, tuple[Any, dict[str, Any]]]]:
     """What a retrieve/query request runs over: ``(retriever, filters,
     expansion targets)``.
@@ -1024,7 +1026,11 @@ async def _resolve_retrieval(
     retrievers — one single-collection leg each — and the caller's UNSCOPED
     filters (the wrapper scopes them per leg); the graph leg, when a graph
     store is wired, is one neighbourhood query across the members' physical
-    collections."""
+    collections.
+
+    ``entries_out``, when given, receives the resolved entries in request
+    order (one for the singular path) — the embedding input guard reads each
+    one's policy."""
     # The one boundary both /v1/query and /v1/retrieve pass through, and it
     # runs BEFORE `scope_filters` merges the tenant keys — so what is checked
     # is exactly what the caller sent (#471). A value outside the grammar used
@@ -1046,6 +1052,8 @@ async def _resolve_retrieval(
         filters = _exclude_boilerplate(filters)
     if collections is None:
         entry = await _resolve_entry(registry, collection, principal)
+        if entries_out is not None:
+            entries_out.append(entry)
         scoped = scope_filters(filters, tenant, await shared_scope(entry, registry, principal))
         return entry.retriever, scoped, {None: (entry.vector_store, scoped)}
     entries: list[CollectionEntry] = []
@@ -1056,6 +1064,8 @@ async def _resolve_retrieval(
             status_code=422,
             detail="collections: two ids resolve to the same collection",
         )
+    if entries_out is not None:
+        entries_out.extend(entries)
     ctx = current_context()
     if ctx is not None:
         ctx.collections = len(entries)
@@ -1082,6 +1092,42 @@ async def _resolve_retrieval(
         graph_context_depth=getattr(first, "graph_context_depth", settings.graph_context_depth),
     )
     return retriever, filters, targets
+
+
+def _check_embedding_input(
+    entries: list[CollectionEntry],
+    query: str,
+    mode: str,
+    degraded: list[DegradedEntry],
+) -> None:
+    """The embedding input length guard on the caller's query
+    (``EMBEDDING_MAX_INPUT_CHARS``, per collection; ragstack/embed_input.py).
+
+    Measured on the text the embedder will receive (after the collection's
+    normalisation), in non-whitespace characters, per resolved collection —
+    before any rewrite or retrieval runs, so a refusal costs nothing. Skipped
+    for ``retrieval_mode: bm25``, which embeds nothing. Over the limit:
+    ``refuse`` → 400 ``reason: embedding_input_too_long``; ``warn`` → the
+    request runs unchanged (ragstack does not cut; the service does) and the
+    response carries a ``degraded`` entry with component ``embedding`` whose
+    reason starts ``embedding_input_too_long: chars=N limit=M``. Rewrite
+    variants are server-generated and not checked here."""
+    if mode == "bm25":
+        return
+    multi = len(entries) > 1
+    for entry in entries:
+        policy = entry.input_policy or resolve_policy(settings)
+        n = policy.over_limit(query)
+        if n is None:
+            continue
+        if policy.overflow == "refuse":
+            raise EmbeddingInputTooLong(n, policy.max_chars, entry.id if multi else "")
+        where = f" collection={entry.id}" if multi else ""
+        reason = (
+            f"{INPUT_TOO_LONG_REASON}: chars={n} limit={policy.max_chars}{where}; "
+            "the query was embedded unchanged and the embedder will have cut it"
+        )
+        _degrade(degraded, "embedding", EmbeddingInputTooLong(n, policy.max_chars), reason=reason)
 
 
 def _check_rerank_required(required: bool, reranker: Any, rerank: bool | None) -> None:
@@ -1148,10 +1194,11 @@ async def retrieve(
     # EXTERNAL call. ADR-0006 makes the Go trigger a residual over "everything
     # not attributable to an external call", so leaving this untimed would
     # inflate the Python layer's apparent cost (#427 W3).
+    resolved: list[CollectionEntry] = []
     with stage("authz"):
         retriever, filters, targets = await _resolve_retrieval(
             registry, request.collection, request.collections, principal, tenant,
-            request.filters, request.exclude_boilerplate,
+            request.filters, request.exclude_boilerplate, entries_out=resolved,
         )
     shared_reranker = reranker
     reranker = _override_model(build_reranker_for, models, http, request.reranker, reranker)
@@ -1159,6 +1206,7 @@ async def retrieve(
     rerank_report = RerankReport()
     # The fallbacks this request takes (#748). Emitted only when non-empty.
     degraded: list[DegradedEntry] = []
+    _check_embedding_input(resolved, request.query, request.retrieval_mode, degraded)
     # Same expansion as /query, after authz so a refused request costs no LLM
     # call. The default ["passthrough"] yields [request.query] — the exact
     # single-variant path this endpoint always took.
@@ -1374,11 +1422,13 @@ async def query(
     # EXTERNAL call. ADR-0006 makes the Go trigger a residual over "everything
     # not attributable to an external call", so leaving this untimed would
     # inflate the Python layer's apparent cost (#427 W3).
+    resolved: list[CollectionEntry] = []
     with stage("authz"):
         retriever, filters, targets = await _resolve_retrieval(
             registry, request.collection, request.collections, principal, tenant,
-            request.filters, request.exclude_boilerplate,
+            request.filters, request.exclude_boilerplate, entries_out=resolved,
         )
+    _check_embedding_input(resolved, request.query, request.retrieval_mode, degraded)
     with stage("rewrite"):
         variants = await _expand_query(
             request.query, request.rewrite_strategies, rewriters, degraded

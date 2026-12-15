@@ -36,7 +36,9 @@ from time import monotonic
 #: The components a request can degrade on — the ``component`` enum of
 #: ``DegradedEntry``. ``graph`` and ``context`` are reserved: no fallback exists
 #: for them today and none is invented here.
-FALLBACK_COMPONENTS: tuple[str, ...] = ("rerank", "generation", "rewrite", "graph", "context")
+FALLBACK_COMPONENTS: tuple[str, ...] = (
+    "rerank", "generation", "rewrite", "graph", "context", "embedding",
+)
 
 #: The metric name PR-5 will export this counter under. Named here so the two
 #: PRs agree on it without either importing the other.

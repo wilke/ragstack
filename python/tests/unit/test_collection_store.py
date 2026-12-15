@@ -430,8 +430,11 @@ async def test_json_file_format_is_unchanged(tmp_path):
     data = json.loads(raw)
     assert isinstance(data, list) and len(data) == 1
     # ``max_chunks`` (#291) is an optional override and is written ONLY when
-    # set — the file an unset entry produces is exactly the pre-#291 file.
-    assert set(data[0]) == set(CollectionSpec.model_fields) - {"max_chunks"}
+    # set — the file an unset entry produces is exactly the pre-#291 file. The
+    # embedding input policy fields (embed_input.py) follow the same rule.
+    optional = {"max_chunks", "embedding_extra_body", "embedding_input_normalize",
+                "embedding_max_input_chars", "embedding_input_overflow"}
+    assert set(data[0]) == set(CollectionSpec.model_fields) - optional
     assert raw == json.dumps(data, indent=2)
 
 

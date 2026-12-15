@@ -291,7 +291,7 @@ class Source(BaseModel):
 #: The stages a query/retrieve request can fall back on — the ``component``
 #: enum of ``contracts/schemas/degraded_entry.json``. ``graph`` and ``context``
 #: are reserved: no fallback exists for them today and none is invented.
-DegradedComponent = Literal["rerank", "generation", "rewrite", "graph", "context"]
+DegradedComponent = Literal["rerank", "generation", "rewrite", "graph", "context", "embedding"]
 
 
 class DegradedEntry(BaseModel):
@@ -301,8 +301,10 @@ class DegradedEntry(BaseModel):
     only when non-empty: the request still succeeded and every result in it is
     real, but the ranking (``rerank``: RRF order and RRF scores instead of
     cross-encoder relevance), the answer (``generation``: the retrieval-only
-    placeholder) or the variant set (``rewrite``: a strategy that raised) is
-    not what this server normally produces. ``reason`` is the exception class
+    placeholder), the variant set (``rewrite``: a strategy that raised) or the
+    query vector (``embedding``: the query was over the embedder's input limit
+    under ``EMBEDDING_INPUT_OVERFLOW=warn``, so the service embedded a cut
+    query) is not what this server normally produces. ``reason`` is the exception class
     and first message line, at most 200 characters, credentials scrubbed — see
     ``observability.fallbacks.degraded_reason``.
     """
