@@ -33,6 +33,7 @@ import pytest
 import yaml
 
 from ragstack.api.main import app
+from ragstack.embed_input import INPUT_TOO_LONG_REASON
 from ragstack.scoring.scorers import RERANK_UNAVAILABLE_REASON
 from ragstack.stores.errors import KIND_TIMEOUT, STORE_FAILURE_KINDS, StoreUnavailable
 
@@ -120,7 +121,8 @@ def test_openapi_error_component_matches_error_json():
         == ERROR_SCHEMA["properties"]["reason"]["enum"]
         # The store kinds, then the strict-rerank 503's reason (step 2 of the
         # router-rerank work: `rerank_required` failing is not a store failure).
-        == [*STORE_FAILURE_KINDS, RERANK_UNAVAILABLE_REASON]
+        # Then the embedding input guard's 400 (``EMBEDDING_INPUT_OVERFLOW=refuse``).
+        == [*STORE_FAILURE_KINDS, RERANK_UNAVAILABLE_REASON, INPUT_TOO_LONG_REASON]
     )
     assert (
         component["properties"]["request_id"]["pattern"]

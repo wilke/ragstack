@@ -20,6 +20,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from ragstack.config import settings
+from ragstack.embed_input import resolve_policy
 
 router = APIRouter()
 
@@ -71,6 +72,13 @@ class ConfigResponse(BaseModel):
     embedding_model_dim: int
     embedding_endpoints: list[str]
     embedding_max_concurrency: int
+    # What every embedding request carries / is checked against
+    # (ragstack/embed_input.py). Not secrets: credential-like keys are refused
+    # in the extra body at config load.
+    embedding_extra_body: dict[str, Any]
+    embedding_input_normalize: list[str]
+    embedding_max_input_chars: int
+    embedding_input_overflow: str
     # chunking
     chunk_method: str
     chunk_size: int
@@ -133,6 +141,9 @@ async def get_config(request: Request) -> ConfigResponse:
         elif name == "embedding_endpoints" and isinstance(val, list):
             val = [_redact_url(u) if isinstance(u, str) else u for u in val]
         values[name] = val
+    # What is really sent (an EMBEDDING_EXTRA_BODY ignored under the sidecar
+    # API shows as {}), not the raw setting.
+    values["embedding_extra_body"] = dict(resolve_policy(settings).extra_body)
     values["reranker_auth_configured"] = bool(settings.reranker_api_key)
     breaker = getattr(getattr(request.app.state, "reranker", None), "breaker", None)
     values["reranker_breaker_state"] = getattr(breaker, "state", None)

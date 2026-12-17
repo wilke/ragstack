@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"encoding/json"
 	"os"
 	"regexp"
 	"strings"
@@ -35,6 +36,11 @@ func TestValidatePublic(t *testing.T) {
 		"RERANK_INCLUDE_SYMBOL_GLOSSARY": {"true", "false", "1", "0", "no", "On", "FALSE"},
 		"RERANK_GLOSSARY_TIMEOUT":        {"0", "2", "0.5", "10"},
 		"LOG_LEVEL":                      {"anything", ""}, // no rule: any string
+		"EMBEDDING_EXTRA_BODY":           {"", `{}`, `{"modality":"codon"}`, `{"modality":"aminoacid","opts":{"a":[1,2.5,null,true]}}`},
+		"EMBEDDING_INPUT_NORMALIZE": {"", "strip_whitespace", "uppercase", "uppercase,strip_whitespace",
+			"strip_whitespace, uppercase", `["uppercase"]`, `[]`},
+		"EMBEDDING_MAX_INPUT_CHARS": {"0", "1000", "1_000"},
+		"EMBEDDING_INPUT_OVERFLOW":  {"warn", "refuse", "Refuse"},
 	}
 	for k, vs := range ok {
 		for _, v := range vs {
@@ -58,6 +64,11 @@ func TestValidatePublic(t *testing.T) {
 		"DOI_ENRICHMENT_PUBMED_IDS":      {"maybe", "", " true ", "1 ", "true\n", "\ttrue"},
 		"RERANK_INCLUDE_SYMBOL_GLOSSARY": {"maybe", "", " false", "false\n", "2"},
 		"RERANK_GLOSSARY_TIMEOUT":        {"-1", "x", "", "2s", "inf"},
+		"EMBEDDING_EXTRA_BODY": {"{", "null", "[]", `"x"`, `{"model":"m"}`, `{"input":"x"}`,
+			`{"api_key":"x"}`, `{"opts":{"accessToken":"x"}}`, `{"pad":"` + strings.Repeat("x", 4100) + `"}`},
+		"EMBEDDING_INPUT_NORMALIZE": {"lowercase", "strip", "uppercase,trim", `["uppercase",1]`, "[", `{"a":1}`},
+		"EMBEDDING_MAX_INPUT_CHARS": {"-1", "x", "", "1.5"},
+		"EMBEDDING_INPUT_OVERFLOW":  {"cut", "", "truncate"},
 	}
 	for k, vs := range bad {
 		for _, v := range vs {
@@ -222,5 +233,46 @@ func TestGlossaryLLMKnobsMatchPython(t *testing.T) {
 		if strings.Join(want, "|") != strings.Join(glossaryLLMChoices[m[1]], "|") {
 			t.Errorf("choices %s: python %v, ctl %v", m[1], want, glossaryLLMChoices[m[1]])
 		}
+	}
+}
+
+// TestEmbeddingExtraBodyParity runs the parity table shared with
+// python/tests/unit/test_embed_input.py: the ctl rule and the API's
+// validate_extra_body must accept and refuse exactly the same bodies,
+// including the 4 KiB cap measured on UTF-8 bytes of unescaped compact JSON.
+func TestEmbeddingExtraBodyParity(t *testing.T) {
+	b, err := os.ReadFile("testdata/embedding_extra_body_cases.json")
+	if err != nil {
+		t.Fatalf("read parity table: %v", err)
+	}
+	var table struct {
+		Cases []struct {
+			Name     string `json:"name"`
+			Body     string `json:"body"`
+			Accepted bool   `json:"accepted"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(b, &table); err != nil || len(table.Cases) < 10 {
+		t.Fatalf("parse parity table: %v (%d cases)", err, len(table.Cases))
+	}
+	for _, c := range table.Cases {
+		err := ValidatePublic("EMBEDDING_EXTRA_BODY", c.Body)
+		if c.Accepted && err != nil {
+			t.Errorf("%s: refused, want accepted: %v", c.Name, err)
+		}
+		if !c.Accepted && err == nil {
+			t.Errorf("%s: accepted, want refused", c.Name)
+		}
+	}
+}
+
+// The glossary rule keeps its JSON-schema exemption; the embedding rule has none.
+func TestCredentialUnderPropertiesDiffersByRule(t *testing.T) {
+	body := `{"properties":{"api_key":{"type":"string"}}}`
+	if err := glossaryExtraBody(body); err != nil {
+		t.Errorf("glossary rule changed: %v", err)
+	}
+	if err := embeddingExtraBody(body); err == nil {
+		t.Errorf("embedding rule accepted a credential key under properties")
 	}
 }

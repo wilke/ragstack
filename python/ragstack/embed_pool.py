@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from typing import Any
 
 import httpx
 
@@ -266,6 +267,7 @@ def make_pooled_embedder(
     max_concurrency: int = 8,
     health_path: str = "/health",
     request_batch: int = 128,
+    extra_body: dict[str, Any] | None = None,
 ) -> PooledEmbedder:
     """Build a PooledEmbedder over ``base_urls`` using the same per-endpoint
     embedder as the single-endpoint path (``make_embedder``).
@@ -273,11 +275,15 @@ def make_pooled_embedder(
     ``health_path`` is the probe path appended to each base URL. The default
     ``/health`` suits the sidecar and vLLM's OpenAI server; point it elsewhere
     for backends that expose readiness under a different path (a backend with no
-    health route would otherwise read as permanently unhealthy)."""
+    health route would otherwise read as permanently unhealthy).
+
+    ``extra_body`` is handed to EVERY endpoint's client (``make_embedder``), so
+    no replica sends a request without it."""
     suffix = health_path.lstrip("/")
     endpoints = [
         Endpoint(
-            make_embedder(api=api, http=http, base_url=url, model=model, api_key=api_key),
+            make_embedder(api=api, http=http, base_url=url, model=model, api_key=api_key,
+                          extra_body=extra_body),
             health_url=f"{url.rstrip('/')}/{suffix}",
         )
         for url in base_urls
@@ -293,6 +299,7 @@ def make_embedder_auto(
     model: str | None = None,
     api_key: str | None = None,
     max_concurrency: int = 8,
+    extra_body: dict[str, Any] | None = None,
 ):
     """Build the pooled embedder for the CLI tools (``ingest_shard``/``embed_shard``).
 
@@ -302,4 +309,5 @@ def make_embedder_auto(
     ``make_embedder`` would send one unbounded request and wait on it.
     """
     return make_pooled_embedder(api=api, http=http, base_urls=base_urls, model=model,
-                                api_key=api_key, max_concurrency=max_concurrency)
+                                api_key=api_key, max_concurrency=max_concurrency,
+                                extra_body=extra_body)

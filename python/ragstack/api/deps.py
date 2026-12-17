@@ -37,6 +37,7 @@ from ragstack.collection_store import (
     seed_from_json,
 )
 from ragstack.config import LEGACY_CHUNK_METHOD, settings
+from ragstack.embed_input import EmbedInputPolicy, canonical_extra_body, resolve_policy
 from ragstack.embed_pool import make_pooled_embedder
 from ragstack.embedders import BatchingEmbedder, make_embedder
 from ragstack.grading.store import make_grading_store
@@ -237,16 +238,33 @@ class _CommonEmbedderKwargs(TypedDict):
     http: httpx.AsyncClient
     model: str | None
     api_key: str | None
+    extra_body: dict[str, Any]
 
 
-def _make_embedder(http: httpx.AsyncClient, *, api: str, model: str, urls: list[str]):
+def _make_embedder(
+    http: httpx.AsyncClient,
+    *,
+    api: str,
+    model: str,
+    urls: list[str],
+    policy: EmbedInputPolicy | None = None,
+):
     """Build a BatchingEmbedder over ``urls`` for the given api/model — the shared
-    core of both the default embedder and each registry collection's embedder."""
+    core of both the default embedder and each registry collection's embedder.
+
+    ``policy`` is the backend's input policy (extra body, normalisation, length
+    guard — :mod:`ragstack.embed_input`); ``None`` = the tenant settings. The
+    extra body goes to every endpoint client (single or pooled); the policy
+    itself rides on the returned embedder (``input_policy``), which is where the
+    routes and the ingest pipeline read the guard from."""
+    if policy is None:
+        policy = resolve_policy(settings)
     common: _CommonEmbedderKwargs = {
         "api": api,
         "http": http,
         "model": model or None,
         "api_key": settings.openai_api_key or None,
+        "extra_body": dict(policy.extra_body),
     }
     if len(urls) > 1:
         base = make_pooled_embedder(
@@ -263,6 +281,7 @@ def _make_embedder(http: httpx.AsyncClient, *, api: str, model: str, urls: list[
         max_batch_items=settings.embedding_max_batch_items,
         max_batch_tokens=settings.embedding_max_batch_tokens,
         chars_per_token=settings.embedding_chars_per_token,
+        input_policy=policy,
     )
 
 
@@ -289,12 +308,17 @@ async def probe_tenant_count(store: Any, tenants: list[str]) -> int | None:
 def _build_embedder(http: httpx.AsyncClient):
     """The default embedder from top-level settings (single-collection path)."""
     return _make_embedder(http, api=settings.embedding_api,
-                          model=settings.embedding_model, urls=embedding_urls())
+                          model=settings.embedding_model, urls=embedding_urls(),
+                          policy=resolve_policy(settings))
 
 
 def _default_emb_signature() -> tuple:
+    """The settings-derived backend's identity — same shape as
+    ``CollectionSpec.emb_signature`` (which a spec's is compared against), so it
+    carries the tenant's input policy (extra body as canonical JSON, ops, guard)."""
     eps = tuple(sorted(settings.embedding_endpoints)) or (settings.embedding_sidecar_url,)
-    return (settings.embedding_api, settings.embedding_model, eps, str(settings.embedding_model_dim))
+    return (settings.embedding_api, settings.embedding_model, eps,
+            str(settings.embedding_model_dim), resolve_policy(settings).signature())
 
 
 def _materialize_config_manifest(
@@ -336,7 +360,8 @@ def _materialize_config_manifest(
 def _embedder_for_spec(http: httpx.AsyncClient, spec: CollectionSpec) -> Any:
     """The embedder a spec needs (fan-out endpoints or the single sidecar URL)."""
     urls = spec.embedding_endpoints or [spec.embedding_sidecar_url or settings.embedding_sidecar_url]
-    return _make_embedder(http, api=spec.embedding_api, model=spec.embedding_model, urls=urls)
+    return _make_embedder(http, api=spec.embedding_api, model=spec.embedding_model, urls=urls,
+                          policy=resolve_policy(settings, spec))
 
 
 def _hybrid_retriever(
@@ -499,6 +524,7 @@ async def build_collection_entry(
             or ([spec.embedding_sidecar_url] if spec.embedding_sidecar_url else [])
         ),
         owner=spec.owner,
+        input_policy=resolve_policy(settings, spec),
     )
 
 
@@ -771,7 +797,12 @@ def _embed_bridge_for(app_state: Any, entry: CollectionEntry) -> SyncEmbedBridge
         # (a spec with neither `embedding_endpoints` nor `embedding_sidecar_url`);
         # the collection's own endpoints always win.
         urls = list(entry.embedding_endpoints) or embedding_urls()
-        bridge = SyncEmbedBridge(lambda http: _make_embedder(http, api=api, model=model, urls=urls))
+        # The collection's own input policy (extra body / normalisation): the
+        # boundary-detection embedder must send what the storing one sends.
+        policy = entry.input_policy or resolve_policy(settings)
+        bridge = SyncEmbedBridge(
+            lambda http: _make_embedder(http, api=api, model=model, urls=urls, policy=policy)
+        )
         bridges[entry.id] = bridge
     return bridge
 
@@ -783,6 +814,20 @@ def _embed_fn_for(app_state: Any, entry: CollectionEntry) -> Any:
     if not needs_embed_fn(method):
         return None
     return _embed_bridge_for(app_state, entry)
+
+
+def warn_ignored_sidecar_extra_body() -> None:
+    """EMBEDDING_API=sidecar with EMBEDDING_EXTRA_BODY set: the sidecar's
+    ``/embed`` cannot carry extra fields, so the value is ignored (the effective
+    extra body is ``{}``, :func:`ragstack.embed_input.resolve_policy`). One
+    ERROR at startup instead of a refused boot."""
+    if settings.embedding_api == "sidecar" and settings.embedding_extra_body:
+        log.error(
+            "EMBEDDING_EXTRA_BODY=%s is IGNORED: EMBEDDING_API=sidecar cannot carry extra "
+            "request fields. Nothing extra is sent (GET /v1/config shows {}). Use "
+            "EMBEDDING_API=openai or unset EMBEDDING_EXTRA_BODY.",
+            canonical_extra_body(settings.embedding_extra_body),
+        )
 
 
 def _warn_missing_structure_backend() -> None:
@@ -1026,6 +1071,7 @@ async def _build_collection_registry(
         embedder=default_embedder,
         embedding_api=settings.embedding_api,
         embedding_endpoints=list(embedding_urls()),
+        input_policy=resolve_policy(settings),
     )
 
     # Specs FIRST, so we can tell whether one already claims the physical store
@@ -1076,7 +1122,7 @@ async def _build_collection_registry(
                     "leaves the same bytes readable through the other."
                 )
             seen_physical[leg] = spec.id
-        sig = spec.emb_signature()
+        sig = spec.emb_signature(settings)
         emb = emb_cache.get(sig)
         if emb is None:
             emb = _embedder_for_spec(http, spec)
@@ -2479,6 +2525,7 @@ async def lifespan(app: FastAPI):
         structure_metadata=structure_metadata_enabled(settings.structure_metadata),
     )
     _warn_missing_structure_backend()
+    warn_ignored_sidecar_extra_body()
 
     job_store = make_job_store(
         settings.job_store_backend, settings.job_store_path, settings.postgres_dsn

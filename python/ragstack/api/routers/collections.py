@@ -77,6 +77,7 @@ from ragstack.api.security import (
 from ragstack.authz import AuthzUnavailable, resolve_access
 from ragstack.collection_store import CollectionRecord, CollectionStore, CreateOutcome
 from ragstack.config import settings
+from ragstack.embed_input import resolve_policy
 from ragstack.group_store import get_group_store
 from ragstack.ingestion import chunker_config
 from ragstack.ingestion.backends import ingest_backend_name
@@ -169,6 +170,13 @@ class CollectionInfo(BaseModel):
     count: int | None = None  # vector-store tenant-filtered count; null when unavailable
     text_count: int | None = None  # text-index (BM25) tenant-filtered count; for a vector↔text parity check
     provenance: Provenance | None = None  # verified lineage from the manifest
+    # The EFFECTIVE embedding input policy (the spec's fields over the tenant
+    # settings; ragstack/embed_input.py): extra request fields, normalisation
+    # of the embedded text, and the input length guard (0 = off).
+    embedding_extra_body: dict[str, Any] = {}
+    embedding_input_normalize: list[str] = []
+    embedding_max_input_chars: int = 0
+    embedding_input_overflow: str = "warn"
 
 
 class CollectionsResponse(BaseModel):
@@ -217,6 +225,7 @@ def _collection_info(
         if m is not None
         else None
     )
+    policy = entry.input_policy or resolve_policy(settings)
     return CollectionInfo(
         id=entry.id,
         label=entry.label,
@@ -232,6 +241,10 @@ def _collection_info(
         count=count,
         text_count=text_count,
         provenance=prov,
+        embedding_extra_body=dict(policy.extra_body),
+        embedding_input_normalize=list(policy.normalize),
+        embedding_max_input_chars=policy.max_chars,
+        embedding_input_overflow=policy.overflow,
     )
 
 
@@ -1045,24 +1058,29 @@ async def create_collection(
 
     # 4. Build the spec from the RESOLVED values (never None for an omitted
     # field), so spec_hash/409 ingest guarding and the manifest stay concrete.
-    spec = CollectionSpec(
-        id=cid,
-        label=body.label,
-        # The creator, recorded in the SAME durable write as the spec: the
-        # startup backfill reads it to repair a lost owner row to THIS subject
-        # (private) instead of publishing the collection as legacy.
-        owner=principal.tenant,
-        collection=physical,
-        text_index=physical,
-        embedding_api=emb_api,
-        embedding_model=emb_model,
-        embedding_model_dim=emb_dim,
-        embedding_endpoints=emb_endpoints,
-        chunk_method=chunk.method,
-        chunk_size=chunk.size,
-        chunk_overlap=chunk.overlap,
-        chunk_params=chunk.params,
-    )
+    # A value the spec model refuses is the request's (or the registered
+    # model's) problem, answered 422 — never a bare 500.
+    try:
+        spec = CollectionSpec(
+            id=cid,
+            label=body.label,
+            # The creator, recorded in the SAME durable write as the spec: the
+            # startup backfill reads it to repair a lost owner row to THIS subject
+            # (private) instead of publishing the collection as legacy.
+            owner=principal.tenant,
+            collection=physical,
+            text_index=physical,
+            embedding_api=emb_api,
+            embedding_model=emb_model,
+            embedding_model_dim=emb_dim,
+            embedding_endpoints=emb_endpoints,
+            chunk_method=chunk.method,
+            chunk_size=chunk.size,
+            chunk_overlap=chunk.overlap,
+            chunk_params=chunk.params,
+        )
+    except ValueError as e:  # pydantic ValidationError is a ValueError
+        raise HTTPException(status_code=422, detail=f"invalid collection spec: {e}") from None
 
     # 5. RESERVE the id in the durable store — capacity check and insert as one
     # atomic operation, BEFORE any physical store exists. The store, not this

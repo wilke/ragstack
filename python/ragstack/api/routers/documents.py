@@ -61,6 +61,7 @@ from ragstack.api.security import (
 )
 from ragstack.collection_store import CollectionRecord, CollectionStore
 from ragstack.config import settings
+from ragstack.embed_input import resolve_policy
 from ragstack.ingestion import chunker_config
 from ragstack.ingestion.backends import ingest_backend_name
 from ragstack.ingestion.chunk_cap import (
@@ -957,6 +958,45 @@ def _refuse_unrunnable_chunk_method(entry: CollectionEntry) -> None:
         raise HTTPException(status_code=422, detail=refusal)
 
 
+def _refuse_embedding_input_policy_on_gowe(entry: CollectionEntry) -> None:
+    """422 when a gowe ingest into ``entry`` would embed differently from a
+    local one, because the GoWe worker (``ingest_shard`` in the tools image)
+    builds its own embedder from the submission's ``embedding_model``/
+    ``embedding_url`` and has no input for the collection's embedding input
+    policy (ragstack/embed_input.py). That is the case for a non-empty extra
+    body, a non-empty normalisation, or a length limit under
+    ``overflow=refuse`` (the worker would embed what a local ingest
+    quarantines). A ``warn``-only limit changes nothing the worker produces —
+    the same text is sent and cut by the service — so it does not block.
+
+    For a service that requires an extra field, or embeds lower-case text
+    differently, the worker's vectors would be silently wrong. Refused at
+    submit time, before the version reservation and any Workspace write (the
+    :func:`_refuse_unrunnable_chunk_method` rule), until the workflow carries
+    the policy."""
+    policy = entry.input_policy or resolve_policy(settings)
+    unsupported = [
+        name
+        for name, on in (
+            ("embedding_extra_body", bool(policy.extra_body)),
+            ("embedding_input_normalize", bool(policy.normalize)),
+            ("embedding_max_input_chars with embedding_input_overflow=refuse",
+             policy.max_chars > 0 and policy.overflow == "refuse"),
+        )
+        if on
+    ]
+    if unsupported:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"collection {entry.id!r} sets {'; '.join(unsupported)}, which the GoWe "
+                "ingest worker cannot apply: its vectors would differ from what this API "
+                "embeds for the collection. Ingest into this collection through an API with "
+                "INGEST_BACKEND=local."
+            ),
+        )
+
+
 def _workspace_reference(source: str) -> str:
     """Normalise a Workspace reference (``ws:///u/home/…`` or ``/u/home/…``) to
     the ``ws://`` URI the engine stages from; anything else is a 400.
@@ -1647,6 +1687,7 @@ async def ingest(
         uri = _workspace_reference(request.source)
         entry = await _authorize_ingest_target(request.collection, principal, collections)
         _refuse_unrunnable_chunk_method(entry)
+        _refuse_embedding_input_policy_on_gowe(entry)
         policy = _resolve_duplicate_policy(request.duplicate_policy)
         await _precheck_duplicate(
             entry, [Path(ws_path(uri)).name],
@@ -2114,6 +2155,7 @@ async def ingest_upload(
         kinds, budget = await _admit_uploads(files)
         entry = await _authorize_ingest_target(collection, principal, collections)
         _refuse_unrunnable_chunk_method(entry)
+        _refuse_embedding_input_policy_on_gowe(entry)
         policy = _resolve_duplicate_policy(duplicate_policy)
         names = _upload_names(files, kinds)
         await _precheck_duplicate(

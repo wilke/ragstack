@@ -38,8 +38,9 @@ type Source struct {
 // DegradedEntry is one stage of a query/retrieve request that fell back to a
 // lower-quality path instead of failing the request
 // (contracts/schemas/degraded_entry.json, #748, #751). Component is one of
-// rerank, generation, rewrite, graph, context; Reason is bounded to 200
-// characters by the contract.
+// rerank, generation, rewrite, graph, context, embedding; Reason is bounded
+// to 200 characters by the contract. The Go API embeds nothing (its handlers
+// are stubs), so it never emits `embedding` (the over-long-query notice).
 type DegradedEntry struct {
 	Component string `json:"component"`
 	Reason    string `json:"reason"`
@@ -158,6 +159,13 @@ type CollectionInfo struct {
 	IsDefault   bool        `json:"is_default"`
 	Count       *int        `json:"count,omitempty"`
 	Provenance  interface{} `json:"provenance,omitempty"`
+	// The effective embedding input policy (optional in the contract).
+	// Schema mirror only: the Go API has no embeddings client and no
+	// registry of its own, so it never fills them and omits them.
+	EmbeddingExtraBody      map[string]any `json:"embedding_extra_body,omitempty"`
+	EmbeddingInputNormalize []string       `json:"embedding_input_normalize,omitempty"`
+	EmbeddingMaxInputChars  int            `json:"embedding_max_input_chars,omitempty"`
+	EmbeddingInputOverflow  string         `json:"embedding_input_overflow,omitempty"`
 }
 
 // CollectionsResponse is the body for GET /v1/collections.

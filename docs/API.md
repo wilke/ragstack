@@ -261,7 +261,7 @@ source came from.
 
 `degraded` (#748, #751) is present **only when a stage fell back**: an array of
 `{ component, reason }` with `component` one of `rerank`, `generation`,
-`rewrite` (`graph` and `context` are reserved) and `reason` the exception class
+`rewrite`, `embedding` (`graph` and `context` are reserved) and `reason` the exception class
 plus the first line of its message (≤ 200 chars, URL credentials removed). It
 is omitted — never an empty array — when nothing degraded, so an undegraded
 response is byte-identical to one from a server that predates the field. The
@@ -271,7 +271,12 @@ fused (RRF) order and each `score` is an RRF score (≈0.01–0.1) rather than a
 cross-encoder relevance (≈0–1) — the #748 signature a caller could previously
 only guess from the score range; with `generation` the `answer` is the
 `[answer generation failed]` placeholder; with `rewrite` a strategy that raised
-was skipped (named in `reason`) so fewer variants were retrieved. Treat it as a
+was skipped (named in `reason`) so fewer variants were retrieved; with
+`embedding` the query was longer than the collection's embedding input limit
+under `EMBEDDING_INPUT_OVERFLOW=warn` — it was embedded unchanged and the
+embedding service will have cut it, so the vector leg ranked a truncated query
+(`reason` = `embedding_input_too_long: chars=<N> limit=<M>[ collection=<id>]; …`,
+see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard)). Treat it as a
 quality signal, not an error: an eval harness should not compare a degraded run
 against an undegraded one. No LLM configured is the server's normal, not a
 fallback, and is not reported here.
@@ -1988,6 +1993,43 @@ loader (`ingest_jsonl.py`) stamps:
 
 ---
 
+## Embedding input policy (extra body, normalisation, length guard)
+
+Three generic, off-by-default knobs for an embedding service that is not quite
+the OpenAI API (`python/ragstack/embed_input.py`). Each is a tenant setting and
+an optional field of a collection's registry entry (`collections_file` row or
+registry table column): absent/`null` on the entry **inherits** the tenant
+value; a value **replaces** it (no deep merge). Inheritance follows the
+embedding backend: an entry inherits the tenant's values only when it uses the
+tenant's embedding api **and** model (an empty entry value means the
+tenant's); an entry on another api or model gets the defaults (`{}` / `[]` /
+`0` / `warn`) for every field it does not set itself. There is no API route that sets
+the per-collection values — edit the registry entry, as for `max_chunks`.
+
+| Setting / entry field | Default | Meaning |
+|---|---|---|
+| `EMBEDDING_EXTRA_BODY` / `embedding_extra_body` | `{}` | JSON object merged into every OpenAI-style `/v1/embeddings` request body: `{**extra, "model": …, "input": …}` — `model` and `input` always win and are refused as keys. Values must be JSON (no NaN/inf), no credential-like keys, ≤ 4 KiB (UTF-8 bytes of compact, unescaped JSON). An entry with `embedding_api: "sidecar"` that sets a non-empty one is invalid; a tenant on `EMBEDDING_API=sidecar` with it set still boots, logs one ERROR and sends nothing (the effective value, shown by `/v1/config`, is `{}`). On an entry, `{}` sends no extra field. |
+| `EMBEDDING_INPUT_NORMALIZE` / `embedding_input_normalize` | `[]` | `strip_whitespace` (remove **every** whitespace character) and/or `uppercase`, comma list or JSON array, always applied in that order. Applied only to the text **sent to the embedder** (query embedding, API ingest embedding, semantic-chunking breakpoints); stored chunk content, the BM25 text and every response are untouched. |
+| `EMBEDDING_MAX_INPUT_CHARS` / `embedding_max_input_chars` | `0` (off) | The length guard, in non-whitespace characters of the normalised text. ragstack never cuts. |
+| `EMBEDDING_INPUT_OVERFLOW` / `embedding_input_overflow` | `warn` | Over the limit: `refuse` → a query gets **`400`** `{"detail": …, "reason": "embedding_input_too_long"}` (length and limit in `detail`, nothing retrieved), an ingest chunk is quarantined like a poison input; `warn` → the query runs unchanged with a `degraded` entry `{component: "embedding", reason: "embedding_input_too_long: chars=N limit=M; …"}`, and ingest logs one warning per document with counts. `retrieval_mode: bm25` embeds nothing and is never checked. Rewrite variants (HyDE / multi-query) are not checked. |
+
+The effective values are reported by `GET /v1/config` (tenant) and on every
+`CollectionInfo` of `GET /v1/collections` (`embedding_extra_body`,
+`embedding_input_normalize`, `embedding_max_input_chars`,
+`embedding_input_overflow`). Two collections that differ only in these values
+never share an embedding client.
+
+Changing the extra body or the normalisation changes the vectors the service
+returns, so a collection built under the old values no longer matches its
+queries until re-ingested. Changing a **tenant-level** value changes what is
+sent for every collection that inherits it from the next API restart, with no
+re-embedding and no change to any spec hash or collection name — treat it like
+changing the embedding model. A `gowe` ingest (`INGEST_BACKEND=gowe`) into a
+collection whose effective extra body or normalisation is set, or whose length
+limit is set with `overflow: refuse`, is refused with **`422`**: the worker
+builds its own embedder and would produce different vectors (or embed what a
+local ingest quarantines). A `warn`-only limit does not block it. Offline CLI tools (`scripts/`) do not read these settings.
+
 ## Configuration (server)
 
 Key environment variables (see `python/ragstack/config.py` for the full set):
@@ -1998,6 +2040,7 @@ Key environment variables (see `python/ragstack/config.py` for the full set):
 | `EMBEDDING_API` | `sidecar` \| `openai` |
 | `EMBEDDING_SIDECAR_URL` / `EMBEDDING_ENDPOINTS` | embedding endpoint(s); multiple → load-balanced pool |
 | `EMBEDDING_MODEL`, `EMBEDDING_MODEL_DIM` | must match the ingested corpus |
+| `EMBEDDING_EXTRA_BODY`, `EMBEDDING_INPUT_NORMALIZE`, `EMBEDDING_MAX_INPUT_CHARS`, `EMBEDDING_INPUT_OVERFLOW` | what each embedding request carries and is checked against — see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard) |
 | `VECTOR_BACKEND` | `qdrant` \| `memory` (**test-only**: refused unless `REQUIRE_DURABLE_BACKENDS=false`) |
 | `QDRANT_URL`, `QDRANT_TIMEOUT` | Qdrant instance; per-request bound in seconds (default **30**). Unset before #346 the client fell back to httpx's 5 s and a slow-but-healthy search surfaced as a bare 500; now a search that exceeds it is a **503** `qdrant unavailable: …` naming the collection, instance, cause and this knob |
 | `TEXT_BACKEND`, `ELASTICSEARCH_INDEX` | `elasticsearch` \| `memory` (**test-only**, as above) for BM25 |

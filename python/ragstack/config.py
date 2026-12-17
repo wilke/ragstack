@@ -421,6 +421,50 @@ class Settings(BaseSettings):
     # embedding_model_dim is the vector dimension; defaults to BGE-base.
     # When embedding_api == "openai", set embedding_model to the OpenAI/vLLM model name.
     embedding_model_dim: int = 768
+    # Extra JSON fields merged into every OpenAI-style /v1/embeddings request
+    # body (ragstack/embed_input.py). For an embedding service that requires a
+    # field the OpenAI API does not have; ragstack does not interpret it.
+    # `model` and `input` are refused (the client sets them and always wins),
+    # as are non-JSON values, NaN/inf, credential-like keys (the value is shown
+    # by GET /v1/config) and more than 4 KiB of JSON. With
+    # EMBEDDING_API=sidecar it is IGNORED (one ERROR at startup; the effective
+    # value is {}). A collection's `embedding_extra_body` replaces it; a
+    # collection on another embedding api/model does not inherit it (nor the
+    # three settings below).
+    #   EMBEDDING_EXTRA_BODY='{"modality":"codon"}'
+    embedding_extra_body: Annotated[dict[str, Any], NoDecode] = Field(default_factory=dict)
+    # Normalisation of the text SENT to the embedder (never the stored chunk,
+    # the BM25 text or a response): `strip_whitespace` (remove ALL whitespace)
+    # and/or `uppercase`, applied in that order. Comma list or JSON array;
+    # empty (default) = unchanged. A collection's list replaces it.
+    embedding_input_normalize: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    # Input length guard: an input whose (normalised) text has more than this
+    # many non-whitespace characters is refused or warned about, per
+    # embedding_input_overflow (warn | refuse). ragstack never cuts the text; a
+    # service with a fixed input length does. 0 (default) = off.
+    embedding_max_input_chars: int = Field(default=0, ge=0)
+    embedding_input_overflow: str = "warn"
+
+    @field_validator("embedding_extra_body", mode="before")
+    @classmethod
+    def _validate_embedding_extra_body(cls, value: object) -> object:
+        from ragstack.embed_input import validate_extra_body
+
+        return validate_extra_body(value)
+
+    @field_validator("embedding_input_normalize", mode="before")
+    @classmethod
+    def _validate_embedding_input_normalize(cls, value: object) -> object:
+        from ragstack.embed_input import validate_normalize
+
+        return validate_normalize(value)
+
+    @field_validator("embedding_input_overflow", mode="before")
+    @classmethod
+    def _validate_embedding_input_overflow(cls, value: object) -> object:
+        from ragstack.embed_input import validate_overflow
+
+        return validate_overflow(value)
 
     # Ingestion: publisher profile driving scholarly-metadata enrichment (DOI
     # prefix, filename->DOI rule, front-matter name set). "asm" is the default,

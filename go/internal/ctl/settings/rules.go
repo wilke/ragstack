@@ -13,6 +13,7 @@ package settings
 // Mirrors python/ragstack/config.py; keep the accepted values in step with it.
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -325,6 +326,116 @@ func servedModel(v string) error {
 	return nil
 }
 
+// embeddingExtraBodyMaxBytes mirrors embed_input.EXTRA_BODY_MAX_BYTES.
+const embeddingExtraBodyMaxBytes = 4096
+
+// embeddingNormalizeOps mirrors embed_input.NORMALIZE_OPS.
+var embeddingNormalizeOps = []string{"strip_whitespace", "uppercase"}
+
+// embeddingExtraBody is empty ("none") or a JSON object that sets neither
+// `model` nor `input` (the client sets those), carries no credential-like key
+// (GET /v1/config and the collection listing show it), and is at most 4 KiB of
+// compact JSON. Mirrors embed_input.validate_extra_body; the API's own
+// validation at start-up is the backstop (e.g. for its exact byte count).
+func embeddingExtraBody(v string) error {
+	if v == "" {
+		return nil
+	}
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(v), &obj); err != nil || obj == nil {
+		return fmt.Errorf("must be a JSON object, e.g. {\"modality\":\"codon\"}")
+	}
+	for _, k := range []string{"model", "input"} {
+		if _, ok := obj[k]; ok {
+			return fmt.Errorf("may not set %q: the embedding client sets it itself", k)
+		}
+	}
+	if p := credentialPathsAll(obj, ""); len(p) > 0 {
+		sort.Strings(p)
+		return fmt.Errorf("may not carry credential-like keys %v (the value is shown by GET /v1/config)", p)
+	}
+	n, err := extraBodySize(obj)
+	if err != nil {
+		return fmt.Errorf("is not encodable JSON: %v", err)
+	}
+	if n > embeddingExtraBodyMaxBytes {
+		return fmt.Errorf("is %d bytes of JSON; the cap is %d", n, embeddingExtraBodyMaxBytes)
+	}
+	return nil
+}
+
+// extraBodySize is embed_input.extra_body_size: UTF-8 bytes of compact JSON
+// with no ASCII or HTML escaping (Python: separators=(",",":"),
+// ensure_ascii=False). Go still escapes U+2028/U+2029 (3 bytes raw, 6
+// escaped) and may print a float differently from Python; the API's own
+// check at start-up remains the backstop for those edges.
+func extraBodySize(obj any) (int, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(obj); err != nil {
+		return 0, err
+	}
+	return len(bytes.TrimRight(buf.Bytes(), "\n")), nil
+}
+
+// credentialPathsAll is embed_input.credential_paths: every credential-like
+// key at any depth. Unlike secretPaths (the glossary rule) there is NO
+// exemption for keys under a `properties` object — an embedding extra body is
+// not a JSON schema.
+func credentialPathsAll(obj any, path string) []string {
+	var out []string
+	switch o := obj.(type) {
+	case map[string]any:
+		for k, v := range o {
+			here := k
+			if path != "" {
+				here = path + "." + k
+			}
+			if secretLikeKey(k) {
+				out = append(out, here)
+			}
+			out = append(out, credentialPathsAll(v, here)...)
+		}
+	case []any:
+		for i, v := range o {
+			out = append(out, credentialPathsAll(v, fmt.Sprintf("%s[%d]", path, i))...)
+		}
+	}
+	return out
+}
+
+// embeddingNormalize is empty or a comma list / JSON array of
+// strip_whitespace|uppercase (embed_input.validate_normalize).
+func embeddingNormalize(v string) error {
+	var items []string
+	if strings.HasPrefix(v, "[") {
+		var raw []any
+		if err := json.Unmarshal([]byte(v), &raw); err != nil {
+			return fmt.Errorf("is not a JSON array of strings")
+		}
+		for _, r := range raw {
+			s, ok := r.(string)
+			if !ok {
+				return fmt.Errorf("is not a JSON array of strings")
+			}
+			items = append(items, strings.TrimSpace(s))
+		}
+	} else {
+		for _, part := range strings.Split(v, ",") {
+			if p := strings.TrimSpace(part); p != "" {
+				items = append(items, p)
+			}
+		}
+	}
+	for _, it := range items {
+		if !contains(embeddingNormalizeOps, it) {
+			return fmt.Errorf("%q is not one of %s", it, strings.Join(embeddingNormalizeOps, "|"))
+		}
+	}
+	return nil
+}
+
 // glossaryModel is a served model id: non-empty, no whitespace, no control
 // character (it is sent verbatim as the request's `model`).
 func glossaryModel(v string) error {
@@ -484,6 +595,52 @@ var publicRules = map[string]PublicRule{
 		Help: "seconds, a number >= 0 (default 120): the most a `rerank_required` request waits in total " +
 			"through the reranker's 429/503 (Retry-After) before it fails with 503 rerank_unavailable. " +
 			"Applies at `tenant restart <t> --only api`.",
+	},
+	// What every embedding request carries / is checked against
+	// (python/ragstack/embed_input.py). A collection's registry entry may
+	// override each one (embedding_extra_body, …); the API applies both at boot.
+	// A collection inherits these four only when it uses the tenant's
+	// embedding api AND model; one on another backend gets the defaults.
+	"EMBEDDING_EXTRA_BODY": {
+		Check: embeddingExtraBody,
+		Scope: ScopeAPIRestart,
+		Help: "a JSON object (default empty) of extra fields merged into every OpenAI-style /v1/embeddings " +
+			"request body, e.g. {\"modality\":\"codon\"}; `model` and `input` are refused, as are " +
+			"credential-like keys and more than 4 KiB. Ignored with EMBEDDING_API=sidecar (an ERROR at startup; " +
+			"the effective value is {}). Not a secret: " +
+			"GET /v1/config and the collection listing show it. A collection's own embedding_extra_body " +
+			"replaces it; a collection on another embedding api or model does not inherit it. The GoWe ingest worker cannot send it, so a gowe ingest into an affected collection " +
+			"is refused (422). Query-time and local ingests; applies at `tenant restart <t> --only api`." +
+			" Changing it changes the vectors the service returns: collections already built under the old value " +
+			"no longer match their queries until re-ingested.",
+	},
+	"EMBEDDING_INPUT_NORMALIZE": {
+		Check: embeddingNormalize,
+		Scope: ScopeAPIRestart,
+		Help: "strip_whitespace and/or uppercase, comma list or JSON array (default empty = unchanged): applied " +
+			"in that order to the text SENT to the embedder only, never to stored chunks, the BM25 text or a " +
+			"response; strip_whitespace removes every whitespace character. Counted before the length guard. " +
+			"A gowe ingest into an affected collection is refused (422). Applies at " +
+			"`tenant restart <t> --only api`." +
+			" Changing it changes the vectors the service returns: collections already built under the old value " +
+			"no longer match their queries until re-ingested.",
+	},
+	"EMBEDDING_MAX_INPUT_CHARS": {
+		Check: nonNegativeInt,
+		Scope: ScopeAPIRestart,
+		Help: "an integer >= 0 (default 0 = off): the embedding input length guard, in non-whitespace characters " +
+			"of the normalised text. Over it, EMBEDDING_INPUT_OVERFLOW decides. ragstack never cuts the text. " +
+			"With EMBEDDING_INPUT_OVERFLOW=refuse a gowe ingest into an affected collection is refused (422). " +
+			"Applies at `tenant restart <t> --only api`, no re-ingest.",
+	},
+	"EMBEDDING_INPUT_OVERFLOW": {
+		Check: oneOfFold("warn", "refuse"),
+		Scope: ScopeAPIRestart,
+		Help: "warn|refuse (default warn), read only with EMBEDDING_MAX_INPUT_CHARS > 0. refuse: an over-long " +
+			"query answers 400 embedding_input_too_long and an over-long ingest chunk is quarantined; warn: both " +
+			"go through unchanged (the service cuts them), the query response carries a `degraded` entry " +
+			"(component embedding) and ingest logs one warning per document. Applies at " +
+			"`tenant restart <t> --only api`, no re-ingest.",
 	},
 	// #747: the duplicate-paper guard.
 	"DUPLICATE_POLICY": {

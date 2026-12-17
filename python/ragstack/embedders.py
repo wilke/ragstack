@@ -13,9 +13,11 @@ Two flavors share the same async interface (``embed(texts) -> vectors``):
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import httpx
 
+from ragstack.embed_input import EmbedInputPolicy
 from ragstack.sidecar_http import DEFAULT_TIMEOUT, SidecarClient
 
 log = logging.getLogger(__name__)
@@ -67,10 +69,15 @@ class OpenAIEmbedder:
         api_key: str | None = None,
         *,
         timeout: float = DEFAULT_TIMEOUT,
+        extra_body: dict[str, Any] | None = None,
     ) -> None:
         self._client = SidecarClient(base_url, http, timeout=timeout)
         self.model = model
         self.api_key = api_key
+        # Extra request fields (EMBEDDING_EXTRA_BODY / a collection's
+        # embedding_extra_body). Copied, so a caller mutating its dict later
+        # cannot change what this client sends.
+        self.extra_body: dict[str, Any] = dict(extra_body or {})
 
     @property
     def base_url(self) -> str:
@@ -88,9 +95,11 @@ class OpenAIEmbedder:
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
+        # The extra fields first, so `model` and `input` always win (the
+        # settings refuse those keys anyway).
         body = await self._client.post_json(
             "v1/embeddings",
-            {"model": self.model, "input": texts},
+            {**self.extra_body, "model": self.model, "input": texts},
             headers=headers,
         )
         # Sort by the returned index: not every OpenAI-compatible server (e.g.
@@ -122,8 +131,14 @@ class BatchingEmbedder:
         max_batch_items: int = 64,
         max_batch_tokens: int = 8192,
         chars_per_token: int = 4,
+        input_policy: EmbedInputPolicy | None = None,
     ) -> None:
         self._base = base
+        # The backend's extra body / normalisation / length guard. Normalisation
+        # is applied HERE, to the texts sent (callers keep their own strings, so
+        # stored content and BM25 text are untouched); the extra body is the
+        # base client's; the guard is read by the routes and the pipeline.
+        self.input_policy = input_policy or EmbedInputPolicy()
         self._max_items = max(1, max_batch_items)
         self._max_tokens = max(1, max_batch_tokens)
         self._chars_per_token = max(1, chars_per_token)
@@ -155,6 +170,7 @@ class BatchingEmbedder:
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
         """Bounded batching, order-preserving, all-or-nothing (raises on failure)."""
+        texts = self.input_policy.normalized(texts)
         out: list[list[float]] = []
         for group in self._batches(texts):
             out.extend(await self._base.embed([texts[i] for i in group]))
@@ -169,6 +185,7 @@ class BatchingEmbedder:
         ``texts`` with ``None`` for quarantined entries. Caller drops the
         ``None`` slots. Infrastructure errors propagate.
         """
+        texts = self.input_policy.normalized(texts)
         out: list[list[float] | None] = [None] * len(texts)
         quarantined = 0
         for group in self._batches(texts):
@@ -211,10 +228,17 @@ def make_embedder(
     base_url: str,
     model: str | None = None,
     api_key: str | None = None,
+    extra_body: dict[str, Any] | None = None,
 ):
     """Construct an embedder by name. Returns either a SidecarEmbedder
-    or an OpenAIEmbedder. Raises ValueError on bad inputs."""
+    or an OpenAIEmbedder. Raises ValueError on bad inputs — including a
+    non-empty ``extra_body`` for the sidecar, which has nowhere to send it."""
     if api == "sidecar":
+        if extra_body:
+            raise ValueError(
+                "embedding api 'sidecar' cannot send an extra request body "
+                "(embedding_extra_body); use api 'openai' or an empty extra body"
+            )
         return SidecarEmbedder(base_url, http=http)
     if api == "openai":
         if not model:
@@ -222,5 +246,6 @@ def make_embedder(
                 "embedding api 'openai' requires --embedding-model "
                 "(e.g. Salesforce/SFR-Embedding-Mistral for vLLM)"
             )
-        return OpenAIEmbedder(base_url, model, http=http, api_key=api_key)
+        return OpenAIEmbedder(base_url, model, http=http, api_key=api_key,
+                              extra_body=extra_body)
     raise ValueError(f"unknown embedding api: {api!r} (use 'sidecar' or 'openai')")
