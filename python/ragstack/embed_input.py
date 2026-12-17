@@ -20,6 +20,20 @@ call carries — settable per tenant (``Settings``) and per collection
     with a notice (``warn``: ragstack never cuts; the embedding service does).
     0 = off.
 
+**Inheritance follows the embedding backend.** A collection spec inherits the
+tenant's four values only when it embeds with the tenant's backend: the same
+effective ``embedding_api`` AND the same effective ``embedding_model`` (an
+empty spec value means the tenant's). A spec on another api or model gets the
+defaults (``{}`` / ``[]`` / ``0`` / ``warn``) for every field it does not set
+itself — the tenant's extra fields are a contract with the tenant's service,
+not with whatever another collection talks to.
+
+**The sidecar cannot carry an extra body.** A spec that explicitly sets one
+with ``embedding_api: "sidecar"`` is invalid. A tenant on
+``EMBEDDING_API=sidecar`` with ``EMBEDDING_EXTRA_BODY`` set does NOT fail to
+boot: the value is ignored (one ERROR at startup) and the effective extra body
+is ``{}`` — which is what ``GET /v1/config`` and the collection listing show.
+
 The three travel together as an :class:`EmbedInputPolicy`, which the API's
 embedder (``BatchingEmbedder.input_policy``) carries, so every construction
 site that builds an embedder for a collection carries the collection's policy
@@ -89,6 +103,33 @@ def canonical_extra_body(body: dict[str, Any] | None) -> str:
     return json.dumps(body or {}, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
+def extra_body_size(body: dict[str, Any] | None) -> int:
+    """The size the 4 KiB cap is measured on: UTF-8 bytes of compact JSON with
+    ``ensure_ascii=False`` — the same measure the ctl rule takes in Go
+    (``json.Encoder`` with HTML escaping off), so the two agree on the cap."""
+    return len(json.dumps(body or {}, separators=(",", ":"), ensure_ascii=False,
+                          allow_nan=False).encode("utf-8"))
+
+
+def credential_paths(obj: Any, path: str = "") -> list[str]:
+    """Paths of credential-like keys anywhere in ``obj``. Unlike the glossary's
+    walker there is NO exemption for keys under a ``properties`` object: an
+    embedding extra body is not a JSON schema."""
+    from ragstack.ingestion.symbol_glossary_llm import _secret_like
+
+    out: list[str] = []
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            here = f"{path}.{k}" if path else str(k)
+            if _secret_like(str(k)):
+                out.append(here)
+            out += credential_paths(v, here)
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            out += credential_paths(v, f"{path}[{i}]")
+    return out
+
+
 def validate_extra_body(value: Any) -> dict[str, Any]:
     """An extra body as a validated dict. A string is parsed as JSON (empty =
     ``{}``). Refuses: a non-object, the reserved keys ``model``/``input``,
@@ -119,15 +160,13 @@ def validate_extra_body(value: Any) -> dict[str, Any]:
             "`model` and `input` itself"
         )
     _check_json_value(value, "$")
-    from ragstack.ingestion.symbol_glossary_llm import _secret_paths
-
-    secret = _secret_paths(value)
+    secret = credential_paths(value)
     if secret:
         raise ValueError(
             f"embedding_extra_body may not carry credential-like keys {sorted(secret)}: "
             "it is shown by GET /v1/config and the collection listing"
         )
-    size = len(canonical_extra_body(value).encode())
+    size = extra_body_size(value)
     if size > EXTRA_BODY_MAX_BYTES:
         raise ValueError(
             f"embedding_extra_body is {size} bytes of JSON; the cap is {EXTRA_BODY_MAX_BYTES}"
@@ -227,28 +266,53 @@ class EmbedInputPolicy:
         )
 
 
+_DEFAULTS: dict[str, Any] = {
+    "embedding_extra_body": {},
+    "embedding_input_normalize": [],
+    "embedding_max_input_chars": 0,
+    "embedding_input_overflow": "warn",
+}
+
+
+def inherits_tenant_policy(settings: Any, spec: Any) -> bool:
+    """Does ``spec`` embed with the tenant's backend — same effective
+    ``embedding_api`` and ``embedding_model`` (an empty spec value = the
+    tenant's)? Only then does it inherit the tenant's policy values."""
+    if spec is None:
+        return True
+    api = getattr(spec, "embedding_api", "") or settings.embedding_api
+    model = getattr(spec, "embedding_model", "") or settings.embedding_model
+    return api == settings.embedding_api and model == settings.embedding_model
+
+
+def effective_api(settings: Any, spec: Any = None) -> str:
+    return (getattr(spec, "embedding_api", "") if spec is not None else "") or settings.embedding_api
+
+
 def resolve_policy(settings: Any, spec: Any = None) -> EmbedInputPolicy:
-    """The effective policy: each of the spec's fields when set (not ``None``),
-    else the tenant setting. A spec's extra body / ops REPLACE the tenant's."""
+    """The effective policy of the tenant (``spec=None``) or of one spec.
+
+    Each spec field that is set (not ``None``) wins; it REPLACES the tenant's
+    value (no deep merge). An unset field inherits the tenant setting only when
+    the spec embeds with the tenant's backend (:func:`inherits_tenant_policy`),
+    else it is the default. With an effective ``sidecar`` api the extra body
+    is always ``{}``: the sidecar cannot carry one (a spec that sets one is
+    refused at validation; a tenant setting is ignored with an ERROR at
+    startup, see ``deps.warn_ignored_sidecar_extra_body``)."""
+    inherit = inherits_tenant_policy(settings, spec)
 
     def pick(name: str) -> Any:
         value = getattr(spec, name, None) if spec is not None else None
-        return getattr(settings, name) if value is None else value
+        if value is not None:
+            return value
+        return getattr(settings, name) if inherit else _DEFAULTS[name]
 
+    extra = dict(pick("embedding_extra_body") or {})
+    if effective_api(settings, spec) == "sidecar":
+        extra = {}
     return EmbedInputPolicy(
-        extra_body=dict(pick("embedding_extra_body") or {}),
+        extra_body=extra,
         normalize=tuple(validate_normalize(pick("embedding_input_normalize") or [])),
         max_chars=int(pick("embedding_max_input_chars") or 0),
         overflow=str(pick("embedding_input_overflow") or "warn"),
     )
-
-
-def refuse_sidecar_extra_body(api: str, policy: EmbedInputPolicy, where: str) -> None:
-    """``embedding_api == "sidecar"`` cannot carry an extra body (the sidecar's
-    ``/embed`` is not an OpenAI-style request): refuse rather than drop it."""
-    if api == "sidecar" and policy.extra_body:
-        raise ValueError(
-            f"{where}: embedding_api 'sidecar' cannot send embedding_extra_body "
-            f"{canonical_extra_body(policy.extra_body)} — the sidecar's /embed has no "
-            "such fields. Use embedding_api 'openai' or set the extra body to {}."
-        )

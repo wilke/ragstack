@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+from pathlib import Path
 
 import httpx
 import pytest
@@ -22,6 +23,8 @@ from ragstack.embed_input import (
     EmbedInputPolicy,
     canonical_extra_body,
     count_chars,
+    credential_paths,
+    extra_body_size,
     normalize_text,
     resolve_policy,
     validate_extra_body,
@@ -103,10 +106,41 @@ def test_extra_body_refuses_non_json_values():
         validate_extra_body({"x": object()})
 
 
-def test_extra_body_size_cap():
-    validate_extra_body({"p": "x" * 4000})
-    with pytest.raises(ValueError, match="cap is 4096"):
-        validate_extra_body({"p": "x" * 4100})
+def test_extra_body_size_cap_is_utf8_bytes_of_unescaped_json():
+    validate_extra_body({"p": "x" * 4088})  # exactly 4096 bytes
+    validate_extra_body({"p": "é" * 1500})  # 3008 UTF-8 bytes (9008 if ASCII-escaped)
+    assert extra_body_size({"p": "é" * 1500}) == 3008
+    for over in ({"p": "x" * 4089}, {"p": "é" * 2045}):
+        with pytest.raises(ValueError, match="cap is 4096"):
+            validate_extra_body(over)
+
+
+_PARITY = (Path(__file__).resolve().parents[3] / "go" / "internal" / "ctl" / "settings"
+           / "testdata" / "embedding_extra_body_cases.json")
+
+
+def _parity_cases() -> list[dict]:
+    return json.loads(_PARITY.read_text(encoding="utf-8"))["cases"]
+
+
+@pytest.mark.parametrize("case", _parity_cases(), ids=lambda c: c["name"])
+def test_extra_body_parity_table_shared_with_the_ctl_rule(case):
+    """The same table drives go/internal/ctl/settings TestEmbeddingExtraBodyParity."""
+    if case["accepted"]:
+        validate_extra_body(case["body"])
+    else:
+        with pytest.raises(ValueError):
+            validate_extra_body(case["body"])
+
+
+def test_credential_under_properties_is_refused_here_but_not_by_the_glossary_rule():
+    from ragstack.ingestion.symbol_glossary_llm import _secret_paths
+
+    body = {"properties": {"api_key": {"type": "string"}}}
+    assert _secret_paths(body) == []  # the glossary's JSON-schema exemption is unchanged
+    assert credential_paths(body) == ["properties.api_key"]
+    with pytest.raises(ValueError, match="credential-like"):
+        validate_extra_body(body)
 
 
 def test_canonical_json_is_key_order_independent():
@@ -169,7 +203,6 @@ def test_settings_defaults_are_off():
     ({"EMBEDDING_API": "openai", "EMBEDDING_INPUT_NORMALIZE": "lowercase"}, "not one of"),
     ({"EMBEDDING_INPUT_OVERFLOW": "truncate"}, "not one of"),
     ({"EMBEDDING_MAX_INPUT_CHARS": "-1"}, "greater than or equal"),
-    ({"EMBEDDING_API": "sidecar", "EMBEDDING_EXTRA_BODY": '{"modality": "codon"}'}, "sidecar"),
 ])
 def test_settings_refusals(monkeypatch, env, needle):
     for k, v in env.items():
@@ -178,17 +211,46 @@ def test_settings_refusals(monkeypatch, env, needle):
         Settings()
 
 
-def test_sidecar_with_empty_extra_body_is_fine(monkeypatch):
+def test_sidecar_tenant_with_extra_body_boots_and_ignores_it(monkeypatch, caplog):
+    """Not a refused boot: the value is ignored with one ERROR, and the
+    effective extra body (what /v1/config and the listing show) is {}."""
     monkeypatch.setenv("EMBEDDING_API", "sidecar")
-    monkeypatch.setenv("EMBEDDING_EXTRA_BODY", "{}")
-    assert Settings().embedding_extra_body == {}
+    monkeypatch.setenv("EMBEDDING_EXTRA_BODY", '{"modality": "codon"}')
+    s = Settings()
+    assert s.embedding_extra_body == {"modality": "codon"}  # the raw setting
+    assert resolve_policy(s).extra_body == {}
+    monkeypatch.setattr(deps, "settings", s)
+    with caplog.at_level(logging.ERROR, logger="ragstack.api.deps"):
+        deps.warn_ignored_sidecar_extra_body()
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1 and "IGNORED" in errors[0].getMessage()
+    # and the default embedder builds (no extra body reaches the sidecar)
+    emb = deps._build_embedder(httpx.AsyncClient())
+    assert emb.input_policy.extra_body == {}
 
 
 def _tenant(**kw) -> Settings:
-    s = Settings(embedding_api="openai")
+    s = Settings(embedding_api="openai", embedding_model="m")
     for k, v in kw.items():
         object.__setattr__(s, k, v)
     return s
+
+
+def test_spec_on_another_backend_does_not_inherit():
+    tenant = _tenant(embedding_model="m", embedding_extra_body={"modality": "codon"},
+                     embedding_input_normalize=["uppercase"],
+                     embedding_max_input_chars=100, embedding_input_overflow="refuse")
+    # other model, same api
+    assert resolve_policy(tenant, _spec("a", embedding_model="other")) == EmbedInputPolicy()
+    # other api (sidecar), same model
+    assert resolve_policy(tenant, _spec("b", embedding_api="sidecar")) == EmbedInputPolicy()
+    # ...but its own values still apply
+    own = resolve_policy(tenant, _spec("c", embedding_model="other",
+                                       embedding_extra_body={"x": 1}))
+    assert own == EmbedInputPolicy(extra_body={"x": 1})
+    # an EMPTY spec model means the tenant's: it inherits
+    assert resolve_policy(tenant, _spec("d", embedding_model="")).extra_body == {
+        "modality": "codon"}
 
 
 def test_spec_inherits_when_absent():
@@ -375,6 +437,10 @@ async def test_registry_gives_two_specs_two_clients_each_sending_its_own_field(
         spec_row(_spec("codon", embedding_extra_body={"modality": "codon"})),
         spec_row(_spec("aa", embedding_extra_body={"modality": "aminoacid"})),
         spec_row(_spec("inherit")),
+        # Neither of these inherits the tenant's extra body; the registry boots.
+        spec_row(_spec("side", embedding_api="sidecar", embedding_endpoints=[],
+                       embedding_sidecar_url="http://side.test")),
+        spec_row(_spec("bge", embedding_model="other/model")),
     ]
     monkeypatch.setattr(tenant, "collections_json", json.dumps(rows))
     rec = _Recorder()
@@ -390,8 +456,12 @@ async def test_registry_gives_two_specs_two_clients_each_sending_its_own_field(
         assert codon.embedder is default and inherit.embedder is default
         await aa.embedder.embed(["x"])
         await codon.embedder.embed(["y"])
-    assert [b["modality"] for _, b in rec.bodies] == ["aminoacid", "codon"]
+        side, bge = registry.resolve("side"), registry.resolve("bge")
+        await bge.embedder.embed(["z"])
+    assert [b.get("modality") for _, b in rec.bodies] == ["aminoacid", "codon", None]
     assert aa.input_policy.extra_body == {"modality": "aminoacid"}
+    assert inherit.input_policy.extra_body == {"modality": "codon"}
+    assert side.input_policy == EmbedInputPolicy() == bge.input_policy
 
 
 async def test_semantic_bridge_carries_the_collection_policy(tenant):
@@ -414,11 +484,13 @@ async def test_semantic_bridge_carries_the_collection_policy(tenant):
     assert rec.bodies[0][1] == {"modality": "aminoacid", "model": "m", "input": ["ACG"]}
 
 
-def test_sidecar_backend_with_inherited_extra_body_is_refused(tenant):
+def test_sidecar_spec_in_an_extra_body_tenant_builds_without_it(tenant):
+    """A sidecar spec does not inherit the openai tenant's extra body, so it
+    neither stops the build nor reaches make_embedder's internal assertion."""
     spec = _spec("s", embedding_api="sidecar", embedding_endpoints=[],
                  embedding_sidecar_url="http://side.test")
-    with pytest.raises(ValueError, match="sidecar"):
-        deps._embedder_for_spec(httpx.AsyncClient(), spec)
+    emb = deps._embedder_for_spec(httpx.AsyncClient(), spec)
+    assert emb.input_policy == EmbedInputPolicy()
 
 
 # --------------------------------------------------------------------------- #
@@ -558,7 +630,8 @@ async def test_normalisation_applies_before_the_count_and_never_to_stored_conten
     (EmbedInputPolicy(overflow="refuse"), None),  # guard off: overflow alone is inert
     (EmbedInputPolicy(extra_body={"modality": "codon"}), "embedding_extra_body"),
     (EmbedInputPolicy(normalize=("uppercase",)), "embedding_input_normalize"),
-    (EmbedInputPolicy(max_chars=10), "embedding_max_input_chars"),
+    (EmbedInputPolicy(max_chars=10), None),  # warn-only: the worker's vectors are the same
+    (EmbedInputPolicy(max_chars=10, overflow="refuse"), "embedding_max_input_chars"),
 ])
 def test_gowe_ingest_refuses_a_policy_the_worker_cannot_apply(policy, refused):
     from types import SimpleNamespace

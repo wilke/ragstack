@@ -37,7 +37,7 @@ from ragstack.collection_store import (
     seed_from_json,
 )
 from ragstack.config import LEGACY_CHUNK_METHOD, settings
-from ragstack.embed_input import EmbedInputPolicy, refuse_sidecar_extra_body, resolve_policy
+from ragstack.embed_input import EmbedInputPolicy, canonical_extra_body, resolve_policy
 from ragstack.embed_pool import make_pooled_embedder
 from ragstack.embedders import BatchingEmbedder, make_embedder
 from ragstack.grading.store import make_grading_store
@@ -259,7 +259,6 @@ def _make_embedder(
     routes and the ingest pipeline read the guard from."""
     if policy is None:
         policy = resolve_policy(settings)
-    refuse_sidecar_extra_body(api, policy, f"embedding backend {model or api!r}")
     common: _CommonEmbedderKwargs = {
         "api": api,
         "http": http,
@@ -815,6 +814,20 @@ def _embed_fn_for(app_state: Any, entry: CollectionEntry) -> Any:
     if not needs_embed_fn(method):
         return None
     return _embed_bridge_for(app_state, entry)
+
+
+def warn_ignored_sidecar_extra_body() -> None:
+    """EMBEDDING_API=sidecar with EMBEDDING_EXTRA_BODY set: the sidecar's
+    ``/embed`` cannot carry extra fields, so the value is ignored (the effective
+    extra body is ``{}``, :func:`ragstack.embed_input.resolve_policy`). One
+    ERROR at startup instead of a refused boot."""
+    if settings.embedding_api == "sidecar" and settings.embedding_extra_body:
+        log.error(
+            "EMBEDDING_EXTRA_BODY=%s is IGNORED: EMBEDDING_API=sidecar cannot carry extra "
+            "request fields. Nothing extra is sent (GET /v1/config shows {}). Use "
+            "EMBEDDING_API=openai or unset EMBEDDING_EXTRA_BODY.",
+            canonical_extra_body(settings.embedding_extra_body),
+        )
 
 
 def _warn_missing_structure_backend() -> None:
@@ -2512,6 +2525,7 @@ async def lifespan(app: FastAPI):
         structure_metadata=structure_metadata_enabled(settings.structure_metadata),
     )
     _warn_missing_structure_backend()
+    warn_ignored_sidecar_extra_body()
 
     job_store = make_job_store(
         settings.job_store_backend, settings.job_store_path, settings.postgres_dsn

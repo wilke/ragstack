@@ -959,16 +959,19 @@ def _refuse_unrunnable_chunk_method(entry: CollectionEntry) -> None:
 
 
 def _refuse_embedding_input_policy_on_gowe(entry: CollectionEntry) -> None:
-    """422 when the target collection's embedding input policy (extra request
-    fields, input normalisation, or the input length guard —
-    ragstack/embed_input.py) is not the default, on the gowe backend.
+    """422 when a gowe ingest into ``entry`` would embed differently from a
+    local one, because the GoWe worker (``ingest_shard`` in the tools image)
+    builds its own embedder from the submission's ``embedding_model``/
+    ``embedding_url`` and has no input for the collection's embedding input
+    policy (ragstack/embed_input.py). That is the case for a non-empty extra
+    body, a non-empty normalisation, or a length limit under
+    ``overflow=refuse`` (the worker would embed what a local ingest
+    quarantines). A ``warn``-only limit changes nothing the worker produces —
+    the same text is sent and cut by the service — so it does not block.
 
-    The GoWe worker (``ingest_shard`` in the tools image) builds its own
-    embedder from the submission's ``embedding_model``/``embedding_url`` and has
-    no input for any of the three, so it would embed WITHOUT them: for a service
-    that requires an extra field, or embeds lower-case text differently, that is
-    a silently wrong vector in the index. Refused at submit time, before the
-    version reservation and any Workspace write (the
+    For a service that requires an extra field, or embeds lower-case text
+    differently, the worker's vectors would be silently wrong. Refused at
+    submit time, before the version reservation and any Workspace write (the
     :func:`_refuse_unrunnable_chunk_method` rule), until the workflow carries
     the policy."""
     policy = entry.input_policy or resolve_policy(settings)
@@ -977,7 +980,8 @@ def _refuse_embedding_input_policy_on_gowe(entry: CollectionEntry) -> None:
         for name, on in (
             ("embedding_extra_body", bool(policy.extra_body)),
             ("embedding_input_normalize", bool(policy.normalize)),
-            ("embedding_max_input_chars", policy.max_chars > 0),
+            ("embedding_max_input_chars with embedding_input_overflow=refuse",
+             policy.max_chars > 0 and policy.overflow == "refuse"),
         )
         if on
     ]
@@ -985,9 +989,10 @@ def _refuse_embedding_input_policy_on_gowe(entry: CollectionEntry) -> None:
         raise HTTPException(
             status_code=422,
             detail=(
-                f"collection {entry.id!r} sets {', '.join(unsupported)}, which the GoWe "
-                "ingest worker cannot apply: it would embed without them. Ingest into "
-                "this collection through an API with INGEST_BACKEND=local."
+                f"collection {entry.id!r} sets {'; '.join(unsupported)}, which the GoWe "
+                "ingest worker cannot apply: its vectors would differ from what this API "
+                "embeds for the collection. Ingest into this collection through an API with "
+                "INGEST_BACKEND=local."
             ),
         )
 

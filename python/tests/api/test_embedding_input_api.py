@@ -155,6 +155,7 @@ def _admin(monkeypatch):
 
 async def test_config_shows_the_tenant_policy(client, monkeypatch):
     headers = _admin(monkeypatch)
+    monkeypatch.setattr(settings, "embedding_api", "openai")
     monkeypatch.setattr(settings, "embedding_extra_body", {"modality": "codon"})
     monkeypatch.setattr(settings, "embedding_input_normalize", ["strip_whitespace"])
     monkeypatch.setattr(settings, "embedding_max_input_chars", 1000)
@@ -169,6 +170,7 @@ async def test_config_shows_the_tenant_policy(client, monkeypatch):
 
 
 async def test_collection_listing_shows_the_effective_policy(client, monkeypatch):
+    monkeypatch.setattr(settings, "embedding_api", "openai")
     monkeypatch.setattr(settings, "embedding_extra_body", {"modality": "codon"})
     body = (await client.get("/v1/collections")).json()
     (info,) = body["collections"]
@@ -184,3 +186,57 @@ async def test_collection_listing_shows_the_effective_policy(client, monkeypatch
     assert info["embedding_extra_body"] == {"modality": "aminoacid"}
     assert info["embedding_input_normalize"] == ["uppercase"]
     assert info["embedding_max_input_chars"] == 7 and info["embedding_input_overflow"] == "refuse"
+
+
+async def test_config_shows_the_effective_extra_body_under_a_sidecar_tenant(client, monkeypatch):
+    """EMBEDDING_API=sidecar ignores the extra body; /v1/config shows what is
+    really sent ({}), not the raw setting."""
+    headers = _admin(monkeypatch)
+    monkeypatch.setattr(settings, "embedding_api", "sidecar")
+    monkeypatch.setattr(settings, "embedding_extra_body", {"modality": "codon"})
+    body = (await client.get("/v1/config", headers=headers)).json()
+    assert body["embedding_extra_body"] == {}
+    (info,) = (await client.get("/v1/collections", headers=headers)).json()["collections"]
+    assert info["embedding_extra_body"] == {}
+
+
+async def test_create_on_a_registered_sidecar_model_with_a_tenant_extra_body(client, monkeypatch):
+    """Review fix 1: the created sidecar collection does not inherit the
+    openai tenant's extra body, so the create succeeds (it used to 500)."""
+    monkeypatch.setattr(security.settings, "api_keys", [])
+    monkeypatch.setattr(security.settings, "default_role", ROLE_ADMIN)
+    monkeypatch.setattr(settings, "embedding_api", "openai")
+    monkeypatch.setattr(settings, "embedding_model", "tenant/model")
+    monkeypatch.setattr(settings, "embedding_extra_body", {"modality": "codon"})
+    r = await client.post("/v1/admin/models/registry", json={
+        "id": "emb-side", "task": "embedding", "provider": "sidecar",
+        "base_urls": ["http://localhost:9102"], "model": "BAAI/bge-base-en-v1.5", "dim": 8,
+    })
+    assert r.status_code == 201, r.text
+    r = await client.post("/v1/collections", json={
+        "embedding": "emb-side", "chunk": {"method": "fixed_token", "size": 256, "overlap": 32},
+    })
+    assert r.status_code == 201, r.text
+    info = r.json()
+    assert info["embedding_extra_body"] == {}
+    entry = app.state.collections.resolve(info["id"])
+    assert entry.input_policy == EmbedInputPolicy()
+    jsonschema.validate(info, _schema("collection_info.json"))
+
+
+async def test_create_with_an_invalid_spec_is_a_422_not_a_500(client, monkeypatch):
+    """A spec the model refuses (here forced through a patched constructor)
+    answers 422 with a clear detail."""
+    from ragstack.api.routers import collections as collections_router
+
+    monkeypatch.setattr(security.settings, "api_keys", [])
+    monkeypatch.setattr(security.settings, "default_role", ROLE_ADMIN)
+
+    def boom(**kw):
+        raise ValueError("embedding_api 'sidecar' cannot send embedding_extra_body")
+
+    monkeypatch.setattr(collections_router, "CollectionSpec", boom)
+    r = await client.post("/v1/collections", json={
+        "chunk": {"method": "fixed", "size": 256, "overlap": 32}})
+    assert r.status_code == 422, r.text
+    assert "invalid collection spec" in r.json()["detail"]

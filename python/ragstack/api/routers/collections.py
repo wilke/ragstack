@@ -1058,24 +1058,29 @@ async def create_collection(
 
     # 4. Build the spec from the RESOLVED values (never None for an omitted
     # field), so spec_hash/409 ingest guarding and the manifest stay concrete.
-    spec = CollectionSpec(
-        id=cid,
-        label=body.label,
-        # The creator, recorded in the SAME durable write as the spec: the
-        # startup backfill reads it to repair a lost owner row to THIS subject
-        # (private) instead of publishing the collection as legacy.
-        owner=principal.tenant,
-        collection=physical,
-        text_index=physical,
-        embedding_api=emb_api,
-        embedding_model=emb_model,
-        embedding_model_dim=emb_dim,
-        embedding_endpoints=emb_endpoints,
-        chunk_method=chunk.method,
-        chunk_size=chunk.size,
-        chunk_overlap=chunk.overlap,
-        chunk_params=chunk.params,
-    )
+    # A value the spec model refuses is the request's (or the registered
+    # model's) problem, answered 422 — never a bare 500.
+    try:
+        spec = CollectionSpec(
+            id=cid,
+            label=body.label,
+            # The creator, recorded in the SAME durable write as the spec: the
+            # startup backfill reads it to repair a lost owner row to THIS subject
+            # (private) instead of publishing the collection as legacy.
+            owner=principal.tenant,
+            collection=physical,
+            text_index=physical,
+            embedding_api=emb_api,
+            embedding_model=emb_model,
+            embedding_model_dim=emb_dim,
+            embedding_endpoints=emb_endpoints,
+            chunk_method=chunk.method,
+            chunk_size=chunk.size,
+            chunk_overlap=chunk.overlap,
+            chunk_params=chunk.params,
+        )
+    except ValueError as e:  # pydantic ValidationError is a ValueError
+        raise HTTPException(status_code=422, detail=f"invalid collection spec: {e}") from None
 
     # 5. RESERVE the id in the durable store — capacity check and insert as one
     # atomic operation, BEFORE any physical store exists. The store, not this

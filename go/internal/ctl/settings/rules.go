@@ -13,6 +13,7 @@ package settings
 // Mirrors python/ragstack/config.py; keep the accepted values in step with it.
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -349,18 +350,59 @@ func embeddingExtraBody(v string) error {
 			return fmt.Errorf("may not set %q: the embedding client sets it itself", k)
 		}
 	}
-	if p := secretPaths(obj, false); len(p) > 0 {
+	if p := credentialPathsAll(obj, ""); len(p) > 0 {
 		sort.Strings(p)
 		return fmt.Errorf("may not carry credential-like keys %v (the value is shown by GET /v1/config)", p)
 	}
-	compact, err := json.Marshal(obj)
+	n, err := extraBodySize(obj)
 	if err != nil {
 		return fmt.Errorf("is not encodable JSON: %v", err)
 	}
-	if len(compact) > embeddingExtraBodyMaxBytes {
-		return fmt.Errorf("is %d bytes of JSON; the cap is %d", len(compact), embeddingExtraBodyMaxBytes)
+	if n > embeddingExtraBodyMaxBytes {
+		return fmt.Errorf("is %d bytes of JSON; the cap is %d", n, embeddingExtraBodyMaxBytes)
 	}
 	return nil
+}
+
+// extraBodySize is embed_input.extra_body_size: UTF-8 bytes of compact JSON
+// with no ASCII or HTML escaping (Python: separators=(",",":"),
+// ensure_ascii=False). Go still escapes U+2028/U+2029 (3 bytes raw, 6
+// escaped) and may print a float differently from Python; the API's own
+// check at start-up remains the backstop for those edges.
+func extraBodySize(obj any) (int, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(obj); err != nil {
+		return 0, err
+	}
+	return len(bytes.TrimRight(buf.Bytes(), "\n")), nil
+}
+
+// credentialPathsAll is embed_input.credential_paths: every credential-like
+// key at any depth. Unlike secretPaths (the glossary rule) there is NO
+// exemption for keys under a `properties` object — an embedding extra body is
+// not a JSON schema.
+func credentialPathsAll(obj any, path string) []string {
+	var out []string
+	switch o := obj.(type) {
+	case map[string]any:
+		for k, v := range o {
+			here := k
+			if path != "" {
+				here = path + "." + k
+			}
+			if secretLikeKey(k) {
+				out = append(out, here)
+			}
+			out = append(out, credentialPathsAll(v, here)...)
+		}
+	case []any:
+		for i, v := range o {
+			out = append(out, credentialPathsAll(v, fmt.Sprintf("%s[%d]", path, i))...)
+		}
+	}
+	return out
 }
 
 // embeddingNormalize is empty or a comma list / JSON array of
@@ -557,14 +599,17 @@ var publicRules = map[string]PublicRule{
 	// What every embedding request carries / is checked against
 	// (python/ragstack/embed_input.py). A collection's registry entry may
 	// override each one (embedding_extra_body, …); the API applies both at boot.
+	// A collection inherits these four only when it uses the tenant's
+	// embedding api AND model; one on another backend gets the defaults.
 	"EMBEDDING_EXTRA_BODY": {
 		Check: embeddingExtraBody,
 		Scope: ScopeAPIRestart,
 		Help: "a JSON object (default empty) of extra fields merged into every OpenAI-style /v1/embeddings " +
 			"request body, e.g. {\"modality\":\"codon\"}; `model` and `input` are refused, as are " +
-			"credential-like keys and more than 4 KiB. Refused with EMBEDDING_API=sidecar. Not a secret: " +
+			"credential-like keys and more than 4 KiB. Ignored with EMBEDDING_API=sidecar (an ERROR at startup; " +
+			"the effective value is {}). Not a secret: " +
 			"GET /v1/config and the collection listing show it. A collection's own embedding_extra_body " +
-			"replaces it. The GoWe ingest worker cannot send it, so a gowe ingest into an affected collection " +
+			"replaces it; a collection on another embedding api or model does not inherit it. The GoWe ingest worker cannot send it, so a gowe ingest into an affected collection " +
 			"is refused (422). Query-time and local ingests; applies at `tenant restart <t> --only api`." +
 			" Changing it changes the vectors the service returns: collections already built under the old value " +
 			"no longer match their queries until re-ingested.",
@@ -585,6 +630,7 @@ var publicRules = map[string]PublicRule{
 		Scope: ScopeAPIRestart,
 		Help: "an integer >= 0 (default 0 = off): the embedding input length guard, in non-whitespace characters " +
 			"of the normalised text. Over it, EMBEDDING_INPUT_OVERFLOW decides. ragstack never cuts the text. " +
+			"With EMBEDDING_INPUT_OVERFLOW=refuse a gowe ingest into an affected collection is refused (422). " +
 			"Applies at `tenant restart <t> --only api`, no re-ingest.",
 	},
 	"EMBEDDING_INPUT_OVERFLOW": {
