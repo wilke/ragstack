@@ -68,6 +68,8 @@ from typing import Any, Protocol, runtime_checkable
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from ragstack.embed_input import MAX_INPUT_CHARS_LIMIT
+
 try:  # POSIX only; Windows has no flock and the JSON path degrades to unlocked.
     import fcntl
 except ImportError:  # pragma: no cover - non-POSIX
@@ -132,7 +134,7 @@ class CollectionSpec(BaseModel):
     # the ``max_chunks`` precedent, so existing files stay byte-identical.
     embedding_extra_body: dict[str, Any] | None = None
     embedding_input_normalize: list[str] | None = None
-    embedding_max_input_chars: int | None = Field(default=None, ge=0)
+    embedding_max_input_chars: int | None = Field(default=None, ge=0, le=MAX_INPUT_CHARS_LIMIT)
     embedding_input_overflow: str | None = None
 
     @field_validator("embedding_extra_body", mode="before")

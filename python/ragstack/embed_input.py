@@ -55,6 +55,10 @@ OVERFLOW_MODES: tuple[str, ...] = ("warn", "refuse")
 RESERVED_BODY_KEYS: frozenset[str] = frozenset({"model", "input"})
 #: Cap on the canonical (compact, key-sorted) JSON of an extra body, bytes.
 EXTRA_BODY_MAX_BYTES = 4096
+#: Upper bound of ``embedding_max_input_chars`` (tenant setting, spec field,
+#: create request): the largest signed 32-bit integer, so the value fits the
+#: registry's INTEGER column on postgres (int4) and sqlite without overflow.
+MAX_INPUT_CHARS_LIMIT = 2_147_483_647
 #: The reason code of a refused over-long input (HTTP 400 body ``reason``, and
 #: the prefix of the ``degraded`` notice under ``warn``).
 INPUT_TOO_LONG_REASON = "embedding_input_too_long"

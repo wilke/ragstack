@@ -39,7 +39,7 @@ func TestValidatePublic(t *testing.T) {
 		"EMBEDDING_EXTRA_BODY":           {"", `{}`, `{"modality":"codon"}`, `{"modality":"aminoacid","opts":{"a":[1,2.5,null,true]}}`},
 		"EMBEDDING_INPUT_NORMALIZE": {"", "strip_whitespace", "uppercase", "uppercase,strip_whitespace",
 			"strip_whitespace, uppercase", `["uppercase"]`, `[]`},
-		"EMBEDDING_MAX_INPUT_CHARS": {"0", "1000", "1_000"},
+		"EMBEDDING_MAX_INPUT_CHARS": {"0", "1000", "1_000", "2147483647"},
 		"EMBEDDING_INPUT_OVERFLOW":  {"warn", "refuse", "Refuse"},
 	}
 	for k, vs := range ok {
@@ -67,7 +67,7 @@ func TestValidatePublic(t *testing.T) {
 		"EMBEDDING_EXTRA_BODY": {"{", "null", "[]", `"x"`, `{"model":"m"}`, `{"input":"x"}`,
 			`{"api_key":"x"}`, `{"opts":{"accessToken":"x"}}`, `{"pad":"` + strings.Repeat("x", 4100) + `"}`},
 		"EMBEDDING_INPUT_NORMALIZE": {"lowercase", "strip", "uppercase,trim", `["uppercase",1]`, "[", `{"a":1}`},
-		"EMBEDDING_MAX_INPUT_CHARS": {"-1", "x", "", "1.5"},
+		"EMBEDDING_MAX_INPUT_CHARS": {"-1", "x", "", "1.5", "2147483648", "1180591620717411303424"},
 		"EMBEDDING_INPUT_OVERFLOW":  {"cut", "", "truncate"},
 	}
 	for k, vs := range bad {

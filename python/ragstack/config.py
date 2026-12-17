@@ -8,6 +8,8 @@ from urllib.parse import urlsplit
 from pydantic import Field, PrivateAttr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode
 
+from ragstack.embed_input import MAX_INPUT_CHARS_LIMIT
+
 
 def url_allowed(url: str, allowlist: list[str]) -> bool:
     """Whether ``url`` passes the ``MODEL_URL_ALLOWLIST`` SSRF gate.
@@ -442,7 +444,7 @@ class Settings(BaseSettings):
     # many non-whitespace characters is refused or warned about, per
     # embedding_input_overflow (warn | refuse). ragstack never cuts the text; a
     # service with a fixed input length does. 0 (default) = off.
-    embedding_max_input_chars: int = Field(default=0, ge=0)
+    embedding_max_input_chars: int = Field(default=0, ge=0, le=MAX_INPUT_CHARS_LIMIT)
     embedding_input_overflow: str = "warn"
 
     @field_validator("embedding_extra_body", mode="before")

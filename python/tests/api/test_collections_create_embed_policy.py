@@ -8,12 +8,19 @@ from __future__ import annotations
 
 import json
 
+import httpx
 import pytest
 
 from ragstack.api import security
 from ragstack.api.security import ROLE_ADMIN
 from ragstack.config import settings
-from ragstack.embed_input import EXTRA_BODY_MAX_BYTES, EmbedInputPolicy, resolve_policy
+from ragstack.embed_input import (
+    EXTRA_BODY_MAX_BYTES,
+    MAX_INPUT_CHARS_LIMIT,
+    EmbedInputPolicy,
+    resolve_policy,
+)
+from ragstack.embedders import BatchingEmbedder, OpenAIEmbedder
 
 pytestmark = pytest.mark.asyncio
 
@@ -56,6 +63,14 @@ def _entry(cid: str):
     from ragstack.api.main import app
 
     return app.state.collections.resolve(cid)
+
+
+def _innermost(embedder) -> OpenAIEmbedder:
+    """The client that actually sends the request (single endpoint here)."""
+    assert isinstance(embedder, BatchingEmbedder), type(embedder)
+    inner = embedder.base
+    assert isinstance(inner, OpenAIEmbedder), type(inner)
+    return inner
 
 
 def _has(cid: str) -> bool:
@@ -112,7 +127,12 @@ async def test_the_entry_policy_is_the_registry_edit_path(client, registry_file)
         max_chars=512,
         overflow="refuse",
     )
-    assert getattr(entry.embedder, "input_policy", expected) == expected
+    # The embedder itself carries the policy (no default-to-expected escape
+    # hatch: an embedder without one fails here), and its innermost client the
+    # extra body.
+    assert isinstance(entry.embedder, BatchingEmbedder), type(entry.embedder)
+    assert entry.embedder.input_policy == expected
+    assert _innermost(entry.embedder).extra_body == {"input_type": "query", "truncate": "END"}
 
 
 async def test_absent_fields_leave_the_row_as_before(client, registry_file, monkeypatch):
@@ -209,8 +229,17 @@ _BAD = [
     ("embedding_extra_body", {"nested": {"Authorization": "x"}}, "credential-like"),
     ("embedding_extra_body", {"pad": "x" * (EXTRA_BODY_MAX_BYTES + 1)}, "the cap is"),
     ("embedding_input_normalize", ["lowercase"], "is not one of"),
-    ("embedding_max_input_chars", -1, ">= 0"),
+    ("embedding_max_input_chars", -1, "between 0"),
+    ("embedding_max_input_chars", 2**31, "between 0"),
+    ("embedding_max_input_chars", 2**70, "between 0"),
     ("embedding_input_overflow", "truncate", "is not one of"),
+    # Exact values only on this route (the settings path stays lenient).
+    ("embedding_input_overflow", " REFUSE ", "is not one of"),
+    ("embedding_input_overflow", "WARN", "is not one of"),
+    ("embedding_input_overflow", "Refuse", "is not one of"),
+    ("embedding_input_normalize", [" uppercase"], "is not one of"),
+    ("embedding_input_normalize", ["UPPERCASE"], "is not one of"),
+    ("embedding_input_normalize", ["uppercase", "strip_whitespace "], "is not one of"),
 ]
 
 
@@ -309,3 +338,175 @@ async def test_content_addressed_create_with_different_policy_is_409(client, reg
     )
     assert dup.status_code == 409, dup.text
     assert _rows(registry_file)[cid]["embedding_max_input_chars"] == 10
+
+
+async def test_max_input_chars_upper_bound_is_accepted(client, registry_file):
+    await _register(client)
+    r = await client.post(
+        "/v1/collections",
+        json={"embedding": "emb-policy", "id": "pol-max",
+              "embedding_max_input_chars": MAX_INPUT_CHARS_LIMIT},
+    )
+    assert r.status_code == 201, r.text
+    assert MAX_INPUT_CHARS_LIMIT == 2147483647
+    assert r.json()["embedding_max_input_chars"] == MAX_INPUT_CHARS_LIMIT
+    assert _rows(registry_file)["pol-max"]["embedding_max_input_chars"] == MAX_INPUT_CHARS_LIMIT
+
+
+async def test_duplicate_ops_still_collapse(client, registry_file):
+    r = await client.post(
+        "/v1/collections",
+        json={"id": "pol-dupops",
+              "embedding_input_normalize": ["uppercase", "uppercase", "strip_whitespace"]},
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["embedding_input_normalize"] == ["strip_whitespace", "uppercase"]
+
+
+async def test_spec_and_settings_carry_the_same_upper_bound():
+    from pydantic import ValidationError
+
+    from ragstack.collection_store import CollectionSpec
+    from ragstack.config import Settings
+
+    base = {"id": "x", "collection": "x", "embedding_model_dim": 8}
+    assert CollectionSpec(**base, embedding_max_input_chars=MAX_INPUT_CHARS_LIMIT)
+    with pytest.raises(ValidationError):
+        CollectionSpec(**base, embedding_max_input_chars=MAX_INPUT_CHARS_LIMIT + 1)
+    with pytest.raises(ValidationError):
+        Settings(embedding_max_input_chars=MAX_INPUT_CHARS_LIMIT + 1)
+
+
+# --- gowe: created (201), API ingest refused (422) --------------------------- #
+
+
+async def test_gowe_create_with_policy_is_201_and_api_ingest_is_422(
+    client, registry_file, monkeypatch
+):
+    """Deliberate: a collection meant to be filled from precomputed embeddings
+    on a gowe tenant must be creatable. The ingest route then refuses with the
+    existing message, before anything is submitted."""
+    from ragstack.api.routers import documents
+
+    monkeypatch.setattr(settings, "ingest_backend", "gowe")
+    await _register(client)
+    r = await client.post(
+        "/v1/collections", json={"embedding": "emb-policy", "id": "pol-gowe", **POLICY}
+    )
+    assert r.status_code == 201, r.text
+
+    # The gowe ingest path needs a BV-BRC caller; stand one in so the request
+    # reaches the policy refusal (the identity itself is not under test).
+    monkeypatch.setattr(documents, "_gowe_caller", lambda principal: ("tok", "alice@bvbrc"))
+    ing = await client.post(
+        "/v1/ingest",
+        json={"source": "ws:///alice@bvbrc/home/papers/a.pdf", "collection": "pol-gowe"},
+    )
+    assert ing.status_code == 422, ing.text
+    detail = ing.json()["detail"]
+    assert "GoWe ingest worker cannot apply" in detail and "embedding_extra_body" in detail
+
+
+# --- distinct clients, and a durable rebuild -------------------------------- #
+
+
+class _Recorder:
+    def __init__(self) -> None:
+        self.bodies: list[dict] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        self.bodies.append(body)
+        return httpx.Response(200, json={"data": [
+            {"index": i, "embedding": [0.0] * 8} for i in range(len(body["input"]))
+        ]})
+
+
+@pytest.fixture
+def recording_http(monkeypatch):
+    """The app's shared http client, replaced by one that records every
+    /v1/embeddings body (nothing leaves the process)."""
+    from ragstack.api.main import app
+
+    rec = _Recorder()
+    http = httpx.AsyncClient(transport=httpx.MockTransport(rec))
+    monkeypatch.setattr(app.state, "http_client", http)
+    yield rec, http
+
+
+@pytest.fixture
+def memory_stores(monkeypatch):
+    monkeypatch.setattr(settings, "vector_backend", "memory")
+    monkeypatch.setattr(settings, "text_backend", "memory")
+    monkeypatch.setattr(settings, "require_durable_backends", False)
+    monkeypatch.setattr(settings, "collection_manifest_dir", "")
+
+
+async def test_same_model_and_endpoint_different_extra_body_get_distinct_clients(
+    client, registry_file, recording_http, memory_stores
+):
+    rec, _ = recording_http
+    await _register(client)
+    for cid, modality in (("pol-codon", "codon"), ("pol-aa", "aminoacid")):
+        r = await client.post(
+            "/v1/collections",
+            json={"embedding": "emb-policy", "id": cid,
+                  "embedding_extra_body": {"modality": modality}},
+        )
+        assert r.status_code == 201, r.text
+    codon, aa = _entry("pol-codon"), _entry("pol-aa")
+    assert codon.embedder is not aa.embedder
+    assert _innermost(codon.embedder) is not _innermost(aa.embedder)
+    assert _innermost(codon.embedder).base_url == _innermost(aa.embedder).base_url
+    await aa.embedder.embed(["x"])
+    await codon.embedder.embed(["y"])
+    await aa.embedder.embed(["z"])
+    assert [(b["modality"], b["input"], b["model"]) for b in rec.bodies] == [
+        ("aminoacid", ["x"], "test/policy"),
+        ("codon", ["y"], "test/policy"),
+        ("aminoacid", ["z"], "test/policy"),
+    ]
+
+
+async def test_create_then_rebuild_from_sqlite_keeps_the_policy(
+    client, tmp_path, monkeypatch, recording_http, memory_stores
+):
+    """Create through a SqliteCollectionStore, then build a fresh registry from
+    that store (what the next startup does): same effective policy, and the
+    rebuilt embedder sends the same extra body."""
+    from ragstack.api import deps
+    from ragstack.api.main import app
+    from ragstack.collection_store import SqliteCollectionStore
+    from ragstack.stores import InMemoryTextIndex, InMemoryVectorStore
+
+    rec, http = recording_http
+    store = SqliteCollectionStore(str(tmp_path / "registry.sqlite"))
+    monkeypatch.setattr(app.state, "collection_store", store, raising=False)
+    monkeypatch.setattr(settings, "collections_file", "")
+    monkeypatch.setattr(settings, "collections_json", "")
+    monkeypatch.setattr(settings, "default_collection_id", "")
+    await _register(client)
+    r = await client.post(
+        "/v1/collections", json={"embedding": "emb-policy", "id": "pol-sql", **POLICY}
+    )
+    assert r.status_code == 201, r.text
+    created = _entry("pol-sql")
+
+    spec = next(s for s in await store.list_specs() if s.id == "pol-sql")
+    assert spec.embedding_extra_body == {"input_type": "query", "truncate": "END"}
+    assert spec.embedding_input_normalize == ["strip_whitespace", "uppercase"]
+    assert spec.embedding_max_input_chars == 512
+    assert spec.embedding_input_overflow == "refuse"
+
+    rebuilt = await deps._build_collection_registry(
+        http, graph_store=None, default_embedder=deps._build_embedder(http),
+        default_vector_store=InMemoryVectorStore(), default_text_index=InMemoryTextIndex(),
+        default_retriever=None, default_collection="ragstack", store=store,
+        memory_vector_stores={},
+    )
+    again = rebuilt.resolve("pol-sql")
+    assert again.input_policy == created.input_policy == resolve_policy(settings, spec)
+    assert again.embedder.input_policy == created.input_policy
+    assert _innermost(again.embedder).extra_body == _innermost(created.embedder).extra_body
+    await again.embedder.embed(["acgt"])
+    assert rec.bodies[-1]["input_type"] == "query" and rec.bodies[-1]["truncate"] == "END"

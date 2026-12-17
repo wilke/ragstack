@@ -78,10 +78,12 @@ from ragstack.authz import AuthzUnavailable, resolve_access
 from ragstack.collection_store import CollectionRecord, CollectionStore, CreateOutcome
 from ragstack.config import settings
 from ragstack.embed_input import (
+    MAX_INPUT_CHARS_LIMIT,
+    NORMALIZE_OPS,
+    OVERFLOW_MODES,
     resolve_policy,
     validate_extra_body,
     validate_normalize,
-    validate_overflow,
 )
 from ragstack.group_store import get_group_store
 from ragstack.ingestion import chunker_config
@@ -814,8 +816,11 @@ class CollectionCreateRequest(BaseModel):
     # existed). Setting any of them is ADMIN-ONLY, like `embedding`/`chunk`:
     # they change what is sent to a shared embedding backend. Only the JSON
     # shape is checked here; the values go through embed_input's validators in
-    # the handler, AFTER the role check (a non-admin gets the 403, not a
-    # validation answer about a field it may not send at all).
+    # the handler, AFTER the role check (a non-admin who sends a well-typed
+    # value gets the 403, not a validation answer about a field it may not send
+    # at all; a wrong JSON type is still pydantic's 422, as for `chunk`). The
+    # range of embedding_max_input_chars (0..MAX_INPUT_CHARS_LIMIT) is checked
+    # there too, for the same ordering reason, rather than as Field(ge/le).
     embedding_extra_body: dict[str, Any] | None = None
     embedding_input_normalize: list[str] | None = None
     # strict: a JSON integer, as the contract says (lax mode would take `true`
@@ -846,16 +851,35 @@ def _requested_embed_policy(body: CollectionCreateRequest) -> dict[str, Any]:
         if body.embedding_extra_body is not None:
             out["embedding_extra_body"] = validate_extra_body(body.embedding_extra_body)
         if body.embedding_input_normalize is not None:
+            # Exactly the contract's enum values. embed_input's validator is
+            # lenient for the settings/env path (strips each op); this route
+            # is not: " uppercase" or "UPPERCASE" is a 422, not a silent fix.
+            # Duplicates still collapse (validate_normalize de-duplicates and
+            # orders them).
+            bad = [op for op in body.embedding_input_normalize if op not in NORMALIZE_OPS]
+            if bad:
+                raise ValueError(
+                    f"embedding_input_normalize: {bad[0]!r} is not one of "
+                    f"{'|'.join(NORMALIZE_OPS)} (exact, case-sensitive)"
+                )
             out["embedding_input_normalize"] = validate_normalize(body.embedding_input_normalize)
         if body.embedding_max_input_chars is not None:
-            if body.embedding_max_input_chars < 0:
+            n = body.embedding_max_input_chars
+            if not 0 <= n <= MAX_INPUT_CHARS_LIMIT:
                 raise ValueError(
-                    "embedding_max_input_chars must be >= 0 (0 turns the length guard "
-                    f"off); got {body.embedding_max_input_chars}"
+                    f"embedding_max_input_chars must be between 0 (the length guard off) "
+                    f"and {MAX_INPUT_CHARS_LIMIT}; got {n}"
                 )
-            out["embedding_max_input_chars"] = body.embedding_max_input_chars
+            out["embedding_max_input_chars"] = n
         if body.embedding_input_overflow is not None:
-            out["embedding_input_overflow"] = validate_overflow(body.embedding_input_overflow)
+            # Exact, like the contract's enum: validate_overflow (settings path)
+            # would case-fold and strip " REFUSE " into "refuse".
+            if body.embedding_input_overflow not in OVERFLOW_MODES:
+                raise ValueError(
+                    f"embedding_input_overflow {body.embedding_input_overflow!r} is not "
+                    f"one of {'|'.join(OVERFLOW_MODES)} (exact, case-sensitive)"
+                )
+            out["embedding_input_overflow"] = body.embedding_input_overflow
     except ValueError as e:
         raise HTTPException(422, f"invalid embedding input policy: {e}") from None
     return out
@@ -1097,6 +1121,13 @@ async def create_collection(
     # gowe backend as an explicitly requested one.
     _refuse_chunk_this_deployment_cannot_ingest(chunk.method)
     _refuse_markers_before_the_repin(chunk.params)
+    # Deliberately NOT refused here: an embedding input policy on a gowe
+    # deployment. Unlike an unrunnable chunk method, such a collection is
+    # still useful: it can be created, queried (this API embeds queries
+    # itself, under the policy) and filled by loading precomputed embeddings.
+    # Only an API ingest into it is refused (422, documents.
+    # _refuse_embedding_input_policy_on_gowe) until the GoWe worker carries
+    # the policy.
 
     # 3. Derive the physical name. With no explicit id this is content-addressed
     # over (model, dim, chunk): the same build spec re-maps to the same store, which
