@@ -55,7 +55,8 @@
     "embedding_max_input_chars": {
       "description": "The EFFECTIVE embedding input length limit in non-whitespace characters of the normalised text; 0 = off. Optional.",
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "maximum": 2147483647
     },
     "embedding_input_overflow": {
       "description": "The EFFECTIVE over-limit behaviour: `refuse` (query 400 `embedding_input_too_long`; ingest chunk quarantined) or `warn` (proceed unchanged; the service cuts). Optional.",

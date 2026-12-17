@@ -123,4 +123,13 @@ type CollectionCreateRequest struct {
 	Chunk     *ChunkConfig `json:"chunk,omitempty"`
 	ID        *string      `json:"id,omitempty"`
 	Label     string       `json:"label,omitempty"`
+	// The collection's embedding input policy (contracts/schemas/
+	// collection_create_request.json): optional, null/omitted = inherit,
+	// admin-only. Schema mirror only: the Go scaffold has no registry or
+	// embeddings client, so decoding (a wrong JSON type is a 422) is all it
+	// does with them; Python validates, enforces the role and persists.
+	EmbeddingExtraBody      map[string]any `json:"embedding_extra_body,omitempty"`
+	EmbeddingInputNormalize []string       `json:"embedding_input_normalize,omitempty"`
+	EmbeddingMaxInputChars  *int           `json:"embedding_max_input_chars,omitempty"`
+	EmbeddingInputOverflow  *string        `json:"embedding_input_overflow,omitempty"`
 }

@@ -37,7 +37,7 @@
     "embedding_max_concurrency": { "type": "integer" },
     "embedding_extra_body": { "type": "object", "description": "EMBEDDING_EXTRA_BODY: extra JSON fields merged into every OpenAI-style /v1/embeddings request body (`model` and `input` always win and cannot be set). `{}` when unset. Not a secret: credential-like keys are refused at config load. A registry collection may replace it (see CollectionInfo.embedding_extra_body)." },
     "embedding_input_normalize": { "type": "array", "items": { "type": "string", "enum": ["strip_whitespace", "uppercase"] }, "description": "EMBEDDING_INPUT_NORMALIZE: ops applied, in this order, to the text SENT to the embedder only (never to stored chunk content, the BM25 text or a response). `strip_whitespace` removes every whitespace character. Empty = none." },
-    "embedding_max_input_chars": { "type": "integer", "minimum": 0, "description": "EMBEDDING_MAX_INPUT_CHARS: the embedding input length guard, in non-whitespace characters of the normalised text; 0 = off." },
+    "embedding_max_input_chars": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "EMBEDDING_MAX_INPUT_CHARS: the embedding input length guard, in non-whitespace characters of the normalised text; 0 = off." },
     "embedding_input_overflow": { "type": "string", "enum": ["warn", "refuse"], "description": "EMBEDDING_INPUT_OVERFLOW: over the limit, `refuse` answers a query with 400 `embedding_input_too_long` and quarantines an ingest chunk; `warn` proceeds unchanged (the service cuts) with a `degraded` entry on a query and a log line per document on ingest." },
     "chunk_method": { "type": "string" },
     "chunk_size": { "type": "integer" },

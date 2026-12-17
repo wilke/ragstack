@@ -312,6 +312,23 @@ func nonNegativeInt(v string) error {
 	return nil
 }
 
+// embeddingMaxInputCharsLimit mirrors embed_input.MAX_INPUT_CHARS_LIMIT: the
+// largest signed 32-bit integer, so the value fits the registry's INTEGER
+// column on postgres (int4) and the API's Settings bound (le=).
+const embeddingMaxInputCharsLimit = 2147483647
+
+// embeddingMaxInputChars is a decimal int in 0..embeddingMaxInputCharsLimit.
+func embeddingMaxInputChars(v string) error {
+	if err := nonNegativeInt(v); err != nil {
+		return err
+	}
+	n, _ := strconv.ParseInt(strings.ReplaceAll(v, "_", ""), 10, 64)
+	if n > embeddingMaxInputCharsLimit {
+		return fmt.Errorf("%q must be at most %d", v, embeddingMaxInputCharsLimit)
+	}
+	return nil
+}
+
 // servedModel is a model id the API sends verbatim (or compares with what a
 // sidecar reports): non-empty, no whitespace, no control character.
 func servedModel(v string) error {
@@ -626,9 +643,9 @@ var publicRules = map[string]PublicRule{
 			"no longer match their queries until re-ingested.",
 	},
 	"EMBEDDING_MAX_INPUT_CHARS": {
-		Check: nonNegativeInt,
+		Check: embeddingMaxInputChars,
 		Scope: ScopeAPIRestart,
-		Help: "an integer >= 0 (default 0 = off): the embedding input length guard, in non-whitespace characters " +
+		Help: "an integer 0..2147483647 (default 0 = off): the embedding input length guard, in non-whitespace characters " +
 			"of the normalised text. Over it, EMBEDDING_INPUT_OVERFLOW decides. ragstack never cuts the text. " +
 			"With EMBEDDING_INPUT_OVERFLOW=refuse a gowe ingest into an affected collection is refused (422). " +
 			"Applies at `tenant restart <t> --only api`, no re-ingest.",
