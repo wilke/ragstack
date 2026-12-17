@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "collection_create_request.json",
   "title": "CollectionCreateRequest",
-  "description": "Create a collection bound to an embedding model and a chunk strategy. Build-time config is collection identity, so this mints a new collection rather than editing one. The collection is created empty; populate it via POST /v1/ingest with the returned collection id. Both `embedding` and `chunk` are optional: an omitted field is filled from the server's default build spec, and the resolved (concrete) values — not the omission — become the collection's identity and provenance, so a later change of server defaults never changes an already-created collection. Supplying either field is an admin-only build-spec override; creation itself is open to any authenticated principal (ADR-0003). Omit `id` for a corpus (content-addressed over the resolved build spec, so re-creating the same spec is idempotent); supply `id` for a named library (its own isolated store, even when another library shares the build spec).",
+  "description": "Create a collection bound to an embedding model and a chunk strategy. Build-time config is collection identity, so this mints a new collection rather than editing one. The collection is created empty; populate it via POST /v1/ingest with the returned collection id. Both `embedding` and `chunk` are optional: an omitted field is filled from the server's default build spec, and the resolved (concrete) values — not the omission — become the collection's identity and provenance, so a later change of server defaults never changes an already-created collection. Supplying either field is an admin-only build-spec override; creation itself is open to any authenticated principal (ADR-0003). The four optional embedding input policy fields (`embedding_extra_body`, `embedding_input_normalize`, `embedding_max_input_chars`, `embedding_input_overflow`) set the collection's policy at creation; omitted or null inherits, exactly as a registry entry without them. Setting any of them is admin-only too: they change what is sent to a shared embedding backend. They are not part of the collection's content address, so they never change its id or physical name. Omit `id` for a corpus (content-addressed over the resolved build spec, so re-creating the same spec is idempotent); supply `id` for a named library (its own isolated store, even when another library shares the build spec).",
   "type": "object",
   "properties": {
     "embedding": {
@@ -45,6 +45,25 @@
       "description": "Optional human-readable label for pickers.",
       "type": "string",
       "maxLength": 256
+    },
+    "embedding_extra_body": {
+      "description": "The collection's embedding input policy (docs/API.md, Embedding input policy): extra JSON fields merged into every OpenAI-style /v1/embeddings request this collection makes. Omitted or null: inherit the tenant's EMBEDDING_EXTRA_BODY (when the collection embeds with the tenant's api and model). A value replaces it (no deep merge); `{}` sends none. Refused (422): the keys `model` and `input`, credential-like keys anywhere, non-finite numbers, more than 4096 bytes of compact JSON, and a non-empty object on a collection whose embedding api is `sidecar`. Admin-only, like the other three policy fields (403 otherwise).",
+      "type": ["object", "null"]
+    },
+    "embedding_input_normalize": {
+      "description": "Normalisation ops applied, always in the order strip_whitespace then uppercase, to the text this collection sends to its embedder (never to stored content). Omitted or null: inherit EMBEDDING_INPUT_NORMALIZE; `[]` normalises nothing. An unknown op is a 422. Stored de-duplicated in application order. Admin-only (403 otherwise).",
+      "type": ["array", "null"],
+      "items": { "type": "string", "enum": ["strip_whitespace", "uppercase"] }
+    },
+    "embedding_max_input_chars": {
+      "description": "The embedding input length limit in non-whitespace characters of the normalised text; 0 = off. Omitted or null: inherit EMBEDDING_MAX_INPUT_CHARS. Negative is a 422. Admin-only (403 otherwise).",
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "embedding_input_overflow": {
+      "description": "Over-limit behaviour: `refuse` (query 400 `embedding_input_too_long`; ingest chunk quarantined) or `warn`. Omitted or null: inherit EMBEDDING_INPUT_OVERFLOW. Anything else is a 422. Admin-only (403 otherwise).",
+      "type": ["string", "null"],
+      "enum": ["warn", "refuse", null]
     }
   },
   "additionalProperties": false

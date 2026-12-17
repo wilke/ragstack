@@ -738,7 +738,10 @@ Schemas: `contracts/schemas/collections_response.json`, `collection_info.json`.
 Create a collection. `id` and `label` are optional; omitting `embedding` and `chunk`
 builds from the **server-default build spec** (resolved to concrete values at create
 time, so later default changes never re-identify an existing collection). Supplying
-`embedding` or `chunk` is an **admin-only** override → `403` otherwise.
+`embedding` or `chunk` is an **admin-only** override → `403` otherwise. So are the
+four optional [embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard)
+fields `embedding_extra_body`, `embedding_input_normalize`,
+`embedding_max_input_chars`, `embedding_input_overflow` (omitted or `null` = inherit).
 Full schema: `contracts/schemas/collection_create_request.json`.
 
 The default chunk strategy is **`fixed_token`, 512 tokens, overlap 64** (`CHUNK_METHOD` /
@@ -753,10 +756,11 @@ the remediation. Existing collections are never re-chunked by a default change.
 | Status | When |
 |---|---|
 | `400` | the referenced model is not an **embedding** model; or the chunk config cannot chunk — an unknown `chunk.method` (the message lists the valid ones), a negative overlap, or an overlap ≥ the effective chunk size (both would loop forever) |
-| `403` | the admin-only `embedding`/`chunk` override without the admin role; or `ALLOW_USER_COLLECTION_CREATE=false` and the caller is not an admin; or the deployment's effective cap is zero |
+| `403` | the admin-only `embedding`/`chunk` override without the admin role; or a non-null embedding input policy field without the admin role (the detail names the fields); or `ALLOW_USER_COLLECTION_CREATE=false` and the caller is not an admin; or the deployment's effective cap is zero |
 | `404` | the referenced embedding model is not registered (`GET /v1/admin/models/registry`) |
 | `409` | the resolved spec collides with an existing collection; or the id is the reserved pointer name `default`; or the id carries residual ACL state owned by another subject (the create is rolled back rather than inheriting it); or the caller already owns `MAX_COLLECTIONS_PER_OWNER` collections — a structured `{owned, limit}` `detail` |
 | `413` | the JSON body exceeds `max_json_body_bytes` (default 1 MB) |
+| `422` | a malformed body; an embedding input policy value the validators refuse (see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard)), including a non-empty `embedding_extra_body` on a collection that would embed through the `sidecar` — nothing is reserved or built; or a resolved chunk method this deployment's ingest backend cannot run |
 | `429` | `rate_limit_collections_create_per_hour` exceeded (default **5**/h; `Retry-After` in seconds; admins exempt) — see [Rate limits](#rate-limits-issue-87) |
 | `503` | the authorization store could not record ownership — the create is rolled back (fail closed); or the request named no `chunk`, `CHUNK_METHOD=fixed_token` is set explicitly, and the embedding model's tokenizer cannot load on this server (`detail` names the remediation; nothing is created) |
 | `507` | the `max_collections` bound on **active** collections is met and nothing can be evicted to make room (see below) |
@@ -2003,8 +2007,27 @@ value; a value **replaces** it (no deep merge). Inheritance follows the
 embedding backend: an entry inherits the tenant's values only when it uses the
 tenant's embedding api **and** model (an empty entry value means the
 tenant's); an entry on another api or model gets the defaults (`{}` / `[]` /
-`0` / `warn`) for every field it does not set itself. There is no API route that sets
-the per-collection values — edit the registry entry, as for `max_chunks`.
+`0` / `warn`) for every field it does not set itself.
+
+**Setting the per-collection values.** `POST /v1/collections` accepts the four
+entry fields at creation (admin-only: a non-admin sending any non-null one gets
+`403`; omitted or `null` = inherit, and the stored entry is exactly what it was
+before these fields existed). They are checked by the same validators as a
+registry entry — an invalid value is `422` with the reason in `detail`, and
+nothing is reserved or built — persisted on the entry, and reported (as
+effective values) by the create response and the listing. They are not part of
+the collection's content address, so a create naming an existing id is `409`
+whatever policy it sends, and a create never changes the stored values. There
+is no route that changes them afterwards: edit the registry entry, as for
+`max_chunks`.
+
+```bash
+curl -s "$BASE"/v1/collections \
+  -H 'X-API-Key: kadmin' -H 'Content-Type: application/json' \
+  -d '{"id": "dna-lib", "embedding": "genslm-emb",
+       "embedding_input_normalize": ["strip_whitespace", "uppercase"],
+       "embedding_max_input_chars": 10000, "embedding_input_overflow": "refuse"}'
+```
 
 | Setting / entry field | Default | Meaning |
 |---|---|---|

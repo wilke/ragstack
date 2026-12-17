@@ -1657,6 +1657,19 @@ paths:
         collection's identity is derived — so a later change of server defaults
         never changes an existing collection. A non-admin supplying either field
         gets a 403.
+
+
+        The four optional embedding input policy fields
+        (`embedding_extra_body`, `embedding_input_normalize`,
+        `embedding_max_input_chars`, `embedding_input_overflow`) set the
+        collection's policy at creation — the same values a registry entry
+        carries; omitted or null inherits. They are admin-only too (a non-admin
+        sending a non-null one gets a 403): they change what is sent to a
+        shared embedding backend. They are not part of the content address, so
+        an existing id is a 409 whatever policy the repeat names; the stored
+        values are never changed by a create (there is no route that edits
+        them). The create response and the listing report the effective
+        values.
       tags: [Documents]
       security:
         - ApiKeyAuth: []
@@ -1685,7 +1698,11 @@ paths:
             capability gate, e.g. for a read-only service account); or the
             caller supplied the admin-only `embedding`/`chunk` build-spec
             overrides without the admin role (omit both to create from the
-            server-default build spec); or the deployment's effective cap is
+            server-default build spec); or the caller set one of the admin-only
+            embedding input policy fields (`embedding_extra_body`,
+            `embedding_input_normalize`, `embedding_max_input_chars`,
+            `embedding_input_overflow`) without the admin role (the detail
+            names them; omit them to inherit); or the deployment's effective cap is
             zero (`MAX_COLLECTIONS=1` with a shared-surface `default` pointer
             charging the only slot) — a configuration that refuses every
             create rather than a full store, so no eviction is attempted
@@ -1717,6 +1734,12 @@ paths:
             Checked on the RESOLVED method: an omitted `chunk` takes the server
             default (`CHUNK_METHOD`), which is refused on the same terms as an
             explicitly requested one. The `detail` names the supported methods.
+            Also: an embedding input policy field with an invalid value
+            (reserved or credential-like `embedding_extra_body` key, more than
+            4096 bytes, an unknown normalisation op, a negative
+            `embedding_max_input_chars`, an overflow other than `warn`/`refuse`,
+            a non-empty extra body on a `sidecar` collection, or a wrong JSON
+            type); nothing is reserved or built.
         "429":
           description: >-
             Rate limit exceeded (issue #87): more than
@@ -5478,6 +5501,45 @@ components:
         label:
           type: string
           maxLength: 256
+        embedding_extra_body:
+          description: >-
+            The collection's embedding input policy (docs/API.md, "Embedding
+            input policy"): extra JSON fields merged into every OpenAI-style
+            `/v1/embeddings` request this collection makes. Omitted or null —
+            inherit the tenant's `EMBEDDING_EXTRA_BODY` (when the collection
+            embeds with the tenant's api and model). A value replaces it (no
+            deep merge); `{}` sends none. Refused (422): the keys `model` and
+            `input`, credential-like keys anywhere, non-finite numbers, more
+            than 4096 bytes of compact JSON, and a non-empty object on a
+            collection whose embedding api is `sidecar`. Admin-only, like the
+            other three policy fields (403 otherwise).
+          type: [object, "null"]
+        embedding_input_normalize:
+          description: >-
+            Normalisation ops applied, always in the order `strip_whitespace`
+            then `uppercase`, to the text this collection sends to its
+            embedder (never to stored content). Omitted or null — inherit
+            `EMBEDDING_INPUT_NORMALIZE`; `[]` normalises nothing. An unknown op
+            is a 422. Stored de-duplicated in application order. Admin-only
+            (403 otherwise).
+          type: [array, "null"]
+          items: { type: string, enum: [strip_whitespace, uppercase] }
+        embedding_max_input_chars:
+          description: >-
+            The embedding input length limit in non-whitespace characters of
+            the normalised text; 0 = off. Omitted or null — inherit
+            `EMBEDDING_MAX_INPUT_CHARS`. Negative is a 422. Admin-only (403
+            otherwise).
+          type: [integer, "null"]
+          minimum: 0
+        embedding_input_overflow:
+          description: >-
+            Over-limit behaviour: `refuse` (query 400
+            `embedding_input_too_long`; ingest chunk quarantined) or `warn`.
+            Omitted or null — inherit `EMBEDDING_INPUT_OVERFLOW`. Anything else
+            is a 422. Admin-only (403 otherwise).
+          type: [string, "null"]
+          enum: [warn, refuse, null]
       additionalProperties: false
 
     CollectionsResponse:

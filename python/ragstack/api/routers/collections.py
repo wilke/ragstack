@@ -77,7 +77,12 @@ from ragstack.api.security import (
 from ragstack.authz import AuthzUnavailable, resolve_access
 from ragstack.collection_store import CollectionRecord, CollectionStore, CreateOutcome
 from ragstack.config import settings
-from ragstack.embed_input import resolve_policy
+from ragstack.embed_input import (
+    resolve_policy,
+    validate_extra_body,
+    validate_normalize,
+    validate_overflow,
+)
 from ragstack.group_store import get_group_store
 from ragstack.ingestion import chunker_config
 from ragstack.ingestion.backends import ingest_backend_name
@@ -803,7 +808,72 @@ class CollectionCreateRequest(BaseModel):
     # unbounded caller-controlled write into the shared registry.
     id: str | None = Field(default=None, max_length=128)
     label: str = Field(default="", max_length=256)
+    # The collection's embedding input policy (ragstack/embed_input.py), the
+    # same four optional CollectionSpec fields a registry edit sets. Omitted or
+    # null = inherit (the spec field stays None, exactly as before these
+    # existed). Setting any of them is ADMIN-ONLY, like `embedding`/`chunk`:
+    # they change what is sent to a shared embedding backend. Only the JSON
+    # shape is checked here; the values go through embed_input's validators in
+    # the handler, AFTER the role check (a non-admin gets the 403, not a
+    # validation answer about a field it may not send at all).
+    embedding_extra_body: dict[str, Any] | None = None
+    embedding_input_normalize: list[str] | None = None
+    # strict: a JSON integer, as the contract says (lax mode would take `true`
+    # as 1 and "7" as 7; the Go mirror refuses both too).
+    embedding_max_input_chars: int | None = Field(default=None, strict=True)
+    embedding_input_overflow: str | None = None
     model_config = ConfigDict(extra="forbid")
+
+
+#: The CollectionCreateRequest fields that set the embedding input policy.
+EMBED_POLICY_FIELDS: tuple[str, ...] = (
+    "embedding_extra_body",
+    "embedding_input_normalize",
+    "embedding_max_input_chars",
+    "embedding_input_overflow",
+)
+
+
+def _requested_embed_policy(body: CollectionCreateRequest) -> dict[str, Any]:
+    """The policy fields the request SETS (not None), validated and in the
+    canonical form the CollectionSpec stores — by the same validators the spec
+    applies to a registry-edited entry (``ragstack.embed_input``). A bad value
+    is a 422 naming the field, raised before anything is reserved or built.
+    The sidecar rule (no extra body on ``embedding_api: sidecar``) needs the
+    resolved api and is checked by :func:`_refuse_sidecar_extra_body`."""
+    out: dict[str, Any] = {}
+    try:
+        if body.embedding_extra_body is not None:
+            out["embedding_extra_body"] = validate_extra_body(body.embedding_extra_body)
+        if body.embedding_input_normalize is not None:
+            out["embedding_input_normalize"] = validate_normalize(body.embedding_input_normalize)
+        if body.embedding_max_input_chars is not None:
+            if body.embedding_max_input_chars < 0:
+                raise ValueError(
+                    "embedding_max_input_chars must be >= 0 (0 turns the length guard "
+                    f"off); got {body.embedding_max_input_chars}"
+                )
+            out["embedding_max_input_chars"] = body.embedding_max_input_chars
+        if body.embedding_input_overflow is not None:
+            out["embedding_input_overflow"] = validate_overflow(body.embedding_input_overflow)
+    except ValueError as e:
+        raise HTTPException(422, f"invalid embedding input policy: {e}") from None
+    return out
+
+
+def _refuse_sidecar_extra_body(emb_api: str, policy: dict[str, Any]) -> None:
+    """422 for a non-empty extra body on a collection that embeds through the
+    sidecar, whose ``/embed`` carries no extra fields — the rule
+    ``CollectionSpec`` applies to a registry entry, answered here with a detail
+    that names the way out instead of a bare spec-validation message."""
+    if emb_api == "sidecar" and policy.get("embedding_extra_body"):
+        raise HTTPException(
+            422,
+            "invalid embedding input policy: embedding_extra_body cannot be sent to "
+            "the embedding sidecar (its /embed takes no extra fields), and this "
+            "collection would embed with embedding_api 'sidecar'; omit it, or "
+            "create the collection with an OpenAI-style 'embedding' model",
+        )
 
 
 async def _raise_id_taken(principal: Principal, cid: str) -> NoReturn:
@@ -860,7 +930,10 @@ async def create_collection(
     """Create a collection bound to an embedding model and a chunk strategy
     (build-time model selection). Open to any authenticated principal
     (ADR-0003: a library *is* a collection, created directly by users); the
-    ``embedding``/``chunk`` build-spec overrides are admin-only. The collection
+    ``embedding``/``chunk`` build-spec overrides are admin-only, and so are the
+    four embedding input policy fields (``embedding_extra_body``,
+    ``embedding_input_normalize``, ``embedding_max_input_chars``,
+    ``embedding_input_overflow``; omitted = inherit). The collection
     is created empty; populate it via POST /v1/ingest with the returned id.
 
     Build-time config *is* collection identity, so this mints a new collection
@@ -908,6 +981,20 @@ async def create_collection(
             "fields to create a collection from the server-default build spec",
         )
 
+    # 0a, continued. The embedding input policy fields are admin-only too, by the same
+    # rule and for the same reason as `embedding`/`chunk` above: they change
+    # what is sent to a shared embedding backend for every future ingest and
+    # query of the collection. A null counts as omitted (= inherit).
+    policy_sent = [f for f in EMBED_POLICY_FIELDS if getattr(body, f) is not None]
+    if principal.role != ROLE_ADMIN and policy_sent:
+        raise HTTPException(
+            403,
+            f"embedding input policy fields ({', '.join(repr(f) for f in policy_sent)}) "
+            "are admin-only; omit them to create a collection that inherits the "
+            "server's embedding input policy",
+        )
+    embed_policy = _requested_embed_policy(body)
+
     # 0b. Capacity. ADR-0003: the collection count is the binding constraint
     # (Qdrant budget ~100-150 per instance; thread exhaustion near ~1000, crash
     # on create ~2000). Creation is open and each create mints a physical Qdrant
@@ -954,6 +1041,7 @@ async def create_collection(
         # Same fallback as deps.embedding_urls(): fan-out endpoints override the
         # single sidecar URL.
         emb_endpoints = settings.embedding_endpoints or [settings.embedding_sidecar_url]
+    _refuse_sidecar_extra_body(emb_api, embed_policy)
 
     # 2. Resolve the chunk strategy. Supplied → validate it (identity input;
     # unknown method or a size/overlap that can't chunk → 400 with a message the
@@ -1078,6 +1166,10 @@ async def create_collection(
             chunk_size=chunk.size,
             chunk_overlap=chunk.overlap,
             chunk_params=chunk.params,
+            # Only the fields the request set: an omitted one stays None, so
+            # the spec (and its JSON registry row) is exactly what it was
+            # before these fields existed, and it inherits as before.
+            **embed_policy,
         )
     except ValueError as e:  # pydantic ValidationError is a ValueError
         raise HTTPException(status_code=422, detail=f"invalid collection spec: {e}") from None
