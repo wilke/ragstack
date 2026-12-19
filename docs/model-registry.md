@@ -132,7 +132,7 @@ curl -X PATCH "$API/v1/admin/config/assignments" -H 'content-type: application/j
 
 ### Nemotron as the default reranker
 
-Since the step-2 change (after v1.6.26) the **configured default** reranker can be a `vllm` reranker — in practice the Nemotron reranker behind the model router — instead of only a registry entry (in memory on dev, lost at restart). `provider: vllm` rerankers, configured or registered, speak vLLM's `POST /v1/rerank` (`{model, query, documents, truncate_prompt_tokens}` → `results[{index, relevance_score}]`); this is the case since v1.6.26+ (#1055).
+Since the step-2 change (after v1.6.26) the **configured default** reranker can be a `vllm` reranker — in practice the Nemotron reranker behind the model router — instead of only a registry entry (in memory on dev, lost at restart). `provider: vllm` rerankers, configured or registered, speak vLLM's `POST /v1/rerank` (`{model, query, documents, truncate_prompt_tokens}` → `results[{index, relevance_score}]`); this is the case since v1.6.26+ (#1055). The client sends `truncate_prompt_tokens: -1`, so vLLM cuts an over-long query+document pair to each model's own limit (e.g. bge-reranker-v2-m3 4,096, Nemotron 8,192); a fixed positive value above a model's limit is refused with HTTP 400, and omitting the field makes vLLM refuse an over-long pair.
 
 **Settings** (`tenant.env`; all public in the ctl except `RERANKER_BASE_URL`, which is executable surface — `env set-surface`, CLI-only — and the key, which is a secret):
 

@@ -76,9 +76,28 @@ async def test_request_shape_with_key():
         "model": MODEL,
         "query": "q",
         "documents": ["text 0", "text 1"],
-        "truncate_prompt_tokens": 8192,
+        "truncate_prompt_tokens": -1,
     }
     assert "top_n" not in body and "top_k" not in body
+
+
+@pytest.mark.asyncio
+async def test_explicit_truncate_prompt_tokens_sent_as_given():
+    seen: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        return _answer([(0, 1.0), (1, 0.0), (2, -1.0)])(request)
+
+    await _score(handler, truncate_prompt_tokens=4096)
+    assert seen["body"]["truncate_prompt_tokens"] == 4096
+
+
+@pytest.mark.parametrize("bad", [0, -2, True, "4096"])
+def test_truncate_prompt_tokens_refused(bad):
+    http = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: None))
+    with pytest.raises(ValueError, match="truncate_prompt_tokens"):
+        VllmReranker(BASE, http, model=MODEL, truncate_prompt_tokens=bad)
 
 
 @pytest.mark.asyncio
