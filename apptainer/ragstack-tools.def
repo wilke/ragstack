@@ -134,7 +134,7 @@ EOF
 
     # Install the ragstack package + the CPU-only extras the CWL steps need.
     # Version constraints come from python/pyproject.toml (the source of truth) —
-    # the extras pin qdrant-client>=1.9, pymupdf>=1.24, transformers>=4.40,
+    # the extras pin qdrant-client>=1.10, pymupdf>=1.24, transformers>=4.40,
     # elasticsearch[async]>=8.13,<9 and neo4j>=5.20,<6. torch is intentionally
     # absent.
     #
