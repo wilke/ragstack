@@ -659,6 +659,19 @@ var publicRules = map[string]PublicRule{
 			"(component embedding) and ingest logs one warning per document. Applies at " +
 			"`tenant restart <t> --only api`, no re-ingest.",
 	},
+	// #1059: the vector storage type of a collection the API creates.
+	"QDRANT_VECTOR_DATATYPE": {
+		Check: oneOfFold("float32", "float16"),
+		Scope: ScopeAPIRestart,
+		Help: "float32|float16 (default float32): the storage type of the vectors in a Qdrant collection " +
+			"the API creates (POST /v1/collections, a registry entry first seen at startup). A bulk loader " +
+			"reads it from its OWN environment: a GoWe worker does not see this tenant setting, so a " +
+			"collection a GoWe job is first to create is float32 (#1059). float16 halves vector storage and page cache " +
+			"and is lossless only when the embedding model or source is itself half precision (e.g. GenSLM). " +
+			"Applies only at creation, after `tenant restart <t> --only api`: an existing collection keeps " +
+			"its type (Qdrant cannot convert in place; switching means re-create and reload) and a mismatch " +
+			"is logged once, not refused. uint8 is not offered.",
+	},
 	// #747: the duplicate-paper guard.
 	"DUPLICATE_POLICY": {
 		Check: oneOfFold("refuse", "allow", "off"),

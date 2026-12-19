@@ -764,6 +764,7 @@ async def run(
             # saw, so the CLI no longer reaches it — main() always resolves.
             target.check_build(dim=dim)
             qdrant_url, coll = target.qdrant_url, target.collection
+            datatype = target.qdrant_vector_datatype
             es_index = target.es_index
             # Both legs' instances come from the entry: a routed index
             # (ES_COLLECTION_ROUTES) overrides --es-url, as a routed collection
@@ -775,8 +776,12 @@ async def run(
             )
             es_index = args.es_index
             es_url = args.es_url
+            # Unreachable from the CLI (main() always resolves a target); an
+            # embedded caller without one gets Qdrant's default (#1059).
+            datatype = "float32"
         store = QdrantVectorStore(
-            url=qdrant_url, collection=coll, vector_size=dim, timeout=args.qdrant_timeout
+            url=qdrant_url, collection=coll, vector_size=dim, timeout=args.qdrant_timeout,
+            vector_datatype=datatype,
         )
         await store.ensure_collection()
         print(f"qdrant collection {coll!r} ready (dim={dim})", file=sys.stderr)

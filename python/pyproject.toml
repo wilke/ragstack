@@ -44,7 +44,9 @@ dependencies = [
 
 [project.optional-dependencies]
 vector = [
-    "qdrant-client>=1.9",
+    # >=1.10: stores/qdrant.py calls query_points(), new in 1.10, and
+    # QDRANT_VECTOR_DATATYPE=float16 (#1059) needs models.Datatype.FLOAT16.
+    "qdrant-client>=1.10",
 ]
 pdf = [
     "pymupdf>=1.24",

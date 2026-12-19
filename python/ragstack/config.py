@@ -10,6 +10,12 @@ from pydantic_settings import BaseSettings, NoDecode
 
 from ragstack.embed_input import MAX_INPUT_CHARS_LIMIT
 
+#: Accepted values of ``QDRANT_VECTOR_DATATYPE`` (#1059), default first. Kept
+#: dependency-free (plain strings, not qdrant-client's ``Datatype``) so config
+#: imports without the ``vector`` extra. uint8 is deliberately absent: it needs
+#: uint8-valued vectors, which no ragstack embedder produces.
+QDRANT_VECTOR_DATATYPES: tuple[str, ...] = ("float32", "float16")
+
 
 def url_allowed(url: str, allowlist: list[str]) -> bool:
     """Whether ``url`` passes the ``MODEL_URL_ALLOWLIST`` SSRF gate.
@@ -143,6 +149,26 @@ class Settings(BaseSettings):
         if value <= 0:
             raise ValueError(f"qdrant_upsert_max_bytes must be > 0, got {value}")
         return value
+    # Storage type of the vectors in a Qdrant collection this process CREATES
+    # (#1059): float32 (default, Qdrant's own default) | float16 (half the vector
+    # storage and page cache; lossless only when the embedding model/source is
+    # itself half precision, e.g. GenSLM). Applies at creation only — an existing
+    # collection keeps its type (Qdrant cannot convert in place; switching means
+    # re-create and reload), and a mismatch is logged once, never refused. uint8
+    # is deliberately not offered: it needs uint8-valued vectors.
+    qdrant_vector_datatype: str = "float32"
+
+    @field_validator("qdrant_vector_datatype")
+    @classmethod
+    def _validate_qdrant_vector_datatype(cls, value: str) -> str:
+        # Case-insensitive; normalised to the lower-case spelling Qdrant uses.
+        normalised = value.strip().lower()
+        if normalised not in QDRANT_VECTOR_DATATYPES:
+            raise ValueError(
+                f"QDRANT_VECTOR_DATATYPE={value!r} is not one of "
+                f"{'|'.join(QDRANT_VECTOR_DATATYPES)}"
+            )
+        return normalised
     # Explicit Qdrant collection override. When set (env QDRANT_COLLECTION_EXPLICIT),
     # the API serves this literal collection name verbatim instead of deriving one
     # from (qdrant_collection, embedding_model, embedding_model_dim) via
