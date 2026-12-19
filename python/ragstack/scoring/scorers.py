@@ -239,10 +239,14 @@ class SidecarReranker:
         ]
 
 
-#: vLLM's ``/v1/rerank`` truncation, as the model router's reranker is called
-#: (the spec's ``truncate_prompt_tokens``): a passage longer than this many
-#: tokens is cut by the server instead of refused.
-VLLM_RERANK_TRUNCATE_PROMPT_TOKENS = 8192
+#: vLLM's ``/v1/rerank`` truncation (the spec's ``truncate_prompt_tokens``).
+#: -1 asks vLLM to cut an over-long query+document pair to the served
+#: ``max_model_len`` (a deployment setting, not a property of the weights), so
+#: one value works for every reranker behind the router (on 2026-12-19:
+#: Nemotron served at 8192, bge-reranker-v2-m3 at 4096). A positive value above
+#: that limit is refused with HTTP 400, which is why a fixed number is not used;
+#: omitting the field makes vLLM refuse an over-long pair with 400.
+VLLM_RERANK_TRUNCATE_PROMPT_TOKENS = -1
 #: Sent on every call: the router must not answer from another model when the
 #: reranker is unavailable — ragstack does its own falling back.
 VLLM_RERANK_FALLBACK_HEADER = ("X-Model-Router-Fallback", "off")
@@ -345,7 +349,10 @@ class VllmReranker:
     ``include_symbol_glossary``, ``base_url``, ``http``) so it drops in
     wherever the API holds a reranker. Differences from the sidecar contract:
 
-    * the request names a ``model`` and sends ``truncate_prompt_tokens``; it
+    * the request names a ``model`` and sends ``truncate_prompt_tokens``
+      (default ``-1``: vLLM cuts to the served model's own limit; an explicit
+      positive int is sent as given; ``0``, other negatives, ``bool`` and
+      non-ints raise ``ValueError``); it
       never sends ``top_n``/``top_k`` — the whole pool is scored and this
       client cuts to ``top_k`` itself after sorting;
     * the answer is ``results[]`` of ``{index, relevance_score}`` in no
@@ -401,6 +408,15 @@ class VllmReranker:
     ) -> None:
         if not model or not model.strip():
             raise ValueError("VllmReranker needs a model id")
+        if (
+            isinstance(truncate_prompt_tokens, bool)
+            or not isinstance(truncate_prompt_tokens, int)
+            or (truncate_prompt_tokens != -1 and truncate_prompt_tokens < 1)
+        ):
+            raise ValueError(
+                "truncate_prompt_tokens must be -1 (cut to the model's own "
+                f"limit) or a positive int, got {truncate_prompt_tokens!r}"
+            )
         self._base_url = base_url.rstrip("/")
         self._http = http
         self.model = model
