@@ -1674,6 +1674,24 @@ paths:
         values are never changed by a create (there is no route that edits
         them). The create response and the listing report the effective
         values.
+
+
+        The optional `vector_datatype` (`float32` | `float16`, #1059) is the
+        storage type of the collection's vectors in Qdrant. Omitted or null
+        takes the tenant's `QDRANT_VECTOR_DATATYPE` (default `float16`);
+        either way the RESOLVED
+        value is recorded in the registry (never "inherit") and reported on
+        `CollectionInfo`, and it is what any later creation of the physical
+        collection uses — the API's own, a restore after eviction, or a bulk /
+        GoWe load that is first to create it. Fixed at creation: Qdrant
+        cannot convert a collection in place and no route changes it.
+        `float16` (the deliberate default) halves vector storage and loses
+        nothing for a half-precision embedding model or source; for a true
+        float32 model the ranking effect is negligible but not zero — send
+        `float32` to opt out. Unlike the policy fields it
+        is open to every caller who may create a collection. It is not part
+        of the content address (same id, same physical name), so a repeat
+        that differs only in this field is a 409 and the recorded type stays.
       tags: [Documents]
       security:
         - ApiKeyAuth: []
@@ -1745,7 +1763,10 @@ paths:
             integer in 0..2147483647, an overflow other than exactly
             `warn`/`refuse`,
             a non-empty extra body on a `sidecar` collection, or a wrong JSON
-            type); nothing is reserved or built.
+            type); nothing is reserved or built. Also: a `vector_datatype`
+            other than exactly `float32` or `float16` (no case folding, no
+            whitespace; `uint8` is not offered), or one that is not a string;
+            nothing is reserved or built.
         "429":
           description: >-
             Rate limit exceeded (issue #87): more than
@@ -4495,6 +4516,18 @@ components:
           description: The EFFECTIVE over-limit behaviour (`refuse` | `warn`). Optional.
           type: string
           enum: [warn, refuse]
+        vector_datatype:
+          description: >-
+            The storage type of this collection's vectors in Qdrant as
+            RECORDED in the registry at creation (#1059): `float32` or
+            `float16`. Fixed at creation (Qdrant cannot convert in place).
+            Null when the registry row records none — a collection created
+            before the field existed, or the settings-derived default entry;
+            such a collection has whatever type it was created with, and the
+            server does not guess it from the current QDRANT_VECTOR_DATATYPE.
+            Optional.
+          type: [string, "null"]
+          enum: [float32, float16, null]
         provenance:
           description: Verified build lineage from the collection's manifest; null when none.
           type: [object, "null"]
@@ -5554,6 +5587,22 @@ components:
             else is a 422. Admin-only (403 otherwise).
           type: [string, "null"]
           enum: [warn, refuse, null]
+        vector_datatype:
+          description: >-
+            The storage type of the collection's vectors in Qdrant (#1059):
+            exactly `float32` or `float16` (no case folding, no surrounding
+            whitespace; `uint8` is not offered); anything else is a 422.
+            Omitted or null — the tenant's `QDRANT_VECTOR_DATATYPE` at
+            creation (default `float16`; `float32` is the opt-out). The RESOLVED value is recorded in the registry and
+            reported on `CollectionInfo`; a later re-creation of the physical
+            collection (restore after eviction, a bulk or GoWe load that is
+            first to create it) uses it. Fixed at creation: Qdrant cannot
+            convert in place. `float16` loses nothing for a half-precision
+            embedding model or source; for a true float32 model the ranking
+            effect is negligible but not zero. Open to every caller who may create a
+            collection (not admin-only). Not part of the content address.
+          type: [string, "null"]
+          enum: [float32, float16, null]
       additionalProperties: false
 
     CollectionsResponse:

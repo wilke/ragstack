@@ -149,14 +149,17 @@ class Settings(BaseSettings):
         if value <= 0:
             raise ValueError(f"qdrant_upsert_max_bytes must be > 0, got {value}")
         return value
-    # Storage type of the vectors in a Qdrant collection this process CREATES
-    # (#1059): float32 (default, Qdrant's own default) | float16 (half the vector
-    # storage and page cache; lossless only when the embedding model/source is
-    # itself half precision, e.g. GenSLM). Applies at creation only — an existing
-    # collection keeps its type (Qdrant cannot convert in place; switching means
-    # re-create and reload), and a mismatch is logged once, never refused. uint8
-    # is deliberately not offered: it needs uint8-valued vectors.
-    qdrant_vector_datatype: str = "float32"
+    # DEFAULT storage type of the vectors in a new Qdrant collection (#1059):
+    # float16 (default: half the vector storage and page cache; the embedders in
+    # use compute in half precision — GenSLM bf16, SFR float16, Nemotron bf16 —
+    # so it loses nothing for them) | float32 (the opt-out, Qdrant's own
+    # default). POST /v1/collections records the resolved type per collection;
+    # this value applies directly to the default collection and to registry rows
+    # that record none. Applies at creation only — an existing collection keeps
+    # its type (Qdrant cannot convert in place; switching means re-create and
+    # reload), and a difference is logged, never refused. uint8 is deliberately
+    # not offered: it needs uint8-valued vectors.
+    qdrant_vector_datatype: str = "float16"
 
     @field_validator("qdrant_vector_datatype")
     @classmethod

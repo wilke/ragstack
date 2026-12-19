@@ -63,6 +63,11 @@
       "type": "string",
       "enum": ["warn", "refuse"]
     },
+    "vector_datatype": {
+      "description": "The storage type of this collection's vectors in Qdrant as RECORDED in the registry when the collection was created (#1059): `float32` or `float16`. Fixed at creation (Qdrant cannot convert a collection in place). Null when the registry row records none (a collection created before the field existed, or the settings-derived default entry): such a collection has whatever type it was created with, and the server does not guess it from the current QDRANT_VECTOR_DATATYPE. Optional so older servers stay conformant.",
+      "type": ["string", "null"],
+      "enum": ["float32", "float16", null]
+    },
     "provenance": {
       "description": "Build lineage from the collection's manifest; null when no manifest exists (e.g. COLLECTION_MANIFEST_DIR unset). `source` distinguishes a verified ingest record from lineage declared by the registry. Deliberately omits embedding_endpoints — internal infra URLs are not exposed on this principal-readable endpoint.",
       "type": ["object", "null"],

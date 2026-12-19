@@ -132,4 +132,15 @@ type CollectionCreateRequest struct {
 	EmbeddingInputNormalize []string       `json:"embedding_input_normalize,omitempty"`
 	EmbeddingMaxInputChars  *int           `json:"embedding_max_input_chars,omitempty"`
 	EmbeddingInputOverflow  *string        `json:"embedding_input_overflow,omitempty"`
+	// The storage type of the collection's vectors in Qdrant (#1059): exactly
+	// "float32" or "float16", null/omitted = the tenant's
+	// QDRANT_VECTOR_DATATYPE. Open to every creator (not admin-only). The Go
+	// scaffold has no registry or Qdrant client, so parity is decoding it (a
+	// non-string is a 422), refusing a value outside the contract's enum with
+	// 422, and echoing an accepted one; Python resolves, records and creates.
+	VectorDatatype *string `json:"vector_datatype,omitempty"`
 }
+
+// vectorDatatypes is contracts/schemas/collection_create_request.json's enum
+// for vector_datatype (null is the absent pointer). Exact: no case folding.
+var vectorDatatypes = map[string]bool{"float32": true, "float16": true}

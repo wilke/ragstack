@@ -719,6 +719,7 @@ the rest are optional:
 | `versions` | int[] \| null | ordered archive version numbers on the registry row; a restore replays them in this order |
 | `count`, `text_count` | int \| null | tenant-scoped vector and BM25 chunk counts (own + `public`, widened by a read share); null when unavailable — compare the two for a vector↔text parity check |
 | `provenance` | object \| null | build lineage from the collection's manifest; `source` is `ingest` (verified) or `config` (declared). Deliberately omits `embedding_endpoints` — internal infra URLs are not exposed here |
+| `vector_datatype` | string \| null | the storage type of the collection's vectors in Qdrant, `float32` \| `float16`, as **recorded** in the registry at creation (#1059; see [Vector storage type](#vector-storage-type-vector_datatype)). `null` when the registry row records none — a collection created before the field existed, or the settings-derived default — such a collection has whatever type it was created with, and the server does not guess it from the current `QDRANT_VECTOR_DATATYPE` |
 
 ```bash
 curl -s "$BASE"/v1/collections -H 'X-API-Key: kp'
@@ -747,7 +748,70 @@ is a `422` from request validation, whoever sends it.
 On `INGEST_BACKEND=gowe` a collection with such a policy is still created (`201`): it
 can be queried and loaded from precomputed embeddings, but API ingest into it
 (`POST /v1/ingest`, uploads) answers `422` until the GoWe worker carries the policy.
+The optional `vector_datatype` (`float32` | `float16`) chooses how the collection's
+vectors are stored and is **open to every caller who may create** — see
+[Vector storage type](#vector-storage-type-vector_datatype).
 Full schema: `contracts/schemas/collection_create_request.json`.
+
+#### Vector storage type (`vector_datatype`)
+
+`vector_datatype` is the storage type of the collection's vectors in Qdrant:
+exactly `float32` or `float16` (no case folding, no surrounding whitespace;
+`uint8` is not offered — it needs uint8-valued vectors). Omitted or `null` takes
+the tenant's `QDRANT_VECTOR_DATATYPE` at creation, which defaults to **`float16`**
+(a tenant that sets nothing records `float16`). Either way the **resolved**
+value is recorded in the registry row (never "inherit") and reported as
+`vector_datatype` on `CollectionInfo`.
+
+- **Fixed at creation.** Qdrant cannot convert a collection's vectors in place,
+  and there is no route that changes the type afterwards: changing it means
+  creating a new collection and reloading. A later change of
+  `QDRANT_VECTOR_DATATYPE` does not change a collection that recorded its type.
+- **`float16` is the deliberate default.** The embedders in use compute in half
+  precision (GenSLM bf16, SFR float16, Nemotron bf16), so storing their vectors
+  as `float16` loses nothing and halves vector storage and page cache. For a
+  true float32 model it rounds every vector; the measured ranking effect is
+  negligible but not zero. To opt out, send `"vector_datatype": "float32"` on
+  the create, or set `QDRANT_VECTOR_DATATYPE=float32` for the tenant.
+- **Every creator of the physical collection uses the recorded type**: the
+  API (`POST /v1/collections`, a registry entry at startup), a restore after
+  eviction (`load_embeddings.py --replay` in a GoWe worker), and a bulk or
+  GoWe load that is the first to create it (e.g. after the API's best-effort
+  create failed). Those loaders read it from the registry entry they resolve,
+  so a worker whose environment carries none of the tenant's settings still
+  creates the right type, and writes into a `float16` collection without a
+  mismatch warning. The worker needs a tools image built from this change to
+  read the field.
+- **Open to every creator**, unlike the admin-only build-spec and embedding
+  policy fields: it is a storage choice inside the caller's own collection.
+- **Not identity.** It is not part of the content address (`spec_hash`) and
+  never changes the id or physical store name (same vectors, different
+  width). A create naming an existing id — or, without `id`, the same build
+  spec — is `409` by the usual rule whatever type it names, and the recorded
+  type is unchanged.
+- **Collections created before the field** have a `null` row value: whoever
+  creates the physical collection uses its own `QDRANT_VECTOR_DATATYPE`. An
+  existing one is used as it is; if its stored type differs from that
+  fallback (a `float32` collection under the `float16` default) the API logs
+  one INFO line per store, not a warning. A warning is reserved for a
+  collection whose **recorded** type differs from what Qdrant stores.
+
+**Upgrading to the `float16` default.** Existing collections keep their stored
+type and nothing is converted; only collections created after the upgrade
+default to `float16` (set `QDRANT_VECTOR_DATATYPE=float32` to keep the old
+default). One caveat for rows that record no type: if such a collection is
+re-created later (a restore after eviction, or a load that is first to create
+it), it takes the creating process's default — `float16` on an API or tools
+image with this change and nothing set, `float32` on a GoWe worker with an
+older tools image (which also ignores recorded types: it creates `float32`
+whatever the row says until the tools image is rebuilt).
+
+```bash
+curl -s "$BASE"/v1/collections \
+  -H 'X-API-Key: kp' -H 'Content-Type: application/json' \
+  -d '{"id": "genslm-lib", "vector_datatype": "float16"}'
+# {"id":"genslm-lib", ..., "vector_datatype":"float16"}
+```
 
 The default chunk strategy is **`fixed_token`, 512 tokens, overlap 64** (`CHUNK_METHOD` /
 `CHUNK_SIZE` / `CHUNK_OVERLAP`; `fixed_token` since 2026-10-06, `fixed` before). It sizes
@@ -765,7 +829,7 @@ the remediation. Existing collections are never re-chunked by a default change.
 | `404` | the referenced embedding model is not registered (`GET /v1/admin/models/registry`) |
 | `409` | the resolved spec collides with an existing collection; or the id is the reserved pointer name `default`; or the id carries residual ACL state owned by another subject (the create is rolled back rather than inheriting it); or the caller already owns `MAX_COLLECTIONS_PER_OWNER` collections — a structured `{owned, limit}` `detail` |
 | `413` | the JSON body exceeds `max_json_body_bytes` (default 1 MB) |
-| `422` | a malformed body (including a wrongly typed policy field, e.g. `5.0` for `embedding_max_input_chars`, even from a non-admin); an embedding input policy value the validators refuse (see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard)), including a non-empty `embedding_extra_body` on a collection that would embed through the `sidecar` — nothing is reserved or built; or a resolved chunk method this deployment's ingest backend cannot run |
+| `422` | a malformed body (including a wrongly typed policy field, e.g. `5.0` for `embedding_max_input_chars`, even from a non-admin); a `vector_datatype` other than exactly `float32` / `float16` / `null` (the `detail` names the field and the allowed values; nothing is reserved or built); an embedding input policy value the validators refuse (see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard)), including a non-empty `embedding_extra_body` on a collection that would embed through the `sidecar` — nothing is reserved or built; or a resolved chunk method this deployment's ingest backend cannot run |
 | `429` | `rate_limit_collections_create_per_hour` exceeded (default **5**/h; `Retry-After` in seconds; admins exempt) — see [Rate limits](#rate-limits-issue-87) |
 | `503` | the authorization store could not record ownership — the create is rolled back (fail closed); or the request named no `chunk`, `CHUNK_METHOD=fixed_token` is set explicitly, and the embedding model's tokenizer cannot load on this server (`detail` names the remediation; nothing is created) |
 | `507` | the `max_collections` bound on **active** collections is met and nothing can be evicted to make room (see below) |
@@ -2081,7 +2145,7 @@ Key environment variables (see `python/ragstack/config.py` for the full set):
 | `EMBEDDING_EXTRA_BODY`, `EMBEDDING_INPUT_NORMALIZE`, `EMBEDDING_MAX_INPUT_CHARS`, `EMBEDDING_INPUT_OVERFLOW` | what each embedding request carries and is checked against — see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard) |
 | `VECTOR_BACKEND` | `qdrant` \| `memory` (**test-only**: refused unless `REQUIRE_DURABLE_BACKENDS=false`) |
 | `QDRANT_URL`, `QDRANT_TIMEOUT` | Qdrant instance; per-request bound in seconds (default **30**). Unset before #346 the client fell back to httpx's 5 s and a slow-but-healthy search surfaced as a bare 500; now a search that exceeds it is a **503** `qdrant unavailable: …` naming the collection, instance, cause and this knob |
-| `QDRANT_VECTOR_DATATYPE` | `float32` (default) \| `float16`, case-insensitive (#1059): the storage type of the vectors in a Qdrant collection this process **creates** — the default collection and registry entries at startup, `POST /v1/collections`, and a bulk loader (`ingest_shard`, `load_embeddings`, `ingest_jsonl`, `ingest_chunks`) **run with this environment**. A loader takes the value from its own process environment: a GoWe worker does not carry the tenant's settings, so a collection that a GoWe job is the first to create (an ingest after a failed create, a restore after eviction) is `float32`, and a job writing into a `float16` collection logs the mismatch warning (harmless; per-collection type in the registry is tracked in #1059). `float16` halves vector storage and page cache and is lossless only when the embedding model/source is itself half precision (e.g. GenSLM). **Applies only at creation**: an existing collection keeps its type (Qdrant cannot convert in place — switching means re-create and reload); a collection whose stored type differs is used as it is, with one warning per store naming both types. `uint8` is not offered (it needs uint8-valued vectors). With `float32` the create request is unchanged from before the setting existed |
+| `QDRANT_VECTOR_DATATYPE` | `float16` (default) \| `float32` (the opt-out), case-insensitive (#1059): now only the **default** storage type of a new collection's vectors — `float16` deliberately, see [Vector storage type](#vector-storage-type-vector_datatype) for the precision note and the upgrade note. `POST /v1/collections` takes a per-collection [`vector_datatype`](#vector-storage-type-vector_datatype) and records the resolved type (this setting when omitted) in the registry row; the API, a restore after eviction and a bulk or GoWe loader (`ingest_shard`, `load_embeddings`, `ingest_jsonl`, `ingest_chunks`) then create the physical collection with the **recorded** type. The setting applies directly only to the default collection and to registry rows that record no type (collections created before the field existed): for those, a loader takes the value from its own process environment (a GoWe worker does not carry the tenant's settings: its code default, `float16`, or `float32` on a tools image older than this change). `float16` halves vector storage and page cache and loses nothing for a half-precision embedding model/source (GenSLM, SFR, Nemotron); for a true float32 model the ranking effect is negligible but not zero. **Applies only at creation**: an existing collection keeps its type (Qdrant cannot convert in place — switching means re-create and reload); a collection whose stored type differs is used as it is — one **warning** per store when the type was recorded for it, one **INFO** line when it is only this fallback (e.g. a pre-#1059 `float32` collection under the `float16` default). `uint8` is not offered (it needs uint8-valued vectors). With `float32` the create request is unchanged from before the setting existed |
 | `TEXT_BACKEND`, `ELASTICSEARCH_INDEX` | `elasticsearch` \| `memory` (**test-only**, as above) for BM25 |
 | `GRAPH_BACKEND`, `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` | `neo4j` (durable property graph) \| `disabled` (no graph) \| `memory` (default, in-process, lost on restart — **test-only**, as above). `neo4j` requires the `neo4j` driver — the `graph` extra (`pip install ragstack[graph]`) — installed in **both** the API's environment **and** the worker image (`load_graph.py`, and `load_embeddings.py`'s graph replay, both construct `Neo4jGraphStore`; `extract_graph.py` does not — it only writes the extraction delta); it is not bundled by default. Constructing the store happens at API startup (`lifespan`), so a selected-but-missing driver is a **fatal boot-time error**, not a lazy failure on the first graph call (#404) |
 | `RERANK_ENABLED`, `RERANK_CANDIDATES`, `CROSSENCODER_SIDECAR_URL` | cross-encoder rerank stage |

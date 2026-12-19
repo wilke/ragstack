@@ -663,14 +663,19 @@ var publicRules = map[string]PublicRule{
 	"QDRANT_VECTOR_DATATYPE": {
 		Check: oneOfFold("float32", "float16"),
 		Scope: ScopeAPIRestart,
-		Help: "float32|float16 (default float32): the storage type of the vectors in a Qdrant collection " +
-			"the API creates (POST /v1/collections, a registry entry first seen at startup). A bulk loader " +
-			"reads it from its OWN environment: a GoWe worker does not see this tenant setting, so a " +
-			"collection a GoWe job is first to create is float32 (#1059). float16 halves vector storage and page cache " +
-			"and is lossless only when the embedding model or source is itself half precision (e.g. GenSLM). " +
-			"Applies only at creation, after `tenant restart <t> --only api`: an existing collection keeps " +
-			"its type (Qdrant cannot convert in place; switching means re-create and reload) and a mismatch " +
-			"is logged once, not refused. uint8 is not offered.",
+		Help: "float16|float32 (default float16; float32 is the opt-out): the DEFAULT storage type of the " +
+			"vectors in a new Qdrant collection. float16 is deliberate: the embedders in use compute in half " +
+			"precision (GenSLM bf16, SFR float16, Nemotron bf16), so it loses nothing for them and halves " +
+			"vector storage and page cache; for a true float32 model the ranking effect is negligible but not " +
+			"zero. POST /v1/collections may choose per collection (vector_datatype); either way the resolved " +
+			"type is recorded in the registry row and used by whoever creates the physical collection (the " +
+			"API, a restore after eviction, a bulk or GoWe loader). The setting itself applies only to the " +
+			"default collection and to registry rows that record no type (created before #1059's " +
+			"per-collection field): for those a loader uses its OWN environment, which on a GoWe worker does " +
+			"not carry this setting. Applies only at creation, after `tenant restart <t> --only api`: an " +
+			"existing collection keeps its type (Qdrant cannot convert in place; switching means re-create " +
+			"and reload) and a difference is logged (warning for a recorded type, info otherwise), never " +
+			"refused. uint8 is not offered.",
 	},
 	// #747: the duplicate-paper guard.
 	"DUPLICATE_POLICY": {

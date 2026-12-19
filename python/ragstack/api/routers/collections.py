@@ -76,7 +76,7 @@ from ragstack.api.security import (
 )
 from ragstack.authz import AuthzUnavailable, resolve_access
 from ragstack.collection_store import CollectionRecord, CollectionStore, CreateOutcome
-from ragstack.config import settings
+from ragstack.config import QDRANT_VECTOR_DATATYPES, settings
 from ragstack.embed_input import (
     MAX_INPUT_CHARS_LIMIT,
     NORMALIZE_OPS,
@@ -184,6 +184,12 @@ class CollectionInfo(BaseModel):
     embedding_input_normalize: list[str] = []
     embedding_max_input_chars: int = 0
     embedding_input_overflow: str = "warn"
+    # The vector storage type RECORDED for this collection at creation (#1059):
+    # "float32" | "float16". Null for a collection whose registry row records
+    # none (created before the field existed, or the settings-derived default
+    # entry) — such a collection has whatever type it was created with, and
+    # this field does not guess it from the current tenant setting.
+    vector_datatype: str | None = None
 
 
 class CollectionsResponse(BaseModel):
@@ -252,6 +258,7 @@ def _collection_info(
         embedding_input_normalize=list(policy.normalize),
         embedding_max_input_chars=policy.max_chars,
         embedding_input_overflow=policy.overflow,
+        vector_datatype=entry.vector_datatype,
     )
 
 
@@ -827,7 +834,37 @@ class CollectionCreateRequest(BaseModel):
     # as 1 and "7" as 7; the Go mirror refuses both too).
     embedding_max_input_chars: int | None = Field(default=None, strict=True)
     embedding_input_overflow: str | None = None
+    # The storage type of the collection's vectors in Qdrant (#1059):
+    # "float32" | "float16", exact. Omitted or null = the tenant's
+    # QDRANT_VECTOR_DATATYPE at creation, and the RESOLVED value is what the
+    # registry records. NOT admin-only, unlike the policy fields above: it is
+    # a storage choice inside the caller's own collection, and float16 costs
+    # less, not more. Not part of the content address (no id / physical-name
+    # change). Only the JSON type is checked here (a non-string is pydantic's
+    # 422); the value is checked by _requested_vector_datatype in the handler.
+    vector_datatype: str | None = None
     model_config = ConfigDict(extra="forbid")
+
+
+def _requested_vector_datatype(body: CollectionCreateRequest) -> str:
+    """The vector storage type the new collection is created with and the
+    registry records (#1059): the request's value, exactly one of
+    ``QDRANT_VECTOR_DATATYPES`` (no case folding, no whitespace — the
+    contract's enum; the settings path stays lenient), else the tenant's
+    ``QDRANT_VECTOR_DATATYPE`` now. Never ``None``: a create always records the
+    resolved type, so a later change of the tenant default cannot change what
+    a re-created physical collection (restore after eviction, a GoWe job that
+    is first to create it) gets. A bad value is a 422 raised before anything
+    is reserved or built."""
+    if body.vector_datatype is None:
+        return settings.qdrant_vector_datatype
+    if body.vector_datatype not in QDRANT_VECTOR_DATATYPES:
+        raise HTTPException(
+            422,
+            f"invalid vector_datatype: {body.vector_datatype!r} is not one of "
+            f"{'|'.join(QDRANT_VECTOR_DATATYPES)} (exact, case-sensitive)",
+        )
+    return body.vector_datatype
 
 
 #: The CollectionCreateRequest fields that set the embedding input policy.
@@ -957,7 +994,9 @@ async def create_collection(
     ``embedding``/``chunk`` build-spec overrides are admin-only, and so are the
     four embedding input policy fields (``embedding_extra_body``,
     ``embedding_input_normalize``, ``embedding_max_input_chars``,
-    ``embedding_input_overflow``; omitted = inherit). The collection
+    ``embedding_input_overflow``; omitted = inherit). ``vector_datatype``
+    (``float32`` | ``float16``; omitted = the tenant's QDRANT_VECTOR_DATATYPE,
+    recorded resolved) is open to every creator. The collection
     is created empty; populate it via POST /v1/ingest with the returned id.
 
     Build-time config *is* collection identity, so this mints a new collection
@@ -1018,6 +1057,9 @@ async def create_collection(
             "server's embedding input policy",
         )
     embed_policy = _requested_embed_policy(body)
+    # Open to every caller who may create (not routed through the admin gate
+    # above): a storage choice inside the caller's own collection.
+    vector_datatype = _requested_vector_datatype(body)
 
     # 0b. Capacity. ADR-0003: the collection count is the binding constraint
     # (Qdrant budget ~100-150 per instance; thread exhaustion near ~1000, crash
@@ -1201,6 +1243,10 @@ async def create_collection(
             # the spec (and its JSON registry row) is exactly what it was
             # before these fields existed, and it inherits as before.
             **embed_policy,
+            # Always the RESOLVED type (#1059), never "inherit": restores and
+            # GoWe loaders re-create the physical collection from this row.
+            # Not part of spec_hash or of `physical` above.
+            vector_datatype=vector_datatype,
         )
     except ValueError as e:  # pydantic ValidationError is a ValueError
         raise HTTPException(status_code=422, detail=f"invalid collection spec: {e}") from None

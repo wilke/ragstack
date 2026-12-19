@@ -765,6 +765,7 @@ async def run(
             target.check_build(dim=dim)
             qdrant_url, coll = target.qdrant_url, target.collection
             datatype = target.qdrant_vector_datatype
+            datatype_explicit = target.qdrant_vector_datatype_explicit
             es_index = target.es_index
             # Both legs' instances come from the entry: a routed index
             # (ES_COLLECTION_ROUTES) overrides --es-url, as a routed collection
@@ -779,9 +780,10 @@ async def run(
             # Unreachable from the CLI (main() always resolves a target); an
             # embedded caller without one gets Qdrant's default (#1059).
             datatype = "float32"
+            datatype_explicit = True
         store = QdrantVectorStore(
             url=qdrant_url, collection=coll, vector_size=dim, timeout=args.qdrant_timeout,
-            vector_datatype=datatype,
+            vector_datatype=datatype, vector_datatype_explicit=datatype_explicit,
         )
         await store.ensure_collection()
         print(f"qdrant collection {coll!r} ready (dim={dim})", file=sys.stderr)

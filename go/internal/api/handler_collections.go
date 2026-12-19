@@ -62,6 +62,10 @@ func HandleCreateCollection(w http.ResponseWriter, r *http.Request) {
 		writeValidationError(w, r, "invalid request body")
 		return
 	}
+	if req.VectorDatatype != nil && !vectorDatatypes[*req.VectorDatatype] {
+		writeValidationError(w, r, "invalid vector_datatype: must be one of 'float32', 'float16' or null (exact, case-sensitive)")
+		return
+	}
 	id := "pending"
 	if req.ID != nil && *req.ID != "" {
 		id = *req.ID
@@ -82,6 +86,9 @@ func HandleCreateCollection(w http.ResponseWriter, r *http.Request) {
 		resp.ChunkMethod = &chunkMethod
 		resp.ChunkSize = req.Chunk.Size
 	}
+	// Echo an accepted type; Python resolves an omitted one from
+	// QDRANT_VECTOR_DATATYPE, which this scaffold does not read.
+	resp.VectorDatatype = req.VectorDatatype
 	writeJSON(w, http.StatusCreated, resp)
 }
 

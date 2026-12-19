@@ -166,6 +166,10 @@ type CollectionInfo struct {
 	EmbeddingInputNormalize []string       `json:"embedding_input_normalize,omitempty"`
 	EmbeddingMaxInputChars  int            `json:"embedding_max_input_chars,omitempty"`
 	EmbeddingInputOverflow  string         `json:"embedding_input_overflow,omitempty"`
+	// The vector storage type recorded at creation (#1059; optional in the
+	// contract, null = not recorded). The scaffold has no registry: it echoes
+	// the type a create request named and omits it otherwise.
+	VectorDatatype *string `json:"vector_datatype,omitempty"`
 }
 
 // CollectionsResponse is the body for GET /v1/collections.

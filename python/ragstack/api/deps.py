@@ -222,6 +222,10 @@ def _build_vector_store():
             upsert_max_bytes=settings.qdrant_upsert_max_bytes,
             postmortem_probe=settings.qdrant_postmortem_probe,
             vector_datatype=settings.qdrant_vector_datatype,
+            # The settings-derived default collection has no registry row, so
+            # its type is never recorded: the setting is a fallback here, and a
+            # pre-existing collection of another type is an INFO, not a warning.
+            vector_datatype_explicit=False,
         )
 
     if settings.require_durable_backends:
@@ -396,6 +400,7 @@ def _vector_store_for(
     *,
     dim: int,
     memory_vector_stores: dict[str, InMemoryVectorStore] | None = None,
+    vector_datatype: str | None = None,
 ) -> Any:
     """The vector store bound to one physical ``collection`` — the per-collection
     twin of :func:`_build_vector_store`, and the ONLY place a non-default
@@ -414,6 +419,10 @@ def _vector_store_for(
     ``qdrant`` → a ``QdrantVectorStore`` at the collection's routed URL, built
     exactly as before (no fallback to memory: a misconfigured production must
     still fail loudly, at ``ensure_collection`` or the first write).
+    ``vector_datatype`` is the registry entry's recorded storage type (#1059);
+    ``None`` (a row that records none) falls back to
+    ``QDRANT_VECTOR_DATATYPE``. It decides the type only when this store
+    CREATES the collection, and is what the mismatch warning compares against.
 
     ``memory`` → one ``InMemoryVectorStore`` PER PHYSICAL COLLECTION, looked up
     in ``memory_vector_stores`` (``app.state.memory_vector_stores``, created at
@@ -442,8 +451,14 @@ def _vector_store_for(
             # user-created collections must honour a lowered server limit (#177).
             upsert_max_bytes=settings.qdrant_upsert_max_bytes,
             # #1059: the type a collection created here (POST /v1/collections,
-            # a registry entry at startup) gets; an existing one is unchanged.
-            vector_datatype=settings.qdrant_vector_datatype,
+            # a registry entry at startup) gets: the entry's recorded type, else
+            # the tenant setting (a row from before the per-collection field).
+            # An existing collection is unchanged.
+            vector_datatype=vector_datatype or settings.qdrant_vector_datatype,
+            # Explicit only when the row recorded it; a NULL row's fallback that
+            # differs from the stored type is expected (pre-#1059 collections
+            # under the float16 default) and logged at INFO.
+            vector_datatype_explicit=vector_datatype is not None,
         )
 
     if settings.require_durable_backends:
@@ -493,6 +508,7 @@ async def build_collection_entry(
         spec.collection,
         dim=spec.embedding_model_dim,
         memory_vector_stores=memory_vector_stores,
+        vector_datatype=spec.vector_datatype,
     )
     ti = _build_text_index_for(spec.es_index())
     # Best-effort readiness — a collection that isn't reachable yet shouldn't abort
@@ -529,6 +545,7 @@ async def build_collection_entry(
         ),
         owner=spec.owner,
         input_policy=resolve_policy(settings, spec),
+        vector_datatype=spec.vector_datatype,
     )
 
 

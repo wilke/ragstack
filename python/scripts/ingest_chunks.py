@@ -197,6 +197,7 @@ async def run(args: argparse.Namespace, target: ingest_target.IngestTarget) -> N
         store = QdrantVectorStore(
             url=target.qdrant_url, collection=target.collection, vector_size=dim,
             vector_datatype=target.qdrant_vector_datatype,
+            vector_datatype_explicit=target.qdrant_vector_datatype_explicit,
         )
         await store.ensure_collection()
         print(

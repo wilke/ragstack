@@ -136,6 +136,33 @@ class CollectionSpec(BaseModel):
     embedding_input_normalize: list[str] | None = None
     embedding_max_input_chars: int | None = Field(default=None, ge=0, le=MAX_INPUT_CHARS_LIMIT)
     embedding_input_overflow: str | None = None
+    # The storage type of the vectors in this collection's Qdrant collection
+    # (#1059): ``float32`` | ``float16``, the value in force WHEN THE COLLECTION
+    # WAS CREATED (``POST /v1/collections`` records the resolved value, never
+    # "inherit"). ``None`` = not recorded (a row from before this field, or a
+    # hand-authored entry): whoever creates the physical collection uses its own
+    # QDRANT_VECTOR_DATATYPE, as before. Storage, not identity: it is NOT part of
+    # :meth:`spec_hash` and never changes the physical name — same vectors,
+    # different width. Applies only when the physical collection is created;
+    # Qdrant cannot convert an existing one in place. Serialised into the JSON
+    # registry file only when set (:func:`spec_row`), like ``max_chunks``.
+    vector_datatype: str | None = None
+
+    @field_validator("vector_datatype", mode="before")
+    @classmethod
+    def _validate_vector_datatype(cls, value: Any) -> Any:
+        # Lenient like the QDRANT_VECTOR_DATATYPE setting (a hand-edited row may
+        # say "FLOAT16"); normalised to Qdrant's lower-case spelling. The create
+        # route itself takes exact values only.
+        if value is None:
+            return None
+        from ragstack.config import QDRANT_VECTOR_DATATYPES
+
+        if not isinstance(value, str) or value.strip().lower() not in QDRANT_VECTOR_DATATYPES:
+            raise ValueError(
+                f"vector_datatype {value!r} is not one of {'|'.join(QDRANT_VECTOR_DATATYPES)}"
+            )
+        return value.strip().lower()
 
     @field_validator("embedding_extra_body", mode="before")
     @classmethod
@@ -691,7 +718,7 @@ def spec_row(spec: CollectionSpec) -> dict[str, Any]:
 #: Spec fields written to a registry-file row only when set (``None`` = absent).
 _OPTIONAL_SPEC_FIELDS = (
     "max_chunks", "embedding_extra_body", "embedding_input_normalize",
-    "embedding_max_input_chars", "embedding_input_overflow",
+    "embedding_max_input_chars", "embedding_input_overflow", "vector_datatype",
 )
 
 
@@ -1253,6 +1280,7 @@ _COLLECTIONS_DDL = (
     "  embedding_input_normalize TEXT,"
     "  embedding_max_input_chars INTEGER,"
     "  embedding_input_overflow TEXT,"
+    "  vector_datatype TEXT,"
     "  archive_version INTEGER NOT NULL DEFAULT 0,"
     "  state TEXT NOT NULL DEFAULT 'active',"
     "  state_reason TEXT NOT NULL DEFAULT '',"
@@ -1293,6 +1321,9 @@ _COLLECTIONS_COLUMNS: dict[str, str] = {
     "embedding_input_normalize": "TEXT",
     "embedding_max_input_chars": "INTEGER",
     "embedding_input_overflow": "TEXT",
+    # #1059: the vector storage type recorded at creation (NULL = not recorded:
+    # a row from before the column; the creating process's setting applies).
+    "vector_datatype": "TEXT",
     # #203/#353: the last archive version number handed out by next_version().
     # Store bookkeeping, deliberately NOT in _COLUMNS — put()/create() must never
     # rewrite (reset) it when a spec is upserted.
@@ -1319,7 +1350,7 @@ _COLUMNS = (
     "chunk_method", "chunk_size", "chunk_overlap", "chunk_params",
     "spec_hash", "created_at", "updated_at", "owner", "max_chunks",
     "embedding_extra_body", "embedding_input_normalize", "embedding_max_input_chars",
-    "embedding_input_overflow",
+    "embedding_input_overflow", "vector_datatype",
     *LIFECYCLE_FIELDS,
 )
 #: Columns a spec upsert (``put``) must NOT overwrite: the lifecycle is store
@@ -1391,7 +1422,7 @@ def _record_to_row(rec: CollectionRecord) -> tuple:
         s.chunk_method, s.chunk_size, s.chunk_overlap, json.dumps(s.chunk_params),
         rec.spec_hash, rec.created_at, rec.updated_at, s.owner, s.max_chunks,
         _json_or_null(s.embedding_extra_body), _json_or_null(s.embedding_input_normalize),
-        s.embedding_max_input_chars, s.embedding_input_overflow,
+        s.embedding_max_input_chars, s.embedding_input_overflow, s.vector_datatype,
         rec.state, rec.state_reason, rec.state_changed_at, json.dumps(rec.versions),
         1 if rec.archive_pending else 0, rec.last_accessed_at,
         json.dumps(rec.graph_archived_versions),
@@ -1415,7 +1446,7 @@ def _row_to_record(row: Any) -> CollectionRecord:
     (
         rid, label, collection, text_index, api, model, dim, endpoints, sidecar,
         method, size, overlap, params, shash, created, updated, owner, max_chunks,
-        extra_body, normalize, max_input_chars, overflow,
+        extra_body, normalize, max_input_chars, overflow, vector_datatype,
         state, state_reason, state_changed, versions, pending, accessed, graph_versions,
     ) = tuple(row)
     rec = CollectionRecord(
@@ -1434,6 +1465,7 @@ def _row_to_record(row: Any) -> CollectionRecord:
                 int(max_input_chars) if max_input_chars is not None else None
             ),
             embedding_input_overflow=overflow,
+            vector_datatype=vector_datatype,
         ),
         spec_hash=shash, created_at=created, updated_at=updated,
     )
