@@ -240,10 +240,11 @@ class SidecarReranker:
 
 
 #: vLLM's ``/v1/rerank`` truncation (the spec's ``truncate_prompt_tokens``).
-#: -1 asks vLLM to cut an over-long query+document pair to the served model's
-#: own limit, so one value works for every reranker behind the router
-#: (Nemotron 8192, bge-reranker-v2-m3 4096). A positive value above a model's
-#: limit is refused with HTTP 400, which is why a fixed number is not used;
+#: -1 asks vLLM to cut an over-long query+document pair to the served
+#: ``max_model_len`` (a deployment setting, not a property of the weights), so
+#: one value works for every reranker behind the router (on 2026-12-19:
+#: Nemotron served at 8192, bge-reranker-v2-m3 at 4096). A positive value above
+#: that limit is refused with HTTP 400, which is why a fixed number is not used;
 #: omitting the field makes vLLM refuse an over-long pair with 400.
 VLLM_RERANK_TRUNCATE_PROMPT_TOKENS = -1
 #: Sent on every call: the router must not answer from another model when the

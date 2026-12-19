@@ -95,9 +95,14 @@ async def test_explicit_truncate_prompt_tokens_sent_as_given():
 
 @pytest.mark.parametrize("bad", [0, -2, True, "4096"])
 def test_truncate_prompt_tokens_refused(bad):
-    http = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: None))
+    # The constructor refuses before any request, so no transport is needed.
     with pytest.raises(ValueError, match="truncate_prompt_tokens"):
-        VllmReranker(BASE, http, model=MODEL, truncate_prompt_tokens=bad)
+        VllmReranker(BASE, None, model=MODEL, truncate_prompt_tokens=bad)  # type: ignore[arg-type]
+
+
+def test_truncate_prompt_tokens_minus_one_accepted_explicitly():
+    r = VllmReranker(BASE, None, model=MODEL, truncate_prompt_tokens=-1)  # type: ignore[arg-type]
+    assert r.truncate_prompt_tokens == -1
 
 
 @pytest.mark.asyncio
