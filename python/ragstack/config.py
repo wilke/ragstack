@@ -16,6 +16,10 @@ from ragstack.embed_input import MAX_INPUT_CHARS_LIMIT
 #: uint8-valued vectors, which no ragstack embedder produces.
 QDRANT_VECTOR_DATATYPES: tuple[str, ...] = ("float32", "float16")
 
+#: Upper bound of ``QDRANT_SEARCH_HNSW_EF``. Qdrant itself has no hard cap; the
+#: bound is ours, so a typo (an extra digit) cannot make every query crawl.
+QDRANT_SEARCH_HNSW_EF_MAX = 4096
+
 
 def url_allowed(url: str, allowlist: list[str]) -> bool:
     """Whether ``url`` passes the ``MODEL_URL_ALLOWLIST`` SSRF gate.
@@ -172,6 +176,29 @@ class Settings(BaseSettings):
                 f"{'|'.join(QDRANT_VECTOR_DATATYPES)}"
             )
         return normalised
+    # Query-time HNSW search depth (`hnsw_ef`) sent with every vector search.
+    # Unset (default, or an empty string) = no search params on the request, so
+    # Qdrant's own default applies — exactly the behaviour before the setting
+    # existed. Higher buys recall for latency; it changes nothing stored and
+    # needs no reindex. Integer 1..QDRANT_SEARCH_HNSW_EF_MAX.
+    qdrant_search_hnsw_ef: int | None = None
+
+    @field_validator("qdrant_search_hnsw_ef", mode="before")
+    @classmethod
+    def _empty_qdrant_search_hnsw_ef_is_unset(cls, value: Any) -> Any:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("qdrant_search_hnsw_ef")
+    @classmethod
+    def _validate_qdrant_search_hnsw_ef(cls, value: int | None) -> int | None:
+        if value is not None and not 1 <= value <= QDRANT_SEARCH_HNSW_EF_MAX:
+            raise ValueError(
+                f"QDRANT_SEARCH_HNSW_EF={value} must be an integer in "
+                f"1..{QDRANT_SEARCH_HNSW_EF_MAX} (unset = Qdrant's default)"
+            )
+        return value
     # Explicit Qdrant collection override. When set (env QDRANT_COLLECTION_EXPLICIT),
     # the API serves this literal collection name verbatim instead of deriving one
     # from (qdrant_collection, embedding_model, embedding_model_dim) via

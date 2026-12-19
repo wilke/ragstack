@@ -226,6 +226,7 @@ def _build_vector_store():
             # its type is never recorded: the setting is a fallback here, and a
             # pre-existing collection of another type is an INFO, not a warning.
             vector_datatype_explicit=False,
+            search_hnsw_ef=settings.qdrant_search_hnsw_ef,
         )
 
     if settings.require_durable_backends:
@@ -459,6 +460,8 @@ def _vector_store_for(
             # differs from the stored type is expected (pre-#1059 collections
             # under the float16 default) and logged at INFO.
             vector_datatype_explicit=vector_datatype is not None,
+            # Query-time search depth: every collection's searches honour it.
+            search_hnsw_ef=settings.qdrant_search_hnsw_ef,
         )
 
     if settings.require_durable_backends:
@@ -2478,13 +2481,15 @@ async def lifespan(app: FastAPI):
         try:
             await vector_store.ensure_collection()
             log.info(
-                "qdrant collection ready: %s (vector_size=%d)",
+                "qdrant collection ready: %s (vector_size=%d, search_hnsw_ef=%s)",
                 getattr(
                     vector_store,
                     "_collection",
                     settings.qdrant_collection_explicit or settings.qdrant_collection,
                 ),
                 settings.embedding_model_dim,
+                # None = no search params sent; Qdrant's own default applies.
+                settings.qdrant_search_hnsw_ef or "qdrant-default",
             )
         except VectorDimMismatch:
             # Fatal misconfiguration — refuse to start rather than write mixed

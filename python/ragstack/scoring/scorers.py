@@ -251,10 +251,18 @@ VLLM_RERANK_TRUNCATE_PROMPT_TOKENS = -1
 #: reranker is unavailable — ragstack does its own falling back.
 VLLM_RERANK_FALLBACK_HEADER = ("X-Model-Router-Fallback", "off")
 #: Non-200 statuses that mean the deployment is misconfigured (body too large,
-#: bad/missing key, a key not allowed to use this model, unknown model id)
-#: rather than a transient outage: logged at
-#: ERROR. Every other non-200 is logged at WARNING.
-VLLM_RERANK_CONFIG_ERROR_STATUSES = frozenset({401, 403, 404, 413})
+#: bad/missing key, a key not allowed to use this model, unknown model id, a
+#: request the served vLLM refuses) rather than a transient outage: logged at
+#: ERROR. Every other non-200 is logged at WARNING. 400 and 422 are here
+#: because the client sends ``truncate_prompt_tokens: -1`` (an over-long input
+#: is cut, not refused), so a 400/422 is almost always a configuration or
+#: request-shape problem (a parameter the served vLLM version does not know, a
+#: truncation value the model refuses) that a retry will not fix. Membership
+#: only sets the log level: the breaker and the chain treat these as before
+#: (:data:`BREAKER_IGNORED_STATUSES` still skips 400, not 422).
+VLLM_RERANK_CONFIG_ERROR_STATUSES = frozenset({400, 401, 403, 404, 413, 422})
+#: Bound (characters) on the response-body excerpt added to a config-error log.
+VLLM_RERANK_LOG_BODY_MAX = 200
 #: Whole-call and connect bounds (seconds) for :class:`VllmReranker`. Well
 #: below the sidecar's 120 s: the router answers 429 itself once its line is
 #: full, and a search request must not wait for a model to load.
@@ -332,6 +340,24 @@ def _router_error_type(response: httpx.Response) -> str | None:
     return etype.strip().splitlines()[0][:64] if isinstance(etype, str) and etype.strip() else None
 
 
+def _error_message_excerpt(response: httpx.Response) -> str | None:
+    """A bounded, single-line excerpt of ``error.message`` (or a string
+    ``detail``) from a JSON error body, for the ERROR log line ONLY (never the
+    exception, which reaches API callers). None for any other body, so an HTML
+    error page or a body echoing the request is never logged."""
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    if not isinstance(body, dict):
+        return None
+    err = body.get("error")
+    msg = err.get("message") if isinstance(err, dict) else body.get("detail")
+    if not isinstance(msg, str) or not msg.strip():
+        return None
+    return " ".join(msg.split())[:VLLM_RERANK_LOG_BODY_MAX]
+
+
 def _is_finite_number(v: Any) -> bool:
     if not isinstance(v, (int, float)) or isinstance(v, bool):
         return False
@@ -376,7 +402,7 @@ class VllmReranker:
     ``ValueError`` before any HTTP call.
 
     Every request carries ``X-Model-Router-Fallback: off``. Every non-200
-    raises :class:`RerankerHTTPError` (logged first: ERROR for 401/403/404/413,
+    raises :class:`RerankerHTTPError` (logged first: ERROR for 400/401/403/404/413/422,
     which are configuration errors, WARNING otherwise; never the key);
     transport errors and the whole-call timeout propagate as raised. No
     retry here: the query path chains to the fallback or degrades to the
@@ -592,12 +618,17 @@ class VllmReranker:
                 r.headers.get("X-Model-Router-Request-Id"),
                 parse_retry_after(r.headers.get("Retry-After")),
             )
-            level = (
-                logging.ERROR
-                if r.status_code in VLLM_RERANK_CONFIG_ERROR_STATUSES
-                else logging.WARNING
-            )
-            log.log(level, "reranker %s @ %s: %s", self.model, self._base_url, err)
+            if r.status_code in VLLM_RERANK_CONFIG_ERROR_STATUSES:
+                excerpt = _error_message_excerpt(r)
+                log.error(
+                    "reranker %s @ %s: %s (configuration error%s)",
+                    self.model,
+                    self._base_url,
+                    err,
+                    f": {excerpt}" if excerpt else "",
+                )
+            else:
+                log.warning("reranker %s @ %s: %s", self.model, self._base_url, err)
             raise err
         data = r.json()
         self._record_response(r, data.get("model") if isinstance(data, dict) else None)

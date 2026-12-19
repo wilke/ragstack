@@ -281,6 +281,9 @@ var public = set(
 	"QDRANT_COLLECTION",
 	"QDRANT_COLLECTION_EXPLICIT",
 	"QDRANT_POSTMORTEM_PROBE",
+	// Query-time HNSW search depth (integer 1..4096 or empty; value rule in
+	// rules.go). No credential, no path, no URL; changes nothing stored.
+	"QDRANT_SEARCH_HNSW_EF",
 	"QDRANT_TIMEOUT",
 	"QDRANT_UPSERT_BATCH_SIZE",
 	"QDRANT_UPSERT_CONCURRENCY",

@@ -13,6 +13,7 @@ import pytest
 from ragstack.api import deps
 from ragstack.api.model_registry import ModelEntry, ModelRegistry, RegistryError
 from ragstack.models import Chunk
+from ragstack.observability.fallbacks import degraded_reason
 from ragstack.scoring.scorers import (
     RerankerHTTPError,
     SidecarReranker,
@@ -426,6 +427,8 @@ def test_build_reranker_for_override_surfaces_registry_error():
         (401, "authentication_error", logging.ERROR),
         (403, "model_not_allowed", logging.ERROR),
         (404, "model_not_found", logging.ERROR),
+        (400, "invalid_request_error", logging.ERROR),
+        (422, "invalid_request_error", logging.ERROR),
         (413, None, logging.ERROR),
         (429, "busy", logging.WARNING),
         (503, "model_starting", logging.WARNING),
@@ -524,3 +527,41 @@ def test_assignment_refuses_a_loaded_vllm_reranker_without_model(tmp_path):
     with pytest.raises(RegistryError):
         reg.set_assignment("reranker", "old-vllm-rr")
     assert reg.assignments == {}
+
+
+@pytest.mark.asyncio
+async def test_400_logged_as_config_error_with_bounded_body_excerpt(caplog):
+    long_msg = "unknown parameter truncate_prompt_tokens " + "x" * 1000
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            400, json={"error": {"message": long_msg, "type": "invalid_request_error", "code": 400}}
+        )
+
+    caplog.set_level(logging.DEBUG, logger="ragstack.scoring.scorers")
+    with pytest.raises(RerankerHTTPError) as exc:
+        await _score(handler, api_key=KEY)
+    # the caller-facing reason is the same shape as for 404: status + type, no body
+    assert str(exc.value) == "reranker answered HTTP 400 (invalid_request_error)"
+    assert "unknown parameter" not in degraded_reason(exc.value)
+    errs = [r for r in caplog.records if r.levelno == logging.ERROR and "HTTP 400" in r.getMessage()]
+    assert len(errs) == 1
+    msg = errs[0].getMessage()
+    assert "unknown parameter truncate_prompt_tokens" in msg
+    assert len(msg) < 500  # excerpt is bounded
+    assert KEY not in caplog.text
+    assert "Authorization" not in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [429, 503])
+async def test_transient_statuses_stay_warning_without_body(status, caplog):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, json={"error": {"message": "SECRET-BODY", "type": "busy"}})
+
+    caplog.set_level(logging.DEBUG, logger="ragstack.scoring.scorers")
+    with pytest.raises(RerankerHTTPError):
+        await _score(handler, api_key=KEY)
+    lines = [r for r in caplog.records if f"HTTP {status}" in r.getMessage()]
+    assert [r.levelno for r in lines] == [logging.WARNING]
+    assert "SECRET-BODY" not in caplog.text
