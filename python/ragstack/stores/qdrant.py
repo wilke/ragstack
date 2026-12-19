@@ -29,6 +29,7 @@ from qdrant_client.models import (
     PayloadSchemaType,
     PointIdsList,
     PointStruct,
+    SearchParams,
     VectorParams,
 )
 
@@ -298,6 +299,11 @@ def _existing_vector_datatype(info: Any) -> str | None:
 #: ``ragstack.config.QDRANT_VECTOR_DATATYPES``; uint8 is out of scope.
 _CREATE_DATATYPES = ("float32", "float16")
 
+#: Upper bound on ``search_hnsw_ef``. Mirrors
+#: ``ragstack.config.QDRANT_SEARCH_HNSW_EF_MAX``: Qdrant has no hard cap, the
+#: bound is ours, so a typo cannot make every query crawl.
+_SEARCH_HNSW_EF_MAX = 4096
+
 
 class QdrantVectorStore:
     """VectorStore protocol implementation backed by Qdrant.
@@ -320,6 +326,7 @@ class QdrantVectorStore:
         postmortem_probe: bool = False,
         upsert_max_bytes: int = UPSERT_MAX_BYTES_DEFAULT,
         vector_datatype: str = "float32",
+        search_hnsw_ef: int | None = None,
     ) -> None:
         # `timeout` (seconds) bounds each request; raise it for heavy ops (large
         # filtered deletes) so they fail fast/explicitly instead of hanging.
@@ -362,11 +369,37 @@ class QdrantVectorStore:
         # one-warning-per-instance latch for a mismatch.
         self._stored_vector_datatype: str | None = None
         self._datatype_mismatch_warned = False
+        # QDRANT_SEARCH_HNSW_EF: the HNSW search depth every vector query asks
+        # for. None = send no search params, so Qdrant's own default applies
+        # and the request is exactly what it was before the setting existed.
+        # Query-time only: no reindex, nothing stored changes.
+        if search_hnsw_ef is not None and (
+            isinstance(search_hnsw_ef, bool)
+            or not isinstance(search_hnsw_ef, int)
+            or not 1 <= search_hnsw_ef <= _SEARCH_HNSW_EF_MAX
+        ):
+            raise ValueError(
+                f"search_hnsw_ef={search_hnsw_ef!r} is not an integer in 1..{_SEARCH_HNSW_EF_MAX}"
+            )
+        self._search_hnsw_ef = search_hnsw_ef
 
     @property
     def vector_datatype(self) -> str:
         """The configured storage type for a collection this store creates."""
         return self._vector_datatype
+
+    @property
+    def search_hnsw_ef(self) -> int | None:
+        """The HNSW search depth sent with every vector query, or ``None`` when
+        none is sent (Qdrant's default applies)."""
+        return self._search_hnsw_ef
+
+    def _search_kwargs(self) -> dict[str, Any]:
+        """Extra ``query_points`` arguments for a vector query: empty when
+        ``search_hnsw_ef`` is unset, so the call is unchanged."""
+        if self._search_hnsw_ef is None:
+            return {}
+        return {"search_params": SearchParams(hnsw_ef=self._search_hnsw_ef)}
 
     @property
     def stored_vector_datatype(self) -> str | None:
@@ -577,6 +610,7 @@ class QdrantVectorStore:
                 limit=top_k,
                 query_filter=q_filter,
                 with_payload=True,
+                **self._search_kwargs(),
             )
         except ApiException as e:
             # ResponseHandlingException wraps the transport error (ReadTimeout,

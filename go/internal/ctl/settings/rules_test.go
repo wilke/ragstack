@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -42,6 +43,7 @@ func TestValidatePublic(t *testing.T) {
 		"EMBEDDING_MAX_INPUT_CHARS": {"0", "1000", "1_000", "2147483647"},
 		"EMBEDDING_INPUT_OVERFLOW":  {"warn", "refuse", "Refuse"},
 		"QDRANT_VECTOR_DATATYPE":    {"float32", "float16", "FLOAT16", "Float32"},
+		"QDRANT_SEARCH_HNSW_EF":     {"", "1", "64", "128", "512", "1_024", "+256", "4096"},
 	}
 	for k, vs := range ok {
 		for _, v := range vs {
@@ -72,6 +74,8 @@ func TestValidatePublic(t *testing.T) {
 		"EMBEDDING_INPUT_OVERFLOW":  {"cut", "", "truncate"},
 		// uint8 is deliberately out of scope (#1059); whitespace as for every ruled key.
 		"QDRANT_VECTOR_DATATYPE": {"uint8", "float64", "fp16", "", " float16", "float16\n"},
+		"QDRANT_SEARCH_HNSW_EF": {"0", "-1", "-128", "4097", "100000", "12.5", "1e3", "x", "128ms",
+			" 128", "128\n", "9223372036854775808"},
 	}
 	for k, vs := range bad {
 		for _, v := range vs {
@@ -277,5 +281,25 @@ func TestCredentialUnderPropertiesDiffersByRule(t *testing.T) {
 	}
 	if err := embeddingExtraBody(body); err == nil {
 		t.Errorf("embedding rule accepted a credential key under properties")
+	}
+}
+
+// QDRANT_SEARCH_HNSW_EF is query-time, and its upper bound is the API's: a
+// value the ctl accepts must not be one Settings() refuses at the next boot.
+func TestQdrantSearchHNSWEFRule(t *testing.T) {
+	r, ok := RuleFor("QDRANT_SEARCH_HNSW_EF")
+	if !ok || r.Scope != ScopeAPIRestart || !strings.Contains(r.Help, "no re-ingest") {
+		t.Errorf("QDRANT_SEARCH_HNSW_EF rule = %+v", r)
+	}
+	b, err := os.ReadFile(configPy)
+	if err != nil {
+		t.Fatalf("read %s: %v", configPy, err)
+	}
+	m := regexp.MustCompile(`(?m)^QDRANT_SEARCH_HNSW_EF_MAX\s*=\s*(\d+)\s*$`).FindSubmatch(b)
+	if m == nil {
+		t.Fatalf("%s: QDRANT_SEARCH_HNSW_EF_MAX not found", configPy)
+	}
+	if got := string(m[1]); got != strconv.Itoa(qdrantSearchHNSWEFMax) {
+		t.Errorf("python bound %s != go bound %d", got, qdrantSearchHNSWEFMax)
 	}
 }

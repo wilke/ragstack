@@ -329,6 +329,27 @@ func embeddingMaxInputChars(v string) error {
 	return nil
 }
 
+// qdrantSearchHNSWEFMax mirrors config.QDRANT_SEARCH_HNSW_EF_MAX: Qdrant has
+// no hard cap on hnsw_ef, the bound is ours so a typo cannot make every query
+// crawl.
+const qdrantSearchHNSWEFMax = 4096
+
+// qdrantSearchHNSWEF is empty (unset: Qdrant's default) or a decimal int in
+// 1..qdrantSearchHNSWEFMax.
+func qdrantSearchHNSWEF(v string) error {
+	if v == "" {
+		return nil
+	}
+	if !decimalInt.MatchString(v) {
+		return fmt.Errorf("%q is not an integer", v)
+	}
+	n, err := strconv.ParseInt(strings.ReplaceAll(v, "_", ""), 10, 64)
+	if err != nil || n < 1 || n > qdrantSearchHNSWEFMax {
+		return fmt.Errorf("%q must be an integer in 1..%d (empty = Qdrant's default)", v, qdrantSearchHNSWEFMax)
+	}
+	return nil
+}
+
 // servedModel is a model id the API sends verbatim (or compares with what a
 // sidecar reports): non-empty, no whitespace, no control character.
 func servedModel(v string) error {
@@ -671,6 +692,16 @@ var publicRules = map[string]PublicRule{
 			"Applies only at creation, after `tenant restart <t> --only api`: an existing collection keeps " +
 			"its type (Qdrant cannot convert in place; switching means re-create and reload) and a mismatch " +
 			"is logged once, not refused. uint8 is not offered.",
+	},
+	// The query-time HNSW search depth of every vector search.
+	"QDRANT_SEARCH_HNSW_EF": {
+		Check: qdrantSearchHNSWEF,
+		Scope: ScopeAPIRestart,
+		Help: "an integer 1..4096 (default empty = Qdrant's default): the HNSW search depth (hnsw_ef) every " +
+			"Qdrant vector search asks for. Higher raises recall against exact search at the cost of latency " +
+			"(GenSLM 1M float16 m=16: recall@10 0.960 default, 0.967 at 128, 0.978 at 256, 0.987 at 512; " +
+			"median 3.1/3.3/4.4/6.2 ms). Query-time only: no reindex, nothing stored changes. Applies at " +
+			"`tenant restart <t> --only api`, no re-ingest.",
 	},
 	// #747: the duplicate-paper guard.
 	"DUPLICATE_POLICY": {
