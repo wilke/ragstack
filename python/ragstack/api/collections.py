@@ -126,6 +126,14 @@ class CollectionEntry:
     # collection listing and read by the semantic-chunking bridge; the routes and
     # the pipeline read the guard off ``embedder.input_policy``, the same value.
     input_policy: EmbedInputPolicy | None = None
+    # The vector storage type the registry RECORDED for this collection (#1059;
+    # ``CollectionSpec.vector_datatype``): ``"float32"`` / ``"float16"``, or
+    # ``None`` when the row predates the field (and for the settings-derived
+    # default entry, which has no row). Reported as-is by the listing — never
+    # filled from the tenant setting, so a type that was never recorded is not
+    # claimed. The vector store itself was built with ``this or
+    # QDRANT_VECTOR_DATATYPE`` (``deps._vector_store_for``).
+    vector_datatype: str | None = None
 
     def es_index(self) -> str:
         """The physical ES index this entry reads/writes — mirrors

@@ -299,7 +299,8 @@ async def _build_pipeline(args, http: httpx.AsyncClient, target=None,
         target.check_build(dim=dim)
         vstore = QdrantVectorStore(url=target.qdrant_url, collection=target.collection,
                                    vector_size=dim, timeout=args.qdrant_timeout,
-                                   vector_datatype=target.qdrant_vector_datatype)
+                                   vector_datatype=target.qdrant_vector_datatype,
+                                   vector_datatype_explicit=target.qdrant_vector_datatype_explicit)
         await vstore.ensure_collection()
         tindex = ElasticsearchTextIndex(url=es_url, index=es_index)
         await tindex.ensure_index()

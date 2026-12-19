@@ -326,6 +326,7 @@ class QdrantVectorStore:
         postmortem_probe: bool = False,
         upsert_max_bytes: int = UPSERT_MAX_BYTES_DEFAULT,
         vector_datatype: str = "float32",
+        vector_datatype_explicit: bool = True,
         search_hnsw_ef: int | None = None,
     ) -> None:
         # `timeout` (seconds) bounds each request; raise it for heavy ops (large
@@ -364,6 +365,15 @@ class QdrantVectorStore:
                 f"vector_datatype={vector_datatype!r} is not one of {'|'.join(_CREATE_DATATYPES)}"
             )
         self._vector_datatype = datatype
+        # Whether `vector_datatype` was CHOSEN for this collection (recorded on
+        # its registry row, or passed deliberately) or is merely the process
+        # FALLBACK (a row that records no type, the settings-derived default
+        # collection). Only an explicit type that differs from the stored one is
+        # worth a WARNING; a fallback that differs is expected for every
+        # collection created before the default changed (float32 → float16) and
+        # gets one INFO line. The constructor default (explicit) keeps direct
+        # callers' behaviour unchanged.
+        self._vector_datatype_explicit = vector_datatype_explicit
         # What the collection actually stores, as last read by ensure_collection
         # (None until then, or when the config shape was unreadable), and the
         # one-warning-per-instance latch for a mismatch.
@@ -387,6 +397,13 @@ class QdrantVectorStore:
     def vector_datatype(self) -> str:
         """The configured storage type for a collection this store creates."""
         return self._vector_datatype
+
+    @property
+    def vector_datatype_explicit(self) -> bool:
+        """True when :attr:`vector_datatype` was chosen for this collection
+        (recorded / passed deliberately), False when it is the process
+        fallback. Decides WARNING vs INFO on a stored-type difference."""
+        return self._vector_datatype_explicit
 
     @property
     def search_hnsw_ef(self) -> int | None:
@@ -450,8 +467,11 @@ class QdrantVectorStore:
         await self._ensure_payload_indexes()
 
     def _check_stored_datatype(self, stored: str | None) -> None:
-        """Record an existing collection's storage type; warn (once per
-        instance) when it differs from the configured one. Never raises:
+        """Record an existing collection's storage type; when it differs from
+        the configured one, WARN once per instance if the configured type is
+        explicit (recorded / chosen), else log one INFO line (the type is only
+        the process fallback, e.g. a pre-#1059 float32 collection under the
+        float16 default). Never raises:
         operators pre-create collections with a type on purpose, and Qdrant
         converts nothing in place, so refusing would only stop service."""
         self._stored_vector_datatype = stored
@@ -460,11 +480,23 @@ class QdrantVectorStore:
         if self._datatype_mismatch_warned:
             return
         self._datatype_mismatch_warned = True
+        if not self._vector_datatype_explicit:
+            # A collection from before its type was recorded: nothing to fix,
+            # nothing is converted — say so once, quietly.
+            log.info(
+                "qdrant collection %r stores %s vectors; no type recorded for "
+                "it (%s would apply only if it had to be created). Using the "
+                "collection as it is.",
+                self._collection, stored, self._vector_datatype,
+            )
+            return
         log.warning(
-            "qdrant collection %r stores %s vectors but QDRANT_VECTOR_DATATYPE is %s; "
-            "using the collection as it is. The setting applies only when a "
-            "collection is created — Qdrant cannot convert an existing collection "
-            "in place (re-create it and reload to change its type).",
+            "qdrant collection %r stores %s vectors but this store is configured "
+            "for %s (the registry entry's vector_datatype, else "
+            "QDRANT_VECTOR_DATATYPE); using the collection as it is. The type "
+            "applies only when a collection is created — Qdrant cannot convert an "
+            "existing collection in place (re-create it and reload to change its "
+            "type).",
             self._collection, stored, self._vector_datatype,
         )
 

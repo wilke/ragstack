@@ -73,10 +73,21 @@ class IngestTarget:
     # unchanged; `target_from_spec` always fills it.
     es_url: str = ""
     # #1059: the vector storage type a loader creates `collection` with when it
-    # does not exist yet — the resolving process's QDRANT_VECTOR_DATATYPE, read
-    # from the same Settings as the URLs above. Never changes an existing
-    # collection. Defaulted for the same reason as `es_url`.
+    # does not exist yet, and the type its mismatch warning compares against —
+    # the registry entry's recorded `vector_datatype`, else float32 for an
+    # entry that records none (a row from before the field: every such
+    # collection was created float32; config.LEGACY_VECTOR_DATATYPE). Never the
+    # process's QDRANT_VECTOR_DATATYPE. The registry value is what makes a
+    # GoWe worker, whose env carries no tenant settings, re-create an evicted
+    # collection or first-create a new one with the right type. Never changes
+    # an existing collection. Defaulted for the same reason as `es_url`;
+    # float32 because a target without a recorded type is a legacy row.
     qdrant_vector_datatype: str = "float32"
+    # Whether `qdrant_vector_datatype` is the entry's RECORDED type (True) or
+    # only the process fallback (False: a NULL row). A loader hands it to
+    # QdrantVectorStore, which then warns about a stored-type difference only
+    # for a recorded type and logs INFO for a fallback.
+    qdrant_vector_datatype_explicit: bool = False
 
     @property
     def model(self) -> str:
@@ -616,10 +627,34 @@ def target_from_spec(
         collection=spec.collection,
         es_index=spec.es_index(),
         es_url=_es_url_for(spec.es_index(), s, es_url),
-        # getattr: a duck-typed settings stand-in (tests, older callers) that
-        # predates the setting gets Qdrant's default, as before #1059.
-        qdrant_vector_datatype=getattr(s, "qdrant_vector_datatype", "float32"),
+        qdrant_vector_datatype=_vector_datatype_for(spec, s),
+        qdrant_vector_datatype_explicit=bool(getattr(spec, "vector_datatype", None)),
     )
+
+
+def _vector_datatype_for(spec: Any, settings: Any) -> str:
+    """The type a loader creates ``spec.collection`` with (#1059): the
+    registry entry's recorded ``vector_datatype`` — set by every
+    ``POST /v1/collections`` since the field exists, so it is right in a GoWe
+    worker whose env carries none of the tenant's settings — else ``float32``
+    (:data:`ragstack.config.LEGACY_VECTOR_DATATYPE`): a row that records none
+    predates the field, and every such collection was created float32. The
+    process's ``QDRANT_VECTOR_DATATYPE`` is deliberately NOT consulted: a
+    restore after eviction must not turn a float32 collection into float16.
+    The caller marks that fallback non-explicit, so an existing collection of
+    either type is used as it is with one INFO line. The loader never writes
+    the registry (a worker may hold it read-only); the API backfills the row.
+
+    ``settings`` is unused, kept for the call signature. getattr: a duck-typed
+    spec stand-in (tests, older callers) that predates the field is a legacy
+    row too."""
+    del settings
+    from ragstack.config import LEGACY_VECTOR_DATATYPE
+
+    recorded = getattr(spec, "vector_datatype", None)
+    if recorded:
+        return str(recorded)
+    return LEGACY_VECTOR_DATATYPE
 
 
 def _specs_or_raise(settings: Any, specs: list[Any] | None) -> list[Any]:

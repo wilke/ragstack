@@ -99,6 +99,26 @@ async def test_round_trip_preserves_the_whole_build_spec(tmp_path, backend):
 
 
 @pytest.mark.parametrize("backend", ["memory", "json", "sqlite"])
+async def test_set_vector_datatype_updates_an_existing_row_only(tmp_path, backend):
+    """#1059 backfill / create correction: sets the type on an existing row,
+    keeps the rest of the spec and the lifecycle, never inserts, and refuses a
+    value outside the enum."""
+    store = _stores(tmp_path)[backend]
+    await store.put(_spec("a"))
+    await store.set_archive_pending("a", True)
+    assert await store.set_vector_datatype("a", "FLOAT16") is True
+    rec = await store.get("a")
+    assert rec is not None
+    assert rec.spec == _spec("a", vector_datatype="float16")
+    assert rec.spec_hash == _spec("a").spec_hash()
+    assert rec.archive_pending is True
+    assert await store.set_vector_datatype("ghost", "float32") is False
+    assert [s.id for s in await store.list_specs()] == ["a"]
+    with pytest.raises(ValueError):
+        await store.set_vector_datatype("a", "uint8")
+
+
+@pytest.mark.parametrize("backend", ["memory", "json", "sqlite"])
 async def test_put_is_an_upsert_and_delete_removes(tmp_path, backend):
     store = _stores(tmp_path)[backend]
     await store.put(_spec("a"))
@@ -432,8 +452,9 @@ async def test_json_file_format_is_unchanged(tmp_path):
     # ``max_chunks`` (#291) is an optional override and is written ONLY when
     # set — the file an unset entry produces is exactly the pre-#291 file. The
     # embedding input policy fields (embed_input.py) follow the same rule.
+    # So does the recorded vector storage type (#1059).
     optional = {"max_chunks", "embedding_extra_body", "embedding_input_normalize",
-                "embedding_max_input_chars", "embedding_input_overflow"}
+                "embedding_max_input_chars", "embedding_input_overflow", "vector_datatype"}
     assert set(data[0]) == set(CollectionSpec.model_fields) - optional
     assert raw == json.dumps(data, indent=2)
 
