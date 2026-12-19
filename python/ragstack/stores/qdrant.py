@@ -20,6 +20,7 @@ from qdrant_client import AsyncQdrantClient
 from qdrant_client.http.exceptions import ApiException, UnexpectedResponse
 from qdrant_client.models import (
     Condition,
+    Datatype,
     Distance,
     FieldCondition,
     Filter,
@@ -264,6 +265,40 @@ def _existing_vector_size(info: Any) -> int | None:
     return None
 
 
+def _datatype_str(datatype: Any) -> str:
+    """Qdrant's ``datatype`` as a plain lower-case string; absent = float32."""
+    if datatype is None:
+        # Qdrant omits the field for a collection created without one, and its
+        # storage default is float32 (#1059).
+        return "float32"
+    return str(getattr(datatype, "value", datatype)).lower()
+
+
+def _existing_vector_datatype(info: Any) -> str | None:
+    """Best-effort extraction of an existing collection's vector storage type.
+
+    Same defensive shape as :func:`_existing_vector_size`: an unexpected config
+    yields ``None`` (unknown — skip the comparison), never an exception. A
+    vectors config WITHOUT a ``datatype`` reads as ``"float32"``, Qdrant's
+    default, because that is what Qdrant stored. A named-vectors mapping is read
+    only when it has exactly one entry, as the size check does."""
+    vectors = getattr(getattr(getattr(info, "config", None), "params", None), "vectors", None)
+    if vectors is None:
+        return None
+    if isinstance(vectors, dict):
+        if len(vectors) != 1:
+            return None
+        vectors = next(iter(vectors.values()))
+    if getattr(vectors, "size", None) is None:
+        return None
+    return _datatype_str(getattr(vectors, "datatype", None))
+
+
+#: Vector storage types this store may create with (#1059). Mirrors
+#: ``ragstack.config.QDRANT_VECTOR_DATATYPES``; uint8 is out of scope.
+_CREATE_DATATYPES = ("float32", "float16")
+
+
 class QdrantVectorStore:
     """VectorStore protocol implementation backed by Qdrant.
 
@@ -284,6 +319,7 @@ class QdrantVectorStore:
         upsert_concurrency: int = 1,
         postmortem_probe: bool = False,
         upsert_max_bytes: int = UPSERT_MAX_BYTES_DEFAULT,
+        vector_datatype: str = "float32",
     ) -> None:
         # `timeout` (seconds) bounds each request; raise it for heavy ops (large
         # filtered deletes) so they fail fast/explicitly instead of hanging.
@@ -313,6 +349,32 @@ class QdrantVectorStore:
         # requests, processes or tests.
         self._postmortem_enabled = postmortem_probe
         self._probe_last: float | None = None
+        # #1059: the storage type a collection this instance CREATES gets. It
+        # never changes an existing collection (see ensure_collection).
+        datatype = vector_datatype.strip().lower()
+        if datatype not in _CREATE_DATATYPES:
+            raise ValueError(
+                f"vector_datatype={vector_datatype!r} is not one of {'|'.join(_CREATE_DATATYPES)}"
+            )
+        self._vector_datatype = datatype
+        # What the collection actually stores, as last read by ensure_collection
+        # (None until then, or when the config shape was unreadable), and the
+        # one-warning-per-instance latch for a mismatch.
+        self._stored_vector_datatype: str | None = None
+        self._datatype_mismatch_warned = False
+
+    @property
+    def vector_datatype(self) -> str:
+        """The configured storage type for a collection this store creates."""
+        return self._vector_datatype
+
+    @property
+    def stored_vector_datatype(self) -> str | None:
+        """The collection's ACTUAL vector storage type (``"float32"`` /
+        ``"float16"`` / ``"uint8"``) as last observed by :meth:`ensure_collection`,
+        or ``None`` before that call or when Qdrant's reply had no readable
+        vectors config. Reported, not enforced — a seam for health (#1059)."""
+        return self._stored_vector_datatype
 
     async def ensure_collection(self) -> None:
         """Create the collection if absent; if present, verify its vector size
@@ -321,6 +383,11 @@ class QdrantVectorStore:
         Raises ``VectorDimMismatch`` when an existing collection's size differs —
         writing mismatched vectors would silently corrupt the index, so this is
         a fatal startup error rather than a warning.
+
+        A new collection is created with the configured ``vector_datatype``
+        (#1059). An existing collection's storage type is read and recorded
+        (:attr:`stored_vector_datatype`); a type that differs from the
+        configured one is logged once per instance and is NOT an error.
         """
         collections = await self._client.get_collections()
         if any(c.name == self._collection for c in collections.collections):
@@ -332,17 +399,41 @@ class QdrantVectorStore:
                     f"but the configured embedding dimension is {self._vector_size}. "
                     f"Use a different collection or embedding model."
                 )
+            self._check_stored_datatype(_existing_vector_datatype(info))
         else:
+            # Only a non-default type adds `datatype`: with float32 the request is
+            # exactly what it was before #1059 (Qdrant's own default applies).
+            params: dict[str, Any] = {"size": self._vector_size, "distance": self._distance}
+            if self._vector_datatype == "float16":
+                params["datatype"] = Datatype.FLOAT16
             await self._client.create_collection(
                 collection_name=self._collection,
-                vectors_config=VectorParams(
-                    size=self._vector_size, distance=self._distance
-                ),
+                vectors_config=VectorParams(**params),
             )
+            self._stored_vector_datatype = self._vector_datatype
         # Index the fields our filters actually use, so filtered operations hit
         # an index rather than a full scan. Runs for pre-existing collections too
         # (back-fills a missing index; Qdrant builds it in the background).
         await self._ensure_payload_indexes()
+
+    def _check_stored_datatype(self, stored: str | None) -> None:
+        """Record an existing collection's storage type; warn (once per
+        instance) when it differs from the configured one. Never raises:
+        operators pre-create collections with a type on purpose, and Qdrant
+        converts nothing in place, so refusing would only stop service."""
+        self._stored_vector_datatype = stored
+        if stored is None or stored == self._vector_datatype:
+            return
+        if self._datatype_mismatch_warned:
+            return
+        self._datatype_mismatch_warned = True
+        log.warning(
+            "qdrant collection %r stores %s vectors but QDRANT_VECTOR_DATATYPE is %s; "
+            "using the collection as it is. The setting applies only when a "
+            "collection is created — Qdrant cannot convert an existing collection "
+            "in place (re-create it and reload to change its type).",
+            self._collection, stored, self._vector_datatype,
+        )
 
     async def _ensure_payload_indexes(self) -> None:
         """Keyword payload indexes on ``tenant_id`` AND ``doc_id``. Idempotent and

@@ -221,6 +221,7 @@ def _build_vector_store():
             upsert_concurrency=settings.qdrant_upsert_concurrency,
             upsert_max_bytes=settings.qdrant_upsert_max_bytes,
             postmortem_probe=settings.qdrant_postmortem_probe,
+            vector_datatype=settings.qdrant_vector_datatype,
         )
 
     if settings.require_durable_backends:
@@ -440,6 +441,9 @@ def _vector_store_for(
             # though batch size/concurrency still are not (#445): registry and
             # user-created collections must honour a lowered server limit (#177).
             upsert_max_bytes=settings.qdrant_upsert_max_bytes,
+            # #1059: the type a collection created here (POST /v1/collections,
+            # a registry entry at startup) gets; an existing one is unchanged.
+            vector_datatype=settings.qdrant_vector_datatype,
         )
 
     if settings.require_durable_backends:

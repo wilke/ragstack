@@ -285,6 +285,10 @@ var public = set(
 	"QDRANT_UPSERT_BATCH_SIZE",
 	"QDRANT_UPSERT_CONCURRENCY",
 	"QDRANT_UPSERT_MAX_BYTES",
+	// #1059: the storage type of a Qdrant collection the API CREATES
+	// (float32|float16; value rule in rules.go). No credential, no path, no
+	// URL; it never touches an existing collection.
+	"QDRANT_VECTOR_DATATYPE",
 	"RATE_LIMIT_COLLECTIONS_CREATE_PER_HOUR",
 	"RATE_LIMIT_INGEST_PER_HOUR",
 	"RATE_LIMIT_SHARES_PER_HOUR",

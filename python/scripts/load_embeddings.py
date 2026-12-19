@@ -212,7 +212,8 @@ async def _build_pipeline(args, target=None) -> IngestionPipeline:
                                    vector_size=dim, timeout=args.qdrant_timeout,
                                    upsert_batch_size=args.upsert_batch_size,
                                    upsert_concurrency=args.upsert_concurrency,
-                                   upsert_max_bytes=args.upsert_max_bytes)
+                                   upsert_max_bytes=args.upsert_max_bytes,
+                                   vector_datatype=target.qdrant_vector_datatype)
         await vstore.ensure_collection()
         if args.backpressure:
             # #141: hold each upsert until the collection is green, so a bulk load

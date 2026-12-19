@@ -60,7 +60,7 @@ func TestClassify(t *testing.T) {
 		"QDRANT_COLLECTION_EXPLICIT": Public, "ELASTICSEARCH_INDEX": Public, "QDRANT_TIMEOUT": Public, "ELASTICSEARCH_TIMEOUT": Public,
 		"DEFAULT_COLLECTION_ID": Public, "CHUNK_METHOD": Public, "CHUNK_SIZE": Public, "CHUNK_OVERLAP": Public,
 		"DOI_ENRICHMENT_ENABLED": Public, "DOI_ENRICHMENT_MAILTO": Public, "RETRIEVAL_DEMOTE_BOILERPLATE": Public,
-		"RETRIEVAL_MAX_PER_DOC": Public, "IDENTITY_KEY_CACHE_TTL_SECONDS": Public,
+		"RETRIEVAL_MAX_PER_DOC": Public, "IDENTITY_KEY_CACHE_TTL_SECONDS": Public, "QDRANT_VECTOR_DATATYPE": Public,
 		// The two per-collection routing tables are one class, together, and it is
 		// the CLI-only class: a JSON map of physical-store-name -> instance URL
 		// decides where the process connects, like QDRANT_URL / ELASTICSEARCH_URL.

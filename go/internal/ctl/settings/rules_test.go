@@ -41,6 +41,7 @@ func TestValidatePublic(t *testing.T) {
 			"strip_whitespace, uppercase", `["uppercase"]`, `[]`},
 		"EMBEDDING_MAX_INPUT_CHARS": {"0", "1000", "1_000", "2147483647"},
 		"EMBEDDING_INPUT_OVERFLOW":  {"warn", "refuse", "Refuse"},
+		"QDRANT_VECTOR_DATATYPE":    {"float32", "float16", "FLOAT16", "Float32"},
 	}
 	for k, vs := range ok {
 		for _, v := range vs {
@@ -69,6 +70,8 @@ func TestValidatePublic(t *testing.T) {
 		"EMBEDDING_INPUT_NORMALIZE": {"lowercase", "strip", "uppercase,trim", `["uppercase",1]`, "[", `{"a":1}`},
 		"EMBEDDING_MAX_INPUT_CHARS": {"-1", "x", "", "1.5", "2147483648", "1180591620717411303424"},
 		"EMBEDDING_INPUT_OVERFLOW":  {"cut", "", "truncate"},
+		// uint8 is deliberately out of scope (#1059); whitespace as for every ruled key.
+		"QDRANT_VECTOR_DATATYPE": {"uint8", "float64", "fp16", "", " float16", "float16\n"},
 	}
 	for k, vs := range bad {
 		for _, v := range vs {

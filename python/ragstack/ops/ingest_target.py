@@ -72,6 +72,11 @@ class IngestTarget:
     # caller that constructs a target positionally (tests, older callers) is
     # unchanged; `target_from_spec` always fills it.
     es_url: str = ""
+    # #1059: the vector storage type a loader creates `collection` with when it
+    # does not exist yet — the resolving process's QDRANT_VECTOR_DATATYPE, read
+    # from the same Settings as the URLs above. Never changes an existing
+    # collection. Defaulted for the same reason as `es_url`.
+    qdrant_vector_datatype: str = "float32"
 
     @property
     def model(self) -> str:
@@ -611,6 +616,9 @@ def target_from_spec(
         collection=spec.collection,
         es_index=spec.es_index(),
         es_url=_es_url_for(spec.es_index(), s, es_url),
+        # getattr: a duck-typed settings stand-in (tests, older callers) that
+        # predates the setting gets Qdrant's default, as before #1059.
+        qdrant_vector_datatype=getattr(s, "qdrant_vector_datatype", "float32"),
     )
 
 
