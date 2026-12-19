@@ -106,6 +106,17 @@ def test_setting_accepts_the_range(monkeypatch, raw, want) -> None:
     assert Settings().qdrant_search_hnsw_ef == want
 
 
+@pytest.mark.parametrize(
+    ("raw", "want"),
+    [("1", 1), ("64", 64), ("128", 128), ("512", 512), ("1_024", 1024), ("+256", 256), ("4096", 4096)],
+)
+def test_setting_accepts_every_string_the_ctl_rule_accepts(monkeypatch, raw, want) -> None:
+    # The accept list of go/internal/ctl/settings (TestQdrantSearchHNSWEF...):
+    # a value `env set` lets through must never stop the API from booting.
+    monkeypatch.setenv("QDRANT_SEARCH_HNSW_EF", raw)
+    assert Settings().qdrant_search_hnsw_ef == want
+
+
 @pytest.mark.parametrize("bad", ["0", "-1", "-128", "4097", "100000"])
 def test_setting_refuses_out_of_range_naming_the_key(monkeypatch, bad) -> None:
     monkeypatch.setenv("QDRANT_SEARCH_HNSW_EF", bad)

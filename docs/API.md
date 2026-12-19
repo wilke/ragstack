@@ -2116,6 +2116,8 @@ true nearest neighbours at the cost of latency. Measured on the GenSLM collectio
 0.978 at 256 and 0.987 at 512, with median search latency 3.1 / 3.3 / 4.4 / 6.2 ms. It is a pure query-time
 knob — no reindex, no change to stored data — so it can be raised or reverted with an API restart. It is
 tenant-wide (no per-collection or per-request override) and does not touch quantization search params.
+The offline tools under `python/scripts` (`search.py`, `scripts/eval/*`) do not read it: an offline evaluation
+against a tenant that sets it measures Qdrant's default depth unless the tool sets its own.
 
 ---
 
