@@ -789,22 +789,34 @@ value is recorded in the registry row (never "inherit") and reported as
   width). A create naming an existing id — or, without `id`, the same build
   spec — is `409` by the usual rule whatever type it names, and the recorded
   type is unchanged.
-- **Collections created before the field** have a `null` row value: whoever
-  creates the physical collection uses its own `QDRANT_VECTOR_DATATYPE`. An
-  existing one is used as it is; if its stored type differs from that
-  fallback (a `float32` collection under the `float16` default) the API logs
-  one INFO line per store, not a warning. A warning is reserved for a
-  collection whose **recorded** type differs from what Qdrant stores.
+- **The stored type wins.** If the physical collection already exists when
+  the create ensures it (pre-created by an operator, or left behind under the
+  same name) and stores the other type, the create still succeeds, but the
+  registry row and the response carry the type Qdrant **stores**, and the
+  server logs one warning naming both types.
+- **Collections created before the field** have a `null` row value. Such a row
+  is treated as `float32` — the type every collection had before the field —
+  whenever its physical collection has to be **created** (the API at startup,
+  a restore after eviction, a loader that is first to create it), never as the
+  tenant's `QDRANT_VECTOR_DATATYPE`. An existing collection is used as it is,
+  whatever it stores, with one INFO line and no warning. At the next API start
+  the row is **backfilled**: the type Qdrant actually stores is written to it
+  (one registry write per such row, best-effort — a failed write is a warning
+  and is retried at the following start; one INFO summary line names the rows
+  and types). Loaders and GoWe workers never write the registry. A warning is
+  reserved for a collection whose **recorded** type differs from what Qdrant
+  stores.
 
-**Upgrading to the `float16` default.** Existing collections keep their stored
-type and nothing is converted; only collections created after the upgrade
-default to `float16` (set `QDRANT_VECTOR_DATATYPE=float32` to keep the old
-default). One caveat for rows that record no type: if such a collection is
-re-created later (a restore after eviction, or a load that is first to create
-it), it takes the creating process's default — `float16` on an API or tools
-image with this change and nothing set, `float32` on a GoWe worker with an
-older tools image (which also ignores recorded types: it creates `float32`
-whatever the row says until the tools image is rebuilt).
+**Upgrading to the `float16` default.** Existing collections are untouched:
+nothing is converted, and rows that record no type are treated as `float32` if
+their collection ever has to be re-created, then backfilled from what Qdrant
+stores at the first API start after the upgrade. New collections get the
+tenant's default (`float16` unless `QDRANT_VECTOR_DATATYPE=float32` is set)
+unless the create request names a type. The tenant setting also governs the
+tenant's default (non-registry) collection when it is first created. **Restart
+the API before rolling out a newer tools image**: the API's start adds the
+`vector_datatype` column to the registry and backfills it, and a worker that
+opens the registry may need that column.
 
 ```bash
 curl -s "$BASE"/v1/collections \
@@ -2145,7 +2157,7 @@ Key environment variables (see `python/ragstack/config.py` for the full set):
 | `EMBEDDING_EXTRA_BODY`, `EMBEDDING_INPUT_NORMALIZE`, `EMBEDDING_MAX_INPUT_CHARS`, `EMBEDDING_INPUT_OVERFLOW` | what each embedding request carries and is checked against — see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard) |
 | `VECTOR_BACKEND` | `qdrant` \| `memory` (**test-only**: refused unless `REQUIRE_DURABLE_BACKENDS=false`) |
 | `QDRANT_URL`, `QDRANT_TIMEOUT` | Qdrant instance; per-request bound in seconds (default **30**). Unset before #346 the client fell back to httpx's 5 s and a slow-but-healthy search surfaced as a bare 500; now a search that exceeds it is a **503** `qdrant unavailable: …` naming the collection, instance, cause and this knob |
-| `QDRANT_VECTOR_DATATYPE` | `float16` (default) \| `float32` (the opt-out), case-insensitive (#1059): now only the **default** storage type of a new collection's vectors — `float16` deliberately, see [Vector storage type](#vector-storage-type-vector_datatype) for the precision note and the upgrade note. `POST /v1/collections` takes a per-collection [`vector_datatype`](#vector-storage-type-vector_datatype) and records the resolved type (this setting when omitted) in the registry row; the API, a restore after eviction and a bulk or GoWe loader (`ingest_shard`, `load_embeddings`, `ingest_jsonl`, `ingest_chunks`) then create the physical collection with the **recorded** type. The setting applies directly only to the default collection and to registry rows that record no type (collections created before the field existed): for those, a loader takes the value from its own process environment (a GoWe worker does not carry the tenant's settings: its code default, `float16`, or `float32` on a tools image older than this change). `float16` halves vector storage and page cache and loses nothing for a half-precision embedding model/source (GenSLM, SFR, Nemotron); for a true float32 model the ranking effect is negligible but not zero. **Applies only at creation**: an existing collection keeps its type (Qdrant cannot convert in place — switching means re-create and reload); a collection whose stored type differs is used as it is — one **warning** per store when the type was recorded for it, one **INFO** line when it is only this fallback (e.g. a pre-#1059 `float32` collection under the `float16` default). `uint8` is not offered (it needs uint8-valued vectors). With `float32` the create request is unchanged from before the setting existed |
+| `QDRANT_VECTOR_DATATYPE` | `float16` (default) \| `float32` (the opt-out), case-insensitive (#1059): now only the **default** storage type of a new collection's vectors — `float16` deliberately, see [Vector storage type](#vector-storage-type-vector_datatype) for the precision note and the upgrade note. `POST /v1/collections` takes a per-collection [`vector_datatype`](#vector-storage-type-vector_datatype) and records the resolved type (this setting when omitted) in the registry row; the API, a restore after eviction and a bulk or GoWe loader (`ingest_shard`, `load_embeddings`, `ingest_jsonl`, `ingest_chunks`) then create the physical collection with the **recorded** type. The setting applies directly only to a create that omits the field and to the tenant's default (non-registry) collection. A registry row that records no type (created before the field existed) is **not** governed by it: it is re-created `float32`, and the API backfills the row from what Qdrant stores at its next start. `float16` halves vector storage and page cache and loses nothing for a half-precision embedding model/source (GenSLM, SFR, Nemotron); for a true float32 model the ranking effect is negligible but not zero. **Applies only at creation**: an existing collection keeps its type (Qdrant cannot convert in place — switching means re-create and reload); a collection whose stored type differs is used as it is — one **warning** per store when the type was recorded for it, one **INFO** line when none is recorded (the default collection, or a pre-#1059 row before its backfill). `uint8` is not offered (it needs uint8-valued vectors). With `float32` the create request is unchanged from before the setting existed |
 | `QDRANT_SEARCH_HNSW_EF` | integer **1..4096**, default unset: the query-time HNSW search depth (`hnsw_ef`) sent with every Qdrant vector search, for the default collection and every registry / user-created collection alike. Unset or empty sends no search params, so Qdrant's own default applies — the request is unchanged from before the setting existed. 0, negative, above 4096 or non-integer refuses boot (the bound is ragstack's, against a typo; Qdrant has none). Query-time only: no reindex, nothing stored changes; applies at the next API restart. The effective value is logged in the startup line `qdrant collection ready: … search_hnsw_ef=…`. See [Search depth](#qdrant-search-depth-qdrant_search_hnsw_ef) |
 | `TEXT_BACKEND`, `ELASTICSEARCH_INDEX` | `elasticsearch` \| `memory` (**test-only**, as above) for BM25 |
 | `GRAPH_BACKEND`, `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` | `neo4j` (durable property graph) \| `disabled` (no graph) \| `memory` (default, in-process, lost on restart — **test-only**, as above). `neo4j` requires the `neo4j` driver — the `graph` extra (`pip install ragstack[graph]`) — installed in **both** the API's environment **and** the worker image (`load_graph.py`, and `load_embeddings.py`'s graph replay, both construct `Neo4jGraphStore`; `extract_graph.py` does not — it only writes the extraction delta); it is not bundled by default. Constructing the store happens at API startup (`lifespan`), so a selected-but-missing driver is a **fatal boot-time error**, not a lazy failure on the first graph call (#404) |

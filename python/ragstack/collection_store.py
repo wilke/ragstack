@@ -508,6 +508,14 @@ class CollectionStore(Protocol):
         """Flag/clear "the last load's archive is missing" (blocks eviction)."""
         ...
 
+    async def set_vector_datatype(self, cid: str, datatype: str) -> bool:
+        """Record the Qdrant storage type ``datatype`` on an EXISTING row
+        (#1059): the API's backfill of a row that records none, and the create
+        path when the physical collection already stored another type. Never
+        inserts; ``False`` for an unknown id or a store that cannot persist.
+        Not part of ``spec_hash``; the lifecycle is untouched."""
+        ...
+
     async def append_graph_version(self, cid: str, version: int) -> list[int]:
         """Record that archive version ``version``'s GRAPH leg exists (#350) —
         idempotent, like :meth:`append_version`; the caller writes it only
@@ -704,6 +712,16 @@ def parse_specs(raw: str) -> list[CollectionSpec]:
     return specs_from_rows(drop_reserved_rows(data, "collections_json"))
 
 
+def _checked_vector_datatype(datatype: str) -> str:
+    """``datatype`` validated and normalised exactly as the spec field is
+    (``float32`` | ``float16``); ``ValueError`` otherwise — a registry write
+    never stores a value the row could not be read back with."""
+    value = CollectionSpec._validate_vector_datatype(datatype)
+    if value is None:
+        raise ValueError("vector_datatype must not be None")
+    return str(value)
+
+
 def spec_row(spec: CollectionSpec) -> dict[str, Any]:
     """``spec`` as a registry-file row. Optional, unset fields (``max_chunks``
     is ``None``) are dropped so the file format is unchanged for every entry
@@ -814,6 +832,24 @@ def append_spec_to_file(path: str, spec: CollectionSpec) -> bool:
                 break
         else:
             existing.append(row)
+        write_json_file(path, existing)
+    return True
+
+
+def set_vector_datatype_in_file(path: str, cid: str, datatype: str | None) -> bool:
+    """Set ``vector_datatype`` on the existing row ``cid`` of the JSON registry
+    at ``path``, under the file lock; every other key of the row is kept as
+    written. ``False`` when no row has that id (never inserts)."""
+    if not path:
+        return False
+    with json_file_lock(path):
+        existing = drop_reserved_rows(read_json_file(path), path)
+        for d in existing:
+            if isinstance(d, dict) and d.get("id") == cid:
+                d["vector_datatype"] = datatype
+                break
+        else:
+            return False
         write_json_file(path, existing)
     return True
 
@@ -1053,6 +1089,13 @@ class JsonFileCollectionStore:
 
         return await asyncio.to_thread(self._mutate_lifecycle_sync, fn)
 
+    async def set_vector_datatype(self, cid: str, datatype: str) -> bool:
+        path = self.path
+        if not path:
+            return False  # inline/unset registry: nothing to persist to
+        value = _checked_vector_datatype(datatype)
+        return await asyncio.to_thread(set_vector_datatype_in_file, path, cid, value)
+
     async def touch_accessed(self, ids: Iterable[str], stamp: str | None = None) -> int:
         wanted = set(ids)
         at = stamp or _now()
@@ -1206,6 +1249,17 @@ class InMemoryCollectionStore:
             if rec is None:
                 return False
             self._records[cid] = rec.model_copy(update={"archive_pending": bool(pending)})
+            return True
+
+    async def set_vector_datatype(self, cid: str, datatype: str) -> bool:
+        async with self._lock:
+            rec = self._records.get(cid)
+            if rec is None:
+                return False
+            spec = rec.spec.model_copy(
+                update={"vector_datatype": _checked_vector_datatype(datatype)}
+            )
+            self._records[cid] = rec.model_copy(update={"spec": spec})
             return True
 
     async def touch_accessed(self, ids: Iterable[str], stamp: str | None = None) -> int:
@@ -1582,6 +1636,12 @@ class SqliteCollectionStore:
                                (1 if pending else 0, cid))
             return cur.rowcount > 0
 
+    def _set_vector_datatype_sync(self, cid: str, datatype: str) -> bool:
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute("UPDATE collections SET vector_datatype = ? WHERE id = ?",
+                               (datatype, cid))
+            return cur.rowcount > 0
+
     def _touch_sync(self, ids: list[str], stamp: str) -> int:
         if not ids:
             return 0
@@ -1646,6 +1706,10 @@ class SqliteCollectionStore:
 
     async def set_archive_pending(self, cid: str, pending: bool) -> bool:
         return await asyncio.to_thread(self._set_archive_pending_sync, cid, pending)
+
+    async def set_vector_datatype(self, cid: str, datatype: str) -> bool:
+        value = _checked_vector_datatype(datatype)
+        return await asyncio.to_thread(self._set_vector_datatype_sync, cid, value)
 
     async def touch_accessed(self, ids: Iterable[str], stamp: str | None = None) -> int:
         return await asyncio.to_thread(self._touch_sync, sorted(set(ids)), stamp or _now())
@@ -1943,6 +2007,15 @@ class PostgresCollectionStore:
             status = await conn.execute(
                 "UPDATE collections SET archive_pending = $1 WHERE id = $2",
                 1 if pending else 0, cid,
+            )
+        return self._rows(status) > 0
+
+    async def set_vector_datatype(self, cid: str, datatype: str) -> bool:
+        value = _checked_vector_datatype(datatype)
+        pool = await self._pool_()
+        async with pool.acquire() as conn:
+            status = await conn.execute(
+                "UPDATE collections SET vector_datatype = $1 WHERE id = $2", value, cid,
             )
         return self._rows(status) > 0
 

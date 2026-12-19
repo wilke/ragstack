@@ -16,6 +16,12 @@ from ragstack.embed_input import MAX_INPUT_CHARS_LIMIT
 #: uint8-valued vectors, which no ragstack embedder produces.
 QDRANT_VECTOR_DATATYPES: tuple[str, ...] = ("float32", "float16")
 
+#: The storage type of every Qdrant collection created before a registry row
+#: recorded one (#1059). A row whose ``vector_datatype`` is NULL is re-created
+#: with THIS type (never the tenant's ``QDRANT_VECTOR_DATATYPE``), so an evicted
+#: or lost legacy collection does not come back float16 by accident.
+LEGACY_VECTOR_DATATYPE = "float32"
+
 #: Upper bound of ``QDRANT_SEARCH_HNSW_EF``. Qdrant itself has no hard cap; the
 #: bound is ours, so a typo (an extra digit) cannot make every query crawl.
 QDRANT_SEARCH_HNSW_EF_MAX = 4096

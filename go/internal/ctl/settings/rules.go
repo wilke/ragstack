@@ -690,10 +690,11 @@ var publicRules = map[string]PublicRule{
 			"vector storage and page cache; for a true float32 model the ranking effect is negligible but not " +
 			"zero. POST /v1/collections may choose per collection (vector_datatype); either way the resolved " +
 			"type is recorded in the registry row and used by whoever creates the physical collection (the " +
-			"API, a restore after eviction, a bulk or GoWe loader). The setting itself applies only to the " +
-			"default collection and to registry rows that record no type (created before #1059's " +
-			"per-collection field): for those a loader uses its OWN environment, which on a GoWe worker does " +
-			"not carry this setting. Applies only at creation, after `tenant restart <t> --only api`: an " +
+			"API, a restore after eviction, a bulk or GoWe loader). The setting itself applies only to a create " +
+			"that omits the field and to the tenant's default collection. A registry row that records no type " +
+			"(created before #1059's per-collection field) is never governed by it: it is re-created float32, " +
+			"and the API records the stored type on the row at its next start. Applies only at creation, " +
+			"after `tenant restart <t> --only api`: an " +
 			"existing collection keeps its type (Qdrant cannot convert in place; switching means re-create " +
 			"and reload) and a difference is logged (warning for a recorded type, info otherwise), never " +
 			"refused. uint8 is not offered.",

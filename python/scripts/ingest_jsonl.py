@@ -777,10 +777,12 @@ async def run(
             )
             es_index = args.es_index
             es_url = args.es_url
-            # Unreachable from the CLI (main() always resolves a target); an
-            # embedded caller without one gets Qdrant's default (#1059).
+            # Unreachable from the CLI (main() always resolves a target). An
+            # embedded caller without one has no recorded type, so it gets the
+            # legacy rule (#1059): float32 if it creates the collection, and an
+            # existing collection of either type is used as it is (INFO only).
             datatype = "float32"
-            datatype_explicit = True
+            datatype_explicit = False
         store = QdrantVectorStore(
             url=qdrant_url, collection=coll, vector_size=dim, timeout=args.qdrant_timeout,
             vector_datatype=datatype, vector_datatype_explicit=datatype_explicit,

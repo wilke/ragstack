@@ -36,7 +36,12 @@ from ragstack.collection_store import (
     make_collection_store,
     seed_from_json,
 )
-from ragstack.config import LEGACY_CHUNK_METHOD, settings
+from ragstack.config import (
+    LEGACY_CHUNK_METHOD,
+    LEGACY_VECTOR_DATATYPE,
+    QDRANT_VECTOR_DATATYPES,
+    settings,
+)
 from ragstack.embed_input import EmbedInputPolicy, canonical_extra_body, resolve_policy
 from ragstack.embed_pool import make_pooled_embedder
 from ragstack.embedders import BatchingEmbedder, make_embedder
@@ -421,7 +426,8 @@ def _vector_store_for(
     exactly as before (no fallback to memory: a misconfigured production must
     still fail loudly, at ``ensure_collection`` or the first write).
     ``vector_datatype`` is the registry entry's recorded storage type (#1059);
-    ``None`` (a row that records none) falls back to
+    ``None`` (a row that records none, i.e. from before the field) falls back
+    to :data:`LEGACY_VECTOR_DATATYPE` (``float32``), never to
     ``QDRANT_VECTOR_DATATYPE``. It decides the type only when this store
     CREATES the collection, and is what the mismatch warning compares against.
 
@@ -453,12 +459,14 @@ def _vector_store_for(
             upsert_max_bytes=settings.qdrant_upsert_max_bytes,
             # #1059: the type a collection created here (POST /v1/collections,
             # a registry entry at startup) gets: the entry's recorded type, else
-            # the tenant setting (a row from before the per-collection field).
-            # An existing collection is unchanged.
-            vector_datatype=vector_datatype or settings.qdrant_vector_datatype,
+            # float32 — a row that records none predates the field, and every
+            # such collection was created float32, so a re-create (after an
+            # eviction or a loss) must not silently become the float16 tenant
+            # default. An existing collection is unchanged.
+            vector_datatype=vector_datatype or LEGACY_VECTOR_DATATYPE,
             # Explicit only when the row recorded it; a NULL row's fallback that
-            # differs from the stored type is expected (pre-#1059 collections
-            # under the float16 default) and logged at INFO.
+            # differs from the stored type is logged at INFO, and the startup
+            # loop then records the stored type on the row (backfill).
             vector_datatype_explicit=vector_datatype is not None,
             # Query-time search depth: every collection's searches honour it.
             search_hnsw_ef=settings.qdrant_search_hnsw_ef,
@@ -486,6 +494,54 @@ def _vector_store_for(
             collection, settings.vector_backend,
         )
     return store
+
+
+#: Registry ids whose missing ``vector_datatype`` this process has already
+#: tried to backfill (#1059): at most one registry write per row per process,
+#: whether it succeeded or not.
+_vector_datatype_backfill_tried: set[str] = set()
+
+
+async def backfill_vector_datatype(store: Any, entry: CollectionEntry) -> str | None:
+    """Record on ``entry``'s registry row the type its Qdrant collection
+    actually stores, when the row records none (#1059). Returns the recorded
+    type, else ``None``.
+
+    Such a row is from before the field existed. ``build_collection_entry``
+    has just ensured its store with the legacy fallback (float32, created only
+    if the collection was missing), so ``stored_vector_datatype`` is what
+    Qdrant holds either way; once recorded, a later re-create (restore after
+    eviction, a GoWe loader) uses exactly that type, and the listing shows it.
+
+    Best-effort: a failed or refused write is logged at WARNING and never
+    raised — it must not stop startup. Only the API writes here; loaders never
+    write the registry. A type ragstack does not create (uint8) is left
+    unrecorded."""
+    if entry.vector_datatype is not None or entry.id in _vector_datatype_backfill_tried:
+        return None
+    stored = getattr(entry.vector_store, "stored_vector_datatype", None)
+    if stored not in QDRANT_VECTOR_DATATYPES:
+        return None
+    setter = getattr(store, "set_vector_datatype", None)
+    if setter is None:
+        return None
+    _vector_datatype_backfill_tried.add(entry.id)
+    try:
+        ok = await setter(entry.id, stored)
+    except Exception as e:  # noqa: BLE001 — best-effort; the next start retries
+        log.warning(
+            "collection %r: recording its stored vector type %s in the registry "
+            "failed (%s); the row still records none — a re-create would use "
+            "%s. Retried at the next API start.",
+            entry.id, stored, e, LEGACY_VECTOR_DATATYPE,
+        )
+        return None
+    if not ok:
+        # Inline/unset JSON registry (nothing to persist) or a row that went
+        # away meanwhile: nothing to record, nothing wrong.
+        return None
+    entry.vector_datatype = stored
+    return stored
 
 
 async def build_collection_entry(
@@ -1100,8 +1156,10 @@ async def _build_collection_registry(
 
     # Specs FIRST, so we can tell whether one already claims the physical store
     # the settings-derived entry would serve.
-    specs = await (store or JsonFileCollectionStore(settings)).list_specs()
+    registry_store: Any = store or JsonFileCollectionStore(settings)
+    specs = await registry_store.list_specs()
     entries: list[CollectionEntry] = []
+    backfilled: dict[str, str] = {}
 
     # Reuse the default embedder for specs that share its backend signature.
     emb_cache: dict[tuple, Any] = {_default_emb_signature(): default_embedder}
@@ -1151,12 +1209,15 @@ async def _build_collection_registry(
         if emb is None:
             emb = _embedder_for_spec(http, spec)
             emb_cache[sig] = emb
-        entries.append(
-            await build_collection_entry(
-                http, graph_store=graph_store, spec=spec, embedder=emb,
-                memory_vector_stores=memory_vector_stores,
-            )
+        entry = await build_collection_entry(
+            http, graph_store=graph_store, spec=spec, embedder=emb,
+            memory_vector_stores=memory_vector_stores,
         )
+        entries.append(entry)
+        # #1059: a row that records no type gets the type Qdrant stores.
+        recorded = await backfill_vector_datatype(registry_store, entry)
+        if recorded is not None:
+            backfilled[entry.id] = recorded
         # Materialized BEFORE the derived entry's manifest below, deliberately:
         # manifests are keyed by PHYSICAL collection, and
         # `_materialize_config_manifest` early-returns when one already exists.
@@ -1164,6 +1225,17 @@ async def _build_collection_registry(
         # spec's real build spec was never recorded and the ADR-0002 409 guard was
         # armed with a value describing a different entry (#273).
         materialize_config_manifest_for_spec(spec)
+    if backfilled:
+        by_type: dict[str, int] = {}
+        for dt in backfilled.values():
+            by_type[dt] = by_type.get(dt, 0) + 1
+        log.info(
+            "collection registry: recorded the stored Qdrant vector type on %d "
+            "row(s) that recorded none (%s): %s",
+            len(backfilled),
+            ", ".join(f"{dt}={n}" for dt, n in sorted(by_type.items())),
+            ", ".join(f"{cid}={dt}" for cid, dt in backfilled.items()),
+        )
 
     # THE #275 FIX. Access control is asserted at the collection (ADR-0003), so
     # two registry ids over one physical store are two INDEPENDENT ACLs over one

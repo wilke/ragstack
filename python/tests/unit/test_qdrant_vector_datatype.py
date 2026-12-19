@@ -255,9 +255,10 @@ def test_api_default_collection_store_carries_the_setting(monkeypatch, datatype)
 
 
 @pytest.mark.parametrize("datatype", ["float32", "float16"])
-def test_api_registry_collection_store_carries_the_setting(monkeypatch, datatype) -> None:
+def test_api_registry_store_for_a_null_row_ignores_the_setting(monkeypatch, datatype) -> None:
     """``_vector_store_for`` builds the store for registry entries at startup
-    AND for ``POST /v1/collections`` — the API's create path."""
+    AND for ``POST /v1/collections``. A row recording no type predates the
+    field, so a create uses float32 (legacy), never the tenant setting."""
     from ragstack.api import deps
 
     monkeypatch.setattr(deps.settings, "vector_backend", "qdrant")
@@ -266,7 +267,8 @@ def test_api_registry_collection_store_carries_the_setting(monkeypatch, datatype
     monkeypatch.setattr(deps.settings, "qdrant_vector_datatype", datatype)
     vs = deps._vector_store_for("phys_x", dim=4)
     assert isinstance(vs, QdrantVectorStore)
-    assert vs.vector_datatype == datatype
+    assert vs.vector_datatype == "float32"
+    assert vs.vector_datatype_explicit is False
 
 
 # --------------------------------------------------------------------------- #
@@ -290,11 +292,14 @@ def _cspec():
                           chunk_size=256, chunk_overlap=32)
 
 
-def test_target_carries_the_setting() -> None:
+def test_target_null_row_ignores_the_process_setting() -> None:
+    """A row recording no type is legacy: float32, non-explicit, whatever the
+    resolving process's QDRANT_VECTOR_DATATYPE says."""
     from ragstack.ops import ingest_target as it
 
     t = it.target_from_spec(_cspec(), _target_settings(qdrant_vector_datatype="float16"))
-    assert t.qdrant_vector_datatype == "float16"
+    assert t.qdrant_vector_datatype == "float32"
+    assert t.qdrant_vector_datatype_explicit is False
 
 
 def test_target_without_the_setting_defaults_to_float32() -> None:
@@ -310,7 +315,9 @@ def test_target_reads_the_real_settings_object(monkeypatch) -> None:
 
     monkeypatch.setenv("QDRANT_VECTOR_DATATYPE", "FLOAT16")
     s = Settings(qdrant_url=DEAD, elasticsearch_url=DEAD)
-    assert it.target_from_spec(_cspec(), s).qdrant_vector_datatype == "float16"
+    assert it.target_from_spec(_cspec(), s).qdrant_vector_datatype == "float32"
+    typed = _cspec_typed("float16")
+    assert it.target_from_spec(typed, s).qdrant_vector_datatype == "float16"
 
 
 class _Stop(Exception):
@@ -345,9 +352,13 @@ class _Embedder:
 
 
 def _target(datatype: str):
+    """A target whose registry row RECORDS ``datatype``; the process setting
+    is the other type, to prove it is not what the loader uses."""
     from ragstack.ops import ingest_target as it
 
-    return it.target_from_spec(_cspec(), _target_settings(qdrant_vector_datatype=datatype))
+    other = "float32" if datatype == "float16" else "float16"
+    return it.target_from_spec(_cspec_typed(datatype),
+                               _target_settings(qdrant_vector_datatype=other))
 
 
 @pytest.mark.parametrize("datatype", ["float32", "float16"])
@@ -440,7 +451,7 @@ def _cspec_typed(datatype: str | None, **over: Any):
     ("float16", "float32", "float16"),   # the GoWe worker case: env has no tenant setting
     ("float32", "float16", "float32"),   # the registry wins in both directions
     ("float16", "float16", "float16"),
-    (None, "float16", "float16"),        # NULL row: the resolving process's setting
+    (None, "float16", "float32"),        # NULL row: legacy float32, never the setting
     (None, "float32", "float32"),
 ])
 def test_target_takes_the_registry_value_over_the_process_setting(recorded, process, want) -> None:
@@ -459,7 +470,22 @@ def test_target_null_row_and_settings_without_the_field_default_to_float32() -> 
     # a duck-typed spec that predates the field entirely
     spec = SimpleNamespace(id="corpus", collection="store_a", es_index=lambda: "store_a")
     t = it.target_from_spec(spec, _target_settings(qdrant_vector_datatype="float16"))
-    assert t.qdrant_vector_datatype == "float16"
+    assert t.qdrant_vector_datatype == "float32"
+    assert t.qdrant_vector_datatype_explicit is False
+
+
+@pytest.mark.parametrize("process", ["float16", "float32", None])
+def test_vector_datatype_for_null_row_is_legacy_float32(process) -> None:
+    """The loader rule: the recorded value wins; a NULL row is float32 and not
+    explicit, whatever the resolving process's QDRANT_VECTOR_DATATYPE says."""
+    from ragstack.ops import ingest_target as it
+
+    over = {} if process is None else {"qdrant_vector_datatype": process}
+    s = _target_settings(**over)
+    assert it._vector_datatype_for(_cspec_typed(None), s) == "float32"
+    assert it._vector_datatype_for(_cspec_typed("float16"), s) == "float16"
+    t = it.target_from_spec(_cspec_typed(None), s)
+    assert (t.qdrant_vector_datatype, t.qdrant_vector_datatype_explicit) == ("float32", False)
 
 
 @pytest.mark.parametrize("raw,want", [("float16", "float16"), ("FLOAT16", "float16"),
@@ -710,7 +736,7 @@ def test_job_into_an_existing_float16_collection_does_not_warn(
 @pytest.mark.parametrize(("recorded", "process", "want"), [
     ("float16", "float32", "float16"),
     ("float32", "float16", "float32"),
-    (None, "float16", "float16"),   # NULL row: the tenant setting, as after #1060
+    (None, "float16", "float32"),   # NULL row: legacy float32, never the setting
     (None, "float32", "float32"),
 ])
 def test_api_store_builder_takes_the_entry_value(monkeypatch, recorded, process, want) -> None:
@@ -727,7 +753,7 @@ def test_api_store_builder_takes_the_entry_value(monkeypatch, recorded, process,
 
 @pytest.mark.parametrize(("recorded", "process", "want"), [
     ("float16", "float32", "float16"),
-    (None, "float16", "float16"),
+    (None, "float16", "float32"),
 ])
 def test_build_collection_entry_passes_the_spec_value(monkeypatch, recorded, process, want) -> None:
     """``build_collection_entry`` (startup registry AND POST /v1/collections)
@@ -795,12 +821,13 @@ def test_store_explicit_flag_defaults_to_true() -> None:
     assert _store(_FakeClient()).vector_datatype_explicit is True
 
 
-def test_api_null_row_float32_collection_under_the_new_default_is_info(
+def test_api_null_row_float16_collection_under_the_new_default_is_info(
     monkeypatch, caplog
 ) -> None:
     """The upgrade case at the API: a registry row with no recorded type, a
-    float32 collection in Qdrant, the tenant on the float16 default → the store
-    is a fallback; INFO, not WARNING; the collection is not touched."""
+    float16 collection in Qdrant (pre-created by hand), the tenant on the
+    float16 default → the store's fallback is float32 (legacy); the difference
+    is INFO, not WARNING; the collection is not touched."""
     from ragstack.api import deps
 
     monkeypatch.setattr(deps.settings, "vector_backend", "qdrant")
@@ -808,8 +835,8 @@ def test_api_null_row_float32_collection_under_the_new_default_is_info(
     monkeypatch.setattr(deps.settings, "qdrant_collection_routes", {})
     monkeypatch.setattr(deps.settings, "qdrant_vector_datatype", "float16")
     vs = deps._vector_store_for("c", dim=4, vector_datatype=None)
-    assert vs.vector_datatype == "float16" and vs.vector_datatype_explicit is False
-    client = _FakeClient({"c": _vectors()})
+    assert vs.vector_datatype == "float32" and vs.vector_datatype_explicit is False
+    client = _FakeClient({"c": _vectors(datatype=Datatype.FLOAT16)})
     vs._client = client
     with caplog.at_level(logging.DEBUG, logger=QLOG):
         asyncio.run(vs.ensure_collection())

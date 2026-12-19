@@ -4,7 +4,12 @@ every creator (not admin-only), defaulting to the tenant's
 ``QDRANT_VECTOR_DATATYPE``. The RESOLVED value is recorded on the spec (never
 "inherit"), handed to the store builder, and reported by the create response
 and the listing; a registry row that records none reports ``null``. Not part
-of the content address: the id and physical name never depend on it."""
+of the content address: the id and physical name never depend on it.
+
+A row that records NO type (from before the field) is re-created float32 when
+its Qdrant collection is missing, never the tenant setting, and the API's
+startup backfills the row from what Qdrant stores; a create over an existing
+physical collection of the other type records and returns the STORED type."""
 from __future__ import annotations
 
 import json
@@ -253,8 +258,8 @@ async def test_sqlite_round_trip_and_null_row(client, tmp_path, monkeypatch, mem
     """Create through a SqliteCollectionStore; a second row is written WITHOUT
     a type (a collection from before the field). Rebuilding the registry from
     the store (what the next startup does) keeps the recorded type, reports
-    null for the NULL row, and builds the NULL row's store with the tenant
-    setting."""
+    null for the NULL row (in-memory vectors: nothing to backfill from), and
+    hands the NULL row's store builder ``None`` (→ legacy float32)."""
     from ragstack.api import deps
     from ragstack.api.main import app
     from ragstack.api.routers.collections import _collection_info
@@ -297,8 +302,261 @@ async def test_sqlite_round_trip_and_null_row(client, tmp_path, monkeypatch, mem
     )
     sql, old = rebuilt.resolve("vd-sql"), rebuilt.resolve("vd-legacy")
     assert seen[sql.collection] == "float16"
-    assert seen[old.collection] is None  # → QDRANT_VECTOR_DATATYPE in _vector_store_for
+    assert seen[old.collection] is None  # → float32 (legacy) in _vector_store_for
     assert sql.vector_datatype == "float16"
     assert old.vector_datatype is None
     assert _collection_info(sql, None).vector_datatype == "float16"
     assert _collection_info(old, None).vector_datatype is None
+
+
+# --- NULL rows at startup: legacy float32 create + backfill (fake Qdrant) ----- #
+
+
+class _FakeQdrant:
+    """Just what ensure_collection and the count probe touch. ``existing``
+    maps a collection name to its vectors config (``datatype`` absent =
+    float32, as Qdrant reports a collection created without one)."""
+
+    def __init__(self, existing: dict[str, Any] | None = None) -> None:
+        self.existing = dict(existing or {})
+        self.create_calls: list[dict[str, Any]] = []
+
+    async def get_collections(self):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(collections=[SimpleNamespace(name=n) for n in self.existing])
+
+    async def get_collection(self, name):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(config=SimpleNamespace(params=SimpleNamespace(
+            vectors=self.existing[name])))
+
+    async def create_collection(self, **kwargs):
+        self.create_calls.append(kwargs)
+        self.existing[kwargs["collection_name"]] = kwargs["vectors_config"]
+
+    async def create_payload_index(self, **_kw):
+        return None
+
+    async def count(self, **_kw):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(count=0)
+
+
+def _qvectors(datatype: str):
+    from types import SimpleNamespace
+
+    from qdrant_client.models import Datatype
+
+    if datatype == "float32":
+        return SimpleNamespace(size=4)
+    return SimpleNamespace(size=4, datatype=Datatype.FLOAT16)
+
+
+@pytest.fixture
+def fake_qdrant(monkeypatch):
+    """Route every per-collection store through a real QdrantVectorStore whose
+    client is a shared fake (no network). Returns the fake."""
+    pytest.importorskip("qdrant_client")
+    from ragstack.api import deps
+    from ragstack.stores.qdrant import QdrantVectorStore
+
+    fake = _FakeQdrant()
+    real = deps._vector_store_for
+
+    def _qdrant_store(collection, *, dim, memory_vector_stores=None, vector_datatype=None):
+        vs = real(collection, dim=4, memory_vector_stores=memory_vector_stores,
+                  vector_datatype=vector_datatype)
+        assert isinstance(vs, QdrantVectorStore)
+        vs._client = fake
+        return vs
+
+    monkeypatch.setattr(settings, "vector_backend", "qdrant")
+    monkeypatch.setattr(settings, "qdrant_url", "http://127.0.0.1:1")
+    monkeypatch.setattr(settings, "qdrant_collection_routes", {})
+    monkeypatch.setattr(settings, "text_backend", "memory")
+    monkeypatch.setattr(settings, "require_durable_backends", False)
+    monkeypatch.setattr(settings, "collection_manifest_dir", "")
+    monkeypatch.setattr(deps, "_vector_store_for", _qdrant_store)
+    monkeypatch.setattr(deps, "_vector_datatype_backfill_tried", set())
+    return fake
+
+
+async def _legacy_store(tmp_path, *ids: str):
+    """A sqlite registry holding NULL-type rows ``ids`` (physical name =
+    ``<id>_phys``), as a registry from before the field looks."""
+    from ragstack.collection_store import CollectionSpec, SqliteCollectionStore
+
+    store = SqliteCollectionStore(str(tmp_path / "legacy.sqlite"))
+    for cid in ids:
+        await store.put(CollectionSpec(
+            id=cid, collection=f"{cid}_phys", text_index=f"{cid}_phys",
+            embedding_model="m", embedding_model_dim=4, chunk_method="fixed_token",
+            chunk_size=256, chunk_overlap=32,
+        ))
+    return store
+
+
+async def _startup(store):
+    """What the API's lifespan does with the registry: rebuild every entry."""
+    from ragstack.api import deps
+    from ragstack.api.main import app
+    from ragstack.stores import InMemoryTextIndex, InMemoryVectorStore
+
+    return await deps._build_collection_registry(
+        app.state.http_client, graph_store=None, default_embedder=app.state.embedder,
+        default_vector_store=InMemoryVectorStore(), default_text_index=InMemoryTextIndex(),
+        default_retriever=None, default_collection="ragstack", store=store,
+        memory_vector_stores={},
+    )
+
+
+async def test_startup_null_row_without_a_collection_creates_float32(
+    client, tmp_path, monkeypatch, fake_qdrant, caplog
+):
+    """The review's scenario: an old float32 collection is gone (evicted /
+    lost), the tenant default is float16, the API restarts. The re-ensure
+    creates it float32 (legacy), not float16, and the row is backfilled."""
+    import logging
+
+    from qdrant_client.models import Distance, VectorParams
+
+    monkeypatch.setattr(settings, "qdrant_vector_datatype", "float16")
+    store = await _legacy_store(tmp_path, "old")
+    with caplog.at_level(logging.INFO):
+        registry = await _startup(store)
+    [call] = fake_qdrant.create_calls
+    assert call["collection_name"] == "old_phys"
+    assert call["vectors_config"] == VectorParams(size=4, distance=Distance.COSINE)
+    assert (await store.get("old")).spec.vector_datatype == "float32"
+    assert registry.resolve("old").vector_datatype == "float32"
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING
+                and "vector" in r.getMessage()]
+
+
+@pytest.mark.parametrize("stored", ["float16", "float32"])
+async def test_startup_null_row_with_existing_collection_is_backfilled(
+    client, tmp_path, monkeypatch, fake_qdrant, caplog, stored
+):
+    """An existing collection under a NULL row is used as it is (no create),
+    the row records what Qdrant stores, and the log is INFO only: one summary
+    line for the backfill (plus, for float16, the store's "no type recorded")."""
+    import logging
+
+    monkeypatch.setattr(settings, "qdrant_vector_datatype", "float16")
+    fake_qdrant.existing["old_phys"] = _qvectors(stored)
+    fake_qdrant.existing["old2_phys"] = _qvectors(stored)
+    store = await _legacy_store(tmp_path, "old", "old2")
+    with caplog.at_level(logging.INFO):
+        registry = await _startup(store)
+    assert fake_qdrant.create_calls == []
+    for cid in ("old", "old2"):
+        assert (await store.get(cid)).spec.vector_datatype == stored
+        assert registry.resolve(cid).vector_datatype == stored
+    summary = [r for r in caplog.records if "recorded the stored Qdrant vector type" in r.getMessage()]
+    assert len(summary) == 1 and summary[0].levelno == logging.INFO
+    assert "2 row(s)" in summary[0].getMessage()
+    assert f"{stored}=2" in summary[0].getMessage()
+    no_type = [r for r in caplog.records if "no type recorded" in r.getMessage()]
+    assert [r.levelno for r in no_type] == ([logging.INFO] * 2 if stored == "float16" else [])
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING
+                and "vector" in r.getMessage()]
+
+    # A second start finds the rows recorded: no further write, no summary.
+    from ragstack.api import deps
+
+    monkeypatch.setattr(deps, "_vector_datatype_backfill_tried", set())
+    caplog.clear()
+    with caplog.at_level(logging.INFO):
+        await _startup(store)
+    assert not [r for r in caplog.records
+                if "recorded the stored Qdrant vector type" in r.getMessage()]
+
+
+async def test_startup_backfill_write_failure_warns_and_continues(
+    client, tmp_path, monkeypatch, fake_qdrant, caplog
+):
+    import logging
+
+    fake_qdrant.existing["old_phys"] = _qvectors("float16")
+    store = await _legacy_store(tmp_path, "old")
+    calls: list[tuple[str, str]] = []
+
+    async def _boom(cid: str, datatype: str) -> bool:
+        calls.append((cid, datatype))
+        raise RuntimeError("registry is read-only")
+
+    monkeypatch.setattr(store, "set_vector_datatype", _boom)
+    with caplog.at_level(logging.INFO):
+        registry = await _startup(store)
+    assert calls == [("old", "float16")]
+    assert registry.resolve("old").vector_datatype is None
+    assert (await store.get("old")).spec.vector_datatype is None
+    warned = [r for r in caplog.records if r.levelno == logging.WARNING
+              and "recording its stored vector type" in r.getMessage()]
+    assert len(warned) == 1 and "read-only" in warned[0].getMessage()
+    # at most once per row per process: a second build in the same process
+    # does not try again
+    await _startup(store)
+    assert calls == [("old", "float16")]
+
+
+async def test_create_over_an_existing_collection_of_the_other_type(
+    client, registry_file, monkeypatch, caplog
+):
+    """POST /v1/collections asks for float16, but the physical collection
+    already exists as float32: the create succeeds, and the response, the
+    listing and the row all carry float32 (what Qdrant stores), with one
+    WARNING naming both types."""
+    import logging
+
+    pytest.importorskip("qdrant_client")
+    from ragstack.api import deps
+    from ragstack.stores.qdrant import QdrantVectorStore
+
+    built: list[QdrantVectorStore] = []
+
+    def _preexisting(collection, *, dim, memory_vector_stores=None, vector_datatype=None):
+        vs = QdrantVectorStore(url="http://127.0.0.1:1", collection=collection, vector_size=4,
+                               vector_datatype=vector_datatype or "float32",
+                               vector_datatype_explicit=vector_datatype is not None)
+        vs._client = _FakeQdrant({collection: _qvectors("float32")})
+        built.append(vs)
+        return vs
+
+    monkeypatch.setattr(deps, "_vector_store_for", _preexisting)
+    with caplog.at_level(logging.INFO):
+        r = await client.post("/v1/collections", json={"id": "vd-pre",
+                                                       "vector_datatype": "float16"})
+    assert r.status_code == 201, r.text
+    assert r.json()["vector_datatype"] == "float32"
+    assert _rows(registry_file)["vd-pre"]["vector_datatype"] == "float32"
+    assert (await _listed(client))["vd-pre"]["vector_datatype"] == "float32"
+    assert built[0]._client.create_calls == []
+    both = [r for r in caplog.records if r.levelno >= logging.WARNING
+            and "float32" in r.getMessage() and "float16" in r.getMessage()]
+    assert len(both) == 1
+
+
+async def test_create_of_a_new_collection_keeps_the_requested_type(
+    client, registry_file, monkeypatch
+):
+    """The common case is unchanged: nothing pre-exists, the store creates
+    the requested type, and nothing extra is written."""
+    pytest.importorskip("qdrant_client")
+    from ragstack.api import deps
+    from ragstack.stores.qdrant import QdrantVectorStore
+
+    def _fresh(collection, *, dim, memory_vector_stores=None, vector_datatype=None):
+        vs = QdrantVectorStore(url="http://127.0.0.1:1", collection=collection, vector_size=4,
+                               vector_datatype=vector_datatype or "float32")
+        vs._client = _FakeQdrant()
+        return vs
+
+    monkeypatch.setattr(deps, "_vector_store_for", _fresh)
+    r = await client.post("/v1/collections", json={"id": "vd-new", "vector_datatype": "float16"})
+    assert r.status_code == 201, r.text
+    assert r.json()["vector_datatype"] == "float16"
+    assert _rows(registry_file)["vd-new"]["vector_datatype"] == "float16"

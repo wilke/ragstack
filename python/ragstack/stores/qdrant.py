@@ -484,8 +484,8 @@ class QdrantVectorStore:
             # A collection from before its type was recorded: nothing to fix,
             # nothing is converted — say so once, quietly.
             log.info(
-                "qdrant collection %r stores %s vectors; no type recorded for it; "
-                "new collections default to %s (QDRANT_VECTOR_DATATYPE). Using the "
+                "qdrant collection %r stores %s vectors; no type recorded for "
+                "it (%s would apply only if it had to be created). Using the "
                 "collection as it is.",
                 self._collection, stored, self._vector_datatype,
             )

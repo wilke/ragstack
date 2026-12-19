@@ -6,9 +6,9 @@ every creator (not admin-only). The create response and the listing report the
 RECORDED value (``collection_info.json``).
 
 Both impls: an accepted value is answered 201 and echoed; a value outside the
-enum, or of the wrong JSON type, is a 422. Python-authoritative: the default
-(float16 unless the server sets QDRANT_VECTOR_DATATYPE) reported back when the
-field is absent (the Go scaffold reads no tenant
+enum, or of the wrong JSON type, is a 422. Python-authoritative: a concrete default
+(one of the two values; exactly CONFORMANCE_EXPECT_VECTOR_DATATYPE when that
+is set) reported back when the field is absent (the Go scaffold reads no tenant
 setting) and the field on the listing (the Go scaffold has no registry).
 """
 from __future__ import annotations
@@ -82,9 +82,10 @@ async def test_absent_reports_the_resolved_default(
     """Omitted → the tenant default, RECORDED resolved: the response and the
     listing carry a concrete type, never null, for a collection created now.
 
-    The code default is float16. A server run with QDRANT_VECTOR_DATATYPE set
-    (the opt-out) answers that instead; the keyed harness boots its server from
-    this process's environment, so the same variable here names the expectation."""
+    The server's default is its own setting (float16 unless the tenant opted
+    out), which this client cannot see — a suite pointed at a deployed tenant
+    does not share its environment. So any enum value is accepted, unless
+    CONFORMANCE_EXPECT_VECTOR_DATATYPE names the one expected."""
     if impl != "python":
         pytest.skip("the resolved default is python-authoritative (the Go scaffold "
                     "reads no QDRANT_VECTOR_DATATYPE)")
@@ -95,8 +96,11 @@ async def test_absent_reports_the_resolved_default(
         assert created.status_code == 201, created.text
         info = created.json()
         _validate_info(info, schemas)
-        expected = (os.environ.get("QDRANT_VECTOR_DATATYPE") or "float16").strip().lower()
-        assert info["vector_datatype"] == expected, info
+        expected = os.environ.get("CONFORMANCE_EXPECT_VECTOR_DATATYPE", "").strip().lower()
+        if expected:
+            assert info["vector_datatype"] == expected, info
+        else:
+            assert info["vector_datatype"] in ("float32", "float16"), info
         listed = await _listed(client, headers)
         assert listed[cid]["vector_datatype"] == info["vector_datatype"]
     finally:

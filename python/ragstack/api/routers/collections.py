@@ -1433,6 +1433,30 @@ async def create_collection(
             _prune_memory_bank(request.app.state, registry, built)
         raise
 
+    # 7. The type Qdrant ACTUALLY stores wins (#1059). The physical collection
+    # may already have existed (an operator pre-created it, or a leftover
+    # store under this name), and Qdrant cannot convert it, so neither the row
+    # nor this response may claim the requested type. The store has already
+    # logged the WARNING naming both types (the requested type is explicit);
+    # here the row is corrected, best-effort — a failed write leaves the
+    # requested type on the row, and the response still reports what is stored.
+    stored = getattr(built.vector_store, "stored_vector_datatype", None)
+    if stored in QDRANT_VECTOR_DATATYPES and stored != vector_datatype:
+        built.vector_datatype = stored
+        try:
+            ok = await store.set_vector_datatype(cid, stored)
+        except Exception as e:  # noqa: BLE001 — the create itself succeeded
+            ok = False
+            log.warning("create %r: recording the stored vector type %s failed: %s",
+                        cid, stored, e)
+        log.info(
+            "create %r: the physical collection %r already existed and stores %s "
+            "vectors, not the requested %s; %s the stored type%s",
+            cid, physical, stored, vector_datatype,
+            "recorded and returned" if ok else "returned",
+            "" if ok else " (the registry row still says the requested type)",
+        )
+
     tenants = readable_tenants(principal.tenant)
     count = await probe_tenant_count(built.vector_store, tenants)
     # A just-created collection is never the pointer target: making it one is a
