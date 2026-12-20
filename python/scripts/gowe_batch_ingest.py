@@ -234,6 +234,46 @@ def entry_chunking(registry_db: str, collection_id: str) -> tuple[str | None, di
     return row[0], params
 
 
+#: The registry columns (#1061) that change what an ingest STORES. The query
+#: prefix / query extra body do not touch ingest.
+_PASSAGE_ROLE_COLUMNS = ("embedding_passage_prefix", "embedding_output_dim")
+
+
+def refuse_passage_role_fields(registry_db: str, collection_id: str) -> None:
+    """#1061: exit 2 BEFORE ANY SUBMISSION for a collection that records an
+    ``embedding_passage_prefix`` or an ``embedding_output_dim`` — the driver's
+    mirror of the API's GoWe-path 422 (``documents._refuse_embedding_input_policy_on_gowe``).
+    A tools image that predates these fields embeds without the prefix and at
+    the model's full dimension, with no error, and no image marker says which
+    images apply them. A registry that predates the columns cannot record
+    them, so it is not refused."""
+    import sqlite3
+
+    try:
+        with sqlite3.connect(f"file:{registry_db}?mode=ro", uri=True) as conn:
+            have = {r[1] for r in conn.execute("PRAGMA table_info(collections)")}
+            cols = [c for c in _PASSAGE_ROLE_COLUMNS if c in have]
+            row = conn.execute(
+                f"SELECT {', '.join(cols)} FROM collections WHERE id = ?",  # noqa: S608 — fixed names
+                (collection_id,),
+            ).fetchone() if cols else None
+    except sqlite3.Error as e:
+        print(f"error: collection {collection_id!r} in {registry_db}: cannot read "
+              f"{'/'.join(_PASSAGE_ROLE_COLUMNS)} ({type(e).__name__}: {e}); refusing "
+              "rather than treating the entry as setting neither",
+              file=sys.stderr, flush=True)
+        raise SystemExit(2) from None
+    set_ = [c for c, v in zip(cols, row or (), strict=False) if v not in (None, "")]
+    if set_:
+        print(f"error: collection {collection_id!r} sets {'; '.join(set_)}, which is not "
+              "supported through GoWe yet: the tools image's embed step would store "
+              "vectors without the passage prefix / at the model's full dimension. "
+              "Ingest it with the offline loaders (ingest_jsonl.py / ingest_chunks.py "
+              "--collection <id>) or an API with INGEST_BACKEND=local.",
+              file=sys.stderr, flush=True)
+        raise SystemExit(2)
+
+
 def refuse_marked_on_unwired_workflow(cwl_path: str, collection_id: str,
                                       method: str | None, params: dict) -> None:
     """#828 §7 backstop 2 — early, so a refusal costs a command, not a
@@ -613,6 +653,9 @@ def main(argv=None) -> int:
     method, params = entry_chunking(template["registry_db"]["location"],
                                     template["collection_id"])
     refuse_marked_on_unwired_workflow(args.cwl, template["collection_id"], method, params)
+    # #1061: likewise before any batch, for the fields the tools cannot be
+    # shown to apply.
+    refuse_passage_role_fields(template["registry_db"]["location"], template["collection_id"])
 
     batches = make_batches(args.plan, args.batch_size)
     if args.limit_batches:

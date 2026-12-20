@@ -81,8 +81,13 @@ class PooledEmbedder:
         self._last_health = time.monotonic()
         self._health_lock = asyncio.Lock()
 
-    async def embed(self, texts: list[str]) -> list[list[float]]:
+    async def embed(
+        self, texts: list[str], *, extra_body: dict[str, Any] | None = None
+    ) -> list[list[float]]:
         """Embed ``texts``, fanning oversized inputs out across the fleet.
+
+        ``extra_body`` replaces each endpoint client's own extra body for this
+        call (a query call's, #1061); ``None`` sends the client's.
 
         A caller-sized request is the fan-out unit: one ``embed()`` call larger
         than ``request_batch`` is split and the sub-requests run CONCURRENTLY
@@ -100,11 +105,14 @@ class PooledEmbedder:
         if len(texts) > self._request_batch:
             batches = [texts[i:i + self._request_batch]
                        for i in range(0, len(texts), self._request_batch)]
-            results = await asyncio.gather(*(self._embed_one(b) for b in batches))
+            results = await asyncio.gather(
+                *(self._embed_one(b, extra_body=extra_body) for b in batches))
             return [v for vectors in results for v in vectors]
-        return await self._embed_one(texts)
+        return await self._embed_one(texts, extra_body=extra_body)
 
-    async def _embed_one(self, texts: list[str]) -> list[list[float]]:
+    async def _embed_one(
+        self, texts: list[str], *, extra_body: dict[str, Any] | None = None
+    ) -> list[list[float]]:
         # Refresh health *outside* the semaphore: a slow probe round must not hold
         # a backpressure permit hostage while it waits on /health GETs.
         await self._maybe_refresh_health()
@@ -117,7 +125,10 @@ class PooledEmbedder:
                     break
                 ep.active += 1
                 try:
-                    vectors = await ep.embedder.embed(texts)
+                    # A per-call extra body (a query's, #1061) only when given:
+                    # endpoint clients without the keyword keep working.
+                    vectors = await (ep.embedder.embed(texts) if extra_body is None
+                                     else ep.embedder.embed(texts, extra_body=extra_body))
                 except (httpx.HTTPError, OSError) as e:
                     status = (
                         e.response.status_code

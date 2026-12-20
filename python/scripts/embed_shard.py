@@ -178,6 +178,9 @@ def _applied_chunking(args, chunker, target=None,
     out: dict = {}
     if target is not None:
         out["collection_id"] = target.collection_id
+        # #1061: the role fields applied to every passage (absent = none);
+        # load_embeddings.py refuses a file whose fields differ from the entry's.
+        out.update(target.applied_role_fields())
     out["method"] = args.chunk_method
     out["chunk_size"] = chunker.chunk_size
     out["chunk_overlap"] = chunker.chunk_overlap
@@ -279,6 +282,11 @@ async def amain(args, target=None) -> int:
     async with httpx.AsyncClient(timeout=timeout, limits=limits) as http:
         pipeline = _build_pipeline(args, http,
                                    spec=target.spec if target is not None else None)
+        if target is not None:
+            # #1061: the resolved entry's passage prefix / output dimension,
+            # from the registry entry (unchanged for an entry that sets
+            # neither); the header records them as applied (_applied_chunking).
+            pipeline.embedder = target.role_embedder(pipeline.embedder)
         shard_id = args.shard_id or os.path.basename(args.shard)
         group = args.embed_group_size or _derive_group_size(args)
         # ADR-0010 decision 8, #821: which workflow and which tools image

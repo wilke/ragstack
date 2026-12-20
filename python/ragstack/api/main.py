@@ -37,7 +37,11 @@ from ragstack.api.security import (
 )
 from ragstack.api.upload_guard import UploadContentLengthMiddleware
 from ragstack.config import settings
-from ragstack.embed_input import INPUT_TOO_LONG_REASON, EmbeddingInputTooLong
+from ragstack.embed_input import (
+    INPUT_TOO_LONG_REASON,
+    EmbeddingDimensionError,
+    EmbeddingInputTooLong,
+)
 from ragstack.observability import (
     RequestContextMiddleware,
     configure_logging,
@@ -138,6 +142,20 @@ async def _embedding_input_too_long(_: Request, exc: EmbeddingInputTooLong) -> J
     if ctx is not None:
         body["request_id"] = ctx.request_id
     return JSONResponse(status_code=400, content=body)
+
+
+@app.exception_handler(EmbeddingDimensionError)
+async def _embedding_dimension_short(_: Request, exc: EmbeddingDimensionError) -> JSONResponse:
+    """The embedding service answered a vector shorter than the collection's
+    ``embedding_output_dim`` (#1061): the backend's answer is wrong for this
+    collection, so 502 (bad gateway) — never padded. ``detail`` names both
+    lengths; nothing was retrieved."""
+    log.error("embedding: %s", exc)
+    ctx = current_context()
+    body: dict[str, object] = {"detail": str(exc)}
+    if ctx is not None:
+        body["request_id"] = ctx.request_id
+    return JSONResponse(status_code=502, content=body)
 
 
 @app.exception_handler(Exception)

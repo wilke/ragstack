@@ -42,7 +42,13 @@ from ragstack.config import (
     QDRANT_VECTOR_DATATYPES,
     settings,
 )
-from ragstack.embed_input import EmbedInputPolicy, canonical_extra_body, resolve_policy
+from ragstack.embed_input import (
+    EmbedInputPolicy,
+    canonical_extra_body,
+    resolve_policy,
+    role_identity,
+    set_role_fields,
+)
 from ragstack.embed_pool import make_pooled_embedder
 from ragstack.embedders import BatchingEmbedder, make_embedder
 from ragstack.grading.store import make_grading_store
@@ -149,11 +155,16 @@ def _derived_collection_name() -> str:
         if settings.collection_name_include_chunk
         else None
     )
+    # #1061: the tenant's role prefixes / query extra body are part of the
+    # default collection's identity like the model is: setting one re-points
+    # the derived name at a new store (embedded under them) instead of mixing
+    # vector spaces in the old one. None set = the name is unchanged.
     return collection_name(
         settings.qdrant_collection,
         settings.embedding_model,
         settings.embedding_model_dim,
         chunk=chunk,
+        embed=role_identity(resolve_policy(settings).role_fields()) or None,
     )
 
 
@@ -179,6 +190,7 @@ def write_ingest_manifest(
             chunk_overlap=settings.chunk_overlap,
             corpus=source, chunk_count=chunk_count,
             enrichment=enrichment,
+            embedding=resolve_policy(settings).role_fields(),
         )
         write_manifest(settings.collection_manifest_dir, manifest)
     except Exception:  # noqa: BLE001 — provenance must never fail an ingest
@@ -336,6 +348,7 @@ def _materialize_config_manifest(
     collection: str, *, model: str, dim: int, api: str, endpoints: list[str],
     chunk_method: str, chunk_size: int | None, chunk_overlap: int | None,
     chunk_params: dict[str, Any] | None = None,
+    embedding: dict[str, Any] | None = None,
 ) -> None:
     """Write a source='config' manifest for a registry collection that has none,
     so pre-existing corpora (ingested before manifests, or out-of-band) still
@@ -362,9 +375,10 @@ def _materialize_config_manifest(
         collection=collection, model=model, dim=dim, embedding_api=api,
         embedding_endpoints=endpoints, chunk_method=chunk_method, chunk_size=chunk_size,
         chunk_overlap=chunk_overlap, chunk_params=params,
-        spec_hash=spec_hash(model or "", dim, desc),
+        spec_hash=spec_hash(model or "", dim, desc, role_identity(embedding)),
         ragstack_version=ragstack_version(),
         source="config",
+        embedding=set_role_fields(embedding),
     ))
 
 
@@ -565,7 +579,8 @@ async def build_collection_entry(
     emb = embedder if embedder is not None else _embedder_for_spec(http, spec)
     vs = _vector_store_for(
         spec.collection,
-        dim=spec.embedding_model_dim,
+        # #1061: the stored vector size (embedding_output_dim when set).
+        dim=spec.vector_dim(),
         memory_vector_stores=memory_vector_stores,
         vector_datatype=spec.vector_datatype,
     )
@@ -1001,6 +1016,7 @@ def write_ingest_manifest_for(
             chunk_overlap=entry.chunk_overlap, chunk_params=entry.chunk_params,
             corpus=source, chunk_count=chunk_count,
             enrichment=enrichment,
+            embedding=_entry_role_fields(entry),
         )
         write_manifest(settings.collection_manifest_dir, manifest)
     except Exception:  # noqa: BLE001 — provenance must never fail an ingest
@@ -1028,6 +1044,13 @@ class BuildSpecMismatch(Exception):
             f"new collection instead of mixing specs (set COLLECTION_SPEC_GUARD=false to "
             f"override)."
         )
+
+
+def _entry_role_fields(entry: CollectionEntry) -> dict[str, Any]:
+    """The role fields (#1061) ``entry`` embeds with: its policy's (``None`` —
+    a test double, or a duck-typed entry without the attribute — is the
+    tenant's)."""
+    return (getattr(entry, "input_policy", None) or resolve_policy(settings)).role_fields()
 
 
 def _differs(field: str, recorded: Any, requested: Any) -> str | None:
@@ -1073,6 +1096,16 @@ def check_ingest_build_spec(entry: CollectionEntry) -> None:
             _differs("chunk_params", recorded.chunk_params, entry.chunk_params),
         ) if d is not None
     ]
+    # #1061: the role fields are compared STRICTLY (absent = none, not "not
+    # stated"): a manifest written before they existed records none, and so
+    # does every collection that cannot have them, so the two agree; a
+    # difference means the registry entry was edited under an existing store.
+    role = _entry_role_fields(entry)
+    if dict(recorded.embedding or {}) != role:
+        diffs.append(
+            f"embedding role fields={dict(recorded.embedding or {})!r} but this ingest "
+            f"would use {role!r}"
+        )
     if not diffs:
         return
     requested = spec_hash(
@@ -1081,6 +1114,7 @@ def check_ingest_build_spec(entry: CollectionEntry) -> None:
             entry.chunk_method, entry.chunk_size, entry.chunk_overlap,
             entry.chunk_params or None,
         ),
+        role_identity(role),
     )
     raise BuildSpecMismatch(entry.id, entry.collection, diffs, recorded.spec_hash, requested)
 
@@ -1095,6 +1129,7 @@ def materialize_config_manifest_for_spec(spec: CollectionSpec) -> None:
         or ([spec.embedding_sidecar_url] if spec.embedding_sidecar_url else []),
         chunk_method=spec.chunk_method, chunk_size=spec.chunk_size,
         chunk_overlap=spec.chunk_overlap, chunk_params=spec.chunk_params,
+        embedding=spec.role_fields(),
     )
 
 
@@ -1275,6 +1310,7 @@ async def _build_collection_registry(
             api=settings.embedding_api, endpoints=settings.embedding_endpoints,
             chunk_method=settings.unrecorded_chunk_method(), chunk_size=settings.chunk_size,
             chunk_overlap=settings.chunk_overlap,
+            embedding=resolve_policy(settings).role_fields(),
         )
     else:
         log.info(

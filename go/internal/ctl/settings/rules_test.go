@@ -44,6 +44,10 @@ func TestValidatePublic(t *testing.T) {
 		"EMBEDDING_INPUT_OVERFLOW":  {"warn", "refuse", "Refuse"},
 		"QDRANT_VECTOR_DATATYPE":    {"float32", "float16", "FLOAT16", "Float32"},
 		"QDRANT_SEARCH_HNSW_EF":     {"", "1", "64", "128", "512", "1_024", "+256", "4096"},
+		"EMBEDDING_QUERY_PREFIX": {"", "query:", `"query: "`, `"Instruct: retrieve\nQuery: "`,
+			strings.Repeat("é", 2000), `"` + strings.Repeat("x", 2000) + `"`},
+		"EMBEDDING_PASSAGE_PREFIX":   {"passage:", `"passage: "`, `""`},
+		"EMBEDDING_QUERY_EXTRA_BODY": {"", `{}`, `{"input_type":"query"}`},
 	}
 	for k, vs := range ok {
 		for _, v := range vs {
@@ -76,6 +80,13 @@ func TestValidatePublic(t *testing.T) {
 		"QDRANT_VECTOR_DATATYPE": {"uint8", "float64", "fp16", "", " float16", "float16\n"},
 		"QDRANT_SEARCH_HNSW_EF": {"0", "-1", "-128", "4097", "100000", "12.5", "1e3", "x", "128ms",
 			" 128", "128\n", "9223372036854775808"},
+		// A plain value with surrounding whitespace would lose it in the env
+		// file: write it as a JSON string instead.
+		"EMBEDDING_QUERY_PREFIX": {"query: ", " query:", strings.Repeat("x", 2001),
+			`"` + strings.Repeat("x", 2001) + `"`, `"bad \q"`, `"query\u0000: "`, `"query:\r"`,
+			`"\u007fquery: "`},
+		"EMBEDDING_PASSAGE_PREFIX":   {"passage: ", `"x"y"`},
+		"EMBEDDING_QUERY_EXTRA_BODY": {"[]", `{"model":"m"}`, `{"token":"x"}`},
 	}
 	for k, vs := range bad {
 		for _, v := range vs {

@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 
 from ragstack.api.deps import embedding_urls
 from ragstack.config import settings
+from ragstack.embedders import embed_as
 
 log = logging.getLogger(__name__)
 
@@ -227,7 +228,7 @@ async def _bench_embedding(embedder: Any, batch: int) -> BenchResult:
     tok = sum(_est_tokens(t) for t in texts)
     start = perf_counter()
     try:
-        await embedder.embed(texts)
+        await embed_as(embedder, texts, role="passage")
     except Exception as e:
         return BenchResult(model=settings.embedding_model, ok=False,
                            detail=f"{type(e).__name__}: {e}")

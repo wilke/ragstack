@@ -70,7 +70,7 @@ from typing import Any, TextIO
 import httpx
 
 from ragstack.embed_pool import make_pooled_embedder
-from ragstack.embedders import make_embedder
+from ragstack.embedders import embed_as, embed_isolated_as, make_embedder
 from ragstack.ingestion.boilerplate import filter_from_mode
 from ragstack.ingestion.chunker_config import (
     CHUNK_SIZE_UNIT_CHOICES,
@@ -400,7 +400,7 @@ async def _embed_drop_bad(
     texts = [embed_text(c, heading_path, budget=budget, token_counter=token_counter,
                         counts=counts) for c in chunks]
     if hasattr(embedder, "embed_isolated"):
-        vecs, quarantined = await embedder.embed_isolated(texts)
+        vecs, quarantined = await embed_isolated_as(embedder, texts, role="passage")
         kept: list[Chunk] = []
         for c, v in zip(chunks, vecs, strict=True):
             if v is None:
@@ -414,7 +414,7 @@ async def _embed_drop_bad(
                 file=sys.stderr,
             )
         return kept
-    vecs = await embedder.embed(texts)
+    vecs = await embed_as(embedder, texts, role="passage")
     for c, v in zip(chunks, vecs, strict=True):
         c.embedding = v
     return chunks
@@ -560,8 +560,15 @@ async def run(
         # cheaper (e.g. GPU-served BGE) model while stored chunks keep the main
         # model. batch_size lets the bridge fan one document's buffers out into
         # concurrent sub-batch calls spread across the breakpoint endpoints.
+        # #1061: on the collection's own backend, boundary detection embeds in
+        # the passage role with the entry's passage prefix / output dimension,
+        # as the API's bridge does. A separate --breakpoint-embedding-url model
+        # is not the collection's embedder: the entry's fields do not apply.
+        own = target is not None and not args.breakpoint_embedding_url
         embed_bridge = SyncEmbedBridge(
-            lambda http: _build_breakpoint_embedder(args, http), batch_size=args.batch_size
+            lambda http: (target.role_embedder(_build_breakpoint_embedder(args, http))
+                          if own else _build_breakpoint_embedder(args, http)),
+            batch_size=args.batch_size,
         )
     # Token budget: size/cap chunks so none exceeds the embedder's context window.
     # The counter is the embedding model's tokenizer by default (--chunk-token-counter
@@ -763,6 +770,11 @@ async def run(
             # auto-naming fallback below is what minted stores no registry ever
             # saw, so the CLI no longer reaches it — main() always resolves.
             target.check_build(dim=dim)
+            # #1061: the entry's passage prefix / output dimension (nothing
+            # changes for an entry that sets neither); the store holds the
+            # entry's STORED vector size.
+            embedder = target.role_embedder(embedder)
+            dim = target.vector_dim
             qdrant_url, coll = target.qdrant_url, target.collection
             datatype = target.qdrant_vector_datatype
             datatype_explicit = target.qdrant_vector_datatype_explicit

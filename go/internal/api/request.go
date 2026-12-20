@@ -139,6 +139,37 @@ type CollectionCreateRequest struct {
 	// non-string is a 422), refusing a value outside the contract's enum with
 	// 422, and echoing an accepted one; Python resolves, records and creates.
 	VectorDatatype *string `json:"vector_datatype,omitempty"`
+	// Role-aware embedding (#1061): the query and passage prefixes (strings of
+	// at most 2000 characters), the extra body merged over
+	// embedding_extra_body for query calls, and the output dimension (an
+	// integer >= 1, at most the model's dimension). Optional, null/omitted =
+	// the tenant default (none for the output dimension), admin-only, part of
+	// the collection's identity. Schema mirror like the policy fields above:
+	// the scaffold has no registry, model registry or embeddings client, so it
+	// decodes them (a wrong JSON type is a 422), refuses the bounds it can
+	// check without a model (prefix length, output dimension >= 1) with 422,
+	// and does not echo them; Python resolves, validates against the model's
+	// dimension, records and applies them.
+	EmbeddingQueryPrefix    *string        `json:"embedding_query_prefix,omitempty"`
+	EmbeddingPassagePrefix  *string        `json:"embedding_passage_prefix,omitempty"`
+	EmbeddingQueryExtraBody map[string]any `json:"embedding_query_extra_body,omitempty"`
+	EmbeddingOutputDim      *int           `json:"embedding_output_dim,omitempty"`
+}
+
+// embeddingPrefixMaxChars is collection_create_request.json's maxLength for
+// embedding_query_prefix / embedding_passage_prefix (characters, not bytes).
+const embeddingPrefixMaxChars = 2000
+
+// hasDisallowedControl mirrors embed_input.validate_prefix: a role prefix may
+// carry no C0 control character (U+0000-U+001F) nor DEL (U+007F) except tab
+// and newline (an instruction prefix puts the query on its own line).
+func hasDisallowedControl(s string) bool {
+	for _, c := range s {
+		if (c < 0x20 || c == 0x7f) && c != '\t' && c != '\n' {
+			return true
+		}
+	}
+	return false
 }
 
 // vectorDatatypes is contracts/schemas/collection_create_request.json's enum

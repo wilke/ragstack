@@ -90,3 +90,50 @@ func TestCreateCollectionRejectsBadVectorDatatype(t *testing.T) {
 		}
 	}
 }
+
+// Role-aware embedding (#1061): well-typed values and nulls are accepted (the
+// scaffold neither records nor echoes them); a wrong JSON type, a prefix over
+// 2000 characters or an output dimension below 1 is a 422.
+func TestCreateCollectionAcceptsEmbeddingRoleFields(t *testing.T) {
+	for _, body := range []string{
+		`{"id":"r","embedding_query_prefix":"query: ","embedding_passage_prefix":"passage: ",` +
+			`"embedding_query_extra_body":{"input_type":"query"},"embedding_output_dim":1024}`,
+		`{"id":"r","embedding_query_prefix":null,"embedding_passage_prefix":null,` +
+			`"embedding_query_extra_body":null,"embedding_output_dim":null}`,
+		`{"id":"r","embedding_query_prefix":"` + strings.Repeat("é", 2000) + `"}`,
+		// Tab and newline are allowed (an instruction prefix ends its line).
+		`{"id":"r","embedding_query_prefix":"Instruct: retrieve\nQuery:\t"}`,
+	} {
+		rec := postCreateCollection(t, body)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("%.80s: status = %d, want 201: %s", body, rec.Code, rec.Body)
+		}
+		if strings.Contains(rec.Body.String(), "embedding_") {
+			t.Fatalf("scaffold must not claim role fields it did not record: %s", rec.Body)
+		}
+	}
+}
+
+func TestCreateCollectionRejectsBadEmbeddingRoleFields(t *testing.T) {
+	for _, body := range []string{
+		`{"embedding_query_prefix":5}`,
+		`{"embedding_passage_prefix":["passage: "]}`,
+		`{"embedding_query_extra_body":"input_type=query"}`,
+		`{"embedding_query_extra_body":[1]}`,
+		`{"embedding_output_dim":"1024"}`,
+		`{"embedding_output_dim":1.5}`,
+		`{"embedding_output_dim":0}`,
+		`{"embedding_output_dim":-3}`,
+		`{"embedding_query_prefix":"` + strings.Repeat("x", 2001) + `"}`,
+		`{"embedding_passage_prefix":"` + strings.Repeat("é", 2001) + `"}`,
+		// Any other C0 control character or DEL (embed_input.validate_prefix).
+		`{"embedding_query_prefix":"query\u0000: "}`,
+		`{"embedding_passage_prefix":"passage:\r\n"}`,
+		`{"embedding_query_prefix":"\u001b[1mquery: "}`,
+		`{"embedding_passage_prefix":"passage\u007f: "}`,
+	} {
+		if rec := postCreateCollection(t, body); rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("%.80s: status = %d, want 422: %s", body, rec.Code, rec.Body)
+		}
+	}
+}

@@ -70,6 +70,25 @@
       "description": "The storage type of the collection's vectors in Qdrant (#1059): `float32` or `float16`, exactly (no case folding, no surrounding whitespace; `uint8` is not offered); anything else is a 422. Omitted or null: the tenant's QDRANT_VECTOR_DATATYPE at creation (default `float16`; `float32` is the opt-out). The RESOLVED value is recorded in the registry and reported as `vector_datatype` on CollectionInfo; it is what a later re-creation of the physical collection (a restore after eviction, a bulk or GoWe load that is first to create it) uses. Fixed at creation: Qdrant cannot convert a collection in place, and there is no route that changes it. `float16` (the deliberate default) halves vector storage and loses nothing for a half-precision embedding model or source; for a true float32 model the ranking effect is negligible but not zero. Open to every caller who may create a collection (not admin-only). Not part of the content address: it never changes the collection's id or physical name, so a repeat create that differs only in this field is a 409.",
       "type": ["string", "null"],
       "enum": ["float32", "float16", null]
+    },
+    "embedding_query_prefix": {
+      "description": "Role-aware embedding (#1061): text prepended to every query before it is embedded for this collection (e.g. `query: `, or an instruction for an instruction-tuned embedder). Sent verbatim, no trimming; at most 2000 characters, and no control character other than tab and newline (U+0000-U+001F otherwise, and U+007F; the same rule applies to `embedding_passage_prefix`): 422. Order: normalise (`embedding_input_normalize`), length guard on the text INCLUDING the prefix, prefix, send. Omitted or null: the tenant's EMBEDDING_QUERY_PREFIX when the collection embeds with the tenant's embedding api and model (recorded resolved), else none. Part of the collection's identity: when set it enters spec_hash and the physical name; with none set the identity is exactly what it was before the field existed. Admin-only (403 otherwise).",
+      "type": ["string", "null"],
+      "maxLength": 2000
+    },
+    "embedding_passage_prefix": {
+      "description": "Role-aware embedding (#1061): text prepended to each chunk's text before it is embedded at ingest (e.g. `passage: `). Not stored: the chunk's content, BM25 text and offsets are unchanged, and chunk sizing does not count it (the length guard does), so a chunk that fills the model's input window gets the prefix's tokens on top and may be cut by the embedding service: size chunks (CHUNK_MAX_TOKENS or the chunk size) with room for it. At most 2000 characters, no control character other than tab and newline. Omitted or null: the tenant's EMBEDDING_PASSAGE_PREFIX under the same rule as `embedding_query_prefix`. Identity, admin-only. An ingest through a GoWe ingest backend into a collection that sets it is refused (422) until the worker workflow carries the collection's record.",
+      "type": ["string", "null"],
+      "maxLength": 2000
+    },
+    "embedding_query_extra_body": {
+      "description": "Role-aware embedding (#1061): extra JSON fields merged (top-level keys, over) the collection's effective `embedding_extra_body` for query embeddings only, for services that take e.g. `input_type: \"query\"`. Same rules as `embedding_extra_body` (no `model`/`input`, no credential-like keys, 4096 bytes, no non-empty value on a `sidecar` collection: 422). Omitted or null: the tenant's EMBEDDING_QUERY_EXTRA_BODY under the same rule as `embedding_query_prefix`; `{}` = none. Identity, admin-only.",
+      "type": ["object", "null"]
+    },
+    "embedding_output_dim": {
+      "description": "Output dimension (#1061): keep the first n components of every returned vector and re-normalise to unit length, for queries and passages alike (Matryoshka models). The collection's vector size becomes n. A JSON integer, 1 <= n <= the embedding model's dimension (422 otherwise); refused (422) together with a `dimensions` key in `embedding_extra_body` or `embedding_query_extra_body` (the API slices itself and never sends `dimensions`). A service answer shorter than n is a 502 on query/retrieve (a failed ingest job), never padded. No tenant default. Identity (spec_hash, physical name), admin-only; an ingest through a GoWe ingest backend into such a collection is refused (422) for now.",
+      "type": ["integer", "null"],
+      "minimum": 1
     }
   },
   "additionalProperties": false

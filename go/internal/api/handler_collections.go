@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -64,6 +65,24 @@ func HandleCreateCollection(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.VectorDatatype != nil && !vectorDatatypes[*req.VectorDatatype] {
 		writeValidationError(w, r, "invalid vector_datatype: must be one of 'float32', 'float16' or null (exact, case-sensitive)")
+		return
+	}
+	for name, prefix := range map[string]*string{
+		"embedding_query_prefix":   req.EmbeddingQueryPrefix,
+		"embedding_passage_prefix": req.EmbeddingPassagePrefix,
+	} {
+		if prefix != nil && utf8.RuneCountInString(*prefix) > embeddingPrefixMaxChars {
+			writeValidationError(w, r, "invalid embedding role fields: "+name+" is longer than 2000 characters")
+			return
+		}
+		if prefix != nil && hasDisallowedControl(*prefix) {
+			writeValidationError(w, r, "invalid embedding role fields: "+name+
+				" contains a control character (only tab and newline are allowed)")
+			return
+		}
+	}
+	if req.EmbeddingOutputDim != nil && *req.EmbeddingOutputDim < 1 {
+		writeValidationError(w, r, "invalid embedding role fields: embedding_output_dim must be at least 1")
 		return
 	}
 	id := "pending"

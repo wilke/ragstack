@@ -508,6 +508,68 @@ class Settings(BaseSettings):
     # service with a fixed input length does. 0 (default) = off.
     embedding_max_input_chars: int = Field(default=0, ge=0, le=MAX_INPUT_CHARS_LIMIT)
     embedding_input_overflow: str = "warn"
+    # Role-aware embedding (#1061), the tenant DEFAULTS of the per-collection
+    # fields of the same name. EMBEDDING_QUERY_PREFIX is prepended to a query
+    # before it is embedded, EMBEDDING_PASSAGE_PREFIX to each chunk at ingest
+    # (the stored text is unchanged), both at most 2,000 characters and sent
+    # verbatim; EMBEDDING_QUERY_EXTRA_BODY is merged over the extra body for
+    # query calls only (same rules as EMBEDDING_EXTRA_BODY). They apply to the
+    # settings-derived default collection and are RECORDED into a collection
+    # POST /v1/collections creates on the tenant's embedding api and model; an
+    # existing collection never picks up a later change (they are part of its
+    # identity, spec_hash). Refused together with QDRANT_COLLECTION_EXPLICIT
+    # (_refuse_role_defaults_with_explicit_collection). Default empty = today's behaviour. An env file
+    # drops a plain value's surrounding whitespace, so write a prefix that
+    # needs it as a JSON string: EMBEDDING_QUERY_PREFIX='"query: "'.
+    embedding_query_prefix: str = ""
+    embedding_passage_prefix: str = ""
+    embedding_query_extra_body: Annotated[dict[str, Any], NoDecode] = Field(
+        default_factory=dict)
+
+    @field_validator("embedding_query_prefix", "embedding_passage_prefix", mode="before")
+    @classmethod
+    def _validate_embedding_prefix(cls, value: object, info: Any) -> object:
+        from ragstack.embed_input import decode_prefix_setting, validate_prefix
+
+        return validate_prefix(decode_prefix_setting(value), info.field_name.upper())
+
+    @field_validator("embedding_query_extra_body", mode="before")
+    @classmethod
+    def _validate_embedding_query_extra_body(cls, value: object) -> object:
+        from ragstack.embed_input import validate_extra_body
+
+        try:
+            return validate_extra_body(value)
+        except ValueError as e:
+            raise ValueError(str(e).replace("embedding_extra_body",
+                                            "EMBEDDING_QUERY_EXTRA_BODY")) from None
+
+    @model_validator(mode="after")
+    def _refuse_role_defaults_with_explicit_collection(self) -> Settings:
+        """The tenant role defaults (#1061) re-point the DERIVED default
+        collection at a new store embedded under them; a pinned
+        ``QDRANT_COLLECTION_EXPLICIT`` keeps its name, so the defaults would
+        silently embed queries with a prefix against vectors stored without
+        one. Refused at load, so the API and every offline tool that reads
+        these settings fail the same way."""
+        if not self.qdrant_collection_explicit:
+            return self
+        role = [
+            name for name, value in (
+                ("EMBEDDING_QUERY_PREFIX", self.embedding_query_prefix),
+                ("EMBEDDING_PASSAGE_PREFIX", self.embedding_passage_prefix),
+                ("EMBEDDING_QUERY_EXTRA_BODY", self.embedding_query_extra_body),
+            ) if value
+        ]
+        if role:
+            raise ValueError(
+                f"{', '.join(role)} cannot be set together with QDRANT_COLLECTION_EXPLICIT="
+                f"{self.qdrant_collection_explicit!r}: the role defaults change how the "
+                "default collection is embedded, but a pinned collection keeps its "
+                "existing vectors. Unset them, or create a collection that sets its own "
+                "embedding_*_prefix fields (POST /v1/collections)."
+            )
+        return self
 
     @field_validator("embedding_extra_body", mode="before")
     @classmethod

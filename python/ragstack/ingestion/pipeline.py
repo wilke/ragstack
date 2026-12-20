@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ragstack.embed_input import EmbedInputPolicy
+from ragstack.embedders import embed_as, embed_isolated_as
 from ragstack.ingestion.boilerplate import BoilerplateFilter
 from ragstack.ingestion.chunker_config import NO_STRUCTURE_MARKERS, StructureMarkers
 from ragstack.ingestion.chunkers import link_neighbors_by_document, take_cut_stats
@@ -639,14 +640,19 @@ class IngestionPipeline:
         refused = self._input_length_guard(all_chunks, texts)
         send = [i for i in range(len(texts)) if i not in refused]
         send_texts = texts if not refused else [texts[i] for i in send]
-        embed_isolated = getattr(self.embedder, "embed_isolated", None)
+        # The passage role (#1061): the collection's passage prefix is added
+        # to what is SENT only (chunk.content is stored unchanged), and the
+        # vectors come back cut to its output dimension.
+        has_isolated = getattr(self.embedder, "embed_isolated", None) is not None
         if not send_texts:
             sent_vectors: list[list[float] | None] = []
             quarantined = 0
-        elif embed_isolated is not None:
-            sent_vectors, quarantined = await embed_isolated(send_texts)
+        elif has_isolated:
+            sent_vectors, quarantined = await embed_isolated_as(
+                self.embedder, send_texts, role="passage")
         else:
-            sent_vectors, quarantined = list(await self.embedder.embed(send_texts)), 0
+            sent_vectors, quarantined = list(
+                await embed_as(self.embedder, send_texts, role="passage")), 0
         if refused:
             vectors: list[list[float] | None] = [None] * len(texts)
             for i, v in zip(send, sent_vectors, strict=True):
@@ -684,7 +690,7 @@ class IngestionPipeline:
         for i, (chunk, text) in enumerate(zip(chunks, texts, strict=True)):
             stats = per_doc.setdefault(chunk.doc_id, [0, 0, 0])
             stats[1] += 1
-            n = policy.over_limit(text)
+            n = policy.over_limit(text, role="passage")
             if n is None:
                 continue
             stats[0] += 1

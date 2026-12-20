@@ -354,8 +354,8 @@ async def test_batching_embedder_normalises_what_it_sends_only():
             OpenAIEmbedder("http://e.test", "m", http=http),
             input_policy=EmbedInputPolicy(normalize=("strip_whitespace", "uppercase")),
         )
-        await emb.embed(texts)
-        await emb.embed_isolated(texts)
+        await emb.embed(texts, role="passage")
+        await emb.embed_isolated(texts, role="passage")
     assert [b["input"] for _, b in rec.bodies] == [["ACGT", "GGC"]] * 2
     assert texts == ["ac g\nt", "Gg c"]  # the caller's strings are untouched
 
@@ -381,7 +381,7 @@ async def test_default_embedder_sends_tenant_extra_body(tenant):
     rec = _Recorder()
     async with _http(rec) as http:
         emb = deps._build_embedder(http)
-        await emb.embed(["x"])
+        await emb.embed(["x"], role="passage")
     assert rec.bodies[0][1]["modality"] == "codon"
     assert emb.input_policy.extra_body == {"modality": "codon"}
 
@@ -401,9 +401,9 @@ async def test_spec_embedder_uses_spec_override(tenant):
     rec = _Recorder()
     async with _http(rec) as http:
         await deps._embedder_for_spec(http, _spec("aa", embedding_extra_body={
-            "modality": "aminoacid"})).embed(["x"])
-        await deps._embedder_for_spec(http, _spec("none", embedding_extra_body={})).embed(["x"])
-        await deps._embedder_for_spec(http, _spec("inherit")).embed(["x"])
+            "modality": "aminoacid"})).embed(["x"], role="passage")
+        await deps._embedder_for_spec(http, _spec("none", embedding_extra_body={})).embed(["x"], role="passage")
+        await deps._embedder_for_spec(http, _spec("inherit")).embed(["x"], role="passage")
     assert [b.get("modality") for _, b in rec.bodies] == ["aminoacid", None, "codon"]
 
 
@@ -454,10 +454,10 @@ async def test_registry_gives_two_specs_two_clients_each_sending_its_own_field(
         codon, aa, inherit = (registry.resolve(i) for i in ("codon", "aa", "inherit"))
         assert codon.embedder is not aa.embedder
         assert codon.embedder is default and inherit.embedder is default
-        await aa.embedder.embed(["x"])
-        await codon.embedder.embed(["y"])
+        await aa.embedder.embed(["x"], role="passage")
+        await codon.embedder.embed(["y"], role="passage")
         side, bge = registry.resolve("side"), registry.resolve("bge")
-        await bge.embedder.embed(["z"])
+        await bge.embedder.embed(["z"], role="passage")
     assert [b.get("modality") for _, b in rec.bodies] == ["aminoacid", "codon", None]
     assert aa.input_policy.extra_body == {"modality": "aminoacid"}
     assert inherit.input_policy.extra_body == {"modality": "codon"}
@@ -477,7 +477,7 @@ async def test_semantic_bridge_carries_the_collection_policy(tenant):
     try:
         async with _http(rec) as http:
             emb = bridge._factory(http)  # what the bridge runs on its own loop
-            await emb.embed(["acg"])
+            await emb.embed(["acg"], role="passage")
     finally:
         bridge.close()
     assert emb.input_policy == policy
@@ -613,7 +613,7 @@ async def test_normalisation_applies_before_the_count_and_never_to_stored_conten
     # with a character whose upper-case form is two characters (ß -> SS).
     policy = EmbedInputPolicy(normalize=("strip_whitespace", "uppercase"), max_chars=5,
                               overflow="refuse")
-    assert policy.measure("ß ß ß") == 6  # "SSSSSS" — counted after normalisation
+    assert policy.measure("ß ß ß", "passage") == 6  # "SSSSSS" — counted after normalisation
     p, emb = _pipeline(policy)
     chunks = [Chunk(id="x", doc_id="d", content="a c g"), Chunk(id="y", doc_id="d", content="ß ß ß")]
     kept, quarantined = await p._embed_and_link(chunks, "t")
