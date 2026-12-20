@@ -297,8 +297,13 @@ async def _build_pipeline(args, http: httpx.AsyncClient, target=None,
         # The probed dim must match the entry, or this shard's vectors are not the
         # ones the entry promises (ADR-0002).
         target.check_build(dim=dim)
+        # #1061: the entry's passage prefix and output dimension, from the
+        # registry entry (a no-op wrapper-less embedder when it sets neither);
+        # the store holds vectors of the entry's STORED size.
+        embedder = target.role_embedder(embedder)
         vstore = QdrantVectorStore(url=target.qdrant_url, collection=target.collection,
-                                   vector_size=dim, timeout=args.qdrant_timeout,
+                                   vector_size=target.vector_dim,
+                                   timeout=args.qdrant_timeout,
                                    vector_datatype=target.qdrant_vector_datatype,
                                    vector_datatype_explicit=target.qdrant_vector_datatype_explicit)
         await vstore.ensure_collection()
@@ -371,7 +376,7 @@ def _read_glossary_file(args) -> GlossaryFile | None:
         raise SystemExit(2) from None
 
 
-def _build_bridge(args) -> SyncEmbedBridge:
+def _build_bridge(args, target=None) -> SyncEmbedBridge:
     """The breakpoint embed bridge for a semantic shard.
 
     It embeds with the SAME ``--embedding-*`` backend the shard stores vectors
@@ -385,8 +390,12 @@ def _build_bridge(args) -> SyncEmbedBridge:
     has them and keeps them): nothing on a GoWe submission can populate them, and
     they would be a second source of a value that is part of collection identity.
     """
+    # #1061: boundary detection embeds in the passage role, so it carries the
+    # entry's passage prefix / output dimension exactly as the API's bridge does
+    # (deps._embed_bridge_for builds the collection's own BatchingEmbedder).
     return SyncEmbedBridge(
-        lambda http: _build_embedder(args, http),
+        lambda http: (target.role_embedder(_build_embedder(args, http))
+                      if target is not None else _build_embedder(args, http)),
         batch_size=args.breakpoint_batch_size,
         max_inflight=args.breakpoint_max_inflight,
     )
@@ -401,7 +410,7 @@ async def amain(args, target=None) -> int:
     # for the methods that embed while chunking, so a non-semantic shard — and a
     # shard refused by _build_pipeline's own config guards — never spins a thread.
     bridge: SyncEmbedBridge | None = (
-        _build_bridge(args) if needs_embed_fn(args.chunk_method) else None
+        _build_bridge(args, target) if needs_embed_fn(args.chunk_method) else None
     )
     try:
         async with httpx.AsyncClient(timeout=timeout, limits=limits) as http:

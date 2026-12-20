@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Restart scopes: what has to happen before a new value is in effect.
@@ -402,6 +403,32 @@ func embeddingExtraBody(v string) error {
 	return nil
 }
 
+// embeddingPrefixMaxChars is embed_input.PREFIX_MAX_CHARS (characters).
+const embeddingPrefixMaxChars = 2000
+
+// embeddingPrefix is embed_input.decode_prefix_setting + validate_prefix: a
+// plain value, or a JSON string (to keep surrounding whitespace, which an env
+// file would drop), of at most 2000 characters after decoding.
+func embeddingPrefix(v string) error {
+	if len(v) >= 2 && strings.HasPrefix(v, `"`) && strings.HasSuffix(v, `"`) {
+		var decoded string
+		if err := json.Unmarshal([]byte(v), &decoded); err != nil {
+			return fmt.Errorf("is not a valid JSON string: %v", err)
+		}
+		v = decoded
+	}
+	if n := utf8.RuneCountInString(v); n > embeddingPrefixMaxChars {
+		return fmt.Errorf("is %d characters; the cap is %d", n, embeddingPrefixMaxChars)
+	}
+	// validate_prefix: no C0 control character nor DEL except tab and newline.
+	for i, c := range []rune(v) {
+		if (c < 0x20 || c == 0x7f) && c != '\t' && c != '\n' {
+			return fmt.Errorf("contains the control character U+%04X at position %d; only tab and newline are allowed", c, i)
+		}
+	}
+	return nil
+}
+
 // extraBodySize is embed_input.extra_body_size: UTF-8 bytes of compact JSON
 // with no ASCII or HTML escaping (Python: separators=(",",":"),
 // ensure_ascii=False). Go still escapes U+2028/U+2029 (3 bytes raw, 6
@@ -679,6 +706,46 @@ var publicRules = map[string]PublicRule{
 			"go through unchanged (the service cuts them), the query response carries a `degraded` entry " +
 			"(component embedding) and ingest logs one warning per document. Applies at " +
 			"`tenant restart <t> --only api`, no re-ingest.",
+	},
+	// Role-aware embedding (#1061): tenant DEFAULTS of the per-collection
+	// fields of the same name. Recorded into a collection POST /v1/collections
+	// creates on the tenant's embedding api and model, and applied to the
+	// settings-derived default collection; never to an existing collection
+	// (they are part of its identity). Their refusal together with
+	// QDRANT_COLLECTION_EXPLICIT is the API's (config.py, at load): a
+	// PublicRule checks one value, not the tenant's other keys.
+	"EMBEDDING_QUERY_PREFIX": {
+		Check: embeddingPrefix,
+		Scope: ScopeAPIRestart,
+		Help: "text prepended to every query before it is embedded (default empty), at most 2000 characters, " +
+			"e.g. for Nemotron-3-Embed `query: `. An env file drops a plain value's surrounding whitespace, so a " +
+			"prefix that needs it is written as a JSON string: '\"query: \"'. Applies to collections created " +
+			"afterwards on the tenant's embedding api and model (recorded into each: part of its identity, " +
+			"spec_hash and the physical name); an existing collection keeps what it was created with. It also " +
+			"applies to the settings-derived default collection, whose Qdrant name then changes to a new, empty " +
+			"store while its Elasticsearch index name does not, so set it before the first ingest. Refused " +
+			"(the API does not start) together with QDRANT_COLLECTION_EXPLICIT. " +
+			"Applies at `tenant restart <t> --only api`.",
+	},
+	"EMBEDDING_PASSAGE_PREFIX": {
+		Check: embeddingPrefix,
+		Scope: ScopeAPIRestart,
+		Help: "text prepended to each chunk before it is embedded at ingest (default empty; the stored text is " +
+			"unchanged), at most 2000 characters, e.g. `passage: `; write it as a JSON string ('\"passage: \"') " +
+			"to keep surrounding whitespace. Same rules as EMBEDDING_QUERY_PREFIX (collections created afterwards " +
+			"and the derived default collection, set before the first ingest, refused with " +
+			"QDRANT_COLLECTION_EXPLICIT). A gowe ingest into " +
+			"a collection that sets a passage prefix is refused (422) until the worker workflow carries it. " +
+			"Applies at `tenant restart <t> --only api`.",
+	},
+	"EMBEDDING_QUERY_EXTRA_BODY": {
+		Check: embeddingExtraBody,
+		Scope: ScopeAPIRestart,
+		Help: "a JSON object (default empty) merged over the extra body of query embedding requests only, e.g. " +
+			"{\"input_type\":\"query\"}; same rules as EMBEDDING_EXTRA_BODY. Ignored with EMBEDDING_API=sidecar. " +
+			"Same rules as EMBEDDING_QUERY_PREFIX (collections created afterwards and the derived default " +
+			"collection, set before the first ingest, refused with QDRANT_COLLECTION_EXPLICIT). " +
+			"Applies at `tenant restart <t> --only api`.",
 	},
 	// #1059: the vector storage type of a collection the API creates.
 	"QDRANT_VECTOR_DATATYPE": {

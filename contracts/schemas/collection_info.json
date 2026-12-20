@@ -68,6 +68,25 @@
       "type": ["string", "null"],
       "enum": ["float32", "float16", null]
     },
+    "embedding_query_prefix": {
+      "description": "Role-aware embedding (#1061): the text this collection prepends to a query before embedding it; empty = none. Part of the collection's identity (spec_hash), fixed at creation. Optional so older servers stay conformant.",
+      "type": "string",
+      "maxLength": 2000
+    },
+    "embedding_passage_prefix": {
+      "description": "Role-aware embedding (#1061): the text this collection prepends to each chunk's text before embedding it at ingest (the stored chunk is unchanged); empty = none. Part of the collection's identity, fixed at creation. Optional.",
+      "type": "string",
+      "maxLength": 2000
+    },
+    "embedding_query_extra_body": {
+      "description": "Role-aware embedding (#1061): extra JSON fields merged over `embedding_extra_body` for this collection's query embeddings only; `{}` = none (queries send `embedding_extra_body` alone). Part of the collection's identity, fixed at creation. Not a secret. Optional.",
+      "type": "object"
+    },
+    "embedding_output_dim": {
+      "description": "Output dimension (#1061): this collection keeps the first n components of every vector its embedding service returns, re-normalised to unit length, for queries and passages alike; n is the collection's vector size and is at most `dim` (the model's dimension). Null = the full model dimension. Part of the collection's identity, fixed at creation. Optional.",
+      "type": ["integer", "null"],
+      "minimum": 1
+    },
     "provenance": {
       "description": "Build lineage from the collection's manifest; null when no manifest exists (e.g. COLLECTION_MANIFEST_DIR unset). `source` distinguishes a verified ingest record from lineage declared by the registry. Deliberately omits embedding_endpoints — internal infra URLs are not exposed on this principal-readable endpoint.",
       "type": ["object", "null"],

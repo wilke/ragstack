@@ -194,7 +194,8 @@ def _slug(s: str, n: int = 40) -> str:
 
 
 def collection_name(
-    base: str, model: str | None, dim: int, *, chunk: str | None = None, name: str | None = None
+    base: str, model: str | None, dim: int, *, chunk: str | None = None, name: str | None = None,
+    embed: str | None = None,
 ) -> str:
     """Derive a collection name scoped to the corpus's build spec.
 
@@ -221,7 +222,14 @@ def collection_name(
     vs "open-access") or slugify to nothing at all. The result stays deterministic,
     lowercase ``[a-z0-9_]``, never leading-``_``, and short enough for both Qdrant
     and Elasticsearch (≲110 chars vs ES's 255-byte index-name limit).
+
+    ``embed`` is the embedding role identity (#1061,
+    :func:`ragstack.embed_input.role_identity`): role prefixes, query extra
+    body, output dimension. It changes the vectors, so it joins the hash —
+    only when given, so every name derived without it is byte-identical to
+    before. It adds no slug (the name's length is unchanged).
     """
+    tail = f"|{embed}" if embed else ""
     if name:
         # ``.strip("_")`` because _slug truncates *after* stripping, so a cut mid-slug
         # can leave a trailing "_" and a doubled separator. Stripping here (not inside
@@ -235,14 +243,15 @@ def collection_name(
         ]
         if chunk is not None:
             parts.append(_slug(chunk, 20).strip("_"))
-        digest = hashlib.sha1(f"{name}|{model or ''}|{dim}|{chunk or ''}".encode()).hexdigest()[:8]
+        digest = hashlib.sha1(
+            f"{name}|{model or ''}|{dim}|{chunk or ''}{tail}".encode()).hexdigest()[:8]
         parts.append(digest)
         return "_".join(p for p in parts if p)
     slug = _slug(model or "default")
     if chunk is None:
-        digest = hashlib.sha1((model or "").encode()).hexdigest()[:8]
+        digest = hashlib.sha1(f"{model or ''}{tail}".encode()).hexdigest()[:8]
         return f"{base}_{slug}_{dim}_{digest}"
-    digest = hashlib.sha1(f"{model or ''}|{dim}|{chunk}".encode()).hexdigest()[:8]
+    digest = hashlib.sha1(f"{model or ''}|{dim}|{chunk}{tail}".encode()).hexdigest()[:8]
     return f"{base}_{slug}_{dim}_{_slug(chunk, 24)}_{digest}"
 
 

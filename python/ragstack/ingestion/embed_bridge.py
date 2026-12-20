@@ -42,6 +42,7 @@ from collections.abc import Callable, Sequence
 
 import httpx
 
+from ragstack.embedders import embed_as
 from ragstack.protocols import Embedder
 
 # Builds the embedder over a client created on the bridge's own loop.
@@ -123,7 +124,7 @@ class SyncEmbedBridge:
         # to the pre-fan-out behaviour, no extra request overhead for tiny docs.
         n = len(texts)
         if self._batch_size <= 0 or n <= self._batch_size:
-            return await self._embedder.embed(texts)
+            return await embed_as(self._embedder, texts, role="passage")
         # Split into fixed-size sub-batches and embed them concurrently but BOUNDED
         # by `max_inflight` (bridge-wide, shared by all concurrent documents), so a
         # heavy doc's hundreds of sub-batches don't all fire at once and drown a
@@ -136,7 +137,7 @@ class SyncEmbedBridge:
 
         async def _one(sub: list[str]) -> list[list[float]]:
             async with sem:
-                return await embedder.embed(sub)
+                return await embed_as(embedder, sub, role="passage")
 
         results = await asyncio.gather(
             *(_one(texts[i : i + bs]) for i in range(0, n, bs))

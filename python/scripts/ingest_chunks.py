@@ -74,7 +74,7 @@ from typing import Any
 import httpx
 
 from ragstack.embed_pool import make_pooled_embedder
-from ragstack.embedders import make_embedder
+from ragstack.embedders import embed_as, make_embedder
 from ragstack.metadata_schema import (
     KNOWN_INT_FIELDS,
     coerce_declared,
@@ -186,13 +186,17 @@ async def run(args: argparse.Namespace, target: ingest_target.IngestTarget) -> N
 
         # Embed first batch so we can size the collection to the model's dim.
         head, tail = chunks[: args.batch_size], chunks[args.batch_size:]
-        head_vecs = await embedder.embed([c.content for c in head])
+        # #1061: the entry's passage prefix / output dimension (the embedder
+        # is unchanged for an entry that sets neither).
+        embedder = target.role_embedder(embedder)
+        head_vecs = await embed_as(embedder, [c.content for c in head], role="passage")
         dim = len(head_vecs[0])
 
         # The registry entry decided the physical name and the build spec; the
         # observed embedding dim is the one thing only this run knows, so check
-        # it against the entry before creating anything (#263).
-        target.check_build(dim=dim)
+        # it against the entry before creating anything (#263). The STORED
+        # size: the output dimension when the entry sets one, else the model's.
+        target.check_vector_dim(dim)
 
         store = QdrantVectorStore(
             url=target.qdrant_url, collection=target.collection, vector_size=dim,
@@ -214,7 +218,7 @@ async def run(args: argparse.Namespace, target: ingest_target.IngestTarget) -> N
 
         for i in range(0, len(tail), args.batch_size):
             batch = tail[i : i + args.batch_size]
-            vecs = await embedder.embed([c.content for c in batch])
+            vecs = await embed_as(embedder, [c.content for c in batch], role="passage")
             for c, v in zip(batch, vecs, strict=True):
                 c.embedding = v
             await store.upsert(batch)

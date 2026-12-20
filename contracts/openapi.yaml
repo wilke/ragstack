@@ -119,6 +119,14 @@ paths:
             "duplicate_work", key: "<kind>:<value>", existing_doc_id,
             collection, message}`. Resubmit with `duplicate_policy: allow` to
             keep a second copy.
+        "502":
+          description: >-
+            The embedding service answered a vector shorter than the target
+            collection's `embedding_output_dim` (#1061). Never padded;
+            nothing was retrieved. `detail` names both lengths.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "503":
           description: >-
             FIVE distinct causes answer with this status; the body's `reason`
@@ -260,6 +268,14 @@ paths:
             "duplicate_work", key: "<kind>:<value>", existing_doc_id,
             collection, message}`. Resubmit with `duplicate_policy: allow` to
             keep a second copy.
+        "502":
+          description: >-
+            The embedding service answered a vector shorter than the target
+            collection's `embedding_output_dim` (#1061). Never padded;
+            nothing was retrieved. `detail` names both lengths.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "503":
           description: >-
             FIVE distinct causes answer with this status; the body's `reason`
@@ -1692,6 +1708,19 @@ paths:
         is open to every caller who may create a collection. It is not part
         of the content address (same id, same physical name), so a repeat
         that differs only in this field is a 409 and the recorded type stays.
+
+
+        The four optional role-aware embedding fields (#1061;
+        `embedding_query_prefix`, `embedding_passage_prefix`,
+        `embedding_query_extra_body`, `embedding_output_dim`) ARE part of the
+        collection's identity: set ones enter spec_hash and the physical
+        name, so a collection that sets none keeps exactly the identity it
+        had before they existed. Admin-only. Omitted prefixes / query extra
+        body take the tenant defaults (EMBEDDING_QUERY_PREFIX,
+        EMBEDDING_PASSAGE_PREFIX, EMBEDDING_QUERY_EXTRA_BODY) when the
+        collection embeds with the tenant's api and model, recorded
+        resolved; a later change of those settings never changes an existing
+        collection.
       tags: [Documents]
       security:
         - ApiKeyAuth: []
@@ -1766,7 +1795,12 @@ paths:
             type); nothing is reserved or built. Also: a `vector_datatype`
             other than exactly `float32` or `float16` (no case folding, no
             whitespace; `uint8` is not offered), or one that is not a string;
-            nothing is reserved or built.
+            nothing is reserved or built. Also (#1061): a role prefix over
+            2000 characters, not a string, or carrying a control character
+            other than tab and newline, an `embedding_query_extra_body`
+            the extra-body rules refuse, an `embedding_output_dim` that is not
+            a JSON integer in 1..the model's dimension, or one sent together
+            with a `dimensions` extra-body key; nothing is reserved or built.
         "429":
           description: >-
             Rate limit exceeded (issue #87): more than
@@ -4528,6 +4562,35 @@ components:
             Optional.
           type: [string, "null"]
           enum: [float32, float16, null]
+        embedding_query_prefix:
+          description: >-
+            Role-aware embedding (#1061): the text this collection prepends to
+            a query before embedding it; empty = none. Identity (spec_hash),
+            fixed at creation. Optional.
+          type: string
+          maxLength: 2000
+        embedding_passage_prefix:
+          description: >-
+            Role-aware embedding (#1061): the text prepended to each chunk's
+            text before it is embedded at ingest (the stored chunk is
+            unchanged); empty = none. Identity, fixed at creation. Optional.
+          type: string
+          maxLength: 2000
+        embedding_query_extra_body:
+          description: >-
+            Role-aware embedding (#1061): extra fields merged over
+            `embedding_extra_body` for query embeddings only; `{}` = none.
+            Identity, fixed at creation. Not a secret. Optional.
+          type: object
+        embedding_output_dim:
+          description: >-
+            Output dimension (#1061): every returned vector is cut to its
+            first n components and re-normalised to unit length, for queries
+            and passages alike; n is the collection's vector size, at most
+            `dim` (the model's). Null = the model's full dimension. Identity,
+            fixed at creation. Optional.
+          type: [integer, "null"]
+          minimum: 1
         provenance:
           description: Verified build lineage from the collection's manifest; null when none.
           type: [object, "null"]
@@ -5603,6 +5666,61 @@ components:
             collection (not admin-only). Not part of the content address.
           type: [string, "null"]
           enum: [float32, float16, null]
+        embedding_query_prefix:
+          description: >-
+            Role-aware embedding (#1061): text prepended to every query before
+            it is embedded for this collection (e.g. `query: `). Sent
+            verbatim; at most 2000 characters, and no control character but
+            tab and newline (U+0000–U+001F otherwise, and U+007F, are a 422;
+            same for `embedding_passage_prefix`). Order: normalise,
+            length guard on the text INCLUDING the prefix, prefix, send.
+            Omitted or null — the tenant's `EMBEDDING_QUERY_PREFIX` when the
+            collection embeds with the tenant's embedding api and model
+            (recorded resolved), else none. Part of the collection's identity:
+            when set it enters spec_hash and the physical name; with none set
+            the identity is what it was before the field existed.
+            Admin-only (403 otherwise).
+          type: [string, "null"]
+          maxLength: 2000
+        embedding_passage_prefix:
+          description: >-
+            Role-aware embedding (#1061): text prepended to each chunk's text
+            before it is embedded at ingest (e.g. `passage: `). Not stored —
+            content, BM25 text and offsets are unchanged, and chunk sizing does
+            not count it (the length guard does), so a chunk that fills the
+            model's input window gets the prefix's tokens on top and may be
+            cut by the embedding service — size chunks (CHUNK_MAX_TOKENS or
+            the chunk size) with room for it. At most 2000 characters; no
+            control character but tab and newline. Omitted or null — the tenant's `EMBEDDING_PASSAGE_PREFIX` under
+            the same rule. Identity, admin-only. A GoWe-backend ingest into a
+            collection that sets it is refused (422) for now.
+          type: [string, "null"]
+          maxLength: 2000
+        embedding_query_extra_body:
+          description: >-
+            Role-aware embedding (#1061): extra JSON fields merged (top-level
+            keys) over the collection's effective `embedding_extra_body` for
+            query embeddings only (e.g. `input_type: query`). Same rules as
+            `embedding_extra_body`, including the 422 on a `sidecar`
+            collection. Omitted or null — the tenant's
+            `EMBEDDING_QUERY_EXTRA_BODY` under the same rule; `{}` = none.
+            Identity, admin-only.
+          type: [object, "null"]
+        embedding_output_dim:
+          description: >-
+            Output dimension (#1061): keep the first n components of every
+            returned vector and re-normalise to unit length, for queries and
+            passages alike. The collection's vector size becomes n. A JSON
+            integer with 1 <= n <= the embedding model's dimension (422
+            otherwise); refused (422) together with a `dimensions` key in
+            `embedding_extra_body` or `embedding_query_extra_body` (the API
+            slices itself and never sends `dimensions`). A service answer
+            shorter than n is a 502 on query/retrieve and a failed ingest,
+            never padded. No tenant default. Identity (spec_hash, physical
+            name), admin-only; a GoWe-backend ingest into such a collection is
+            refused (422) for now.
+          type: [integer, "null"]
+          minimum: 1
       additionalProperties: false
 
     CollectionsResponse:

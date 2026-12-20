@@ -438,3 +438,52 @@ def test_timeout_is_not_retried_only_real_failures_are(tmp_path, stores):
     subs = (tmp_path / "submits.log").read_text().strip().splitlines()
     assert len(subs) == 1, f"timeout must not resubmit; got {len(subs)} submissions"
     assert gbi.read_ledger(str(tmp_path / "run" / "ledger.jsonl"))["00000-00001"]["status"] == "timeout"
+
+
+# --------------------------------------------------------------------------- #
+# #1061: passage role fields are not supported through GoWe yet
+# --------------------------------------------------------------------------- #
+
+
+def _role_registry(tmp_path: Path, **role) -> Path:
+    """A REAL registry (SqliteCollectionStore: every column, the role ones
+    included) holding ``oa-dev`` with ``role`` set."""
+    import asyncio
+
+    from ragstack.collection_store import CollectionSpec, SqliteCollectionStore
+
+    db = tmp_path / "roles.db"
+    asyncio.run(SqliteCollectionStore(str(db)).put(CollectionSpec(
+        id="oa-dev", collection="phys_store", embedding_api="openai", embedding_model="m",
+        embedding_model_dim=8, chunk_method="fixed_token", **role)))
+    return db
+
+
+@pytest.mark.parametrize("role", [
+    {"embedding_passage_prefix": "passage: "},
+    {"embedding_output_dim": 4},
+])
+def test_a_collection_with_passage_role_fields_is_refused_before_any_batch(
+        tmp_path, stores, capsys, role):
+    _plan(tmp_path, 2)
+    gowe = _stub_gowe(tmp_path)
+    tpl = _template(tmp_path, stores, _role_registry(tmp_path, **role))
+    with pytest.raises(SystemExit) as e:
+        gbi.main(_args(tmp_path, stores, template=tpl, gowe=gowe) + ["--dry-run"])
+    assert e.value.code == 2
+    err = capsys.readouterr().err
+    [field] = role
+    assert field in err and "not supported through GoWe yet" in err
+    assert "offline loaders" in err
+    assert not (tmp_path / "submits.log").exists()
+
+
+def test_query_role_fields_and_an_old_registry_are_not_refused(tmp_path, stores, capsys):
+    _plan(tmp_path, 2)
+    gowe = _stub_gowe(tmp_path)
+    tpl = _template(tmp_path, stores, _role_registry(
+        tmp_path, embedding_query_prefix="query: ",
+        embedding_query_extra_body={"input_type": "query"}))
+    assert gbi.main(_args(tmp_path, stores, template=tpl, gowe=gowe) + ["--dry-run"]) == 0
+    # A registry without the #1061 columns cannot record them.
+    gbi.refuse_passage_role_fields(str(_registry(tmp_path)), "oa-dev")

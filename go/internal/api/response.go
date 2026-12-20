@@ -170,6 +170,13 @@ type CollectionInfo struct {
 	// contract, null = not recorded). The scaffold has no registry: it echoes
 	// the type a create request named and omits it otherwise.
 	VectorDatatype *string `json:"vector_datatype,omitempty"`
+	// Role-aware embedding (#1061; optional in the contract). Schema mirror
+	// only, like the policy fields: the scaffold has no registry, never
+	// fills them and omits them.
+	EmbeddingQueryPrefix    string         `json:"embedding_query_prefix,omitempty"`
+	EmbeddingPassagePrefix  string         `json:"embedding_passage_prefix,omitempty"`
+	EmbeddingQueryExtraBody map[string]any `json:"embedding_query_extra_body,omitempty"`
+	EmbeddingOutputDim      *int           `json:"embedding_output_dim,omitempty"`
 }
 
 // CollectionsResponse is the body for GET /v1/collections.

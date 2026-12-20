@@ -458,9 +458,9 @@ async def test_same_model_and_endpoint_different_extra_body_get_distinct_clients
     assert codon.embedder is not aa.embedder
     assert _innermost(codon.embedder) is not _innermost(aa.embedder)
     assert _innermost(codon.embedder).base_url == _innermost(aa.embedder).base_url
-    await aa.embedder.embed(["x"])
-    await codon.embedder.embed(["y"])
-    await aa.embedder.embed(["z"])
+    await aa.embedder.embed(["x"], role="passage")
+    await codon.embedder.embed(["y"], role="passage")
+    await aa.embedder.embed(["z"], role="passage")
     assert [(b["modality"], b["input"], b["model"]) for b in rec.bodies] == [
         ("aminoacid", ["x"], "test/policy"),
         ("codon", ["y"], "test/policy"),
@@ -508,5 +508,5 @@ async def test_create_then_rebuild_from_sqlite_keeps_the_policy(
     assert again.input_policy == created.input_policy == resolve_policy(settings, spec)
     assert again.embedder.input_policy == created.input_policy
     assert _innermost(again.embedder).extra_body == _innermost(created.embedder).extra_body
-    await again.embedder.embed(["acgt"])
+    await again.embedder.embed(["acgt"], role="passage")
     assert rec.bodies[-1]["input_type"] == "query" and rec.bodies[-1]["truncate"] == "END"

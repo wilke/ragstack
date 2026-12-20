@@ -34,6 +34,18 @@ with ``embedding_api: "sidecar"`` is invalid. A tenant on
 boot: the value is ignored (one ERROR at startup) and the effective extra body
 is ``{}`` — which is what ``GET /v1/config`` and the collection listing show.
 
+**Role-aware embedding (#1061).** Every embed call states a role, ``query``
+or ``passage`` (:data:`ROLES`). Four per-collection fields ride on the same
+policy: ``embedding_query_prefix`` / ``embedding_passage_prefix`` (prepended
+to the text sent, after normalisation; the length guard counts them),
+``embedding_query_extra_body`` (merged over the extra body for query calls
+only) and ``embedding_output_dim`` (the returned vector cut to n components
+and re-normalised). Unlike the three knobs above they are IDENTITY — they
+change the vectors — so a spec never inherits them at run time
+(:func:`resolve_policy`), they enter ``spec_hash`` when set
+(:func:`role_identity`), and the create route records the tenant default it
+resolved.
+
 The three travel together as an :class:`EmbedInputPolicy`, which the API's
 embedder (``BatchingEmbedder.input_policy``) carries, so every construction
 site that builds an embedder for a collection carries the collection's policy
@@ -62,6 +74,114 @@ MAX_INPUT_CHARS_LIMIT = 2_147_483_647
 #: The reason code of a refused over-long input (HTTP 400 body ``reason``, and
 #: the prefix of the ``degraded`` notice under ``warn``).
 INPUT_TOO_LONG_REASON = "embedding_input_too_long"
+
+
+#: The two roles an embed call is made in. Every call site states one:
+#: ``query`` (a caller's question, at query/retrieve time) or ``passage`` (a
+#: chunk's text, at ingest — and the sentence buffers a semantic chunker
+#: embeds to place its breakpoints).
+ROLES: tuple[str, ...] = ("query", "passage")
+#: Cap on ``embedding_query_prefix`` / ``embedding_passage_prefix``, characters.
+PREFIX_MAX_CHARS = 2000
+
+
+class EmbeddingDimensionError(RuntimeError):
+    """The embedding service answered a vector shorter than the collection's
+    ``embedding_output_dim``. Never padded: the API answers 502."""
+
+    def __init__(self, got: int, want: int) -> None:
+        self.got = got
+        self.want = want
+        super().__init__(
+            f"the embedding service returned a {got}-dimensional vector; this "
+            f"collection keeps the first {want} components (embedding_output_dim), "
+            "so the answer is too short. Check the collection's embedding model."
+        )
+
+
+def check_role(role: str) -> str:
+    """``role`` if it is one of :data:`ROLES`; anything else is a programming
+    error at the call site (there is no default role)."""
+    if role not in ROLES:
+        raise ValueError(f"embed role {role!r} is not one of {'|'.join(ROLES)}")
+    return role
+
+
+#: Control characters a role prefix may carry: tab and newline only. The
+#: newline is load-bearing — instruction-style query prefixes put the query on
+#: its own line (SFR / E5-Mistral: ``Instruct: <task>\nQuery: ``). Every other
+#: C0 control (U+0000–U+001F) and DEL (U+007F) is refused: a NUL or a carriage
+#: return in a prefix is never intended and is invisible in every listing.
+PREFIX_ALLOWED_CONTROLS = frozenset("\t\n")
+
+
+def validate_prefix(value: Any, name: str = "embedding prefix") -> str:
+    """A role prefix as a string of at most :data:`PREFIX_MAX_CHARS`
+    characters with no control character but tab and newline
+    (:data:`PREFIX_ALLOWED_CONTROLS`); ``None`` = empty. Sent verbatim: no
+    stripping."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ValueError(f"{name} must be a string, got {type(value).__name__}")
+    if len(value) > PREFIX_MAX_CHARS:
+        raise ValueError(
+            f"{name} is {len(value)} characters; the cap is {PREFIX_MAX_CHARS}"
+        )
+    for i, ch in enumerate(value):
+        if (ch < "\x20" or ch == "\x7f") and ch not in PREFIX_ALLOWED_CONTROLS:
+            raise ValueError(
+                f"{name} contains the control character U+{ord(ch):04X} at position "
+                f"{i}; only tab and newline are allowed"
+            )
+    return value
+
+
+def decode_prefix_setting(value: Any) -> Any:
+    """A tenant prefix setting as read from the environment. An env file
+    cannot carry surrounding whitespace in a plain value (sh and systemd's
+    EnvironmentFile= both drop it, and ``query: `` needs its trailing space),
+    so a value written as a JSON string — ``EMBEDDING_QUERY_PREFIX='"query: "'``
+    — is decoded; anything else is taken as it is."""
+    if isinstance(value, str) and len(value) >= 2 and value[0] == value[-1] == '"':
+        try:
+            decoded = json.loads(value)
+        except json.JSONDecodeError as e:
+            raise ValueError(f"embedding prefix is not a valid JSON string: {e}") from None
+        if not isinstance(decoded, str):  # pragma: no cover - "…" always decodes to str
+            raise ValueError("embedding prefix must be a string")
+        return decoded
+    return value
+
+
+def validate_output_dim(value: Any, model_dim: int | None = None) -> int:
+    """``embedding_output_dim`` as an int in ``1..model_dim``."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(
+            f"embedding_output_dim must be an integer, got {type(value).__name__}"
+        )
+    if value < 1:
+        raise ValueError(f"embedding_output_dim must be at least 1; got {value}")
+    if model_dim is not None and value > model_dim:
+        raise ValueError(
+            f"embedding_output_dim {value} is larger than the embedding model's "
+            f"dimension {model_dim} (embedding_model_dim); it can only keep the first "
+            "n <= model dim components"
+        )
+    return value
+
+
+def slice_and_normalize(vector: list[float], n: int) -> list[float]:
+    """The first ``n`` components of ``vector`` scaled to unit length. A vector
+    shorter than ``n`` is :class:`EmbeddingDimensionError`, never padded; an
+    all-zero head stays zero (no division by zero)."""
+    if len(vector) < n:
+        raise EmbeddingDimensionError(len(vector), n)
+    head = [float(x) for x in vector[:n]]
+    norm = math.sqrt(sum(x * x for x in head))
+    if norm == 0.0:
+        return head
+    return [x / norm for x in head]
 
 
 class EmbeddingInputTooLong(ValueError):
@@ -234,39 +354,92 @@ def count_chars(text: str) -> int:
 
 @dataclass(frozen=True)
 class EmbedInputPolicy:
-    """The effective extra body, normalisation and length guard of one
-    embedding backend (a tenant's default, or one collection's)."""
+    """The effective extra body, normalisation, length guard, role prefixes and
+    output dimension of one embedding backend (a tenant's default, or one
+    collection's).
+
+    Order of operations for one text (#1061): normalise → length guard on the
+    text INCLUDING the role's prefix → prefix → send; the returned vector is
+    then cut to ``output_dim`` components and re-normalised (0 = off)."""
 
     extra_body: dict[str, Any] = field(default_factory=dict)
     normalize: tuple[str, ...] = ()
     max_chars: int = 0
     overflow: str = "warn"
+    query_prefix: str = ""
+    passage_prefix: str = ""
+    #: Merged over ``extra_body`` for ``query`` calls only; ``None`` = none.
+    query_extra_body: dict[str, Any] | None = None
+    output_dim: int = 0
+
+    def prefix(self, role: str) -> str:
+        return self.query_prefix if check_role(role) == "query" else self.passage_prefix
 
     def normalized(self, texts: list[str]) -> list[str]:
-        """``texts`` as the embedder receives them. The same list object when
-        no op is configured (byte-for-byte today's behaviour)."""
+        """``texts`` as normalised for the embedder (no prefix). The same list
+        object when no op is configured (byte-for-byte today's behaviour)."""
         if not self.normalize:
             return texts
         return [normalize_text(t, self.normalize) for t in texts]
 
-    def measure(self, text: str) -> int:
-        """The guard's length of ``text`` AFTER normalisation."""
-        return count_chars(normalize_text(text, self.normalize) if self.normalize else text)
+    def prepared(self, texts: list[str], role: str) -> list[str]:
+        """``texts`` exactly as sent for ``role``: normalised, then prefixed.
+        The same list object when neither applies."""
+        texts = self.normalized(texts)
+        prefix = self.prefix(role)
+        if not prefix:
+            return texts
+        return [prefix + t for t in texts]
 
-    def over_limit(self, text: str) -> int | None:
+    def body_for(self, role: str) -> dict[str, Any] | None:
+        """The extra body a ``role`` call sends when it differs from the
+        client's own (``extra_body``), else ``None`` (send the client's)."""
+        if check_role(role) == "query" and self.query_extra_body:
+            return {**self.extra_body, **self.query_extra_body}
+        return None
+
+    def measure(self, text: str, role: str) -> int:
+        """The guard's length of ``text`` AFTER normalisation, counting the
+        ``role`` prefix (it is part of what the embedder receives)."""
+        body = normalize_text(text, self.normalize) if self.normalize else text
+        return count_chars(self.prefix(role)) + count_chars(body)
+
+    def over_limit(self, text: str, role: str) -> int | None:
         """The measured length when the guard is on and ``text`` exceeds it."""
         if self.max_chars <= 0:
+            check_role(role)
             return None
-        n = self.measure(text)
+        n = self.measure(text, role)
         return n if n > self.max_chars else None
 
-    def signature(self) -> tuple[str, str, int, str]:
+    def finish(self, vectors: list[list[float]]) -> list[list[float]]:
+        """The vectors as stored/searched: cut to ``output_dim`` and
+        re-normalised when it is set; unchanged (the same list) otherwise."""
+        if not self.output_dim:
+            return vectors
+        return [slice_and_normalize(v, self.output_dim) for v in vectors]
+
+    def role_fields(self) -> dict[str, Any]:
+        """The role fields (#1061) this policy applies, set ones only — what
+        a provenance manifest records and :func:`role_identity` hashes."""
+        return set_role_fields({
+            "embedding_query_prefix": self.query_prefix,
+            "embedding_passage_prefix": self.passage_prefix,
+            "embedding_query_extra_body": self.query_extra_body,
+            "embedding_output_dim": self.output_dim or None,
+        })
+
+    def signature(self) -> tuple[Any, ...]:
         """Identity part for embedder cache keys and backend signatures."""
         return (
             canonical_extra_body(self.extra_body),
             ",".join(self.normalize),
             int(self.max_chars),
             self.overflow,
+            self.query_prefix,
+            self.passage_prefix,
+            canonical_extra_body(self.query_extra_body),
+            int(self.output_dim),
         )
 
 
@@ -312,11 +485,81 @@ def resolve_policy(settings: Any, spec: Any = None) -> EmbedInputPolicy:
         return getattr(settings, name) if inherit else _DEFAULTS[name]
 
     extra = dict(pick("embedding_extra_body") or {})
+    # The role fields (#1061) are collection IDENTITY (they change the
+    # vectors and enter spec_hash), so a spec never inherits them at run time:
+    # POST /v1/collections resolves the tenant's defaults into the spec it
+    # records (resolve_role_fields), and a spec field left None means none —
+    # a later change of the tenant setting cannot change an existing
+    # collection's vectors. The tenant's own values apply to spec=None (the
+    # settings-derived default collection) only.
+    if spec is None:
+        role = tenant_role_fields(settings)
+    else:
+        role = spec_role_fields(spec)
+    query_extra = role["embedding_query_extra_body"]
     if effective_api(settings, spec) == "sidecar":
         extra = {}
+        query_extra = None
     return EmbedInputPolicy(
         extra_body=extra,
         normalize=tuple(validate_normalize(pick("embedding_input_normalize") or [])),
         max_chars=int(pick("embedding_max_input_chars") or 0),
         overflow=str(pick("embedding_input_overflow") or "warn"),
+        query_prefix=role["embedding_query_prefix"] or "",
+        passage_prefix=role["embedding_passage_prefix"] or "",
+        query_extra_body=dict(query_extra) if query_extra else None,
+        output_dim=int(role["embedding_output_dim"] or 0),
     )
+
+
+#: The per-collection fields that make an embedding role-aware (#1061), in
+#: the order :func:`role_identity` renders them. All four change the vectors,
+#: so all four are collection identity.
+ROLE_FIELDS: tuple[str, ...] = (
+    "embedding_query_prefix",
+    "embedding_passage_prefix",
+    "embedding_query_extra_body",
+    "embedding_output_dim",
+)
+
+
+def spec_role_fields(spec: Any) -> dict[str, Any]:
+    """A spec's four role fields as recorded (``None`` for unset; getattr: a
+    duck-typed spec stand-in that predates them has none)."""
+    return {name: getattr(spec, name, None) for name in ROLE_FIELDS}
+
+
+def tenant_role_fields(settings: Any) -> dict[str, Any]:
+    """The tenant's defaults for the role fields (there is no tenant-level
+    output dimension: it is per collection only)."""
+    return {
+        "embedding_query_prefix": getattr(settings, "embedding_query_prefix", "") or "",
+        "embedding_passage_prefix": getattr(settings, "embedding_passage_prefix", "") or "",
+        "embedding_query_extra_body":
+            dict(getattr(settings, "embedding_query_extra_body", None) or {}) or None,
+        "embedding_output_dim": None,
+    }
+
+
+def set_role_fields(fields: dict[str, Any] | None) -> dict[str, Any]:
+    """The role fields of ``fields`` that are SET: an empty prefix or ``{}``
+    counts as unset (it sends the same request as no value)."""
+    out: dict[str, Any] = {}
+    for name in ROLE_FIELDS:
+        value = (fields or {}).get(name)
+        if value is None or value == "" or value == {}:
+            continue
+        out[name] = value
+    return out
+
+
+def role_identity(fields: dict[str, Any] | None) -> str:
+    """The canonical identity string of the role fields: ``""`` when none is
+    set (:func:`set_role_fields`), so a collection that sets none of them
+    hashes and is named exactly as before the fields existed. Otherwise
+    compact, key-sorted JSON of the fields that ARE set."""
+    out = set_role_fields(fields)
+    if not out:
+        return ""
+    return json.dumps(out, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+                      allow_nan=False)

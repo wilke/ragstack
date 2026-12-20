@@ -720,6 +720,9 @@ the rest are optional:
 | `count`, `text_count` | int \| null | tenant-scoped vector and BM25 chunk counts (own + `public`, widened by a read share); null when unavailable — compare the two for a vector↔text parity check |
 | `provenance` | object \| null | build lineage from the collection's manifest; `source` is `ingest` (verified) or `config` (declared). Deliberately omits `embedding_endpoints` — internal infra URLs are not exposed here |
 | `vector_datatype` | string \| null | the storage type of the collection's vectors in Qdrant, `float32` \| `float16`, as **recorded** in the registry at creation (#1059; see [Vector storage type](#vector-storage-type-vector_datatype)). `null` when the registry row records none — a collection created before the field existed, or the settings-derived default — such a collection has whatever type it was created with, and the server does not guess it from the current `QDRANT_VECTOR_DATATYPE` |
+| `embedding_query_prefix`, `embedding_passage_prefix` | string | the role prefixes this collection applies (#1061; `""` = none) — see [Role-aware embedding and output dimension](#role-aware-embedding-and-output-dimension) |
+| `embedding_query_extra_body` | object | extra fields merged over `embedding_extra_body` for query embeddings only (`{}` = none) |
+| `embedding_output_dim` | int \| null | the stored vector size when the collection cuts its vectors (`null` = the model's full `dim`) |
 
 ```bash
 curl -s "$BASE"/v1/collections -H 'X-API-Key: kp'
@@ -751,7 +754,83 @@ can be queried and loaded from precomputed embeddings, but API ingest into it
 The optional `vector_datatype` (`float32` | `float16`) chooses how the collection's
 vectors are stored and is **open to every caller who may create** — see
 [Vector storage type](#vector-storage-type-vector_datatype).
+The four optional role-aware embedding fields `embedding_query_prefix`,
+`embedding_passage_prefix`, `embedding_query_extra_body` and `embedding_output_dim`
+are **admin-only** and part of the collection's identity — see
+[Role-aware embedding and output dimension](#role-aware-embedding-and-output-dimension).
 Full schema: `contracts/schemas/collection_create_request.json`.
+
+#### Role-aware embedding and output dimension
+
+Some embedders want a different input for a query than for a stored passage
+(Nemotron-3-Embed: `query: ` / `passage: `; SFR: an instruction before the query
+only), or a backend field for queries only (`input_type: "query"`); a Matryoshka
+model can be stored at a fraction of its dimension. Four optional create fields
+(#1061) cover this, per collection:
+
+| Field | Type | Effect |
+|---|---|---|
+| `embedding_query_prefix` | string, ≤ 2000 chars | prepended to a query's text before it is embedded (`/v1/query`, `/v1/retrieve`) |
+| `embedding_passage_prefix` | string, ≤ 2000 chars | prepended to each chunk's text before it is embedded at ingest — **not stored**: content, BM25 text and offsets are unchanged, and chunk sizing does **not** count it: a chunk that fills the model's input window gets the prefix's tokens on top and may be cut by the embedding service, so size chunks (`CHUNK_MAX_TOKENS` / the chunk size) with room for the prefix |
+| `embedding_query_extra_body` | object | merged (top-level keys) over the effective `embedding_extra_body` for query calls only; same rules as `embedding_extra_body` |
+| `embedding_output_dim` | int, 1 ≤ n ≤ the model's dim | every returned vector — query and passage — is cut to its first n components and re-normalised to unit length; the collection's vector size is n |
+
+- **Order for one text:** normalise (`embedding_input_normalize`) → length guard on the
+  text **including** the prefix → prefix → send. Prefixes are sent verbatim (no trimming).
+  A prefix may contain no control character except tab and newline (U+0000–U+001F
+  otherwise, and U+007F, are a `422`; the newline is there for instruction prefixes
+  such as `Instruct: …\nQuery: `).
+- **Identity.** All four change the vectors, so all four are identity: a set field enters
+  `spec_hash` and the physical name, and there is no route that changes it later. A
+  collection that sets none of them (every collection created before they existed)
+  keeps exactly its hash and physical name. An empty prefix or `{}` counts as none.
+- **Tenant defaults.** An omitted prefix / query extra body takes the tenant's
+  `EMBEDDING_QUERY_PREFIX` / `EMBEDDING_PASSAGE_PREFIX` / `EMBEDDING_QUERY_EXTRA_BODY`
+  when the collection embeds with the tenant's embedding api **and** model (the
+  inheritance rule of the input policy), and the **resolved** value is recorded on the
+  spec; on another backend it is none. A later change of a tenant setting never
+  changes an existing collection. The settings-derived default collection applies the
+  tenant values directly — so setting one re-points its derived Qdrant name at a new,
+  empty store (as changing the model does) while its Elasticsearch index name stays the
+  same: set them before the first ingest. They are refused together with
+  `QDRANT_COLLECTION_EXPLICIT` (the API and the offline tools do not start): a pinned
+  name keeps its existing, unprefixed vectors.
+  There is no tenant default for the output dimension. An env file drops a plain
+  value's surrounding whitespace: write `EMBEDDING_QUERY_PREFIX='"query: "'` (a JSON
+  string) to keep the trailing space.
+- **Output dimension:** the API slices itself and never sends `dimensions`; a backend
+  that should reduce instead keeps using `embedding_extra_body`. Setting both
+  `embedding_output_dim` and a `dimensions` key in either extra body is a `422`. A
+  collection with an output dimension but **no own `embedding_extra_body`** inherits the
+  tenant's `EMBEDDING_EXTRA_BODY` at run time (the input-policy rule), so adding
+  `dimensions` there later breaks or changes it; set `embedding_extra_body` explicitly
+  (`{}` is enough) on such a collection. A
+  service answer shorter than n is a **`502`** on query/retrieve (and a failed ingest),
+  never padded.
+- **Sidecar:** `embedding_query_extra_body` cannot be sent to the embedding sidecar
+  (`422`, as for `embedding_extra_body`); the prefixes and the output dimension work
+  with any backend.
+- **Bulk tools and GoWe.** `ingest_shard`, `ingest_jsonl`, `ingest_chunks` and
+  `embed_shard --collection-id` read the passage prefix and output dimension from the
+  **registry entry** (never their own environment), apply them, and create the store at
+  the stored size; `embed_shard` records them in the embedding file's header, and
+  `load_embeddings` refuses a file whose header does not show the entry's values (or
+  shows values the entry does not set), and vectors that are not the stored size — a
+  load applies nothing. Because the API's GoWe ingest workflow does not hand the embed
+  step the collection id yet, `POST /v1/ingest` / uploads on `INGEST_BACKEND=gowe` into
+  a collection with a passage prefix or an output dimension answer `422` (the query-side
+  fields do not block ingest).
+- **Provenance:** the manifest records the set fields under `embedding` (part of its
+  `spec_hash`); the ingest guard refuses an ingest whose entry's fields differ from the
+  manifest's.
+
+```bash
+curl -s -X POST "$BASE"/v1/collections -H 'X-API-Key: kadmin' -H 'Content-Type: application/json' \
+  -d '{"id": "nemo", "embedding": "nemotron-3-embed", "embedding_query_prefix": "query: ",
+       "embedding_passage_prefix": "passage: ", "embedding_output_dim": 1024}'
+# {"id":"nemo", ..., "dim":4096, "embedding_query_prefix":"query: ",
+#  "embedding_passage_prefix":"passage: ", "embedding_output_dim":1024}
+```
 
 #### Vector storage type (`vector_datatype`)
 
@@ -837,11 +916,11 @@ the remediation. Existing collections are never re-chunked by a default change.
 | Status | When |
 |---|---|
 | `400` | the referenced model is not an **embedding** model; or the chunk config cannot chunk — an unknown `chunk.method` (the message lists the valid ones), a negative overlap, or an overlap ≥ the effective chunk size (both would loop forever) |
-| `403` | the admin-only `embedding`/`chunk` override without the admin role; or a well-formed non-null embedding input policy value without the admin role (the detail names the fields); or `ALLOW_USER_COLLECTION_CREATE=false` and the caller is not an admin; or the deployment's effective cap is zero |
+| `403` | the admin-only `embedding`/`chunk` override without the admin role; or a well-formed non-null embedding input policy value or role-aware embedding field without the admin role (the detail names the fields); or `ALLOW_USER_COLLECTION_CREATE=false` and the caller is not an admin; or the deployment's effective cap is zero |
 | `404` | the referenced embedding model is not registered (`GET /v1/admin/models/registry`) |
 | `409` | the resolved spec collides with an existing collection; or the id is the reserved pointer name `default`; or the id carries residual ACL state owned by another subject (the create is rolled back rather than inheriting it); or the caller already owns `MAX_COLLECTIONS_PER_OWNER` collections — a structured `{owned, limit}` `detail` |
 | `413` | the JSON body exceeds `max_json_body_bytes` (default 1 MB) |
-| `422` | a malformed body (including a wrongly typed policy field, e.g. `5.0` for `embedding_max_input_chars`, even from a non-admin); a `vector_datatype` other than exactly `float32` / `float16` / `null` (the `detail` names the field and the allowed values; nothing is reserved or built); an embedding input policy value the validators refuse (see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard)), including a non-empty `embedding_extra_body` on a collection that would embed through the `sidecar` — nothing is reserved or built; or a resolved chunk method this deployment's ingest backend cannot run |
+| `422` | a malformed body (including a wrongly typed policy field, e.g. `5.0` for `embedding_max_input_chars`, even from a non-admin); a `vector_datatype` other than exactly `float32` / `float16` / `null` (the `detail` names the field and the allowed values; nothing is reserved or built); an embedding input policy value the validators refuse (see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard)), including a non-empty `embedding_extra_body` on a collection that would embed through the `sidecar` — nothing is reserved or built; a role-aware embedding value the validators refuse (a prefix over 2000 characters, an `embedding_query_extra_body` the extra-body rules refuse, an `embedding_output_dim` outside 1..the model's dim or sent with a `dimensions` extra-body key); or a resolved chunk method this deployment's ingest backend cannot run |
 | `429` | `rate_limit_collections_create_per_hour` exceeded (default **5**/h; `Retry-After` in seconds; admins exempt) — see [Rate limits](#rate-limits-issue-87) |
 | `503` | the authorization store could not record ownership — the create is rolled back (fail closed); or the request named no `chunk`, `CHUNK_METHOD=fixed_token` is set explicitly, and the embedding model's tokenizer cannot load on this server (`detail` names the remediation; nothing is created) |
 | `507` | the `max_collections` bound on **active** collections is met and nothing can be evicted to make room (see below) |
@@ -2155,6 +2234,7 @@ Key environment variables (see `python/ragstack/config.py` for the full set):
 | `EMBEDDING_SIDECAR_URL` / `EMBEDDING_ENDPOINTS` | embedding endpoint(s); multiple → load-balanced pool |
 | `EMBEDDING_MODEL`, `EMBEDDING_MODEL_DIM` | must match the ingested corpus |
 | `EMBEDDING_EXTRA_BODY`, `EMBEDDING_INPUT_NORMALIZE`, `EMBEDDING_MAX_INPUT_CHARS`, `EMBEDDING_INPUT_OVERFLOW` | what each embedding request carries and is checked against — see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard) |
+| `EMBEDDING_QUERY_PREFIX`, `EMBEDDING_PASSAGE_PREFIX`, `EMBEDDING_QUERY_EXTRA_BODY` | tenant defaults of the role-aware embedding fields (#1061), recorded into a new collection on the tenant's embedding api and model and applied to the settings-derived default collection — see [Role-aware embedding and output dimension](#role-aware-embedding-and-output-dimension) |
 | `VECTOR_BACKEND` | `qdrant` \| `memory` (**test-only**: refused unless `REQUIRE_DURABLE_BACKENDS=false`) |
 | `QDRANT_URL`, `QDRANT_TIMEOUT` | Qdrant instance; per-request bound in seconds (default **30**). Unset before #346 the client fell back to httpx's 5 s and a slow-but-healthy search surfaced as a bare 500; now a search that exceeds it is a **503** `qdrant unavailable: …` naming the collection, instance, cause and this knob |
 | `QDRANT_VECTOR_DATATYPE` | `float16` (default) \| `float32` (the opt-out), case-insensitive (#1059): now only the **default** storage type of a new collection's vectors — `float16` deliberately, see [Vector storage type](#vector-storage-type-vector_datatype) for the precision note and the upgrade note. `POST /v1/collections` takes a per-collection [`vector_datatype`](#vector-storage-type-vector_datatype) and records the resolved type (this setting when omitted) in the registry row; the API, a restore after eviction and a bulk or GoWe loader (`ingest_shard`, `load_embeddings`, `ingest_jsonl`, `ingest_chunks`) then create the physical collection with the **recorded** type. The setting applies directly only to a create that omits the field and to the tenant's default (non-registry) collection. A registry row that records no type (created before the field existed) is **not** governed by it: it is re-created `float32`, and the API backfills the row from what Qdrant stores at its next start. `float16` halves vector storage and page cache and loses nothing for a half-precision embedding model/source (GenSLM, SFR, Nemotron); for a true float32 model the ranking effect is negligible but not zero. **Applies only at creation**: an existing collection keeps its type (Qdrant cannot convert in place — switching means re-create and reload); a collection whose stored type differs is used as it is — one **warning** per store when the type was recorded for it, one **INFO** line when none is recorded (the default collection, or a pre-#1059 row before its backfill). `uint8` is not offered (it needs uint8-valued vectors). With `float32` the create request is unchanged from before the setting existed |

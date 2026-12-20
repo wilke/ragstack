@@ -1117,7 +1117,7 @@ def _check_embedding_input(
     multi = len(entries) > 1
     for entry in entries:
         policy = entry.input_policy or resolve_policy(settings)
-        n = policy.over_limit(query)
+        n = policy.over_limit(query, role="query")
         if n is None:
             continue
         if policy.overflow == "refuse":

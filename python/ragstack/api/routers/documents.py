@@ -982,6 +982,13 @@ def _refuse_embedding_input_policy_on_gowe(entry: CollectionEntry) -> None:
             ("embedding_input_normalize", bool(policy.normalize)),
             ("embedding_max_input_chars with embedding_input_overflow=refuse",
              policy.max_chars > 0 and policy.overflow == "refuse"),
+            # #1061: the passage prefix and the output dimension change what
+            # an ingest stores. The tools apply them when they resolve the
+            # registry entry (--collection-id), but the API's workflow does
+            # not hand the embed step one yet, so its vectors would lack them.
+            # (The query prefix / query extra body do not touch ingest.)
+            ("embedding_passage_prefix", bool(policy.passage_prefix)),
+            ("embedding_output_dim", bool(policy.output_dim)),
         )
         if on
     ]
