@@ -1285,7 +1285,9 @@ async def create_collection(
     # itself, under the policy) and filled by loading precomputed embeddings.
     # Only an API ingest into it is refused (422, documents.
     # _refuse_embedding_input_policy_on_gowe) until the GoWe worker carries
-    # the policy.
+    # the policy. A passage prefix / output dimension (#1061) is refused at
+    # ingest only while the registered workflow names a tools image older
+    # than v1.6.27 (documents._refuse_passage_role_fields_on_gowe).
 
     # 3. Derive the physical name. With no explicit id this is content-addressed
     # over (model, dim, chunk): the same build spec re-maps to the same store, which

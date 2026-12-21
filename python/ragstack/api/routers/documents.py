@@ -119,6 +119,7 @@ from ragstack.tool_image import (
     declared_workflow_inputs,
     embed_shard_step_wiring,
     names_marker_capable_image,
+    names_role_field_capable_image,
     names_stamped_image,
     tool_image_of,
     uses_glossary_file,
@@ -973,7 +974,13 @@ def _refuse_embedding_input_policy_on_gowe(entry: CollectionEntry) -> None:
     differently, the worker's vectors would be silently wrong. Refused at
     submit time, before the version reservation and any Workspace write (the
     :func:`_refuse_unrunnable_chunk_method` rule), until the workflow carries
-    the policy."""
+    the policy.
+
+    The passage role fields (#1061: ``embedding_passage_prefix``,
+    ``embedding_output_dim``) are NOT refused here: the tools read them from
+    the registry entry they resolve, so whether a GoWe ingest applies them
+    depends on the registered workflow's tools image — see
+    :func:`_refuse_passage_role_fields_on_gowe`."""
     policy = entry.input_policy or resolve_policy(settings)
     unsupported = [
         name
@@ -982,13 +989,6 @@ def _refuse_embedding_input_policy_on_gowe(entry: CollectionEntry) -> None:
             ("embedding_input_normalize", bool(policy.normalize)),
             ("embedding_max_input_chars with embedding_input_overflow=refuse",
              policy.max_chars > 0 and policy.overflow == "refuse"),
-            # #1061: the passage prefix and the output dimension change what
-            # an ingest stores. The tools apply them when they resolve the
-            # registry entry (--collection-id), but the API's workflow does
-            # not hand the embed step one yet, so its vectors would lack them.
-            # (The query prefix / query extra body do not touch ingest.)
-            ("embedding_passage_prefix", bool(policy.passage_prefix)),
-            ("embedding_output_dim", bool(policy.output_dim)),
         )
         if on
     ]
@@ -1000,6 +1000,65 @@ def _refuse_embedding_input_policy_on_gowe(entry: CollectionEntry) -> None:
                 "ingest worker cannot apply: its vectors would differ from what this API "
                 "embeds for the collection. Ingest into this collection through an API with "
                 "INGEST_BACKEND=local."
+            ),
+        )
+
+
+def _refuse_passage_role_fields_on_gowe(entry: CollectionEntry, workflow_cwl: str) -> None:
+    """422 when ``entry`` sets a passage prefix or an output dimension (#1061)
+    and the registered workflow cannot be trusted to apply them.
+
+    The API's workflow (``pdf-ingest-scatter.cwl``) already binds
+    ``collection_id`` (and ``registry``) to ``ingest_shard.py --collection-id``,
+    and from tools tag v1.6.27 ``ingest_shard`` reads both fields from the
+    entry it resolves and applies them (``IngestTarget.role_embedder``: prefix
+    on the passage text, vectors cut to ``embedding_output_dim`` and
+    re-normalised, store created at the stored size) — what a local ingest
+    does. An OLDER image resolves the same entry but ignores the fields and
+    stores full-size, unprefixed vectors with no error, and nothing it runs
+    checks. So the ingest is admitted only when the registered text names ONE
+    stamped tools image at or after v1.6.27
+    (``tool_image.names_role_field_capable_image``; an unstamped
+    ``ragstack-worker.sif`` may resolve to any build) AND every
+    ``embed_shard.py`` step of the text binds ``collection_id`` (dormant for
+    the scatter workflow, which has none; it keeps a ``GOWE_WORKFLOW_CWL``
+    swap to an embed/load workflow from embedding unresolved — whose load step
+    would then refuse every file). The query-side fields do not touch ingest.
+    Before any write or version reservation, like every gate here."""
+    policy = entry.input_policy or resolve_policy(settings)
+    fields = [
+        name
+        for name, on in (
+            ("embedding_passage_prefix", bool(policy.passage_prefix)),
+            ("embedding_output_dim", bool(policy.output_dim)),
+        )
+        if on
+    ]
+    if not fields:
+        return
+    if not names_role_field_capable_image(workflow_cwl):
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"collection {entry.id!r} sets {'; '.join(fields)}, which needs a GoWe "
+                f"tools image at or after ragstack-tools-v1.6.27; this deployment's "
+                f"ingest workflow names "
+                f"{tool_image_of(workflow_cwl) or 'no single stamped tools image'}, whose "
+                "workers would store vectors without the passage prefix / at the model's "
+                "full dimension. Ingest into this collection through an API with "
+                "INGEST_BACKEND=local, or upgrade the deployment's tools image."
+            ),
+        )
+    unwired = sorted(step for step, wired in embed_shard_step_wiring(workflow_cwl).items()
+                     if wired is not True)
+    if unwired:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"collection {entry.id!r} sets {'; '.join(fields)}, but this deployment's "
+                f"ingest workflow's embed_shard.py step(s) {', '.join(unwired)} do not "
+                "bind collection_id, so they would embed without the collection's "
+                "passage role fields."
             ),
         )
 
@@ -1706,6 +1765,8 @@ async def ingest(
         backend = _gowe_backend(http_request)
         # #828 §7: before the version is reserved and before any write.
         _refuse_marked_on_unwired_workflow(entry, backend.workflow_cwl)
+        # #1061: the same, for a passage prefix / output dimension.
+        _refuse_passage_role_fields_on_gowe(entry, backend.workflow_cwl)
         workspace = get_workspace(http_request)
         # Every refusal precedes the job: a version-reservation failure (json
         # registry → 503) must not leave an `accepted` job nobody will run.
@@ -2175,6 +2236,8 @@ async def ingest_upload(
         backend = _gowe_backend(http_request)
         # #828 §7: before the version is reserved and before any write.
         _refuse_marked_on_unwired_workflow(entry, backend.workflow_cwl)
+        # #1061: the same, for a passage prefix / output dimension.
+        _refuse_passage_role_fields_on_gowe(entry, backend.workflow_cwl)
         workspace = get_workspace(http_request)
         # Reserve the version BEFORE writing sources: a registry that cannot
         # (json → 503) must not leave files uploaded with no version to run

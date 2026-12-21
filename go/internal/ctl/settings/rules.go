@@ -735,7 +735,7 @@ var publicRules = map[string]PublicRule{
 			"to keep surrounding whitespace. Same rules as EMBEDDING_QUERY_PREFIX (collections created afterwards " +
 			"and the derived default collection, set before the first ingest, refused with " +
 			"QDRANT_COLLECTION_EXPLICIT). A gowe ingest into " +
-			"a collection that sets a passage prefix is refused (422) until the worker workflow carries it. " +
+			"a collection that sets a passage prefix is refused (422) unless the ingest workflow names tools image v1.6.27 or later. " +
 			"Applies at `tenant restart <t> --only api`.",
 	},
 	"EMBEDDING_QUERY_EXTRA_BODY": {

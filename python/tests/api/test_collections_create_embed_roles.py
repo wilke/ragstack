@@ -239,30 +239,93 @@ async def test_a_short_backend_vector_is_502(client, registry_file, monkeypatch)
     assert "embedding_output_dim" in r.json()["detail"]
 
 
-@pytest.mark.parametrize("field", ["embedding_passage_prefix", "embedding_output_dim"])
-async def test_gowe_ingest_into_a_collection_with_passage_fields_is_422(field):
-    """The API's GoWe workflow does not hand the embed step the collection's
-    record, so its vectors would lack the passage prefix / output dimension."""
-    from fastapi import HTTPException
-
+def _role_entry(**kw):
     from ragstack.api.collections import CollectionEntry
-    from ragstack.api.routers import documents
     from ragstack.embed_input import EmbedInputPolicy
 
-    value = {"embedding_passage_prefix": "passage: ", "embedding_output_dim": 4}[field]
-    kw = {"passage_prefix": value} if field == "embedding_passage_prefix" else {"output_dim": value}
-    entry = CollectionEntry(id="g", label="g", collection="g", model="m", dim=8,
-                            chunk_method="fixed", chunk_size=1, chunk_overlap=0,
-                            chunk_params={}, is_shared_surface=False, retriever=None,
-                            vector_store=None, text_index=None,
-                            input_policy=EmbedInputPolicy(**kw))
+    return CollectionEntry(id="g", label="g", collection="g", model="m", dim=8,
+                           chunk_method="fixed", chunk_size=1, chunk_overlap=0,
+                           chunk_params={}, is_shared_surface=False, retriever=None,
+                           vector_store=None, text_index=None,
+                           input_policy=EmbedInputPolicy(**kw))
+
+
+_ROLE_KW = {"embedding_passage_prefix": {"passage_prefix": "passage: "},
+            "embedding_output_dim": {"output_dim": 4}}
+
+
+def _text_naming(image: str) -> str:
+    """A minimal workflow text whose one tool names ``image`` (no embed step)."""
+    return ("cwlVersion: v1.2\nclass: Workflow\ninputs: {}\noutputs: {}\nsteps:\n"
+            "  ingest:\n    in: {}\n    out: []\n    run:\n      class: CommandLineTool\n"
+            "      requirements:\n        DockerRequirement:\n"
+            f"          dockerPull: {image}\n          dockerImageId: {image}\n"
+            "      baseCommand: [python, /opt/ragstack/scripts/ingest_shard.py]\n"
+            "      inputs: {}\n      outputs: {}\n")
+
+
+@pytest.mark.parametrize("field", list(_ROLE_KW))
+@pytest.mark.parametrize("image", ["ragstack-tools-v1.6.24-b1.sif",
+                                   "ragstack-tools-v1.6.26-b1.sif",
+                                   "ragstack-worker.sif"])
+async def test_gowe_ingest_with_passage_fields_on_an_older_image_is_422(field, image):
+    """#1061: only a tools image from v1.6.27 applies the passage prefix /
+    output dimension (an older one stores vectors without them, with no
+    error), so a text naming an older or an unstamped image is refused, and
+    the refusal names the image. MUTATION: drop the image gate → no raise."""
+    from fastapi import HTTPException
+
+    from ragstack.api.routers import documents
+
+    entry = _role_entry(**_ROLE_KW[field])
     with pytest.raises(HTTPException) as e:
-        documents._refuse_embedding_input_policy_on_gowe(entry)
+        documents._refuse_passage_role_fields_on_gowe(entry, _text_naming(image))
     assert e.value.status_code == 422 and field in e.value.detail
-    # The query-side fields do not touch ingest.
-    documents._refuse_embedding_input_policy_on_gowe(
-        CollectionEntry(**{**entry.__dict__, "input_policy": EmbedInputPolicy(
-            query_prefix="query: ", query_extra_body={"t": 1})}))
+    assert image in e.value.detail and "v1.6.27" in e.value.detail
+
+
+@pytest.mark.parametrize("field", list(_ROLE_KW))
+async def test_gowe_ingest_with_passage_fields_on_a_capable_image_is_admitted(field):
+    """MUTATION: raise ``FIRST_TOOLS_TAG_WITH_ROLE_FIELDS`` past 1.6.27 → raises."""
+    from ragstack.api.routers import documents
+
+    entry = _role_entry(**_ROLE_KW[field])
+    for image in ("ragstack-tools-v1.6.27-b1.sif", "ragstack-tools-v1.7.0+abc1234-b1.sif"):
+        documents._refuse_passage_role_fields_on_gowe(entry, _text_naming(image))
+    # The pre-existing policy refusal no longer covers the passage fields.
+    documents._refuse_embedding_input_policy_on_gowe(entry)
+
+
+async def test_passage_fields_on_an_unwired_embed_workflow_are_422():
+    """A capable image is not enough when the workflow's embed_shard.py step
+    does not bind collection_id: that step embeds unresolved."""
+    from fastapi import HTTPException
+
+    from ragstack.api.routers import documents
+
+    image = "ragstack-tools-v1.6.27-b1.sif"
+    text = _text_naming(image).replace("ingest_shard.py", "embed_shard.py")
+    with pytest.raises(HTTPException) as e:
+        documents._refuse_passage_role_fields_on_gowe(_role_entry(output_dim=4), text)
+    assert e.value.status_code == 422 and "collection_id" in e.value.detail
+
+
+async def test_query_fields_and_the_other_policies_are_unchanged_on_gowe():
+    """The query-side fields never block a GoWe ingest, whatever the image;
+    the pre-existing refusals (extra body etc.) still fire, whatever the
+    image."""
+    from fastapi import HTTPException
+
+    from ragstack.api.routers import documents
+
+    query_only = _role_entry(query_prefix="query: ", query_extra_body={"t": 1})
+    documents._refuse_passage_role_fields_on_gowe(query_only, _text_naming("ragstack-worker.sif"))
+    documents._refuse_embedding_input_policy_on_gowe(query_only)
+    with pytest.raises(HTTPException) as e:
+        documents._refuse_embedding_input_policy_on_gowe(
+            _role_entry(extra_body={"input_type": "passage"}, output_dim=4))
+    assert "embedding_extra_body" in e.value.detail
+    assert "embedding_output_dim" not in e.value.detail
 
 
 async def test_http_ingest_sends_the_passage_prefix_and_stores_cut_unit_vectors(

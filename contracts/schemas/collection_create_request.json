@@ -77,7 +77,7 @@
       "maxLength": 2000
     },
     "embedding_passage_prefix": {
-      "description": "Role-aware embedding (#1061): text prepended to each chunk's text before it is embedded at ingest (e.g. `passage: `). Not stored: the chunk's content, BM25 text and offsets are unchanged, and chunk sizing does not count it (the length guard does), so a chunk that fills the model's input window gets the prefix's tokens on top and may be cut by the embedding service: size chunks (CHUNK_MAX_TOKENS or the chunk size) with room for it. At most 2000 characters, no control character other than tab and newline. Omitted or null: the tenant's EMBEDDING_PASSAGE_PREFIX under the same rule as `embedding_query_prefix`. Identity, admin-only. An ingest through a GoWe ingest backend into a collection that sets it is refused (422) until the worker workflow carries the collection's record.",
+      "description": "Role-aware embedding (#1061): text prepended to each chunk's text before it is embedded at ingest (e.g. `passage: `). Not stored: the chunk's content, BM25 text and offsets are unchanged, and chunk sizing does not count it (the length guard does), so a chunk that fills the model's input window gets the prefix's tokens on top and may be cut by the embedding service: size chunks (CHUNK_MAX_TOKENS or the chunk size) with room for it. At most 2000 characters, no control character other than tab and newline. Omitted or null: the tenant's EMBEDDING_PASSAGE_PREFIX under the same rule as `embedding_query_prefix`. Identity, admin-only. An ingest through a GoWe ingest backend into a collection that sets it is refused (422) unless the deployment's ingest workflow names a stamped tools image ragstack-tools-v1.6.27 or later.",
       "type": ["string", "null"],
       "maxLength": 2000
     },
@@ -86,7 +86,7 @@
       "type": ["object", "null"]
     },
     "embedding_output_dim": {
-      "description": "Output dimension (#1061): keep the first n components of every returned vector and re-normalise to unit length, for queries and passages alike (Matryoshka models). The collection's vector size becomes n. A JSON integer, 1 <= n <= the embedding model's dimension (422 otherwise); refused (422) together with a `dimensions` key in `embedding_extra_body` or `embedding_query_extra_body` (the API slices itself and never sends `dimensions`). A service answer shorter than n is a 502 on query/retrieve (a failed ingest job), never padded. No tenant default. Identity (spec_hash, physical name), admin-only; an ingest through a GoWe ingest backend into such a collection is refused (422) for now.",
+      "description": "Output dimension (#1061): keep the first n components of every returned vector and re-normalise to unit length, for queries and passages alike (Matryoshka models). The collection's vector size becomes n. A JSON integer, 1 <= n <= the embedding model's dimension (422 otherwise); refused (422) together with a `dimensions` key in `embedding_extra_body` or `embedding_query_extra_body` (the API slices itself and never sends `dimensions`). A service answer shorter than n is a 502 on query/retrieve (a failed ingest job), never padded. No tenant default. Identity (spec_hash, physical name), admin-only; an ingest through a GoWe ingest backend into such a collection is refused (422) unless the deployment's ingest workflow names a stamped tools image ragstack-tools-v1.6.27 or later.",
       "type": ["integer", "null"],
       "minimum": 1
     }
