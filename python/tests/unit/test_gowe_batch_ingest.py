@@ -483,11 +483,12 @@ ROLE_CASES = [{"embedding_passage_prefix": "passage: "}, {"embedding_output_dim"
 
 
 @pytest.mark.parametrize("role", ROLE_CASES, ids=["prefix", "dim", "both"])
-@pytest.mark.parametrize("image", ["ragstack-tools-v1.6.26-b1.sif", "ragstack-worker.sif", None])
+@pytest.mark.parametrize("image", ["ragstack-tools-v1.6.26-b1.sif", "ragstack-worker.sif",
+                                   "ragstack-tools-v1.6.24-b1.sif"])
 @pytest.mark.parametrize("workflow", ["jats-ingest.cwl", "ingest-bulk.cwl"])
 def test_passage_role_fields_on_an_older_image_are_refused_before_any_batch(
         tmp_path, stores, capsys, role, image, workflow):
-    """``None`` = the workflow text exactly as shipped (v1.6.24 today).
+    """v1.6.24 is the image the tree pinned until the v1.6.28 release.
     MUTATION: drop the image gate → main runs → fails."""
     _plan(tmp_path, 2)
     gowe = _stub_gowe(tmp_path)
