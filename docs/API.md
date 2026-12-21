@@ -816,10 +816,18 @@ model can be stored at a fraction of its dimension. Four optional create fields
   the stored size; `embed_shard` records them in the embedding file's header, and
   `load_embeddings` refuses a file whose header does not show the entry's values (or
   shows values the entry does not set), and vectors that are not the stored size — a
-  load applies nothing. Because the API's GoWe ingest workflow does not hand the embed
-  step the collection id yet, `POST /v1/ingest` / uploads on `INGEST_BACKEND=gowe` into
-  a collection with a passage prefix or an output dimension answer `422` (the query-side
-  fields do not block ingest).
+  load applies nothing. Every shipped workflow binds `collection_id` to the step that
+  embeds (`ingest_shard` / `embed_shard --collection-id`), so on `INGEST_BACKEND=gowe`
+  `POST /v1/ingest` / uploads into a collection with a passage prefix or an output
+  dimension are dispatched when the registered workflow names a stamped tools image
+  **`ragstack-tools-v1.6.27` or later** (the first whose tools apply the fields), and
+  answer `422` before anything is reserved or written otherwise — an older image would
+  store unprefixed, full-size vectors with no error, and an unstamped
+  `ragstack-worker.sif` may be any build. A workflow whose `embed_shard` step does not
+  bind `collection_id` is refused the same way. `gowe_batch_ingest.py` applies the same
+  two checks to the workflow text it submits (exit 2). The submission carries no new
+  input, and the chunk budget does not count the prefix on either path. The query-side
+  fields never block ingest.
 - **Provenance:** the manifest records the set fields under `embedding` (part of its
   `spec_hash`); the ingest guard refuses an ingest whose entry's fields differ from the
   manifest's.
