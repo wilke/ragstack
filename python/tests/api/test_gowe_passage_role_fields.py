@@ -118,3 +118,50 @@ async def test_query_fields_only_are_dispatched_on_any_image(
     _set_roles(monkeypatch, query_prefix="query: ")
     status, ok = await _ingest(client, endpoint)
     assert status == ok and gowe["engine"].submissions
+
+
+# --- #1071 review F1/N1: an older image hidden from the site scanner ---------------------
+
+def _hide_older_image(cwl: str, shape: str) -> str:
+    """The capable workflow with ONE more step requirement GoWe's YAML parser
+    would honour, naming an older image in a form the site scanner skips."""
+    old = "ragstack-tools-v1.6.24-b1.sif"
+    extra = {
+        "flow_mapping": f"hints:\n  DockerRequirement: {{dockerPull: {old}, dockerImageId: {old}}}\n",
+        "flow_list": f"hints:\n  - {{class: DockerRequirement, dockerPull: {old}}}\n",
+        "quoted_key": f'hints:\n  DockerRequirement:\n    "dockerPull": {old}\n',
+        "next_line": f"hints:\n  DockerRequirement:\n    dockerPull:\n      {old}\n",
+    }[shape]
+    return cwl + "\n" + extra
+
+
+@pytest.mark.parametrize("shape", ["flow_mapping", "flow_list", "quoted_key", "next_line"])
+def test_an_image_key_the_scanner_cannot_read_fails_closed(shape) -> None:
+    """MUTATION: gate on tool_image_of alone → the hidden older image is admitted."""
+    from ragstack.tool_image import names_role_field_capable_image
+    capable = _shipped_scatter(CAPABLE)
+    assert names_role_field_capable_image(capable)
+    assert not names_role_field_capable_image(_hide_older_image(capable, shape))
+
+
+@pytest.mark.parametrize("name,ok", [
+    ("ragstack-tools-v1.6.27-b1.sif", True),
+    ("ragstack-tools-v1.6.27+1229873f-b2.sif", True),
+    ("ragstack-tools-v1.7.0-b1.sif", True),
+    ("ragstack-tools-v1.6.27.dev3-b1.sif", False),
+    ("ragstack-tools-v1.6.2_7-b1.sif", False),
+    ("ragstack-tools-v1.6.27-rc1-b1.sif", False),
+    ("ragstack-tools-v1.6.26+1229873f-b1.sif", False),
+])
+def test_only_a_three_integer_version_counts(name, ok) -> None:
+    from ragstack.tool_image import names_role_field_capable_image
+    assert names_role_field_capable_image(_shipped_scatter(name)) is ok
+
+
+async def test_a_hidden_older_image_is_refused_at_the_endpoint(client, gowe, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setattr(gowe["backend"], "workflow_cwl",
+                        _hide_older_image(_shipped_scatter(CAPABLE), "flow_mapping"))
+    _set_roles(monkeypatch, passage_prefix="passage: ")
+    r = await _upload(client, "a.pdf")
+    assert r.status_code == 422
+    assert not gowe["engine"].submissions

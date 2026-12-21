@@ -5695,7 +5695,8 @@ components:
             the same rule. Identity, admin-only. A GoWe-backend ingest into a
             collection that sets it is refused (422) unless the deployment's
             ingest workflow names a stamped tools image
-            `ragstack-tools-v1.6.27` or later.
+            `ragstack-tools-v1.6.27` or later and binds the collection to
+            every embedding step.
           type: [string, "null"]
           maxLength: 2000
         embedding_query_extra_body:
@@ -5721,7 +5722,8 @@ components:
             never padded. No tenant default. Identity (spec_hash, physical
             name), admin-only; a GoWe-backend ingest into such a collection is
             refused (422) unless the deployment's ingest workflow names a
-            stamped tools image `ragstack-tools-v1.6.27` or later.
+            stamped tools image `ragstack-tools-v1.6.27` or later and binds
+            the collection to every embedding step.
           type: [integer, "null"]
           minimum: 1
       additionalProperties: false
