@@ -220,8 +220,8 @@ steps:
       class: CommandLineTool
       requirements:
         DockerRequirement:
-          dockerPull: ragstack-tools-v1.6.24-b1.sif
-          dockerImageId: ragstack-tools-v1.6.24-b1.sif
+          dockerPull: ragstack-tools-v1.6.27-b1.sif
+          dockerImageId: ragstack-tools-v1.6.27-b1.sif
         NetworkAccess:
           networkAccess: true
       baseCommand: [python, /opt/ragstack/scripts/embed_shard.py]
@@ -361,8 +361,8 @@ steps:
       class: CommandLineTool
       requirements:
         DockerRequirement:
-          dockerPull: ragstack-tools-v1.6.24-b1.sif
-          dockerImageId: ragstack-tools-v1.6.24-b1.sif
+          dockerPull: ragstack-tools-v1.6.27-b1.sif
+          dockerImageId: ragstack-tools-v1.6.27-b1.sif
         NetworkAccess:
           networkAccess: true
       baseCommand: [python, /opt/ragstack/scripts/glossary_step.py]
@@ -424,8 +424,8 @@ steps:
       class: CommandLineTool
       requirements:
         DockerRequirement:
-          dockerPull: ragstack-tools-v1.6.24-b1.sif
-          dockerImageId: ragstack-tools-v1.6.24-b1.sif
+          dockerPull: ragstack-tools-v1.6.27-b1.sif
+          dockerImageId: ragstack-tools-v1.6.27-b1.sif
       baseCommand: [python, /opt/ragstack/scripts/glossary_file.py, merge]
       permanentFailCodes: [2]
       inputs:
@@ -451,8 +451,8 @@ steps:
       class: CommandLineTool
       requirements:
         DockerRequirement:
-          dockerPull: ragstack-tools-v1.6.24-b1.sif
-          dockerImageId: ragstack-tools-v1.6.24-b1.sif
+          dockerPull: ragstack-tools-v1.6.27-b1.sif
+          dockerImageId: ragstack-tools-v1.6.27-b1.sif
       baseCommand: [python, /opt/ragstack/scripts/merge_receipts.py]
       inputs:
         receipts:
