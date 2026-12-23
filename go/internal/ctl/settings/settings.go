@@ -288,6 +288,11 @@ var public = set(
 	// Query-time HNSW search depth (integer 1..4096 or empty; value rule in
 	// rules.go). No credential, no path, no URL; changes nothing stored.
 	"QDRANT_SEARCH_HNSW_EF",
+	// #1078: quantized-collection search options (bool / number 1..256 or
+	// empty; value rules in rules.go). No credential, no path, no URL;
+	// changes nothing stored.
+	"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING",
+	"QDRANT_SEARCH_QUANTIZATION_RESCORE",
 	"QDRANT_TIMEOUT",
 	"QDRANT_UPSERT_BATCH_SIZE",
 	"QDRANT_UPSERT_CONCURRENCY",

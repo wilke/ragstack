@@ -29,6 +29,7 @@ from qdrant_client.models import (
     PayloadSchemaType,
     PointIdsList,
     PointStruct,
+    QuantizationSearchParams,
     SearchParams,
     VectorParams,
 )
@@ -313,6 +314,13 @@ _CREATE_DATATYPES = ("float32", "float16")
 #: bound is ours, so a typo cannot make every query crawl.
 _SEARCH_HNSW_EF_MAX = 4096
 
+#: Bounds of ``search_quantization_oversampling``. Mirror
+#: ``ragstack.config.QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING_MIN/_MAX`` (#1078).
+#: Below 1 Qdrant fetches fewer candidates than asked for; the upper bound is
+#: ours, so a typo cannot make every rescoring query read thousands of vectors.
+_SEARCH_OVERSAMPLING_MIN = 1.0
+_SEARCH_OVERSAMPLING_MAX = 256.0
+
 
 class QdrantVectorStore:
     """VectorStore protocol implementation backed by Qdrant.
@@ -337,6 +345,8 @@ class QdrantVectorStore:
         vector_datatype: str = "float32",
         vector_datatype_explicit: bool = True,
         search_hnsw_ef: int | None = None,
+        search_quantization_rescore: bool | None = None,
+        search_quantization_oversampling: float | None = None,
     ) -> None:
         # `timeout` (seconds) bounds each request; raise it for heavy ops (large
         # filtered deletes) so they fail fast/explicitly instead of hanging.
@@ -401,6 +411,32 @@ class QdrantVectorStore:
                 f"search_hnsw_ef={search_hnsw_ef!r} is not an integer in 1..{_SEARCH_HNSW_EF_MAX}"
             )
         self._search_hnsw_ef = search_hnsw_ef
+        # #1078 QDRANT_SEARCH_QUANTIZATION_RESCORE / _OVERSAMPLING: how a
+        # collection with quantized vectors (binary / int8) is searched —
+        # rescore the candidates against the original vectors, and fetch
+        # `oversampling` x limit candidates first. None = not sent. Qdrant
+        # ignores both on a collection without quantized vectors.
+        if search_quantization_rescore is not None and not isinstance(
+            search_quantization_rescore, bool
+        ):
+            raise ValueError(
+                f"search_quantization_rescore={search_quantization_rescore!r} is not a boolean"
+            )
+        self._search_quantization_rescore = search_quantization_rescore
+        oversampling = search_quantization_oversampling
+        if oversampling is not None:
+            if (
+                isinstance(oversampling, bool)
+                or not isinstance(oversampling, (int, float))
+                # NaN fails both comparisons; +-inf fails the range.
+                or not _SEARCH_OVERSAMPLING_MIN <= oversampling <= _SEARCH_OVERSAMPLING_MAX
+            ):
+                raise ValueError(
+                    f"search_quantization_oversampling={oversampling!r} is not a number in "
+                    f"{_SEARCH_OVERSAMPLING_MIN:g}..{_SEARCH_OVERSAMPLING_MAX:g}"
+                )
+            oversampling = float(oversampling)
+        self._search_quantization_oversampling = oversampling
 
     @property
     def vector_datatype(self) -> str:
@@ -420,12 +456,37 @@ class QdrantVectorStore:
         none is sent (Qdrant's default applies)."""
         return self._search_hnsw_ef
 
+    @property
+    def search_quantization_rescore(self) -> bool | None:
+        """Whether vector queries ask Qdrant to rescore quantized candidates
+        against the original vectors, or ``None`` when not sent."""
+        return self._search_quantization_rescore
+
+    @property
+    def search_quantization_oversampling(self) -> float | None:
+        """The quantization oversampling factor sent with every vector query,
+        or ``None`` when not sent."""
+        return self._search_quantization_oversampling
+
     def _search_kwargs(self) -> dict[str, Any]:
         """Extra ``query_points`` arguments for a vector query: empty when
-        ``search_hnsw_ef`` is unset, so the call is unchanged."""
-        if self._search_hnsw_ef is None:
+        ``search_hnsw_ef`` and both quantization options are unset, so the call
+        is unchanged. Only the options that are set are put on the params."""
+        rescore = self._search_quantization_rescore
+        oversampling = self._search_quantization_oversampling
+        if self._search_hnsw_ef is None and rescore is None and oversampling is None:
             return {}
-        return {"search_params": SearchParams(hnsw_ef=self._search_hnsw_ef)}
+        params: dict[str, Any] = {}
+        if self._search_hnsw_ef is not None:
+            params["hnsw_ef"] = self._search_hnsw_ef
+        if rescore is not None or oversampling is not None:
+            quant: dict[str, Any] = {}
+            if rescore is not None:
+                quant["rescore"] = rescore
+            if oversampling is not None:
+                quant["oversampling"] = oversampling
+            params["quantization"] = QuantizationSearchParams(**quant)
+        return {"search_params": SearchParams(**params)}
 
     @property
     def stored_vector_datatype(self) -> str | None:

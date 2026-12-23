@@ -26,6 +26,12 @@ LEGACY_VECTOR_DATATYPE = "float32"
 #: bound is ours, so a typo (an extra digit) cannot make every query crawl.
 QDRANT_SEARCH_HNSW_EF_MAX = 4096
 
+#: Bounds of ``QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING`` (#1078). Below 1 Qdrant
+#: would fetch fewer quantized candidates than asked for; the upper bound is
+#: ours, so a typo cannot make every rescoring query read thousands of vectors.
+QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING_MIN = 1.0
+QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING_MAX = 256.0
+
 
 def url_allowed(url: str, allowlist: list[str]) -> bool:
     """Whether ``url`` passes the ``MODEL_URL_ALLOWLIST`` SSRF gate.
@@ -203,6 +209,52 @@ class Settings(BaseSettings):
             raise ValueError(
                 f"QDRANT_SEARCH_HNSW_EF={value} must be an integer in "
                 f"1..{QDRANT_SEARCH_HNSW_EF_MAX} (unset = Qdrant's default)"
+            )
+        return value
+
+    # #1078: how a collection with QUANTIZED vectors (binary / int8) is searched.
+    # RESCORE re-ranks the quantized candidates against the original vectors;
+    # OVERSAMPLING fetches oversampling x limit candidates before rescoring.
+    # Unset (default, or an empty string) = not sent, so with hnsw_ef also unset
+    # the request is exactly what it was before the settings existed. Qdrant
+    # ignores both on a collection without quantized vectors. Query-time only.
+    qdrant_search_quantization_rescore: bool | None = None
+    qdrant_search_quantization_oversampling: float | None = None
+
+    @field_validator("qdrant_search_quantization_rescore", mode="before")
+    @classmethod
+    def _empty_qdrant_search_quantization_rescore_is_unset(cls, value: Any) -> Any:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("qdrant_search_quantization_oversampling", mode="before")
+    @classmethod
+    def _qdrant_search_quantization_oversampling_before(cls, value: Any) -> Any:
+        if isinstance(value, str) and not value.strip():
+            return None
+        if isinstance(value, bool):
+            # pydantic would coerce True to 1.0.
+            raise ValueError(
+                f"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING={value!r} must be a number, not a boolean"
+            )
+        return value
+
+    @field_validator("qdrant_search_quantization_oversampling")
+    @classmethod
+    def _validate_qdrant_search_quantization_oversampling(
+        cls, value: float | None
+    ) -> float | None:
+        # NaN fails both comparisons and +-inf the range, so both are refused.
+        if value is not None and not (
+            QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING_MIN
+            <= value
+            <= QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING_MAX
+        ):
+            raise ValueError(
+                f"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING={value} must be a finite number in "
+                f"{QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING_MIN:g}.."
+                f"{QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING_MAX:g} (unset = not sent)"
             )
         return value
     # Explicit Qdrant collection override. When set (env QDRANT_COLLECTION_EXPLICIT),

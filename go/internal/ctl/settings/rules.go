@@ -351,6 +351,40 @@ func qdrantSearchHNSWEF(v string) error {
 	return nil
 }
 
+// qdrantSearchQuantizationRescore is empty (unset: not sent) or a pydantic
+// boolean (#1078).
+func qdrantSearchQuantizationRescore(v string) error {
+	if v == "" {
+		return nil
+	}
+	return pydanticBool(v)
+}
+
+// qdrantSearchQuantizationOversamplingMin/Max mirror
+// config.QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING_MIN/_MAX.
+const (
+	qdrantSearchQuantizationOversamplingMin = 1.0
+	qdrantSearchQuantizationOversamplingMax = 256.0
+)
+
+// qdrantSearchQuantizationOversampling is empty (unset: not sent) or a finite
+// decimal number in 1..256 (#1078). NaN and infinities parse in pydantic but
+// the API refuses them at boot, so they are refused here.
+func qdrantSearchQuantizationOversampling(v string) error {
+	if v == "" {
+		return nil
+	}
+	if err := nonNegativeFloat(v); err != nil {
+		return err
+	}
+	f, _ := strconv.ParseFloat(strings.ReplaceAll(v, "_", ""), 64)
+	if f < qdrantSearchQuantizationOversamplingMin || f > qdrantSearchQuantizationOversamplingMax {
+		return fmt.Errorf("%q must be a number in %g..%g (empty = not sent)", v,
+			qdrantSearchQuantizationOversamplingMin, qdrantSearchQuantizationOversamplingMax)
+	}
+	return nil
+}
+
 // servedModel is a model id the API sends verbatim (or compares with what a
 // sidecar reports): non-empty, no whitespace, no control character.
 func servedModel(v string) error {
@@ -775,6 +809,24 @@ var publicRules = map[string]PublicRule{
 			"(GenSLM 1M float16 m=16: recall@10 0.960 default, 0.967 at 128, 0.978 at 256, 0.987 at 512; " +
 			"median 3.1/3.3/4.4/6.2 ms). Query-time only: no reindex, nothing stored changes. Applies at " +
 			"`tenant restart <t> --only api`, no re-ingest.",
+	},
+	// #1078: how a collection with quantized vectors is searched.
+	"QDRANT_SEARCH_QUANTIZATION_RESCORE": {
+		Check: qdrantSearchQuantizationRescore,
+		Scope: ScopeAPIRestart,
+		Help: "true|false (default empty = not sent, Qdrant's default): whether every Qdrant vector search " +
+			"rescores the quantized (binary / int8) candidates against the original vectors. Qdrant ignores " +
+			"it on a collection without quantized vectors. Query-time only: no reindex, nothing stored " +
+			"changes. Applies at `tenant restart <t> --only api`, no re-ingest.",
+	},
+	"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING": {
+		Check: qdrantSearchQuantizationOversampling,
+		Scope: ScopeAPIRestart,
+		Help: "a number 1..256 (default empty = not sent): every Qdrant vector search on a quantized " +
+			"collection fetches oversampling x limit candidates before rescoring. Qdrant ignores it on a " +
+			"collection without quantized vectors (10M GenSLM, binary + rescore + oversampling 64 + hnsw_ef " +
+			"512: recall@10 0.9975 protein / 0.996 DNA). Query-time only: no reindex, nothing stored " +
+			"changes. Applies at `tenant restart <t> --only api`, no re-ingest.",
 	},
 	// #747: the duplicate-paper guard.
 	"DUPLICATE_POLICY": {
