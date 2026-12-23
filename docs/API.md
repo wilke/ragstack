@@ -2247,6 +2247,7 @@ Key environment variables (see `python/ragstack/config.py` for the full set):
 | `QDRANT_URL`, `QDRANT_TIMEOUT` | Qdrant instance; per-request bound in seconds (default **30**). Unset before #346 the client fell back to httpx's 5 s and a slow-but-healthy search surfaced as a bare 500; now a search that exceeds it is a **503** `qdrant unavailable: …` naming the collection, instance, cause and this knob |
 | `QDRANT_VECTOR_DATATYPE` | `float16` (default) \| `float32` (the opt-out), case-insensitive (#1059): now only the **default** storage type of a new collection's vectors — `float16` deliberately, see [Vector storage type](#vector-storage-type-vector_datatype) for the precision note and the upgrade note. `POST /v1/collections` takes a per-collection [`vector_datatype`](#vector-storage-type-vector_datatype) and records the resolved type (this setting when omitted) in the registry row; the API, a restore after eviction and a bulk or GoWe loader (`ingest_shard`, `load_embeddings`, `ingest_jsonl`, `ingest_chunks`) then create the physical collection with the **recorded** type. The setting applies directly only to a create that omits the field and to the tenant's default (non-registry) collection. A registry row that records no type (created before the field existed) is **not** governed by it: it is re-created `float32`, and the API backfills the row from what Qdrant stores at its next start. `float16` halves vector storage and page cache and loses nothing for a half-precision embedding model/source (GenSLM, SFR, Nemotron); for a true float32 model the ranking effect is negligible but not zero. **Applies only at creation**: an existing collection keeps its type (Qdrant cannot convert in place — switching means re-create and reload); a collection whose stored type differs is used as it is — one **warning** per store when the type was recorded for it, one **INFO** line when none is recorded (the default collection, or a pre-#1059 row before its backfill). `uint8` is not offered (it needs uint8-valued vectors). With `float32` the create request is unchanged from before the setting existed |
 | `QDRANT_SEARCH_HNSW_EF` | integer **1..4096**, default unset: the query-time HNSW search depth (`hnsw_ef`) sent with every Qdrant vector search, for the default collection and every registry / user-created collection alike. Unset or empty sends no search params, so Qdrant's own default applies — the request is unchanged from before the setting existed. 0, negative, above 4096 or non-integer refuses boot (the bound is ragstack's, against a typo; Qdrant has none). Query-time only: no reindex, nothing stored changes; applies at the next API restart. The effective value is logged in the startup line `qdrant collection ready: … search_hnsw_ef=…`. See [Search depth](#qdrant-search-depth-qdrant_search_hnsw_ef) |
+| `QDRANT_SEARCH_QUANTIZATION_RESCORE`, `QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING` | boolean, and number **1.0..256.0**, both default unset (#1078): how every Qdrant vector search treats a collection with **quantized** vectors (binary / int8) — rescore the quantized candidates against the original vectors, and fetch *oversampling* × limit candidates before rescoring. Sent together with `QDRANT_SEARCH_HNSW_EF` as one `search_params` object carrying only the options that are set; with all three unset or empty no search params are sent and the request is unchanged from before the settings existed. Qdrant ignores both on a collection without quantized vectors, so they are safe on a tenant with mixed collections. A non-boolean rescore, or an oversampling below 1, above 256, NaN, infinite or non-numeric, refuses boot. Query-time only: no reindex, nothing stored changes; applies at the next API restart. Logged in the startup line `qdrant collection ready: … search_quantization_rescore=… search_quantization_oversampling=…`. See [Quantized collections](#quantized-collections-qdrant_search_quantization_rescore-qdrant_search_quantization_oversampling) |
 | `TEXT_BACKEND`, `ELASTICSEARCH_INDEX` | `elasticsearch` \| `memory` (**test-only**, as above) for BM25 |
 | `GRAPH_BACKEND`, `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` | `neo4j` (durable property graph) \| `disabled` (no graph) \| `memory` (default, in-process, lost on restart — **test-only**, as above). `neo4j` requires the `neo4j` driver — the `graph` extra (`pip install ragstack[graph]`) — installed in **both** the API's environment **and** the worker image (`load_graph.py`, and `load_embeddings.py`'s graph replay, both construct `Neo4jGraphStore`; `extract_graph.py` does not — it only writes the extraction delta); it is not bundled by default. Constructing the store happens at API startup (`lifespan`), so a selected-but-missing driver is a **fatal boot-time error**, not a lazy failure on the first graph call (#404) |
 | `RERANK_ENABLED`, `RERANK_CANDIDATES`, `CROSSENCODER_SIDECAR_URL` | cross-encoder rerank stage |
@@ -2279,9 +2280,39 @@ true nearest neighbours at the cost of latency. Measured on the GenSLM collectio
 `m=16` / `ef_construct=100`), recall@10 against exact search was 0.960 at Qdrant's default, 0.967 at 128,
 0.978 at 256 and 0.987 at 512, with median search latency 3.1 / 3.3 / 4.4 / 6.2 ms. It is a pure query-time
 knob — no reindex, no change to stored data — so it can be raised or reverted with an API restart. It is
-tenant-wide (no per-collection or per-request override) and does not touch quantization search params.
+tenant-wide (no per-collection or per-request override); when the quantization settings below are set it is
+sent in the same `search_params` object.
 The offline tools under `python/scripts` (`search.py`, `scripts/eval/*`) do not read it: an offline evaluation
 against a tenant that sets it measures Qdrant's default depth unless the tool sets its own.
+
+### Quantized collections (`QDRANT_SEARCH_QUANTIZATION_RESCORE`, `QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING`)
+
+A collection with quantized vectors (binary or scalar int8) searches the small quantized copy first. Without
+rescoring and oversampling, recall drops sharply: on 10 M GenSLM vectors (Qdrant 1.18.0, recall@10 against exact
+float16 search) binary quantization alone gave 0.69 (protein) / 0.66 (DNA). With
+`QDRANT_SEARCH_QUANTIZATION_RESCORE=true`, Qdrant re-ranks the candidates against the **original** vectors, so
+those vectors are read on every query (from the page cache, or from disk when they are `on_disk` and not cached);
+`QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING=N` first fetches N × limit quantized candidates. The measured reference
+point: **binary + rescore + oversampling 64 + `QDRANT_SEARCH_HNSW_EF=512` gave recall@10 0.9975 (protein) / 0.996
+(DNA)** at 3.9 GB of quantized vectors per collection (against 23.9 GB float16), median cold latency 70 / 54 ms.
+
+Both settings are tenant-wide and query-time only. Qdrant ignores them on a collection without quantized vectors.
+Like `QDRANT_SEARCH_HNSW_EF`, the offline tools under `python/scripts` do not read them.
+
+**Operator note — enabling quantization on an existing collection.** ragstack does not yet create or convert
+quantized collections (that is Part B of #1078). Until then, enable it directly in Qdrant, for example binary
+quantization with the original vectors moved to disk:
+
+```bash
+curl -X PATCH "$QDRANT_URL/collections/<name>" -H 'Content-Type: application/json' -d '{
+  "vectors": {"": {"on_disk": true}},
+  "quantization_config": {"binary": {"always_ram": true}}
+}'
+```
+
+(For a collection with named vectors, use the vector's name instead of `""`; for int8, use
+`{"scalar": {"type": "int8", "always_ram": true}}`.) Qdrant rebuilds the quantized copy in the background — wait for
+the collection status to return to `green` before measuring — then set the two search settings and restart the API.
 
 ---
 

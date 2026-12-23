@@ -244,6 +244,8 @@ def _build_vector_store():
             # pre-existing collection of another type is an INFO, not a warning.
             vector_datatype_explicit=False,
             search_hnsw_ef=settings.qdrant_search_hnsw_ef,
+            search_quantization_rescore=settings.qdrant_search_quantization_rescore,
+            search_quantization_oversampling=settings.qdrant_search_quantization_oversampling,
         )
 
     if settings.require_durable_backends:
@@ -484,6 +486,8 @@ def _vector_store_for(
             vector_datatype_explicit=vector_datatype is not None,
             # Query-time search depth: every collection's searches honour it.
             search_hnsw_ef=settings.qdrant_search_hnsw_ef,
+            search_quantization_rescore=settings.qdrant_search_quantization_rescore,
+            search_quantization_oversampling=settings.qdrant_search_quantization_oversampling,
         )
 
     if settings.require_durable_backends:
@@ -2589,7 +2593,8 @@ async def lifespan(app: FastAPI):
         try:
             await vector_store.ensure_collection()
             log.info(
-                "qdrant collection ready: %s (vector_size=%d, search_hnsw_ef=%s)",
+                "qdrant collection ready: %s (vector_size=%d, search_hnsw_ef=%s, "
+                "search_quantization_rescore=%s, search_quantization_oversampling=%s)",
                 getattr(
                     vector_store,
                     "_collection",
@@ -2598,6 +2603,12 @@ async def lifespan(app: FastAPI):
                 settings.embedding_model_dim,
                 # None = no search params sent; Qdrant's own default applies.
                 settings.qdrant_search_hnsw_ef or "qdrant-default",
+                # None = not sent (#1078); Qdrant ignores both on a collection
+                # without quantized vectors.
+                "unset"
+                if settings.qdrant_search_quantization_rescore is None
+                else settings.qdrant_search_quantization_rescore,
+                settings.qdrant_search_quantization_oversampling or "unset",
             )
         except VectorDimMismatch:
             # Fatal misconfiguration — refuse to start rather than write mixed
