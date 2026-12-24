@@ -9,17 +9,25 @@ where the extension points are.
 > the design does. For a specific deployment, see [DEPLOYMENT.md](DEPLOYMENT.md) and that
 > environment's own operations page.
 >
-> Reflects `main` as of 2026-08-27. This describes the **Python** implementation, which is
-> the one in service. (`go/` holds an unfinished Phase-1 scaffold that is not deployed and
-> not part of the API surface; it is out of scope here.)
+> Reflects `main` as of 2026-08-27; the serving-plane statements (this note, §1, §2, §4.0,
+> §5, §10) were updated on 2026-12-24 at `dcd2e63` for
+> [ADR-0016](adr/0016-go-serving-plane.md). The component and data-flow sections describe
+> the **Python** implementation, which is the one tenants run today. ADR-0016 (Accepted
+> 2026-12-23) moves the tenant API to a new Go program and keeps Python "only where it is
+> used as a program, not a server"; see [§4.0](#40-serving-plane-adr-0016) for what that
+> means at `main` now.
 
 ---
 
 ## 1. What it is
 
 RAGStack is a **multi-tenant Retrieval-Augmented Generation platform** exposed as a single
-HTTP API (Python/FastAPI) conforming to one OpenAPI 3.1
-contract.
+HTTP API conforming to one OpenAPI 3.1
+contract. The server tenants run today is Python/FastAPI; per
+[ADR-0016](adr/0016-go-serving-plane.md) the tenant API is moving to Go
+(`go/cmd/ragstack-api`). "✅ Python" in the **Status** column below says where the
+capability is implemented today, not where it will live
+([§4.0](#40-serving-plane-adr-0016)).
 
 | Capability | What it does | Status |
 |---|---|---|
@@ -52,14 +60,15 @@ stage returns partial results, never a 500).
 
 ## 2. Repository shape
 
-A polyglot monorepo with two implementations of one API, a shared contract, and a
-black-box conformance suite that neither implementation can import from.
+A polyglot monorepo with two implementations of one API while ADR-0016's migration runs,
+a shared contract, and a black-box conformance suite that neither implementation can
+import from.
 
 | Directory | Contents |
 |---|---|
 | `contracts/` | `openapi.yaml` + JSON schemas (`additionalProperties: false`) + fixtures. **Source of truth for the API surface.** |
-| `python/` | Python / FastAPI implementation — **the API** |
-| `go/` | An unfinished scaffold. Not deployed, not on the published surface. |
+| `python/` | Python / FastAPI server — the API tenants run today, feature-frozen since 2026-12-23 (security fixes only, ADR-0016 decision 4) — and the Python programs run as CWL workflow steps in the tools image (loaders, tokenizers, chunkers, and for now the embed and load steps; ADR-0016 decision 2) |
+| `go/` | `cmd/ragstack-api` + `internal/tenantapi/`: the Go tenant API (ADR-0016), phase 1 (read path) in progress. `cmd/ragstack-ctl` + `internal/ctl/`: the control plane (ADR-0007). `cmd/api` + `internal/{api,auth,config,grading}`: the old frozen scaffold, still in the tree, which ADR-0016 deletes (plan step P23). `cmd/ragstack-compare`, `cmd/ragstack-load`: the comparison and load tools (plan P24, P25); `internal/settings`: the one Go settings definition shared by the tenant API and the ctl (P2); `cmd/mcp`: a standalone MCP server over the HTTP API |
 | `conformance/` | pytest + httpx, over HTTP, against a running server; selected by env var, no imports from the implementation |
 | `sidecars/` | Independent FastAPI model services (embedding, cross-encoder, legacy FAISS) |
 | `cwl/` | CWL tool + workflow definitions for the workflow-engine ingest path |
@@ -67,9 +76,11 @@ black-box conformance suite that neither implementation can import from.
 | `deploy/`, `apptainer/` | Container and rootless-HPC deployment definitions |
 
 **Changing the API means:** update `contracts/openapi.yaml` and the relevant schema first,
-then implement in both languages, then verify with conformance against each. Where the two
-implementations disagree on a field name, the schema is authoritative and the diverging
-side is the bug.
+then implement, then verify with conformance. `contracts/openapi.yaml` and `conformance/`
+"are the specification for both implementations" (ADR-0016 decision 5); new API features
+are built in Go, and the Python server takes security fixes only (decision 4). Where the
+two implementations disagree on a field name, the schema is authoritative and the
+diverging side is the bug.
 
 ---
 
@@ -149,7 +160,55 @@ it created yesterday as an outage is wrong; that is the restore path working.
 
 ## 4. System components
 
-### 4.1 API layer (`python/ragstack/api/`)
+### 4.0 Serving plane (ADR-0016)
+
+[ADR-0016](adr/0016-go-serving-plane.md) (Accepted 2026-12-23; supersedes in part
+ADR-0006 decisions 3 and 4 with amendments 4a and 4b) decides:
+
+- **The tenant API is Go, written fresh:** `go/cmd/ragstack-api` and
+  `go/internal/tenantapi/`, per the phase-1 plan
+  ([design/go-api-phase1.md](design/go-api-phase1.md)). "The frozen scaffold is deleted,
+  not grown."
+- **Python is the workflow-step runtime:** it "remains only where it is used as a
+  program, not a server" — inside the tools image, as CWL workflow steps run by GoWe
+  (loaders, tokenizers, chunkers, and for now the embed and load steps); outside the
+  product tree, the evaluation studies and the model sidecars.
+- **The language boundary is the workflow-step boundary:** Go and Python exchange files
+  (workflow inputs, outputs, receipts); they do not call each other's functions, share a
+  settings module, or import each other's code.
+- **`ragstack-ctl` stays a separate Go program** (ADR-0007 stands); the tenant API and the
+  ctl may share Go packages but not privileges.
+
+Phases (ADR-0016 decision 4), and where `main` stands at `dcd2e63`:
+
+| Phase | Scope | At `main` |
+|---|---|---|
+| 1 | Read path: the 16 read operations and what they depend on | Handlers implemented in #1086–#1108 (plan steps P2–P21, P24, P25; #1084 is the plan, #1085 the ADR). Every one of the 16 has a Go handler; `GET /v1/ingest/{job_id}` and `GET /v1/jobs` are not served when `JOB_STORE_BACKEND=memory` (`go/internal/tenantapi/app/listings.go`). Not yet merged: P22 (split front and CI), P23 (delete the scaffold), P26 (key digests, stage B) |
+| 2 | Ingest through Shock and GoWe, and collection writes | Not started |
+| 3 | Sharing and admin operations | Not started |
+| not ported for now | graph (4 operations), grading (11 operations) | Python-served; "the Python API cannot be removed while a tenant uses them" |
+
+A phase-1 operation this build does not serve (today: the two job routes under
+`JOB_STORE_BACKEND=memory`) answers **501** from `ragstack-api`
+(`go/internal/tenantapi/httpapi/router.go` `notImplemented`), never 404, so a gateway path
+split cannot fall through silently. Operations outside phase 1 are not routed at all: 404
+(405 when the path exists under another method). Until the write routes
+exist, serving reads from Go means a per-path split at the gateway or a comparison-only
+deployment, and "no tenant is pointed wholly at Go before then" (decision 5). The Go API
+performs no DDL, backfill or boot-time repair on shared files, and a tenant must be
+switchable between the two servers, both ways, on the same stores, registry files, ACL
+and job stores, with no migration step.
+`go/cmd/ragstack-compare` and `go/cmd/ragstack-load` compare two implementations query by
+query and measure latency and throughput.
+
+The rest of §4, the diagram in §5, the flows in §6 and the code paths cited in §7 describe
+the **Python** server (§7's routes are the contract's): the serving path tenants run
+today, which is feature-frozen ("security fixes only. New API features are built in Go")
+and is replaced by the Go tenant API phase by phase. Of the ingestion code in §4.3, the
+loaders, tokenizers, chunkers and the embed and load steps are what continues, as workflow
+steps.
+
+### 4.1 API layer (`python/ragstack/api/`) — the Python serving path, feature-frozen (ADR-0016)
 `main.py` assembles routers behind CORS + security. `deps.py` is the composition root — its
 `lifespan()` builds every backend from config at startup and exposes them via `Depends()`
 providers. `security.py` implements constant-time API-key auth, server-side tenant
@@ -348,9 +407,23 @@ graph TB
     WF --> ES
 ```
 
+The "RAGStack API (FastAPI)" box is the Python server tenants run today; under ADR-0016
+the Go tenant API takes its place operation by operation ([§4.0](#40-serving-plane-adr-0016)).
+
 Step-level diagrams of ingest, indexing and retrieval, with the planned document
 and chunk registry ([ADR-0012](adr/0012-document-chunk-registry.md)), are in
 [diagrams/system-components.md](diagrams/system-components.md).
+
+**Planned data-plane changes.** Three further records are **Proposed**, not decided, and
+nothing above assumes them:
+
+- [ADR-0013](adr/0013-collection-owns-its-data.md) — a collection owns its data: in the
+  new `instance` scheme each collection instance has its own stores and no per-chunk read
+  filter; existing `stamped` collections move only after a risk check.
+- [ADR-0014](adr/0014-backups-and-eviction.md) — collection backups belong to the owner;
+  eviction needs a current backup (same instance, no write since), deletion does not.
+- [ADR-0015](adr/0015-loads-build-new-stores.md) — loads build new stores, then switch:
+  one leased load at a time, fenced writes, drop only what nothing can reach.
 
 ---
 
@@ -617,6 +690,8 @@ selecting it by config — not editing the pipeline. Most live in
 |---|---|
 | Per-capability internals, algorithms, 33 diagrams | [ARCHITECTURE-DEEP-DIVE.md](ARCHITECTURE-DEEP-DIVE.md) |
 | Why a decision was made | [ADR index](adr/README.md) |
+| The Go serving plane and its phase-1 plan | [ADR-0016](adr/0016-go-serving-plane.md), [design/go-api-phase1.md](design/go-api-phase1.md) |
+| Proposed data-plane changes | [ADR-0012](adr/0012-document-chunk-registry.md), [ADR-0013](adr/0013-collection-owns-its-data.md), [ADR-0014](adr/0014-backups-and-eviction.md), [ADR-0015](adr/0015-loads-build-new-stores.md) |
 | Design intent and milestones | [SPEC.md](../SPEC.md) |
 | Current state, TODOs, checkpoints | [STATUS.md](../STATUS.md) |
 | HTTP reference | [API.md](API.md) |

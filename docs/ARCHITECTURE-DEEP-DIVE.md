@@ -11,10 +11,25 @@ parallelizable**, whether it distinguishes **single vs bulk** operation, and a
 > plane (GoWe/CWL, ADR-0006); `ragstack-ctl` (Go) appears only where it bounds a
 > tenant (§9).
 >
+> **Serving plane (ADR-0016, Accepted 2026-12-23).** The tenant API moves to Go, written
+> fresh (`go/cmd/ragstack-api`, `go/internal/tenantapi/`); Python "remains only where it
+> is used as a program, not a server": the loaders, tokenizers, chunkers and, for now, the
+> embed and load steps, run as CWL workflow steps inside the tools image. The phase-1
+> handlers (the 16 read operations) are implemented in #1086–#1108 (#1084 is the plan,
+> [design/go-api-phase1.md](design/go-api-phase1.md), #1085 the ADR; plan steps P22, P23
+> and P26 are open); phase 2 (ingest and collection
+> writes) and phase 3 (sharing and admin) have not started, graph and grading are not
+> ported, and the old scaffold (`go/cmd/api`, `go/internal/{api,auth,config,grading}`) is
+> still in the tree until plan step P23 deletes it. The `python/ragstack/api/` request
+> handling cited below is therefore the **Python serving path tenants run today**,
+> feature-frozen since 2026-12-23 ("it receives security fixes only. New API features are
+> built in Go"); the per-path split or comparison-only interim and the 501 for unserved
+> phase-1 operations are in [ARCHITECTURE.md §4.0](ARCHITECTURE.md#40-serving-plane-adr-0016).
+>
 > **Verified against `main` @ `22b44be` on 2026-09-23; updated against `f3fb936` on
 > 2026-10-04 for #642–#654 (ADR-0010 tool-image binding, the `chunk_method` enum,
 > per-collection memory stores, DOI enrichment on by default, no store-URL defaults
-> in `load_embeddings.py`); §5.2 updated against `0e9bbb0` on 2026-10-05 for ADR-0010's three-artifact model (#666) and #655 step 1 (#664), and, with §8's archive layout, against `33642f9` the same day for step 2's provenance fields (#668); §5.2 updated against `cdcf737` on 2026-10-06 for step 4's identity check and `ragstack-ctl gowe render` (#672) and #678's refusal of a stamped tree with `GOWE_IMAGE_DIRS` unset; §5.2 updated against `a730cc9` on 2026-10-08 for step 5: v1.6.6, the first stamped release, and #706's removal of the substitution; §5.2 and §7.1 updated against `8e62f22` (v1.6.7) on 2026-10-21 for #750/#752 (`rewrite_strategies` on `/v1/retrieve`) and the v1.6.7 rollout, with the matching sentences in §0, §3.4 and §6; §5.2 updated on 2026-10-21 for hackathon's move to v1.6.7 and ADR-0010's acceptance.** Rewritten section by
+> in `load_embeddings.py`); §5.2 updated against `0e9bbb0` on 2026-10-05 for ADR-0010's three-artifact model (#666) and #655 step 1 (#664), and, with §8's archive layout, against `33642f9` the same day for step 2's provenance fields (#668); §5.2 updated against `cdcf737` on 2026-10-06 for step 4's identity check and `ragstack-ctl gowe render` (#672) and #678's refusal of a stamped tree with `GOWE_IMAGE_DIRS` unset; §5.2 updated against `a730cc9` on 2026-10-08 for step 5: v1.6.6, the first stamped release, and #706's removal of the substitution; §5.2 and §7.1 updated against `8e62f22` (v1.6.7) on 2026-10-21 for #750/#752 (`rewrite_strategies` on `/v1/retrieve`) and the v1.6.7 rollout, with the matching sentences in §0, §3.4 and §6; §5.2 updated on 2026-10-21 for hackathon's move to v1.6.7 and ADR-0010's acceptance; the header, §0, §3.1, §7.1, §8.0 and §9.8 updated against `dcd2e63` on 2026-12-24 for ADR-0016 (#1084–#1108) and the Proposed ADR-0013–0015.** Rewritten section by
 > section from the code; the previous version (2026-07-03) predated ADR-0002–0009.
 > **Citations** are repo-relative path + symbol; the **symbol is authoritative**,
 > and a line number, where given, was checked at that commit — re-derive it from the
@@ -59,7 +74,8 @@ branch **before** `_resolve_ingest_target` (`documents.py:1060` / `:1490`) is
 reached, so on a GoWe deployment the API process never loads, chunks or embeds a
 document — the CWL workflow does.
 
-ADR-0006 (Status: Proposed, supersedes ADR-0001) records the intent behind this
+ADR-0006 (Status: Proposed, supersedes ADR-0001; superseded in part by ADR-0016,
+which leaves decisions 1 and 2 quoted here standing) records the intent behind this
 split: the offline plane on GoWe/CWL is "accepted as built"; the in-process path is
 "dev/test only, selected by `ingest_backend=local` and never exposed to
 self-service users"; `ingest_jsonl.py` is "retired: deprecated now … deleted after
@@ -109,7 +125,9 @@ flowchart TD
 ```
 
 **Querying has one path and no bulk API.** `POST /v1/query` and `POST /v1/retrieve`
-(`python/ragstack/api/routers/query.py`) each serve one query; there is no
+(`python/ragstack/api/routers/query.py`, the Python serving path; the ADR-0016 Go tenant
+API serves the same two routes from `go/internal/tenantapi/httpapi/query.go` and
+`read.go`) each serve one query; there is no
 batch-query route. Both take `rewrite_strategies` (since #752, §7.1) and run the
 same expand → retrieve → fuse → rerank steps; only `/v1/query` generates. Intra-request fan-out and fairness belong to §6–§7.
 
@@ -933,7 +951,8 @@ these layers, by the collection's build spec. That comes first here.
    atomically swaps `app.state.generator` + `app.state.rewriters` (llm) or
    `app.state.reranker`. Only `base_urls[0]` is used. Extra URLs log a warning
    because fan-out for those tasks is deferred to the Go router (ADR-0001, per the
-   `apply_assignment` docstring).
+   `apply_assignment` docstring; that router is withdrawn: ADR-0006 decision 3, and
+   ADR-0016 keeps it withdrawn).
 5. **Per-request override:** `GET /v1/models/available`
    (`list_available_models`, `python/ragstack/api/routers/collections.py`) lists
    `HOT_SWAPPABLE` entries **without `base_urls`** to any authenticated caller.
@@ -2302,9 +2321,12 @@ variants and reranks once against the **original** query. It never generates
 and does not echo the variants (`RetrieveResponse` has no `rewritten_queries`).
 The default `["passthrough"]` yields `[query]`, the single-variant path
 `/v1/retrieve` always took, so a request without the field is byte-identical to
-before. The Go implementation accepts the field and ignores it
-(`go/internal/api/request.go` `RetrieveRequest.RewriteStrategies`): Go has no
-rewriters.
+before. The old Go scaffold accepts the field and ignores it
+(`go/internal/api/request.go` `RetrieveRequest.RewriteStrategies`): it has no
+rewriters. The ADR-0016 Go tenant API ports them
+(`go/internal/tenantapi/generate/rewrite.go`) and caps the list at
+`wire.MaxRewriteStrategies = 8` (`go/internal/tenantapi/wire/query.go`, enforced in
+`wire/decode.go`).
 
 **Algorithm / workflow:**
 1. `_expand_query(query, rewrite_strategies, rewriters)` (stage `rewrite`)
@@ -2319,8 +2341,8 @@ rewriters.
    `MAX_REWRITE_STRATEGIES = 8` entries: `max_length` on both request models,
    `maxItems: 8` on `RewriteStrategies` and in `contracts/schemas/query_request.json`
    and `retrieve_request.json`; a ninth entry is a 422 on `/v1/query` as well
-   as `/v1/retrieve` (Python; Go accepts the list unchecked, so the contract's
-   `maxItems` is enforced on one side only).
+   as `/v1/retrieve` (Python, and the ADR-0016 Go tenant API; only the old Go
+   scaffold accepts the list unchecked).
 2. Rewriters (`python/ragstack/rewriting/rewriters.py`):
    `PassthroughRewriter` returns `[query]`. `MultiQueryRewriter(n=Settings.multiquery_n,
    default 3)` asks for N paraphrases and returns `[query] + lines[:n]`.
@@ -2627,6 +2649,22 @@ A *collection* is one Qdrant collection plus one Elasticsearch index **of the sa
 **`spec_hash`.** `provenance.spec_hash(model, dim, chunk) = sha1("model|dim|chunk")[:8]`, denormalised onto every registry row (`collection_store.py::CollectionRecord.spec_hash`, `make_record`). It equals a corpus-mode name's digest and is what the archive manifest and restore replay compare (see 8.5); note it is **not** what the ingest-time 409 guard compares — see §9.3.
 
 **Instances and routing.** There is no per-tenant routing in the stores: a tenant is a whole API process with its own `QDRANT_URL` / `ELASTICSEARCH_URL` (ADR-0005). Within one process, `python/ragstack/store_routing.py::qdrant_url_for` / `es_url_for` map a **physical** collection/index name to an alternate instance via `qdrant_collection_routes` / `es_collection_routes` (both default `{}`, `config.py`); `deps.py::_build_vector_store` logs "routed to instance". Routed legs are refused for purge and for create-rollback drops (`routers/collections.py::_routed_store_legs`), because the registry cannot enumerate an instance it does not own.
+
+**Planned data-plane changes (Proposed, not in the code).** This section describes the
+stores as built. Four records would change them; all are **Proposed**:
+
+- [ADR-0012](adr/0012-document-chunk-registry.md) — a document and chunk registry is the
+  system of record, and the stores are projections of it.
+- [ADR-0013](adr/0013-collection-owns-its-data.md) — a collection owns its data: in the
+  `instance` scheme each collection instance has its own stores and no per-chunk read
+  filter; a `stamped` collection becomes `instance` only by a move, after a risk check.
+- [ADR-0014](adr/0014-backups-and-eviction.md) — backups belong to the owner; eviction
+  needs a current backup (same instance key, same backup epoch, no write since), deletion
+  does not.
+- [ADR-0015](adr/0015-loads-build-new-stores.md) — a load into an `instance` collection
+  builds a new generation (one Qdrant collection and one ES index), then switches
+  atomically; one leased load at
+  a time, fenced writes, and a retiring generation is dropped only when nothing names it.
 
 ### 8.1 The shared filter grammar (`python/ragstack/stores/filters.py`)
 
@@ -3103,7 +3141,7 @@ flowchart TD
 
 **The control plane, `ragstack-ctl`** (`go/cmd/ragstack-ctl`, `go/internal/ctl/**`, contract `contracts/ctl/openapi.yaml`, conformance `conformance/ctl/`): ADR-0007 is *Proposed* but largely implemented. One Go static binary is both CLI and daemon (`serve`, bound to `127.0.0.1:23990`, a non-loopback bind refused without an explicit flag). It owns: tenant create / start / stop / restart / backup / restore-as-fresh / handover / decommission-as-quarantine, credentials (`key mint|revoke`, `admin add|remove` editing a tenant's `ADMIN_SUBJECTS`, `sa create|disable|enable`), gateway render / apply / reload / rollback, boot persistence (`systemd --user` units under the `svcbvbrc` service account), `doctor`, `fleet`. `registry.json` (`contracts/ctl/schemas/registry.json`, `additionalProperties: false`; ports, stores with `ownership: exclusive|shared|unknown`, artifacts, tombstones, key fingerprints, `admin_subjects_count`) is the source of truth; `manifest.tsv`, units and nginx maps are projections. Its own authz is a deny-by-default 27-row operation × role matrix over two roles, `viewer` and `operator` (`go/internal/ctl/authz/matrix_gen.go`); a valid but unenrolled credential is 403; a browser session is read-only and every mutation re-presents an operator ctl key; both credentials together → 400.
 
-**What the ctl does NOT own: collection contents.** *"The ctl manages; it does not query"* is enforced as a fixed name→route table, `go/internal/ctl/drivers/tenantapi.go::routes` (L59-93): `GET /health`, `GET /v1/version`, `GET /v1/health/deep`, `GET /v1/collections` (`counts=false` for inventory; one `counts=true` call), `POST /v1/admin/service-accounts`, `POST …/{subject}/disable|enable`, `GET /v1/jobs` (a handover refuses over a running ingest), and — for the sandbox `selftest` only, origin restricted to the sandbox port block (`sandboxOrigin`) — `POST /v1/ingest` + `GET /v1/ingest/{id}`. A path not in the table cannot be reached; `%s` substitutions are validated against a narrow regex and `PathEscape`d; credentials go only to the tenant's registered loopback origin, no redirects. There is no search, retrieve or query route, so the ctl cannot become the federation gateway ADR-0005 deferred. On the tenant side, the only route added for it is `GET /v1/version` (`routers/version.py`; any credential, no role, Python-only in v1).
+**What the ctl does NOT own: collection contents.** *"The ctl manages; it does not query"* is enforced as a fixed name→route table, `go/internal/ctl/drivers/tenantapi.go::routes` (L59-93): `GET /health`, `GET /v1/version`, `GET /v1/health/deep`, `GET /v1/collections` (`counts=false` for inventory; one `counts=true` call), `POST /v1/admin/service-accounts`, `POST …/{subject}/disable|enable`, `GET /v1/jobs` (a handover refuses over a running ingest), and — for the sandbox `selftest` only, origin restricted to the sandbox port block (`sandboxOrigin`) — `POST /v1/ingest` + `GET /v1/ingest/{id}`. A path not in the table cannot be reached; `%s` substitutions are validated against a narrow regex and `PathEscape`d; credentials go only to the tenant's registered loopback origin, no redirects. There is no search, retrieve or query route, so the ctl cannot become the federation gateway ADR-0005 deferred. On the tenant side, the only route added for it is `GET /v1/version` (`routers/version.py`; any credential, no role; Python-only in v1, and now also served by the ADR-0016 Go tenant API, `go/internal/tenantapi/httpapi/health.go` `versionHandler`).
 
 **Diagram:**
 ```mermaid
