@@ -26,11 +26,19 @@ Sections:
   request on another base URL; the routing itself is tested in Go);
 * cursor: ``encode_cursor`` / ``decode_cursor`` outcomes for a table of
   inputs, so both languages accept and refuse the same tokens.
+
+It also writes cursor_fuzz.json: ``decode_cursor``'s verdict on a few
+thousand tokens drawn by a seeded RNG (fuzz_tokens) from the base64
+alphabets, pads, whitespace, punctuation and non-ASCII characters, as
+``[token, decoded doc_id]`` for an accepted token and ``[token]`` for a
+refused one. The Go differential test must agree on every row.
 """
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
+import random
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -241,6 +249,62 @@ async def main() -> None:
     server.shutdown()
     (HERE / "python_requests.json").write_text(
         json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    write_cursor_fuzz()
+
+
+# Characters the fuzzed cursors are drawn from, weighted toward the base64
+# alphabets so that many tokens decode; the rest exercise pads, skipped
+# characters and the ASCII check (including non-ASCII after a closing pad).
+FUZZ_ALPHABET = (
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" * 2
+    + "+/-_" * 3 + "=" * 12 + " \t\n\r!.:*%\x00\x7f" + "é中\U0001F600\x80\xff"
+)
+FUZZ_SEED = 1414
+FUZZ_COUNT = 4000
+
+
+def fuzz_tokens() -> list[str]:
+    rng = random.Random(FUZZ_SEED)
+    seen: set[str] = set()
+    tokens: list[str] = []
+    while len(tokens) < FUZZ_COUNT:
+        if len(tokens) % 2:
+            # A random draw from the alphabet.
+            tok = "".join(rng.choice(FUZZ_ALPHABET) for _ in range(rng.randint(0, 14)))
+        else:
+            # A cursor Python issued (random UTF-8 text or random bytes),
+            # then up to three edits: insert, replace or delete a character.
+            if rng.random() < 0.5:
+                raw = "".join(rng.choice("abc-_/é中\U0001F600 ") for _ in range(rng.randint(0, 9)))
+                tok = encode_cursor(raw)
+            else:
+                tok = base64.urlsafe_b64encode(rng.randbytes(rng.randint(0, 9))).decode("ascii")
+            for _ in range(rng.randint(0, 3)):
+                at = rng.randint(0, len(tok))
+                op = rng.randrange(3)
+                ch = rng.choice(FUZZ_ALPHABET)
+                if op == 0:
+                    tok = tok[:at] + ch + tok[at:]
+                elif op == 1 and at < len(tok):
+                    tok = tok[:at] + ch + tok[at + 1:]
+                elif at < len(tok):
+                    tok = tok[:at] + tok[at + 1:]
+        if tok not in seen:
+            seen.add(tok)
+            tokens.append(tok)
+    return tokens
+
+
+def write_cursor_fuzz() -> None:
+    rows: list[list[str]] = []
+    for token in fuzz_tokens():
+        try:
+            rows.append([token, decode_cursor(token)])
+        except ValueError:
+            rows.append([token])
+    (HERE / "cursor_fuzz.json").write_text(
+        "[\n" + ",\n".join(json.dumps(r, ensure_ascii=True) for r in rows) + "\n]\n",
+        encoding="ascii")
 
 
 if __name__ == "__main__":

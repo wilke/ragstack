@@ -34,21 +34,64 @@
 // lone UTF-16 surrogate in a query or filter string, which Go cannot hold
 // (it becomes U+FFFD) where Python sends surrogatepass bytes.
 //
+// # Index names
+//
+// Pool.Store takes a physical index name that must come from a registry
+// Entry (Entry.ESIndex()), never from request data. It refuses, with an
+// *IndexNameError (errors.Is ErrIndexName), any name Elasticsearch would
+// read as several indices ("*", "_all", "a,b", "ragstack*", a remote
+// "cluster:index") or would refuse ("..", upper case, a leading '-', '_' or
+// '+', ...): see ValidateIndexName. OptionsFrom and NewPool apply the same
+// rule to every ES_COLLECTION_ROUTES key.
+//
+// # Credentials
+//
+// A configured base URL is an Endpoint, which keeps any userinfo in an
+// unexported field and prints redacted under every fmt verb; Pool formats
+// itself without its fields; URLFor and Error.URL carry the URL without
+// userinfo; the API key and basic-auth header are settings.Hidden.
+//
 // # Errors
 //
 // Every failure after the request is built is an *Error with a Kind:
 // timeout, unreachable and store (5xx / non-JSON body) are what Python
 // reports as StoreUnavailable (Unavailable, Reason); index-not-found,
-// too-many-clauses, bad-request, rejected and bad-response are not. The
-// caller decides what each becomes (503, degraded entry, or the listing's
-// empty page). Error text holds the operation, index, URL without userinfo,
-// kind, status, the ES error type and the timeout bound: never query text,
-// filter values, credentials or ES "reason" strings. The package does not
-// log.
+// too-many-clauses, bad-request, rejected, bad-response and too-large are
+// not. Error text holds the operation, index, URL without userinfo, kind,
+// status, the ES error type and the timeout bound: never query text, filter
+// values, credentials or ES "reason" strings. The package does not log.
+//
+// # Bounds
 //
 // Every call takes a context. Each attempt is bounded by
-// ELASTICSEARCH_TIMEOUT (10 s when unset, the Python client's default);
-// connection errors and 429/502/503/504 are retried up to three times, as
-// elastic_transport does, and the context bounds the total. A caller's
+// ELASTICSEARCH_TIMEOUT (10 s when unset, the Python client's default),
+// clamped to [MinTimeout, MaxTimeout] (1 ms .. 1 h; non-finite or <= 0 is
+// refused at OptionsFrom/NewPool). Connection errors and 429/502/503/504 are
+// retried up to three times, as elastic_transport does, with a short
+// jittered back-off (and at least the server's Retry-After on a 429, capped
+// at 2 s); every attempt sends the same bytes. All attempts together are
+// bounded by the caller's context and by Options.TotalTimeout, which
+// defaults to twice the per-attempt timeout when the context has no
+// deadline. The status is read before the body: an error body is read up to
+// 64 KiB, a 2xx body up to Options.MaxResponseBytes (64 MiB by default);
+// beyond that the call fails with KindTooLarge, without retrying. A caller's
 // cancellation is returned as context.Canceled, not as a store failure.
+//
+// # For handlers
+//
+// This package never swallows a failure; the handler step decides what each
+// becomes. Per the plan, a handler may turn a failure into an EMPTY listing
+// (or "no glossaries") only when it is
+//
+//   - Unavailable() (timeout, unreachable, store: Python's StoreUnavailable,
+//     when the endpoint degrades rather than answering 503), or
+//   - KindIndexNotFound (the collection's text index was never created).
+//
+// Every other kind must surface: KindRejected (401/403 and other 4xx: the
+// API's credentials or the cluster's security setup are wrong) as 503, so
+// a misconfiguration is never mistaken for "no documents";
+// KindBadResponse and KindTooLarge as 500; KindBadRequest and
+// KindTooManyClauses as the endpoint's documented 4xx/500 mapping. A
+// malformed cursor is ErrMalformedCursor (400) and an *IndexNameError is an
+// internal error (500): neither is a store state.
 package text

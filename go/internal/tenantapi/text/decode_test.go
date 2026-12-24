@@ -167,10 +167,29 @@ func TestListDocumentsFullPageWithSkippedBucketAdvances(t *testing.T) {
 	if err != nil || len(p.Documents) != 1 || p.NextCursor != EncodeCursor("b") {
 		t.Fatalf("%+v %v", p, err)
 	}
-	// No aggregations at all: an empty page, as resp.get(...) defaults give.
-	st, _ = cannedStore(t, 200, `{"hits":{"hits":[]}}`)
-	p, err = st.ListDocuments(context.Background(), scoped(t, "{}", false, tset{"acme"}), 2, "")
-	if err != nil || len(p.Documents) != 0 || p.NextCursor != "" {
+}
+
+// A 200 listing reply without aggregations.docs.buckets is not an answer
+// to the composite request: bad_response, as count treats a missing
+// "count", never a silently empty page (Python's .get defaults would give
+// one). An empty buckets list is still the empty page.
+func TestListDocumentsMissingAggregationIsBadResponse(t *testing.T) {
+	for _, body := range []string{
+		`{"hits":{"hits":[]}}`,
+		`{"aggregations":{}}`,
+		`{"aggregations":{"docs":{}}}`,
+		`{"aggregations":{"docs":{"after_key":{"doc_id":"x"}}}}`,
+	} {
+		st, _ := cannedStore(t, 200, body)
+		p, err := st.ListDocuments(context.Background(), scoped(t, "{}", false, tset{"acme"}), 2, "")
+		var e *Error
+		if !errors.As(err, &e) || e.Kind != KindBadResponse || e.Unavailable() {
+			t.Errorf("%s: %+v %v", body, p, err)
+		}
+	}
+	st, _ := cannedStore(t, 200, `{"aggregations":{"docs":{"buckets":[]}}}`)
+	if p, err := st.ListDocuments(context.Background(), scoped(t, "{}", false, tset{"acme"}), 2, ""); err != nil ||
+		len(p.Documents) != 0 || p.NextCursor != "" {
 		t.Fatalf("%+v %v", p, err)
 	}
 }

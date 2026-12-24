@@ -122,7 +122,7 @@ func TestPerRequestTimeoutIsNotRetried(t *testing.T) {
 	var calls atomic.Int32
 	url := slowServer(t, 2*time.Second, &calls)
 	timeout := 0.05
-	p, err := NewPool(Options{Backend: BackendElasticsearch, URL: url, Timeout: &timeout})
+	p, err := NewPool(Options{Backend: BackendElasticsearch, URL: NewEndpoint(url), Timeout: &timeout})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestCredentialsNeverInErrors(t *testing.T) {
 	rec := newRecorder(t)
 	rec.respond = func(w http.ResponseWriter, _ *http.Request, _ []byte) { w.WriteHeader(500) }
 	u := strings.Replace(rec.URL, "http://", "http://user:pa55word@", 1)
-	p, err := NewPool(Options{Backend: BackendElasticsearch, URL: u})
+	p, err := NewPool(Options{Backend: BackendElasticsearch, URL: NewEndpoint(u)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestCredentialsNeverInErrors(t *testing.T) {
 		t.Fatalf("basic auth not sent")
 	}
 	// An API key wins over userinfo, and is never printed.
-	p, _ = NewPool(Options{Backend: BackendElasticsearch, URL: u, APIKey: settings.NewHidden(fakeKey)})
+	p, _ = NewPool(Options{Backend: BackendElasticsearch, URL: NewEndpoint(u), APIKey: settings.NewHidden(fakeKey)})
 	st, _ = p.Store("ragstack")
 	_, err = st.CountTenants(context.Background(), scoped(t, "{}", false, tset{"acme"}))
 	assertClean(t, "api key", err)
@@ -236,7 +236,7 @@ func TestCredentialsNeverInErrors(t *testing.T) {
 		t.Fatalf("api key header")
 	}
 	// A bad URL is refused without echoing it.
-	_, err = NewPool(Options{Backend: BackendElasticsearch, URL: "ftp://user:pa55word@h"})
+	_, err = NewPool(Options{Backend: BackendElasticsearch, URL: NewEndpoint("ftp://user:pa55word@h")})
 	if err == nil || strings.Contains(err.Error(), "pa55word") {
 		t.Fatalf("%v", err)
 	}

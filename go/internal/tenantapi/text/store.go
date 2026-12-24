@@ -37,7 +37,9 @@ type Store interface {
 	// SymbolGlossaries is get_symbol_glossaries: the stored glossary of each
 	// chunk id one of the scope's tenants wrote. timeout > 0 bounds this
 	// request alone with no retries (RERANK_GLOSSARY_TIMEOUT); 0 uses the
-	// client's bound. A missing index is an empty result.
+	// client's bound. A missing index (404 index_not_found_exception, or a
+	// 404 naming no ES error type) is an empty result; any other 404 is a
+	// KindRejected error.
 	SymbolGlossaries(ctx context.Context, chunkIDs []string, s filters.Scoped, timeout time.Duration) (map[GlossaryKey]string, error)
 	// Probe is healthcheck: GET / (cluster info), no mutation.
 	Probe(ctx context.Context) error
@@ -186,9 +188,8 @@ func (ix *esIndex) SymbolGlossaries(ctx context.Context, chunkIDs []string, s fi
 	}
 	raw, err := ix.cl.do(ctx, c)
 	if err != nil {
-		var e *Error
-		if errors.As(err, &e) && e.Status == 404 {
-			return map[GlossaryKey]string{}, nil // NotFoundError → no glossaries
+		if glossaryNotFound(err) {
+			return map[GlossaryKey]string{}, nil
 		}
 		return nil, err
 	}
@@ -197,6 +198,25 @@ func (ix *esIndex) SymbolGlossaries(ctx context.Context, chunkIDs []string, s fi
 		return nil, ix.decodeErr("get_symbol_glossaries", err)
 	}
 	return out, nil
+}
+
+// glossaryNotFound is the 404 the glossary lookup reads as "no glossaries".
+//
+// Python catches every NotFoundError there. A _search 404 from ES itself
+// names index_not_found_exception (the documented case: a collection whose
+// text index was never created); a 404 whose body names no ES error type
+// at all is what elasticsearch-py would also raise as NotFoundError, and is
+// kept as "no glossaries" for parity. A 404 whose body names a DIFFERENT
+// ES error type (e.g. resource_not_found_exception from a security realm or
+// a mis-set path prefix) is not a missing index: it is returned as the
+// KindRejected *Error so the caller sees it, a deliberate deviation from
+// Python's catch-all.
+func glossaryNotFound(err error) bool {
+	var e *Error
+	if !errors.As(err, &e) || e.Status != 404 {
+		return false
+	}
+	return e.Kind == KindIndexNotFound || e.ESType == ""
 }
 
 func (ix *esIndex) Probe(ctx context.Context) error {
@@ -435,15 +455,25 @@ func decodeList(raw []byte, limit int) (DocumentPage, error) {
 	if err != nil {
 		return DocumentPage{}, err
 	}
-	aggs, ok := getOr(resp, "aggregations", map[string]any{}).(map[string]any)
+	// Python reads resp.get("aggregations", {}).get("docs", {}) and so turns
+	// a reply without the aggregation into an empty, final page. ES always
+	// answers a composite aggregation with aggregations.docs.buckets (empty
+	// when nothing matches), so a 200 without them is not an answer to this
+	// request (a proxy, a wrong endpoint): KindBadResponse here, as count
+	// treats a reply without "count", never a silently empty listing.
+	av, err := get(resp, "aggregations", "docs")
+	if err != nil {
+		return DocumentPage{}, err
+	}
+	agg, ok := av.(map[string]any)
 	if !ok {
 		return DocumentPage{}, errBadField
 	}
-	agg, ok := getOr(aggs, "docs", map[string]any{}).(map[string]any)
-	if !ok {
-		return DocumentPage{}, errBadField
+	bv, err := get(agg, "buckets")
+	if err != nil {
+		return DocumentPage{}, err
 	}
-	buckets, ok := getOr(agg, "buckets", []any{}).([]any)
+	buckets, ok := bv.([]any)
 	if !ok {
 		return DocumentPage{}, errBadField
 	}

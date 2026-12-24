@@ -42,6 +42,10 @@ const (
 	// KindBadResponse: a 2xx JSON body without the fields the call reads
 	// (Python: KeyError/TypeError outside the guard, a 500).
 	KindBadResponse
+	// KindTooLarge: a 2xx body over Options.MaxResponseBytes (default
+	// DefaultMaxResponseBytes). Not retried, not an outage: a 500. Python
+	// has no cap.
+	KindTooLarge
 )
 
 func (k Kind) String() string {
@@ -62,6 +66,8 @@ func (k Kind) String() string {
 		return "rejected"
 	case KindBadResponse:
 		return "bad_response"
+	case KindTooLarge:
+		return "response_too_large"
 	}
 	return "unknown"
 }
@@ -77,6 +83,7 @@ var (
 	ErrBadRequest     = errors.New("text: elasticsearch refused the query")
 	ErrRejected       = errors.New("text: elasticsearch rejected the request")
 	ErrBadResponse    = errors.New("text: elasticsearch response not understood")
+	ErrTooLarge       = errors.New("text: elasticsearch response over the size limit")
 )
 
 var kindSentinel = map[Kind]error{
@@ -88,6 +95,7 @@ var kindSentinel = map[Kind]error{
 	KindBadRequest:     ErrBadRequest,
 	KindRejected:       ErrRejected,
 	KindBadResponse:    ErrBadResponse,
+	KindTooLarge:       ErrTooLarge,
 }
 
 // Error is a failed store call. Its text is _describe_failure's shape

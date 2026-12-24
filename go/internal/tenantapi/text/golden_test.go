@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -186,7 +187,7 @@ func (r *recorder) one(t *testing.T) captured {
 func storeAt(t *testing.T, url, index string, boost float64, key bool) Store {
 	t.Helper()
 	timeout := 30.0
-	o := Options{Backend: BackendElasticsearch, URL: url, Timeout: &timeout, GlossaryBoost: boost}
+	o := Options{Backend: BackendElasticsearch, URL: NewEndpoint(url), Timeout: &timeout, GlossaryBoost: boost}
 	if key {
 		o.APIKey = settings.NewHidden(fakeKey)
 	}
@@ -295,7 +296,16 @@ func TestGoldenIndexNames(t *testing.T) {
 	rec := newRecorder(t)
 	ctx := context.Background()
 	for _, row := range g.Index {
-		st := storeAt(t, rec.URL, row.Index, 0, row.APIKey)
+		var st Store
+		if ValidateIndexName(row.Index) == nil {
+			st = storeAt(t, rec.URL, row.Index, 0, row.APIKey)
+		} else {
+			// A name Pool.Store refuses (the quoting row) is still replayed
+			// on an esIndex built directly, so the path quoting stays pinned
+			// to Python's as a second line of defence.
+			def := storeAt(t, rec.URL, "ragstack", 0, row.APIKey).(*esIndex)
+			st = &esIndex{cl: def.cl, name: row.Index}
+		}
 		if _, err := st.Search(ctx, "x", 3, scoped(t, "{}", false, readableTenants("acme", nil))); err != nil {
 			t.Fatal(err)
 		}
@@ -342,4 +352,63 @@ func TestGoldenCursor(t *testing.T) {
 	if n < 30 {
 		t.Fatalf("only %d cursor rows", n)
 	}
+}
+
+// TestCursorFuzzDifferential replays testdata/cursor_fuzz.json, Python's
+// decode_cursor verdict on thousands of seeded fuzzed tokens
+// ([token, doc_id] accepted, [token] refused): Go must agree on every row.
+func TestCursorFuzzDifferential(t *testing.T) {
+	raw, err := os.ReadFile("testdata/cursor_fuzz.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows [][]string
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) < 2000 {
+		t.Fatalf("only %d fuzz rows", len(rows))
+	}
+	accepted, afterPad := 0, 0
+	for _, r := range rows {
+		got, err := DecodeCursor(r[0])
+		switch len(r) {
+		case 2:
+			accepted++
+			if err != nil || got != r[1] {
+				t.Errorf("DecodeCursor(%q) = %q, %v; Python accepts it as %q", r[0], got, err, r[1])
+			}
+		case 1:
+			if i := strings.IndexByte(r[0], '='); i >= 0 && !isASCII(r[0][i:]) {
+				afterPad++
+			}
+			if err != ErrMalformedCursor {
+				t.Errorf("DecodeCursor(%q) = %q, %v; Python refuses it", r[0], got, err)
+			}
+		default:
+			t.Fatalf("bad row %q", r)
+		}
+	}
+	if accepted < 200 || afterPad < 20 {
+		t.Fatalf("corpus too thin: %d accepted, %d with non-ASCII after a pad", accepted, afterPad)
+	}
+}
+
+// TestCursorNonASCIIAfterPad is the review's example: a2b_base64 stops at
+// the pad and never reads "é", but str.encode("ascii") already refused it.
+func TestCursorNonASCIIAfterPad(t *testing.T) {
+	for _, tok := range []string{"ShK=éC72", "ZG9j=é", "ZG9jLTAwNDI=é", "ZG==\x80"} {
+		if got, err := DecodeCursor(tok); err != ErrMalformedCursor {
+			t.Errorf("DecodeCursor(%q) = %q, %v; want ErrMalformedCursor", tok, got, err)
+		}
+	}
+}
+
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
 }

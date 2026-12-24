@@ -11,8 +11,8 @@ import (
 
 func TestPoolRoutes(t *testing.T) {
 	a, b := newRecorder(t), newRecorder(t)
-	p, err := NewPool(Options{Backend: BackendElasticsearch, URL: a.URL,
-		Routes: map[string]string{"ragstack_sfr_semantic_full": b.URL, "other": b.URL}})
+	p, err := NewPool(Options{Backend: BackendElasticsearch, URL: NewEndpoint(a.URL),
+		Routes: map[string]Endpoint{"ragstack_sfr_semantic_full": NewEndpoint(b.URL), "other": NewEndpoint(b.URL)}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,13 +50,13 @@ func TestPoolRoutes(t *testing.T) {
 }
 
 func TestPoolBadRouteFailsAtStart(t *testing.T) {
-	_, err := NewPool(Options{Backend: BackendElasticsearch, URL: "http://127.0.0.1:9",
-		Routes: map[string]string{"x": "not a url"}})
+	_, err := NewPool(Options{Backend: BackendElasticsearch, URL: NewEndpoint("http://127.0.0.1:9"),
+		Routes: map[string]Endpoint{"x": NewEndpoint("not a url")}})
 	if err == nil {
 		t.Fatal("bad route accepted")
 	}
 	z := 0.0
-	if _, err := NewPool(Options{Backend: BackendElasticsearch, URL: "http://127.0.0.1:9", Timeout: &z}); err == nil {
+	if _, err := NewPool(Options{Backend: BackendElasticsearch, URL: NewEndpoint("http://127.0.0.1:9"), Timeout: &z}); err == nil {
 		t.Fatal("zero timeout accepted")
 	}
 }
@@ -66,15 +66,18 @@ func TestOptionsFromSettings(t *testing.T) {
 	s := &settings.Settings{TextBackend: "elasticsearch", ElasticsearchURL: "http://h:9200",
 		ElasticsearchAPIKey: settings.NewHidden("k"), ElasticsearchTimeout: &to,
 		ESCollectionRoutes: map[string]string{"i": "http://r:9200"}, TextSymbolGlossaryBoost: 1.5}
-	o := OptionsFrom(s)
-	if o.Backend != "elasticsearch" || o.URL != "http://h:9200" || o.APIKey.Reveal() != "k" ||
-		*o.Timeout != 12.5 || o.Routes["i"] != "http://r:9200" || o.GlossaryBoost != 1.5 {
+	o, err := OptionsFrom(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Backend != "elasticsearch" || o.URL.raw != "http://h:9200" || o.APIKey.Reveal() != "k" ||
+		*o.Timeout != 12.5 || o.Routes["i"].raw != "http://r:9200" || o.GlossaryBoost != 1.5 {
 		t.Fatalf("%+v", o)
 	}
 }
 
 func TestMemoryBackend(t *testing.T) {
-	p, err := NewPool(Options{Backend: "memory", URL: "never used"})
+	p, err := NewPool(Options{Backend: "memory", URL: NewEndpoint("never used")})
 	if err != nil {
 		t.Fatal(err)
 	}

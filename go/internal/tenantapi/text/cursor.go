@@ -18,24 +18,30 @@ func EncodeCursor(docID string) string {
 	return base64.URLEncoding.EncodeToString([]byte(docID))
 }
 
-// DecodeCursor is ragstack.documents.decode_cursor, which is
-// base64.urlsafe_b64decode(token.encode("ascii")).decode("utf-8"): a
-// non-ASCII token is refused; '-' and '_' are read as '+' and '/', and both
+// DecodeCursor is ragstack.documents.decode_cursor
+// (python/ragstack/documents.py:71), which is
+// base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8"): the
+// WHOLE token must be ASCII, since str.encode("ascii") runs before any
+// decoding (so a non-ASCII byte after the closing pad, which a2b_base64
+// would never read, is still refused); '-' and '_' are read as '+' and '/', and both
 // alphabets are accepted; then binascii.a2b_base64 in its NON-strict mode,
 // ported statement by statement, which skips characters outside the
 // alphabet, ignores a pad before two data characters of a quad, stops at the
 // first complete pad, and refuses one dangling character or a quad without
 // its padding; finally the bytes must be valid UTF-8.
 func DecodeCursor(token string) (string, error) {
+	// str.encode("ascii") over the whole token, before a2b_base64 runs.
+	for i := 0; i < len(token); i++ {
+		if token[i] >= utf8.RuneSelf {
+			return "", ErrMalformedCursor
+		}
+	}
 	out := make([]byte, 0, len(token)*3/4+3)
 	quadPos := 0
 	var left byte
 	pads := 0
 	for i := 0; i < len(token); i++ {
 		c := token[i]
-		if c >= utf8.RuneSelf {
-			return "", ErrMalformedCursor // str.encode("ascii")
-		}
 		if c == '=' {
 			pads++
 			if quadPos >= 2 && quadPos+pads >= 4 {
