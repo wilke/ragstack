@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import tempfile
 import uuid
+from pathlib import Path
 
 import httpx
 import pytest
@@ -156,6 +157,69 @@ def _enable_ingest(monkeypatch):
     from ragstack.config import settings
 
     monkeypatch.setattr(settings, "ingest_root", tempfile.gettempdir())
+
+
+@pytest.fixture
+def path_ingest_admin(monkeypatch):
+    """Make the keyless caller an ``admin``, for a module whose tests ingest by
+    server path as a means, not as their subject.
+
+    ``POST /v1/ingest`` with a server-side ``source`` takes the admin role
+    (GHSA-62h2-c8fv-hj87), and the keyless principal is ``default_role``
+    (``user`` unless configured). A test whose subject is what a NON-admin may
+    do must not use this: it uploads (``POST /v1/ingest/upload``), the route a
+    user has. The rule itself is pinned in ``test_ingest_source_authz.py``."""
+    from ragstack.api import security
+    from ragstack.api.security import ROLE_ADMIN
+
+    monkeypatch.setattr(security.settings, "default_role", ROLE_ADMIN)
+
+
+@pytest.fixture
+def staged_at_job_end(monkeypatch):
+    """What each upload job had staged, captured as the job ends.
+
+    An upload job's staging directory is removed when the job reaches a terminal
+    status (GHSA-62h2-c8fv-hj87), and under ``ASGITransport`` the background
+    job has finished by the time the 202 returns — so a test cannot look at the
+    directory afterwards. This records, per job id, every file under the
+    INGEST_ROOT at the moment of removal (``{path relative to the root:
+    bytes}``), then lets the removal happen. Use with a per-test root."""
+    from ragstack.api.routers import documents
+    from ragstack.config import settings
+
+    seen: dict[str, dict[str, bytes]] = {}
+    remove = documents._remove_staging
+
+    def _record_then_remove(staging_dir, job_id):
+        root = Path(settings.ingest_root)
+        seen[job_id] = {
+            f.relative_to(root).as_posix(): f.read_bytes()
+            for f in sorted(root.rglob("*")) if f.is_file()
+        }
+        remove(staging_dir, job_id)
+
+    monkeypatch.setattr(documents, "_remove_staging", _record_then_remove)
+    return seen
+
+
+async def upload_text(
+    client: AsyncClient,
+    text: str = "an uploaded document",
+    *,
+    name: str = "doc.txt",
+    headers: dict[str, str] | None = None,
+    collection: str | None = None,
+) -> httpx.Response:
+    """``POST /v1/ingest/upload`` of one plain-text file — how a non-admin
+    caller ingests (202 on acceptance). A server-path ``POST /v1/ingest`` takes
+    the admin role, so tests about what a ``user`` may write go through here."""
+    return await client.post(
+        "/v1/ingest/upload",
+        files=[("files", (name, text.encode(), "text/plain"))],
+        data={"collection": collection} if collection is not None else None,
+        headers=headers,
+    )
 
 
 @pytest_asyncio.fixture

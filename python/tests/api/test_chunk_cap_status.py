@@ -31,7 +31,7 @@ from ragstack.api.security import ROLE_ADMIN, ROLE_USER
 from ragstack.collection_store import CollectionSpec, InMemoryCollectionStore
 from ragstack.ingestion.chunk_cap import CHUNK_CAP_EXCEEDED, format_refusal, is_cap_refusal
 from ragstack.ingestion.receipts import COMPLETED, FAILED, ShardReceipt
-from tests.api.conftest import SHARED_ID
+from tests.api.conftest import SHARED_ID, upload_text
 from tests.api.test_ingest_gowe_path import (  # noqa: F401 — the `gowe` fixture
     AUTH,
     TENANT,
@@ -133,9 +133,10 @@ def _doc(tmp_path, words: int = 40):
 
 async def test_local_refusal_surfaces_on_the_job_status(client, principals, _cleanup, tmp_path):
     await _install("lib", owner="owner")
-    r = await client.post("/v1/ingest", json={"source": str(_doc(tmp_path)), "collection": "lib"},
+    # the owner is a `user`, so the document arrives by upload
+    r = await upload_text(client, _doc(tmp_path).read_text(), collection="lib",
                           headers=_h("owner"))
-    assert r.status_code == 200, r.text
+    assert r.status_code == 202, r.text
     job_id = r.json()["job_id"]
     body = await _poll(client, job_id, _h("owner"))
     # The poll response keeps its contract shape; the reason is on the job.
@@ -174,7 +175,7 @@ async def test_admin_owned_collection_is_exempt(client, principals, _cleanup, tm
 async def test_override_wins_on_the_api_path(client, principals, _cleanup, tmp_path):
     # exempt by override, although user-created and over the default
     await _install("lib0", owner="owner", max_chunks=0)
-    r = await client.post("/v1/ingest", json={"source": str(_doc(tmp_path)), "collection": "lib0"},
+    r = await upload_text(client, _doc(tmp_path).read_text(), collection="lib0",
                           headers=_h("owner"))
     assert (await _poll(client, r.json()["job_id"], _h("owner")))["status"] == "completed"
     # capped by override, although admin-owned
@@ -186,8 +187,8 @@ async def test_override_wins_on_the_api_path(client, principals, _cleanup, tmp_p
 
 
 async def test_the_shared_default_surface_is_never_capped(client, principals, tmp_path):
-    r = await client.post("/v1/ingest", json={"source": str(_doc(tmp_path))}, headers=_h("owner"))
-    assert r.status_code == 200
+    r = await upload_text(client, _doc(tmp_path).read_text(), headers=_h("owner"))
+    assert r.status_code == 202
     assert (await _poll(client, r.json()["job_id"], _h("owner")))["status"] == "completed"
 
 

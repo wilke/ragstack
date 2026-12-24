@@ -25,6 +25,7 @@ from ragstack.api import security
 from ragstack.api.main import app
 from ragstack.api.security import ROLE_ADMIN, ROLE_USER
 from ragstack.jobstore import UNKNOWN
+from tests.api.conftest import upload_text
 
 pytestmark = pytest.mark.asyncio
 
@@ -50,10 +51,9 @@ def _h(who: str) -> dict:
 
 
 async def _ingest_and_wait(client, tmp_path, who: str, name: str = "doc.txt") -> str:
-    f = tmp_path / name
-    f.write_text(f"{who} document", encoding="utf-8")
-    r = await client.post("/v1/ingest", json={"source": str(f)}, headers=_h(who))
-    assert r.status_code == 200, r.text
+    # by upload: these callers are `user`s (a server-path source takes admin)
+    r = await upload_text(client, f"{who} document", name=name, headers=_h(who))
+    assert r.status_code == 202, r.text
     job_id = r.json()["job_id"]
     for _ in range(100):
         s = (await client.get(f"/v1/ingest/{job_id}", headers=_h(who))).json()

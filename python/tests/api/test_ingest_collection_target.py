@@ -11,6 +11,7 @@ import pytest
 
 from ragstack.api.collections import CollectionEntry
 from ragstack.api.deps import _chunker_for, build_ingestor_for
+from tests.api.conftest import upload_text
 
 
 def _entry(method: str = "fixed") -> CollectionEntry:
@@ -59,7 +60,7 @@ def test_build_ingestor_binds_collection_stores():
 
 @pytest.mark.asyncio
 async def test_ingest_unknown_collection_is_404(client):
-    r = await client.post("/v1/ingest", json={"source": "x.txt", "collection": "ghost"})
+    r = await upload_text(client, collection="ghost")
     assert r.status_code == 404
 
 
@@ -124,9 +125,7 @@ async def test_ingest_is_503_with_remediation_when_the_tokenizer_cannot_load(
         CollectionRegistry([*registry.entries(), entry], default_id=registry.default_id),
     )
 
-    r = await client.post(
-        "/v1/ingest", json={"source": str(src), "collection": "tok"}
-    )
+    r = await upload_text(client, collection="tok")
     assert r.status_code == 503, r.text
     assert "retry-after" not in {k.lower() for k in r.headers}, dict(r.headers)
     detail = r.json()["detail"]
@@ -141,15 +140,15 @@ async def test_ingest_is_503_with_remediation_when_the_tokenizer_cannot_load(
 @pytest.mark.asyncio
 async def test_ingest_default_collection_passes_through(client):
     # naming the default id uses the prebuilt ingestor (no per-collection build)
-    r = await client.post("/v1/ingest", json={"source": "x.txt", "collection": "default"})
-    assert r.status_code == 200
+    r = await upload_text(client, collection="default")
+    assert r.status_code == 202
 
 
 @pytest.mark.asyncio
 async def test_ingest_without_collection_still_works(client):
     # backward compatibility: omitting `collection` is unchanged behavior
-    r = await client.post("/v1/ingest", json={"source": "x.txt"})
-    assert r.status_code == 200
+    r = await upload_text(client)
+    assert r.status_code == 202
 
 
 # --------------------------------------------------------------------------- #
@@ -212,10 +211,8 @@ async def test_persona_implicit_ingest_lands_in_their_own_collection(
     the target, the job row records it, and the document is actually readable
     back from that collection."""
     p = caller_without_default_access
-    r = await p.client.post(
-        "/v1/ingest", json={"source": _doc(_ingest_root)}, headers=p.headers
-    )
-    assert r.status_code == 200, r.text
+    r = await upload_text(p.client, name="probe.txt", headers=p.headers)
+    assert r.status_code == 202, r.text
     assert r.json()["collection"] == p.readable_id
 
     job = await _app.state.job_store.get(r.json()["job_id"])
@@ -241,10 +238,8 @@ async def test_curator_implicit_ingest_prefers_the_pointer(
     `entries[0]`, so a picker that just took the first writable entry would
     give a different answer here."""
     p = caller_without_default_access
-    r = await p.client.post(
-        "/v1/ingest", json={"source": _doc(_ingest_root)}, headers=p.curator_headers
-    )
-    assert r.status_code == 200, r.text
+    r = await upload_text(p.client, headers=p.curator_headers)
+    assert r.status_code == 202, r.text
     assert r.json()["collection"] == p.default_id
     job = await _app.state.job_store.get(r.json()["job_id"])
     assert job.collection_id == p.default_id
@@ -263,9 +258,7 @@ async def test_a_caller_who_owns_nothing_is_refused_and_told_no_id(
     used to probe which collections exist."""
     p = caller_without_default_access
     mine, curated = _entries_of(p)
-    r = await p.client.post(
-        "/v1/ingest", json={"source": _doc(_ingest_root)}, headers=p.sharee_headers
-    )
+    r = await upload_text(p.client, headers=p.sharee_headers)
     assert r.status_code == 403, r.text
     detail = r.json()["detail"]
     assert detail == NO_WRITABLE
@@ -284,9 +277,7 @@ async def test_a_caller_who_can_read_nothing_gets_the_read_paths_404(
     every read path gives them, because it is the same state ("your listing is
     empty") and must not be two different sentences."""
     p = caller_without_default_access
-    r = await p.client.post(
-        "/v1/ingest", json={"source": _doc(_ingest_root)}, headers=p.outsider_headers
-    )
+    r = await upload_text(p.client, headers=p.outsider_headers)
     assert r.status_code == 404, r.text
     assert r.json()["detail"] == NO_ACCESSIBLE
 
@@ -304,11 +295,7 @@ async def test_an_explicitly_named_collection_never_enters_the_picker(
     would show up here as a 200."""
     p = caller_without_default_access
     mine, curated = _entries_of(p)
-    r = await p.client.post(
-        "/v1/ingest",
-        json={"source": _doc(_ingest_root), "collection": p.default_id},
-        headers=p.sharee_headers,
-    )
+    r = await upload_text(p.client, collection=p.default_id, headers=p.sharee_headers)
     assert r.status_code == 403, r.text
     # ...and it is NOT the picker's refusal — this one is about the named id.
     assert r.json()["detail"] != NO_WRITABLE
@@ -327,14 +314,8 @@ async def test_naming_an_unreadable_collection_stays_indistinguishable_from_unkn
     supplied. This is the ingest twin of the read paths' T4 guard, and the
     branch split in this PR is exactly the kind of change that could break it."""
     p = caller_without_default_access
-    src = _doc(_ingest_root)
-    unreadable = await p.client.post(
-        "/v1/ingest", json={"source": src, "collection": p.default_id}, headers=p.headers
-    )
-    unknown = await p.client.post(
-        "/v1/ingest", json={"source": src, "collection": "no-such-collection"},
-        headers=p.headers,
-    )
+    unreadable = await upload_text(p.client, collection=p.default_id, headers=p.headers)
+    unknown = await upload_text(p.client, collection="no-such-collection", headers=p.headers)
     assert unreadable.status_code == unknown.status_code == 404
     assert unreadable.json()["detail"].replace(repr(p.default_id), "<id>") == unknown.json()[
         "detail"
@@ -382,10 +363,8 @@ async def test_read_on_the_shared_surface_is_enough_to_implicit_ingest_there(
     surface absent: this pair is what shows the exemption is doing the work."""
     p = caller_without_default_access
     surface = await _register_surface(p)
-    r = await p.client.post(
-        "/v1/ingest", json={"source": _doc(_ingest_root)}, headers=p.sharee_headers
-    )
-    assert r.status_code == 200, r.text
+    r = await upload_text(p.client, headers=p.sharee_headers)
+    assert r.status_code == 202, r.text
     assert r.json()["collection"] == surface.id
     job = await _app.state.job_store.get(r.json()["job_id"])
     assert job.collection_id == surface.id
@@ -410,10 +389,8 @@ async def test_the_exemption_keys_on_the_surface_not_on_the_pointer(
     p = caller_without_default_access
     surface = await _register_surface(p)
     _mine, curated = _entries_of(p)
-    r = await p.client.post(
-        "/v1/ingest", json={"source": _doc(_ingest_root)}, headers=p.sharee_headers
-    )
-    assert r.status_code == 200, r.text
+    r = await upload_text(p.client, headers=p.sharee_headers)
+    assert r.status_code == 202, r.text
     assert r.json()["collection"] == surface.id != p.default_id
     assert await curated.text_index.count_tenants(["sharee"]) == 0
     assert await curated.vector_store.count_tenants(["sharee"]) == 0
@@ -437,12 +414,8 @@ async def test_explicitly_naming_the_shared_surface_is_accepted_under_enforced_a
     no-ops and this test would pass with the exemption deleted."""
     p = caller_without_default_access
     surface = await _register_surface(p)
-    r = await p.client.post(
-        "/v1/ingest",
-        json={"source": _doc(_ingest_root), "collection": surface.id},
-        headers=p.sharee_headers,
-    )
-    assert r.status_code == 200, r.text
+    r = await upload_text(p.client, collection=surface.id, headers=p.sharee_headers)
+    assert r.status_code == 202, r.text
     assert r.json()["collection"] == surface.id
     assert await surface.text_index.count_tenants(["sharee"]) == 1
 
@@ -455,8 +428,8 @@ async def test_explicitly_naming_the_pointer_target_still_works_keyless(client):
     deployment actually run, so it is pinned separately."""
     from tests.api.conftest import SHARED_ID
 
-    r = await client.post("/v1/ingest", json={"source": "x.txt", "collection": SHARED_ID})
-    assert r.status_code == 200, r.text
+    r = await upload_text(client, collection=SHARED_ID)
+    assert r.status_code == 202, r.text
     assert r.json()["collection"] == SHARED_ID
 
 
@@ -468,8 +441,8 @@ async def test_implicit_ingest_is_unchanged_keyless(client):
     started answering 403 here would break every keyless deployment."""
     from tests.api.conftest import SHARED_ID
 
-    r = await client.post("/v1/ingest", json={"source": "x.txt"})
-    assert r.status_code == 200, r.text
+    r = await upload_text(client)
+    assert r.status_code == 202, r.text
     assert r.json()["collection"] == SHARED_ID
 
 
@@ -507,9 +480,7 @@ async def test_a_dormant_pick_still_reaches_the_lifecycle_gate(
     _app.state.collection_store = store
     set_lifecycle_gate(LifecycleGate(store, cache_seconds=0.0, retry_after=30))
     try:
-        r = await p.client.post(
-            "/v1/ingest", json={"source": _doc(_ingest_root)}, headers=p.headers
-        )
+        r = await upload_text(p.client, headers=p.headers)
         assert r.status_code == 503, r.text
         assert r.headers.get("Retry-After") == "30"
         assert DORMANT in r.json()["detail"]
@@ -590,9 +561,11 @@ async def test_the_nothing_writable_403_leaks_no_id_the_caller_was_not_shown(
     assert listed == {"third-corpus"}, listed  # reads exactly one, owns none
 
     for r in (
+        # by path (refused on role before any collection is consulted) ...
         await p.client.post(
             "/v1/ingest", json={"source": _doc(_ingest_root)}, headers=p.outsider_headers
         ),
+        # ... and by upload (refused by the picker)
         await _upload(p, p.outsider_headers),
     ):
         assert r.status_code == 403, r.text

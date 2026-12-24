@@ -38,6 +38,7 @@ async def test_non_positive_top_k_rejected(client, path, bad_top_k):
     assert resp.status_code == 422
 
 
+@pytest.mark.usefixtures("path_ingest_admin")
 @pytest.mark.asyncio
 async def test_ingest_endpoint_returns_accepted(client):
     response = await client.post("/v1/ingest", json={"source": "/tmp/test.txt"})
@@ -47,6 +48,7 @@ async def test_ingest_endpoint_returns_accepted(client):
     assert "job_id" in body
 
 
+@pytest.mark.usefixtures("path_ingest_admin")
 @pytest.mark.asyncio
 async def test_ingest_async_flow_completes(client, tmp_path):
     """Ingest a real file, poll the job, and confirm it reaches completed."""
@@ -69,6 +71,7 @@ async def test_ingest_async_flow_completes(client, tmp_path):
     assert len(body["chunk_ids"]) > 0
 
 
+@pytest.mark.usefixtures("path_ingest_admin")
 @pytest.mark.asyncio
 async def test_ingest_directory_reports_item_counts(client, tmp_path):
     """A directory ingest creates one job spanning many items."""

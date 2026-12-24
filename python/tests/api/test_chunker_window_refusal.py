@@ -13,6 +13,9 @@ from ragstack.ingestion import chunker_config
 from ragstack.ingestion.tokenization import resolve_max_tokens as real_resolve_max_tokens
 from tests.unit.test_chunker_factory_parity import _entry
 
+# These tests ingest by server path as a means; that takes the admin role.
+pytestmark = pytest.mark.usefixtures("path_ingest_admin")
+
 
 @pytest.mark.asyncio
 async def test_ingest_answers_503_naming_the_collection_when_no_window(client, monkeypatch, tmp_path):

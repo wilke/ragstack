@@ -495,9 +495,10 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$API_BASE/v1/query" \
   -d '{"query": "smoke test", "collection": "ASM_COLLECTION", "top_k": 1}'
 
 # (b) cannot ingest into it             -> 403 (readable but not writable)
-curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$API_BASE/v1/ingest" \
-  -H "X-API-Key: $SVC_KEY" -H 'Content-Type: application/json' \
-  -d '{"source": "SOME_PATH", "collection": "ASM_COLLECTION"}'
+#     By upload: a server-path POST /v1/ingest is 403 for every non-admin key
+#     whatever the collection, so it would not test this share.
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$API_BASE/v1/ingest/upload" \
+  -H "X-API-Key: $SVC_KEY" -F 'collection=ASM_COLLECTION' -F 'files=@SOME_FILE.pdf'
 
 # (c) cannot delete it                  -> 403
 curl -sS -o /dev/null -w '%{http_code}\n' -X DELETE \

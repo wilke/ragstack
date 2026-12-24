@@ -15,6 +15,8 @@ from pydantic import BaseModel, Field
 
 from ragstack.ingestion.loaders import (
     LoaderError,
+    UploadStagingError,
+    confine_path_source,
     confine_to_root,
     deterministic_doc_id,
 )
@@ -53,6 +55,7 @@ def build_manifest(
     source: str,
     suffixes: list[str] | tuple[str, ...] | None = None,
     ingest_root: str | None = None,
+    staged: bool = False,
 ) -> Manifest:
     """Expand a file or directory into a manifest.
 
@@ -63,13 +66,20 @@ def build_manifest(
     every enumerated file is confined to it (the LFI guard) — not just the
     top-level source — because ``rglob`` follows symlinks, so a link inside the
     root pointing outside it must not be enumerated. Such files are skipped.
+
+    The upload staging tree (``{ingest_root}/uploads``) is never part of a
+    by-reference manifest (GHSA-62h2-c8fv-hj87): a ``source`` that resolves
+    inside it raises ``LoaderError``, and a directory walk that reaches it —
+    directly or through a link — skips those files. ``staged=True`` is the one
+    exception, for the upload job enumerating its own staging directory.
     """
     # Normalize "" to None up front: the two are the same intent ("no root"), but
     # an empty string is truthy-different — it skipped confinement here while
     # still being passed to confine_to_root below, where Path("").resolve() is the
     # CWD, so every file resolved outside it and the manifest came back empty.
     ingest_root = ingest_root or None
-    path = confine_to_root(source, ingest_root) if ingest_root else Path(source)
+    confine = confine_to_root if staged else confine_path_source
+    path = confine(source, ingest_root) if ingest_root else Path(source)
     if path.is_dir():
         files = sorted(f for f in path.rglob("*") if f.is_file())
         if suffixes is not None:
@@ -79,6 +89,7 @@ def build_manifest(
         files = [path]
 
     items: list[WorkItem] = []
+    staging_skipped = 0
     for f in files:
         # Re-confine each file and derive item_id from the *confined* resolved
         # path, so manifest ids match what the loader will store and an escaping
@@ -86,9 +97,14 @@ def build_manifest(
         # confine_to_root(x, None) just resolves (never raises), so one path
         # covers both the rooted and unrooted cases.
         try:
-            resolved = confine_to_root(str(f), ingest_root)
+            resolved = confine(str(f), ingest_root)
+        except UploadStagingError:
+            staging_skipped += 1  # one line for the tree, not one per file
+            continue
         except LoaderError:
             log.warning("skipping %s: resolves outside the ingest root", f.name)
             continue
         items.append(WorkItem(item_id=deterministic_doc_id(str(resolved)), source=str(f)))
+    if staging_skipped:
+        log.info("skipped %d file(s) in the upload staging area", staging_skipped)
     return Manifest(items=items)

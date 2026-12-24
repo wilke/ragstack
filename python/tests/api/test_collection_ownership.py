@@ -36,7 +36,7 @@ from ragstack.api import security
 from ragstack.api.collections import CollectionEntry, CollectionRegistry
 from ragstack.api.main import app
 from ragstack.api.security import ROLE_ADMIN, ROLE_USER
-from tests.api.conftest import SHARED_ID
+from tests.api.conftest import SHARED_ID, upload_text
 
 pytestmark = pytest.mark.asyncio
 
@@ -145,9 +145,7 @@ async def test_legacy_backfilled_collection_stays_anonymous_readable(client):
 async def test_ingest_into_someone_elses_collection_is_denied(client):
     _register(_entry("priv"))
     await _own("priv", "owner")
-    r = await client.post(
-        "/v1/ingest", json={"source": "x.txt", "collection": "priv"}, headers=_h("stranger")
-    )
+    r = await upload_text(client, collection="priv", headers=_h("stranger"))
     # 404, not 403: the stranger can't READ `priv` either, so the write denial
     # must be indistinguishable from an unknown id — a 403 here would make the
     # ingest endpoint an existence oracle for private collections.
@@ -162,9 +160,7 @@ async def test_ingest_denial_is_403_only_when_the_collection_is_readable(client)
     await get_acl_store().grant(
         "shared", GRANTEE_GROUP, PUBLIC_GROUP, PERM_READ, granted_by="owner"
     )
-    r = await client.post(
-        "/v1/ingest", json={"source": "x.txt", "collection": "shared"}, headers=_h("stranger")
-    )
+    r = await upload_text(client, collection="shared", headers=_h("stranger"))
     assert r.status_code == 403, r.text
 
 
@@ -173,8 +169,8 @@ async def test_default_collection_stays_open_to_tenant_scoped_writes(client):
     # backfill); ingest into it and document deletes stay open to any principal
     # that can READ it — the per-chunk tenant stamp is the write isolation there
     # (and the authz conformance contract: core data ops need auth, not a role).
-    r = await client.post("/v1/ingest", json={"source": "x.txt"}, headers=_h("stranger"))
-    assert r.status_code == 200, r.text
+    r = await upload_text(client, headers=_h("stranger"))
+    assert r.status_code == 202, r.text
     d = await client.delete("/v1/documents/some-doc", headers=_h("stranger"))
     assert d.status_code == 204, d.text
 
@@ -182,10 +178,8 @@ async def test_default_collection_stays_open_to_tenant_scoped_writes(client):
 async def test_owner_can_ingest_into_own_collection(client):
     _register(_entry("priv"))
     await _own("priv", "owner")
-    r = await client.post(
-        "/v1/ingest", json={"source": "x.txt", "collection": "priv"}, headers=_h("owner")
-    )
-    assert r.status_code == 200, r.text
+    r = await upload_text(client, collection="priv", headers=_h("owner"))
+    assert r.status_code == 202, r.text
 
 
 async def test_admin_can_ingest_anywhere(client):
