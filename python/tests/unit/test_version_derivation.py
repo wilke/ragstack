@@ -27,8 +27,12 @@ REPO = Path(__file__).resolve().parents[3]
 
 
 def _git(repo: Path, *args: str) -> str:
+    # -c: the user's own git config (tag.gpgsign / commit.gpgsign) must not decide
+    # whether a throwaway test repository can be tagged.
     return subprocess.run(
-        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
+        ["git", "-c", "tag.gpgsign=false", "-c", "commit.gpgsign=false",
+         "-C", str(repo), *args],
+        check=True, capture_output=True, text=True,
     ).stdout.strip()
 
 
@@ -214,7 +218,10 @@ def test_dunder_version_is_the_derived_pep440_version_of_this_checkout():
     silently equal to a buildable version."""
     import ragstack
 
-    d = v.describe_repo(REPO)
+    try:
+        d = v.describe_repo(REPO)
+    except v.NoTagError:
+        pytest.skip("no v* tag reachable (shallow clone?)")
     expected = v.pep440(d.version)
     if d.dirty:
         expected += ".dirty" if "+" in expected else "+dirty"

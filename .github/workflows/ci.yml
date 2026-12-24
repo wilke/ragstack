@@ -64,6 +64,10 @@ jobs:
         working-directory: python
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The version tests derive __version__ from `git describe`; a shallow
+          # clone has no v* tag, so they would only skip.
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"        # pyproject: requires-python >= 3.12

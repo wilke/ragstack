@@ -206,6 +206,11 @@ def _topic_embed_fn(texts):
 
 
 def _args_for(method: str, **over):
+    # The CLI default counter is "hf" for Salesforce/SFR-Embedding-Mistral, which
+    # loads from the local HF cache only — present on a dev host, absent on a CI
+    # runner. These tests are about which chunker is built and with which params,
+    # not about token counting, so they ask for the counter that needs no model.
+    over.setdefault("chunk_token_counter", "estimate")
     argv = ["x.jsonl", "--qdrant-url", "http://127.0.0.1:1",
             "--es-url", "http://127.0.0.1:1", "--chunk-method", method]
     for k, v in over.items():

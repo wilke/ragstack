@@ -202,7 +202,9 @@ def test_float16_int8_config_is_exactly_the_planned_structure():
     assert cfg.on_disk_payload is True
     # and it serialises to the JSON Qdrant documents for datatype/quantization
     assert json.loads(cfg.vectors_config.model_dump_json())["datatype"] == "float16"
-    assert json.loads(cfg.quantization_config.model_dump_json())["scalar"] == {
+    # exclude_none, as the client's REST encoder does: qdrant-client >= 1.21 adds
+    # an optional `memory` field that would otherwise dump as null.
+    assert json.loads(cfg.quantization_config.model_dump_json(exclude_none=True))["scalar"] == {
         "type": "int8",
         "quantile": 0.99,
         "always_ram": True,
