@@ -163,6 +163,9 @@ func TestKeyTableDigestRefusals(t *testing.T) {
 		{name: "empty element", dg: one([]string{dD, ""}, okT, okR), want: "API_KEY_DIGESTS[1]"},
 		{name: "a plaintext key in the digest list", dg: one([]string{dD, keyA}, okT, okR), want: "API_KEY_DIGESTS[1]"},
 		{name: "listed twice", dg: one([]string{dD, dD}, okT, okR), want: "more than once"},
+		{name: "digest of the empty string", dg: one([]string{dD, digestOf("")},
+			map[string]string{dD: "svc-d", digestOf(""): "svc-e"}, map[string]string{dD: "user", digestOf(""): "admin"}),
+			want: "API_KEY_DIGESTS[1] is the SHA-256 of the empty string"},
 		{name: "no tenant entry", dg: one([]string{dD}, map[string]string{}, okR), want: "API_KEY_DIGEST_TENANTS has no entry"},
 		{name: "nil tenants", dg: one([]string{dD}, nil, okR), want: "API_KEY_DIGEST_TENANTS has no entry"},
 		{name: "no role entry", dg: one([]string{dD}, okT, map[string]string{}), want: "API_KEY_DIGEST_ROLES has no entry"},
@@ -207,6 +210,31 @@ func TestKeyTableDigestRefusals(t *testing.T) {
 	_, err := NewKeyTableWithDigests([]string{keyD}, map[string]string{keyD: "svc-x"}, nil, "user", one([]string{dD}, okT, okR))
 	if err == nil || !strings.Contains(err.Error(), fingerprintOf(keyD)) {
 		t.Fatalf("conflict error: %v", err)
+	}
+}
+
+// The empty string is no key: Lookup("") matches nothing even when the
+// table holds an entry for SHA-256("") (start-up refuses to build one; the
+// entry is placed here directly), and no entry from either form is matched by
+// it.
+func TestKeyTableLookupEmptyMatchesNothing(t *testing.T) {
+	tbl, err := NewKeyTableWithDigests([]string{"", keyA}, nil, map[string]string{"": "admin"}, "admin",
+		digestKeys([3]string{keyD, "svc-d", "admin"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec, ok := tbl.Lookup(""); ok || rec != (KeyRecord{}) {
+		t.Fatalf("the empty string matched: %+v", rec)
+	}
+	tbl.entries = append(tbl.entries, keyEntry{digest: tbl.seal(sha256.Sum256(nil)),
+		rec: KeyRecord{Tenant: "svc-e", Role: "admin", Fingerprint: fingerprintOf("")}})
+	if rec, ok := tbl.Lookup(""); ok || rec != (KeyRecord{}) {
+		t.Fatalf("the empty string matched an entry for its digest: %+v", rec)
+	}
+	for _, k := range []string{keyA, keyD} {
+		if _, ok := tbl.Lookup(k); !ok {
+			t.Errorf("a configured key no longer matches")
+		}
 	}
 }
 

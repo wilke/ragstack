@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ragstack/ragstack/internal/ctl/drivers"
 	"github.com/ragstack/ragstack/internal/ctl/envfile"
 	"github.com/ragstack/ragstack/internal/ctl/jobs"
 	"github.com/ragstack/ragstack/internal/ctl/paths"
@@ -413,5 +414,139 @@ func TestDigestKeysAreSecretClassForTheEnvOps(t *testing.T) {
 	}
 	if got := strings.Join(sec.Keys(), ","); got != strings.Join(ledgerEnvKeys, ",") {
 		t.Errorf("secrets file keys = %s", got)
+	}
+}
+
+// A digest form that does not parse does not stop a revoke of a key held in
+// plaintext: the plaintext entries go, the digest settings are left exactly
+// as they were, and the job says so in its result and in the step's output,
+// by fingerprint. A key in neither readable form is refused, naming that case.
+func TestKeyRevokeWithUnparsableDigestForm(t *testing.T) {
+	setup := func(t *testing.T, ghost bool, digestLines string) (jobs.Context, *jobsRunner, string, string) {
+		t.Helper()
+		oc, fake := fixture(t, "dev", func(tn *registry.Tenant) {
+			instanceManaged(tn)
+			tn.Keys = []registry.Key{
+				ledgerKey("ops", "admin", fingerprint(testSecret)),
+				ledgerKey("survivor", "admin", fingerprint(secondSecret)),
+			}
+			if ghost {
+				tn.Keys[0] = ledgerKey("ops", "admin", fingerprint("a key the file never held"))
+			}
+		})
+		tp := paths.TenantPaths(oc.Roots, "dev", "dev")
+		fake.FakeFiles().Put(tp.SecretsEnv, append(twoKeyLedger(), []byte(digestLines)...), 0o640)
+		return oc, &jobsRunner{newRunner(oc, fake), fake}, tp.SecretsEnv, digestLines
+	}
+	dSurvivor := fullDigest(secondSecret)
+	for name, lines := range map[string]string{
+		"list not JSON": "API_KEY_DIGESTS=not-json\n",
+		"map not JSON": "API_KEY_DIGESTS='[\"" + dSurvivor + "\"]'\n" +
+			"API_KEY_DIGEST_TENANTS='{\"" + dSurvivor + "\":\"dev\"}'\n" +
+			"API_KEY_DIGEST_ROLES='[\"admin\"]'\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			oc, r, path, digestLines := setup(t, false, lines)
+			p := plan(t, oc, "key-revoke", map[string]any{"id": "ops"})
+			var outs []string
+			for _, s := range p.Steps {
+				out, err := r.run(s)
+				if err != nil {
+					t.Fatalf("step %d: %v", s.Plan.N, err)
+				}
+				outs = append(outs, out)
+			}
+			body := string(r.fake.FakeFiles().Content(path))
+			if strings.Contains(body, testSecret) {
+				t.Fatal("the revoked key is still in the plaintext form")
+			}
+			if !strings.HasSuffix(body, digestLines) {
+				t.Errorf("the digest settings were changed:\n%s", settings.RedactText(body))
+			}
+			warns, _ := p.Result()["warnings"].([]string)
+			if len(warns) != 1 || !strings.Contains(warns[0], "could not be parsed") ||
+				!strings.Contains(warns[0], fingerprint(testSecret)) ||
+				!strings.Contains(warns[0], "the Go API does not start") {
+				t.Errorf("the result carries no usable warning: %q", warns)
+			}
+			joined := strings.Join(outs, "\n")
+			if !strings.Contains(joined, "from the plaintext form only; WARNING: ") {
+				t.Errorf("the step output does not carry the warning: %q", joined)
+			}
+			for _, s := range append(warns, joined) {
+				if strings.Contains(s, testSecret) || strings.Contains(s, fullDigest(testSecret)[len("sha256:")+16:]) {
+					t.Error("the warning shows a key or a whole digest")
+				}
+			}
+		})
+	}
+
+	// Not in plaintext, digest form unparsable: refused, and the file is untouched.
+	oc, r, path, _ := setup(t, true, "API_KEY_DIGESTS=not-json\n")
+	before := string(r.fake.FakeFiles().Content(path))
+	p := plan(t, oc, "key-revoke", map[string]any{"id": "ops"})
+	var runErr error
+	for _, s := range p.Steps {
+		if _, runErr = r.run(s); runErr != nil {
+			break
+		}
+	}
+	if !errors.Is(runErr, jobs.ErrRefused) || !strings.Contains(runErr.Error(), "digest form of the ledger cannot be parsed") {
+		t.Errorf("revoking a key absent from API_KEYS with an unparsable digest form = %v", runErr)
+	}
+	if string(r.fake.FakeFiles().Content(path)) != before {
+		t.Error("a refused revoke changed the file")
+	}
+}
+
+type jobsRunner struct {
+	*runner
+	fake *drivers.Fake
+}
+
+// `key revoke --restart --prove` of a key held in digest form only has no
+// value to present: the revoked half of the proof is an explicit skipped
+// entry, and the summary line does not count it as answered.
+func TestProveOfADigestOnlyRevokeRecordsTheSkip(t *testing.T) {
+	dOps := fullDigest(testSecret)
+	oc, fake := fixture(t, "dev", func(tn *registry.Tenant) {
+		instanceManaged(tn)
+		tn.Keys = []registry.Key{
+			ledgerKey("ops", "user", fingerprint(testSecret)),
+			ledgerKey("survivor", "admin", fingerprint(secondSecret)),
+		}
+	})
+	tp := paths.TenantPaths(oc.Roots, "dev", "dev")
+	fake.FakeFiles().Put(tp.SecretsEnv, []byte(""+
+		"API_KEYS='[\""+secondSecret+"\"]'\n"+
+		"API_KEY_TENANTS='{\""+secondSecret+"\":\"dev\"}'\n"+
+		"API_KEY_ROLES='{\""+secondSecret+"\":\"admin\"}'\n"+
+		"API_KEY_DIGESTS='[\""+dOps+"\"]'\n"+
+		"API_KEY_DIGEST_TENANTS='{\""+dOps+"\":\"dev\"}'\n"+
+		"API_KEY_DIGEST_ROLES='{\""+dOps+"\":\"user\"}'\n"), 0o640)
+	restartable(t, oc, fake)
+	p := plan(t, oc, "key-revoke", map[string]any{"id": "ops", "restart": true, "prove": true})
+	r := newRunner(oc, fake)
+	var last string
+	for _, s := range p.Steps {
+		out, err := r.run(s)
+		if err != nil {
+			t.Fatalf("step %d: %v", s.Plan.N, err)
+		}
+		if s.Plan.Kind == "probe" {
+			last = out
+		}
+	}
+	proof := p.Result()["proof"].(map[string]any)
+	row, ok := proof["revoked"].(map[string]any)
+	if !ok || row["skipped"] != revokedDigestOnlySkip || row["fingerprint"] != fingerprint(testSecret) {
+		t.Fatalf("no skipped revoked entry in the proof: %+v", proof)
+	}
+	if _, has := row["status"]; has {
+		t.Error("the skipped entry carries a status")
+	}
+	want := "1 credential(s) answered as expected; 1 check(s) skipped (revoked: " + revokedDigestOnlySkip + ")"
+	if last != want {
+		t.Errorf("proof summary = %q, want %q", last, want)
 	}
 }

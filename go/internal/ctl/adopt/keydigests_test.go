@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ragstack/ragstack/internal/ctl/doctor"
+	"github.com/ragstack/ragstack/internal/tenantapi/authn"
 )
 
 func digestFor(key string) string {
@@ -127,5 +128,85 @@ func TestKeyLedgerReportsDigestProblems(t *testing.T) {
 				t.Errorf("%s: a row has role %q", name, r.Role)
 			}
 		}
+	}
+}
+
+// The adopt preview raises the "plaintext and digest entries disagree"
+// finding for a key configured in both forms exactly when the Go API refuses
+// to start on the pair: each case is put through the preview and through
+// authn.NewKeyTableWithDigests, and the two verdicts must match.
+func TestKeyConflictFindingAgreesWithTheGoAPI(t *testing.T) {
+	const k = "adopt-unit-key-zzzzzzzzzzzz"
+	d := digestFor(k)
+	type tc struct {
+		name                   string
+		defaultRole            *string // nil: DEFAULT_ROLE absent
+		plainTenant, plainRole *string // nil: no map entry
+		digestTenant, digRole  string
+		wantConflict           bool
+	}
+	s := func(v string) *string { return &v }
+	cases := []tc{
+		{"DEFAULT_ROLE admin applies to the plaintext entry", s("admin"), s("t"), nil, "t", "user", true},
+		{"DEFAULT_ROLE admin, digest admin", s("admin"), s("t"), nil, "t", "admin", false},
+		{"DEFAULT_ROLE absent is user", nil, s("t"), nil, "t", "user", false},
+		{"DEFAULT_ROLE absent is user, digest admin", nil, s("t"), nil, "t", "admin", true},
+		{"DEFAULT_ROLE researcher is user", s("researcher"), s("t"), nil, "t", "user", false},
+		{"plaintext researcher, digest user", nil, s("t"), s("researcher"), "t", "user", false},
+		{"plaintext user, digest researcher", nil, s("t"), s("user"), "t", "researcher", false},
+		{"plaintext researcher, digest admin", nil, s("t"), s("researcher"), "t", "admin", true},
+		{"equal records", s("user"), s("t"), s("admin"), "t", "admin", false},
+		{"roles differ", nil, s("t"), s("admin"), "t", "user", true},
+		{"absent tenant is the default tenant", nil, nil, s("user"), "default", "user", false},
+		{"absent tenant is not the tenant's name", nil, nil, s("user"), "dev", "user", true},
+		{"tenants differ", nil, s("t"), s("user"), "u", "user", true},
+		{"tenants differ in case", nil, s("t"), s("user"), "T", "user", true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			env := map[string]string{
+				"API_KEYS":               `["` + k + `"]`,
+				"API_KEY_DIGESTS":        `["` + d + `"]`,
+				"API_KEY_DIGEST_TENANTS": `{"` + d + `":"` + c.digestTenant + `"}`,
+				"API_KEY_DIGEST_ROLES":   `{"` + d + `":"` + c.digRole + `"}`,
+			}
+			plainTenants, plainRoles := map[string]string{}, map[string]string{}
+			if c.plainTenant != nil {
+				env["API_KEY_TENANTS"] = `{"` + k + `":"` + *c.plainTenant + `"}`
+				plainTenants[k] = *c.plainTenant
+			}
+			if c.plainRole != nil {
+				env["API_KEY_ROLES"] = `{"` + k + `":"` + *c.plainRole + `"}`
+				plainRoles[k] = *c.plainRole
+			}
+			goDefault := "user" // the setting's default
+			if c.defaultRole != nil {
+				env["DEFAULT_ROLE"] = *c.defaultRole
+				goDefault = *c.defaultRole
+			}
+			_, goErr := authn.NewKeyTableWithDigests([]string{k}, plainTenants, plainRoles, goDefault, authn.DigestKeys{
+				List:    []string{d},
+				Tenants: map[string]string{d: c.digestTenant},
+				Roles:   map[string]string{d: c.digRole},
+			})
+			goRefuses := goErr != nil && strings.Contains(goErr.Error(), "is configured in API_KEYS and in API_KEY_DIGESTS")
+			if goErr != nil && !goRefuses {
+				t.Fatalf("the Go API refuses the case for another reason: %v", goErr)
+			}
+			p := ledgerPreviewer(env)
+			p.keys()
+			finding := false
+			for _, f := range p.findings {
+				if strings.Contains(f.Detail, "the Go API does not start until the two agree") {
+					finding = true
+				}
+			}
+			if goRefuses != c.wantConflict {
+				t.Errorf("the Go API refuses = %v, the case expects %v", goRefuses, c.wantConflict)
+			}
+			if finding != goRefuses {
+				t.Errorf("adopt raises the conflict finding = %v, the Go API refuses = %v", finding, goRefuses)
+			}
+		})
 	}
 }

@@ -78,6 +78,9 @@ const (
 	digestShape    = `"sha256:" followed by the 64 lower-case hexadecimal characters of the key's SHA-256`
 )
 
+// emptyKeySum is SHA-256(""): the digest no configured entry may carry.
+var emptyKeySum = sha256.Sum256(nil)
+
 // parseKeyDigest decodes one digest entry. Exactly one spelling is accepted:
 // no upper-case hex, no surrounding space, no other algorithm, no other
 // length.
@@ -106,6 +109,24 @@ func parseKeyDigest(entry string) (sum [sha256.Size]byte, ok bool) {
 	return sum, true
 }
 
+// PlaintextKeyRecord is the tenant and the normalized role the plaintext form
+// gives one key: tenant is API_KEY_TENANTS[key] when that entry exists
+// (hasTenant), else DefaultTenant; role is API_KEY_ROLES[key] when that
+// entry exists (hasRole), else defaultRole; the role is normalized either
+// way. A digest entry's record is its two map entries, the role normalized
+// (NormalizeRole). These are the two records NewKeyTableWithDigests compares
+// for a key configured in both forms; the ctl's adopt preview compares the
+// same two.
+func PlaintextKeyRecord(tenant string, hasTenant bool, role string, hasRole bool, defaultRole string) (string, string) {
+	if !hasTenant {
+		tenant = DefaultTenant
+	}
+	if !hasRole {
+		role = defaultRole
+	}
+	return tenant, NormalizeRole(role)
+}
+
 // NewKeyTable builds the table from the plaintext form alone; see
 // NewKeyTableWithDigests.
 func NewKeyTable(keys []string, tenants, roles map[string]string, defaultRole string) (*KeyTable, error) {
@@ -131,6 +152,7 @@ func NewKeyTable(keys []string, tenants, roles map[string]string, defaultRole st
 //   - an element of dg.List that is not exactly "sha256:" + 64 lower-case hex
 //     characters (upper case, another length, surrounding space, "");
 //   - an element listed twice;
+//   - the digest of the empty string (an empty key is never accepted);
 //   - an element with no entry in dg.Tenants, or none in dg.Roles: a digest
 //     entry never takes the default tenant or DEFAULT_ROLE;
 //   - a name in dg.Tenants or dg.Roles that is not a digest entry of that
@@ -156,6 +178,10 @@ func NewKeyTableWithDigests(keys []string, tenants, roles map[string]string, def
 			return nil, fmt.Errorf("API_KEY_DIGESTS[%d] is not %s", i, digestShape)
 		}
 		fp := entry[:fingerprintLen]
+		if sum == emptyKeySum {
+			return nil, fmt.Errorf("API_KEY_DIGESTS[%d] is the SHA-256 of the empty string; an empty key "+
+				"is never accepted, so this entry would name no presentable key; remove it", i)
+		}
 		if _, twice := listed[sum]; twice {
 			return nil, fmt.Errorf("API_KEY_DIGESTS lists the key with fingerprint %s more than once", fp)
 		}
@@ -200,13 +226,10 @@ func NewKeyTableWithDigests(keys []string, tenants, roles map[string]string, def
 		if k == "" {
 			continue
 		}
-		rec := KeyRecord{Tenant: DefaultTenant, Role: NormalizeRole(defaultRole)}
-		if v, ok := tenants[k]; ok {
-			rec.Tenant = v
-		}
-		if v, ok := roles[k]; ok {
-			rec.Role = NormalizeRole(v)
-		}
+		tenant, hasTenant := tenants[k]
+		role, hasRole := roles[k]
+		rec := KeyRecord{}
+		rec.Tenant, rec.Role = PlaintextKeyRecord(tenant, hasTenant, role, hasRole, defaultRole)
 		sum := sum256(k)
 		rec.Fingerprint = digestPrefix + hex.EncodeToString(sum[:8])
 		if seen[sum] { // API_KEYS lists a key twice: one record, the same
@@ -268,7 +291,13 @@ func (t *KeyTable) Fingerprints() []string {
 // sum(compare_digest(...) for k in keys). The time taken depends on the
 // length of the presented key and the number of configured keys, on nothing
 // else. keytable_test.go pins this structure.
+//
+// The empty string matches nothing, whatever the table holds; it is answered
+// before any digest is computed.
 func (t *KeyTable) Lookup(presented string) (KeyRecord, bool) {
+	if presented == "" {
+		return KeyRecord{}, false
+	}
 	d := t.digest(presented)
 	found, at := 0, 0
 	for i := range t.entries {

@@ -3,6 +3,7 @@ package ops
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"strings"
 
 	"github.com/ragstack/ragstack/internal/ctl/envfile"
@@ -93,13 +94,33 @@ func addKeyDigests(f *envfile.File, entries ...ledgerEntry) error {
 // fingerprint fp from the three digest keys and reports how many list
 // elements it removed. A key the file does not carry is left absent: a tenant
 // with no digest settings has none after a revoke either.
-func removeKeyDigests(f *envfile.File, fp string) (int, error) {
-	removed := 0
-	if _, ok := f.Get(keyAPIDigests); ok {
-		list, err := jsonList(f, keyAPIDigests)
-		if err != nil {
-			return 0, err
+//
+// The three digest keys are read as one unit. When any of them is present and
+// is not the JSON its shape requires, none of the three is changed and
+// unparsed names the ones that did not parse (in file order); removed is then
+// 0 and says nothing about whether the key is configured by digest. The
+// plaintext form is the caller's and is edited either way.
+func removeKeyDigests(f *envfile.File, fp string) (removed int, unparsed []string, err error) {
+	var list []string
+	maps := map[string]map[string]string{}
+	for _, key := range digestLedgerKeys {
+		if _, ok := f.Get(key); !ok {
+			continue
 		}
+		var perr error
+		if key == keyAPIDigests {
+			list, perr = jsonList(f, key)
+		} else {
+			maps[key], perr = jsonMap(f, key)
+		}
+		if perr != nil {
+			unparsed = append(unparsed, key)
+		}
+	}
+	if len(unparsed) > 0 {
+		return 0, unparsed, nil
+	}
+	if _, ok := f.Get(keyAPIDigests); ok {
 		kept := list[:0:0]
 		for _, d := range list {
 			if digestHasFingerprint(d, fp) {
@@ -110,17 +131,14 @@ func removeKeyDigests(f *envfile.File, fp string) (int, error) {
 		}
 		if removed > 0 {
 			if err := setJSON(f, keyAPIDigests, kept); err != nil {
-				return 0, err
+				return 0, nil, err
 			}
 		}
 	}
 	for _, key := range []string{keyAPIDigestTenants, keyAPIDigestRoles} {
-		if _, ok := f.Get(key); !ok {
+		m, ok := maps[key]
+		if !ok {
 			continue
-		}
-		m, err := jsonMap(f, key)
-		if err != nil {
-			return 0, err
 		}
 		changed := false
 		for d := range m {
@@ -131,11 +149,20 @@ func removeKeyDigests(f *envfile.File, fp string) (int, error) {
 		}
 		if changed {
 			if err := setJSON(f, key, m); err != nil {
-				return 0, err
+				return 0, nil, err
 			}
 		}
 	}
-	return removed, nil
+	return removed, nil, nil
+}
+
+// unparsedDigestsWarning is what a revoke reports when the digest form could
+// not be read: the settings by name, the key by fingerprint, never a value.
+func unparsedDigestsWarning(unparsed []string, fp string) string {
+	return fmt.Sprintf("the digest form of the key ledger could not be parsed (%s: not valid JSON), so it was "+
+		"left as it is and only the plaintext entries of %s were removed. Repair %s by hand, removing any entry "+
+		"that starts with %s: the Go API does not start until the digest settings parse",
+		strings.Join(unparsed, ", "), fp, strings.Join(digestLedgerKeys, " / "), fp)
 }
 
 // addDigestSecretRefs records the three digest keys on a registry row's

@@ -542,6 +542,12 @@ SHA-256 of each key), `API_KEY_DIGEST_TENANTS` and `API_KEY_DIGEST_ROLES`
 is removed by hand, remove its entries from these three settings too**: the Go
 API accepts a key that is present in either form. The entry of a key starts
 with the fingerprint the ctl ledger shows for it (`sha256:` + 16 hex).
+If one of the three digest settings is not valid JSON, `key revoke` still
+removes the key's plaintext entries, leaves the three digest settings as they
+are and reports a warning naming the key's fingerprint; repair them by hand
+(removing that key's entry), because the Go API does not start until they
+parse. A key that is not in `API_KEYS` is not revoked while the digest
+settings do not parse: repair them first, then revoke again.
 
 #### 6. Emergency revoke (leaked key)
 

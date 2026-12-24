@@ -330,9 +330,22 @@ func planKeyRevoke(ctx context.Context, p *planner, args map[string]any) error {
 			// entry would withdraw the key from one API and not the other. It
 			// is matched by fingerprint, which also finds an entry whose
 			// plaintext is not in the file.
-			digests, err := removeKeyDigests(f, want)
+			//
+			// A digest form that does not parse does not stop the plaintext
+			// entries from being removed (the Python API reads only those); it
+			// is left as it is and reported, and the Go API will not start
+			// until it is repaired. When the plaintext form does not hold the
+			// key either, there is nothing this job can withdraw or confirm,
+			// and it refuses.
+			digests, unparsed, err := removeKeyDigests(f, want)
 			if err != nil {
 				return "", err
+			}
+			if !found && len(unparsed) > 0 {
+				return "", fmt.Errorf("%w: no key in %s's %s hashes to %s, and the digest form of the ledger cannot "+
+					"be parsed (%s: not valid JSON), so whether the key is configured by digest cannot be told; "+
+					"repair %s by hand, then revoke again", jobs.ErrRefused, filepath.Base(path), keyAPIKeys, want,
+					strings.Join(unparsed, ", "), strings.Join(digestLedgerKeys, " / "))
 			}
 			if !found && digests == 0 {
 				return "", fmt.Errorf("%w: no key in %s hashes to %s, so the registry ledger and the env file "+
@@ -346,6 +359,11 @@ func planKeyRevoke(ctx context.Context, p *planner, args map[string]any) error {
 			}
 			if err := setJSON(f, keyAPIRoles, rolesByKey); err != nil {
 				return "", err
+			}
+			if len(unparsed) > 0 {
+				warning := unparsedDigestsWarning(unparsed, want)
+				p.result["warnings"] = []string{warning}
+				return "revoked " + id + " from the plaintext form only; WARNING: " + warning, nil
 			}
 			return "revoked " + id, nil
 		},
@@ -574,11 +592,49 @@ func (p *planner) addKeyProof(args map[string]any, pr keyProof) error {
 				if err := check("revoked", *pr.revoked, fp, 401); err != nil {
 					return "", err
 				}
+			} else if pr.revoked != nil {
+				// The revoke found the key in digest form only: the file never
+				// held a value, so there is none to present, and the 401 half
+				// of the proof is recorded as skipped rather than passed.
+				sc.Logf("the revoked key (%s) was configured in digest form only, so there is no value to present; "+
+					"the 401 half of the proof is recorded as skipped", revokedFP)
+				results["revoked"] = map[string]any{
+					"fingerprint": revokedFP,
+					"skipped":     revokedDigestOnlySkip,
+				}
 			}
-			return fmt.Sprintf("%d credential(s) answered as expected", len(results)), nil
+			return proofSummary(results), nil
 		},
 	})
 	return nil
+}
+
+// revokedDigestOnlySkip is the reason recorded for the revoked half of a
+// proof when the revoked key was held in digest form only.
+const revokedDigestOnlySkip = "the revoked key was configured in digest form only, so there is no value to present " +
+	"and its 401 was not checked"
+
+// proofSummary is the proof step's output line. Only the checks that
+// presented a credential and got the expected status are counted as
+// answered; a check recorded as skipped is named, with its reason, and is
+// not counted.
+func proofSummary(results map[string]any) string {
+	answered := 0
+	var skipped []string
+	for what, v := range results {
+		row, _ := v.(map[string]any)
+		if reason, ok := row["skipped"].(string); ok {
+			skipped = append(skipped, what+": "+reason)
+		} else if _, ok := row["status"]; ok {
+			answered++
+		}
+	}
+	out := fmt.Sprintf("%d credential(s) answered as expected", answered)
+	if len(skipped) > 0 {
+		sort.Strings(skipped)
+		out += fmt.Sprintf("; %d check(s) skipped (%s)", len(skipped), strings.Join(skipped, "; "))
+	}
+	return out
 }
 
 // effectiveKey is THE row for a ledger id: the one that is not revoked.

@@ -41,6 +41,7 @@ import (
 	"github.com/ragstack/ragstack/internal/ctl/paths"
 	"github.com/ragstack/ragstack/internal/ctl/registry"
 	"github.com/ragstack/ragstack/internal/ctl/settings"
+	"github.com/ragstack/ragstack/internal/tenantapi/authn"
 )
 
 // Options are the facts an operator supplies (the ones the host cannot be
@@ -982,7 +983,9 @@ func (p *previewer) keys() []registry.Key {
 		tenants := p.jsonMap("API_KEY_TENANTS")
 		for i, k := range list {
 			fp := fingerprint(k)
-			plain[fp] = plainKey{tenant: tenants[k], role: roles[k]}
+			pt, hasTenant := tenants[k]
+			pr, hasRole := roles[k]
+			plain[fp] = plainKey{tenant: pt, hasTenant: hasTenant, role: pr, hasRole: hasRole}
 			role := roles[k]
 			switch role {
 			case "admin", "user":
@@ -1011,9 +1014,21 @@ func (p *previewer) keys() []registry.Key {
 	return p.digestKeys(out, plain)
 }
 
-// plainKey is what the plaintext triple maps one key to ("" where a map has
-// no entry for it).
-type plainKey struct{ tenant, role string }
+// goDefaultRole is DEFAULT_ROLE as the Go API reads it: the file's value
+// when the key is present, else the setting's default, `user`.
+func (p *previewer) goDefaultRole() string {
+	if v, ok := p.get("DEFAULT_ROLE"); ok {
+		return v
+	}
+	return authn.RoleUser
+}
+
+// plainKey is what the plaintext triple maps one key to, with whether each
+// map has an entry for it.
+type plainKey struct {
+	tenant, role       string
+	hasTenant, hasRole bool
+}
 
 // reKeyDigest is the one spelling of an API_KEY_DIGESTS entry: "sha256:" and
 // the 64 lower-case hex characters of the key's SHA-256. Its first 23
@@ -1056,7 +1071,13 @@ func (p *previewer) digestKeys(out []registry.Key, plain map[string]plainKey) []
 				"API_KEY_DIGEST_TENANTS and API_KEY_DIGEST_ROLES; the Go API does not start until it has both", fp))
 		}
 		if pk, both := plain[fp]; both {
-			if (hasTenant && pk.tenant != "" && pk.tenant != tenant) || (hasRole && pk.role != "" && pk.role != role) {
+			// Both records resolved exactly as the Go API resolves them
+			// (authn.PlaintextKeyRecord: an absent tenant is the default
+			// tenant, an absent role is DEFAULT_ROLE, `researcher` is `user`),
+			// so this finding is raised when, and only when, the Go API
+			// refuses to start on the pair.
+			pt, pr := authn.PlaintextKeyRecord(pk.tenant, pk.hasTenant, pk.role, pk.hasRole, p.goDefaultRole())
+			if (hasTenant && pt != tenant) || (hasRole && pr != authn.NormalizeRole(role)) {
 				p.warn(doctor.UnsupportedEnvKey, fmt.Sprintf("the key %s has a different tenant or role in its "+
 					"plaintext entry (API_KEY_TENANTS / API_KEY_ROLES) and its digest entry (API_KEY_DIGEST_TENANTS / "+
 					"API_KEY_DIGEST_ROLES); the Go API does not start until the two agree", fp))

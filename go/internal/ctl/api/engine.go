@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -715,9 +717,9 @@ func fixtureFiles(roots paths.Roots, f *registry.Fleet) map[string][]byte {
 	return out
 }
 
-// fixtureSecret renders one secret-class key. The API key triple is derived
-// from the registry's key records with placeholder values that carry the key
-// id, so a plan's redaction canary and a mint's ledger edit both have real
+// fixtureSecret renders one secret-class key. The API key triple and its
+// digest form are derived from the registry's key records with placeholder
+// values that carry the key id, so a plan's redaction canary and a mint's ledger edit both have real
 // structure to work on.
 func fixtureSecret(key string, t *registry.Tenant) string {
 	switch key {
@@ -736,6 +738,31 @@ func fixtureSecret(key string, t *registry.Tenant) string {
 		case "API_KEYS":
 			b, _ = json.Marshal(vals)
 		case "API_KEY_TENANTS":
+			b, _ = json.Marshal(tenants)
+		default:
+			b, _ = json.Marshal(roles)
+		}
+		return "'" + string(b) + "'"
+	case "API_KEY_DIGESTS", "API_KEY_DIGEST_TENANTS", "API_KEY_DIGEST_ROLES":
+		// The digest form of the same placeholder keys: "sha256:" + hex of
+		// SHA-256("fixture-<id>"), mapped to the same tenant string and role,
+		// so the two forms agree and a fake-mode mint or revoke reads valid
+		// JSON in both.
+		list := make([]string, 0, len(t.Keys))
+		tenants := map[string]string{}
+		roles := map[string]string{}
+		for _, k := range t.Keys {
+			sum := sha256.Sum256([]byte("fixture-" + k.ID))
+			d := "sha256:" + hex.EncodeToString(sum[:])
+			list = append(list, d)
+			tenants[d] = k.TenantString
+			roles[d] = k.Role
+		}
+		var b []byte
+		switch key {
+		case "API_KEY_DIGESTS":
+			b, _ = json.Marshal(list)
+		case "API_KEY_DIGEST_TENANTS":
 			b, _ = json.Marshal(tenants)
 		default:
 			b, _ = json.Marshal(roles)
