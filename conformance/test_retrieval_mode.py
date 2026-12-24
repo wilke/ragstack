@@ -55,9 +55,7 @@ async def test_query_accepts_retrieval_mode(client: httpx.AsyncClient) -> None:
     assert resp.status_code == 200, resp.text
 
 
-async def test_invalid_mode_is_422(client: httpx.AsyncClient, impl: str) -> None:
-    if impl != "python":
-        pytest.skip("enum validation is python-first (Go accepts any string, ignores it)")
+async def test_invalid_mode_is_422(client: httpx.AsyncClient) -> None:
     resp = await client.post(
         "/v1/retrieve", json={"query": "x", "retrieval_mode": "nonsense"}, headers=_headers(), timeout=15.0
     )

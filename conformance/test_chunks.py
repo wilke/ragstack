@@ -50,9 +50,7 @@ async def test_chunks_unknown_id_omitted(
     assert body["chunks"] == []
 
 
-async def test_chunks_unknown_collection_is_404(client: httpx.AsyncClient, impl: str) -> None:
-    if impl != "python":
-        pytest.skip("unknown-collection 404 is python-first behavior in phase 1")
+async def test_chunks_unknown_collection_is_404(client: httpx.AsyncClient) -> None:
     resp = await client.get(
         "/v1/chunks",
         params={"ids": "x", "collection": "__no_such_collection__"},

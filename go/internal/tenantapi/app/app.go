@@ -15,9 +15,12 @@ import (
 	"github.com/ragstack/ragstack/internal/settings"
 	"github.com/ragstack/ragstack/internal/tenantapi/aclstore"
 	"github.com/ragstack/ragstack/internal/tenantapi/authn"
+	"github.com/ragstack/ragstack/internal/tenantapi/embed"
 	"github.com/ragstack/ragstack/internal/tenantapi/httpapi"
 	"github.com/ragstack/ragstack/internal/tenantapi/obs"
 	"github.com/ragstack/ragstack/internal/tenantapi/quota"
+	"github.com/ragstack/ragstack/internal/tenantapi/retrieval"
+	"github.com/ragstack/ragstack/internal/tenantapi/vector"
 	"github.com/ragstack/ragstack/internal/tenantapi/version"
 )
 
@@ -37,6 +40,15 @@ type Config struct {
 	Drain    time.Duration // 0 = deadline + DrainSlack
 	// ACL replaces the ACL store opened from the settings (tests).
 	ACL aclstore.Store
+	// Vector, Text, Embedders and Rerankers replace the store, embedding
+	// and reranking clients built from the settings (tests: no test talks
+	// to a store or a model service). Everything else of the read stack —
+	// the registry, authorization, the lifecycle gate, the tenant scope,
+	// retrieval — is always the real one.
+	Vector    vector.Backend
+	Text      TextBackend
+	Embedders func(embed.Policy) (retrieval.QueryEmbedder, error)
+	Rerankers httpapi.Rerankers
 }
 
 // App is the wired server.
@@ -48,6 +60,7 @@ type App struct {
 
 	authn *authn.Service
 	acl   aclstore.Store
+	read  *readStack
 }
 
 // Seconds converts a settings float to a duration.
@@ -55,8 +68,8 @@ func Seconds(s float64) time.Duration { return time.Duration(s * float64(time.Se
 
 // Build wires every component from the settings. An error is a
 // configuration this build refuses to serve (the ACL store cannot be opened,
-// or an authentication setting Python's startup refuses too); the caller
-// must not start. Close releases what Build opened.
+// an authentication setting Python's startup refuses too, or anything
+// read.go lists); the caller must not start. Close releases what Build opened.
 func Build(c Config) (*App, error) {
 	s := c.Settings
 	level, warn := obs.ParseLevel(s.LogLevel)
@@ -94,6 +107,12 @@ func Build(c Config) (*App, error) {
 		_ = acl.Close()
 		return nil, fmt.Errorf("authentication settings: %w", err)
 	}
+	read, handlers, err := buildRead(c, log, acl)
+	if err != nil {
+		auth.Drain()
+		_ = acl.Close()
+		return nil, err
+	}
 	h := httpapi.New(httpapi.Options{
 		Logger:         log,
 		Authenticator:  auth,
@@ -102,17 +121,21 @@ func Build(c Config) (*App, error) {
 		Deadline:       deadline,
 		AllowedOrigins: s.AllowedOrigins,
 		RootPath:       s.RootPath,
+		Handlers:       handlers,
 	})
 	log.Debug("settings", slog.Any("settings", *s)) // Settings.LogValue: secrets print as settings.Redacted
-	return &App{Handler: h, Logger: log, Version: vi, Drain: drain, authn: auth, acl: acl}, nil
+	return &App{Handler: h, Logger: log, Version: vi, Drain: drain, authn: auth, acl: acl, read: read}, nil
 }
 
-// Close waits for the authenticator's pending last-seen writes and closes
-// the ACL store. Call it after Run returns.
+// Close waits for the authenticator's pending last-seen writes, stops the
+// registry reload and the last-access tracker (which flushes what is
+// pending when writes are enabled) and closes the stores. Call it after Run
+// returns.
 func (a *App) Close() error {
 	if a.authn != nil {
 		a.authn.Drain()
 	}
+	a.read.close()
 	if a.acl != nil {
 		return a.acl.Close()
 	}
