@@ -231,7 +231,7 @@ if [[ "${SPLIT_FRONT_STORES:-}" == "memory" ]]; then
   MODE=memory
   echo "[split-front] SPLIT_FRONT_STORES=memory: each process has its OWN in-memory" >&2
   echo "[split-front] vector and text store. This is NOT Tier B: data Python ingests" >&2
-  echo "[split-front] is invisible to Go, and the tests that read it back through Go fail." >&2
+  echo "[split-front] is invisible to Go, and the tests that read it back through Go are skipped." >&2
 else
   [[ -n "${SPLIT_FRONT_QDRANT_URL:-}" && -n "${SPLIT_FRONT_ES_URL:-}" ]] || die \
     "Tier B needs a Qdrant and an Elasticsearch both APIs can share (plan 6.1);" \
@@ -244,6 +244,16 @@ else
   for u in "$SPLIT_FRONT_QDRANT_URL" "$SPLIT_FRONT_ES_URL"; do
     curl -sf -m 5 -o /dev/null "$u" || die "store $u does not answer"
   done
+  # The acknowledgement alone is one typo away from a store somebody uses:
+  # a store that already holds data is refused, whatever was acknowledged.
+  n="$(curl -sf -m 10 "${SPLIT_FRONT_QDRANT_URL%/}/collections" \
+        | "$PYTHON" -I -c 'import json,sys; print(len(json.load(sys.stdin)["result"]["collections"]))')" \
+    || die "cannot list the collections of $SPLIT_FRONT_QDRANT_URL"
+  [[ "$n" == "0" ]] || die "$SPLIT_FRONT_QDRANT_URL holds $n collections: not a scratch instance, refusing"
+  n="$(curl -sf -m 10 "${SPLIT_FRONT_ES_URL%/}/_cat/indices?format=json&expand_wildcards=open,closed" \
+        | "$PYTHON" -I -c 'import json,sys; print(sum(1 for i in json.load(sys.stdin) if not i["index"].startswith(".")))')" \
+    || die "cannot list the indices of $SPLIT_FRONT_ES_URL"
+  [[ "$n" == "0" ]] || die "$SPLIT_FRONT_ES_URL holds $n indices: not a scratch instance, refusing"
   MODE=stores
 fi
 

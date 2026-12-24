@@ -248,7 +248,7 @@ async def test_ingest_server_path_forbidden_for_non_admin(
     """A valid non-admin key naming a server-side path is 403 — whatever the
     path, and before the server says anything else about it."""
     if write_impl != "python":
-        pytest.skip("authz is python-only in phase 1 (the Go ingest handler is a stub)")
+        pytest.skip("ingest is served by the Python API only in phase 1")
     key = _key("RAGSTACK_API_KEY_NONADMIN")
     if not key:
         skip_no_credential("needs a valid non-admin key (RAGSTACK_API_KEY_NONADMIN)")
@@ -272,7 +272,7 @@ async def test_ingest_server_path_not_forbidden_for_admin(
     (200; the probe path does not exist, so the job ingests nothing), or 503
     on a server with no INGEST_ROOT."""
     if write_impl != "python":
-        pytest.skip("authz is python-only in phase 1 (the Go ingest handler is a stub)")
+        pytest.skip("ingest is served by the Python API only in phase 1")
     key = _key("RAGSTACK_API_KEY_ADMIN")
     if not key:
         skip_no_credential("needs an admin key (RAGSTACK_API_KEY_ADMIN)")
