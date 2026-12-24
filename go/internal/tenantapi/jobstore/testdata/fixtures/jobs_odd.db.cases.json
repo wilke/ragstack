@@ -1,0 +1,1065 @@
+{
+ "http": [
+  {
+   "admin": false,
+   "caller": "a-user",
+   "job_id": "0000000f-0000-0000-9e37-79b100000001",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-a",
+   "value": "{\"job_id\":\"0000000f-0000-0000-9e37-79b100000001\",\"status\":\"accepted\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": true,
+   "caller": "a-admin",
+   "job_id": "0000000f-0000-0000-9e37-79b100000001",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-a",
+   "value": "{\"job_id\":\"0000000f-0000-0000-9e37-79b100000001\",\"status\":\"accepted\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "b-user",
+   "job_id": "0000000f-0000-0000-9e37-79b100000001",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org",
+   "value": "{\"job_id\":\"0000000f-0000-0000-9e37-79b100000001\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "other-user",
+   "job_id": "0000000f-0000-0000-9e37-79b100000001",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-other",
+   "value": "{\"job_id\":\"0000000f-0000-0000-9e37-79b100000001\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "other-researcher",
+   "job_id": "0000000f-0000-0000-9e37-79b100000001",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-other",
+   "value": "{\"job_id\":\"0000000f-0000-0000-9e37-79b100000001\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": true,
+   "caller": "other-admin",
+   "job_id": "0000000f-0000-0000-9e37-79b100000001",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-other",
+   "value": "{\"job_id\":\"0000000f-0000-0000-9e37-79b100000001\",\"status\":\"accepted\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "a-user",
+   "error": "JSONDecodeError",
+   "job_id": "0000000f-0000-0000-3c6e-f36200000002",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-a"
+  },
+  {
+   "admin": true,
+   "caller": "a-admin",
+   "error": "JSONDecodeError",
+   "job_id": "0000000f-0000-0000-3c6e-f36200000002",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-a"
+  },
+  {
+   "admin": false,
+   "caller": "b-user",
+   "error": "JSONDecodeError",
+   "job_id": "0000000f-0000-0000-3c6e-f36200000002",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org"
+  },
+  {
+   "admin": false,
+   "caller": "other-user",
+   "error": "JSONDecodeError",
+   "job_id": "0000000f-0000-0000-3c6e-f36200000002",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-other"
+  },
+  {
+   "admin": false,
+   "caller": "other-researcher",
+   "error": "JSONDecodeError",
+   "job_id": "0000000f-0000-0000-3c6e-f36200000002",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-other"
+  },
+  {
+   "admin": true,
+   "caller": "other-admin",
+   "error": "JSONDecodeError",
+   "job_id": "0000000f-0000-0000-3c6e-f36200000002",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-other"
+  },
+  {
+   "admin": false,
+   "caller": "a-user",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-daa6-6d1300000003",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-a"
+  },
+  {
+   "admin": true,
+   "caller": "a-admin",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-daa6-6d1300000003",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-a"
+  },
+  {
+   "admin": false,
+   "caller": "b-user",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-daa6-6d1300000003",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org"
+  },
+  {
+   "admin": false,
+   "caller": "other-user",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-daa6-6d1300000003",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-other"
+  },
+  {
+   "admin": false,
+   "caller": "other-researcher",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-daa6-6d1300000003",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-other"
+  },
+  {
+   "admin": true,
+   "caller": "other-admin",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-daa6-6d1300000003",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-other"
+  },
+  {
+   "admin": false,
+   "caller": "a-user",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-78dd-e6c400000004",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-a"
+  },
+  {
+   "admin": true,
+   "caller": "a-admin",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-78dd-e6c400000004",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-a"
+  },
+  {
+   "admin": false,
+   "caller": "b-user",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-78dd-e6c400000004",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org"
+  },
+  {
+   "admin": false,
+   "caller": "other-user",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-78dd-e6c400000004",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-other"
+  },
+  {
+   "admin": false,
+   "caller": "other-researcher",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-78dd-e6c400000004",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-other"
+  },
+  {
+   "admin": true,
+   "caller": "other-admin",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-78dd-e6c400000004",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-other"
+  },
+  {
+   "admin": false,
+   "caller": "a-user",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-1715-607500000005",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-a"
+  },
+  {
+   "admin": true,
+   "caller": "a-admin",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-1715-607500000005",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-a"
+  },
+  {
+   "admin": false,
+   "caller": "b-user",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-1715-607500000005",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org"
+  },
+  {
+   "admin": false,
+   "caller": "other-user",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-1715-607500000005",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-other"
+  },
+  {
+   "admin": false,
+   "caller": "other-researcher",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-1715-607500000005",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-other"
+  },
+  {
+   "admin": true,
+   "caller": "other-admin",
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-1715-607500000005",
+   "ok": false,
+   "op": "ingest_status",
+   "tenant": "tenant-other"
+  },
+  {
+   "admin": false,
+   "caller": "a-user",
+   "job_id": "00000000-0000-0000-0000-000000000000",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-a",
+   "value": "{\"job_id\":\"00000000-0000-0000-0000-000000000000\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": true,
+   "caller": "a-admin",
+   "job_id": "00000000-0000-0000-0000-000000000000",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-a",
+   "value": "{\"job_id\":\"00000000-0000-0000-0000-000000000000\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "b-user",
+   "job_id": "00000000-0000-0000-0000-000000000000",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org",
+   "value": "{\"job_id\":\"00000000-0000-0000-0000-000000000000\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "other-user",
+   "job_id": "00000000-0000-0000-0000-000000000000",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-other",
+   "value": "{\"job_id\":\"00000000-0000-0000-0000-000000000000\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "other-researcher",
+   "job_id": "00000000-0000-0000-0000-000000000000",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-other",
+   "value": "{\"job_id\":\"00000000-0000-0000-0000-000000000000\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": true,
+   "caller": "other-admin",
+   "job_id": "00000000-0000-0000-0000-000000000000",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-other",
+   "value": "{\"job_id\":\"00000000-0000-0000-0000-000000000000\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "a-user",
+   "job_id": "absent-ünïcødé-🧬",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-a",
+   "value": "{\"job_id\":\"absent-ünïcødé-🧬\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": true,
+   "caller": "a-admin",
+   "job_id": "absent-ünïcødé-🧬",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-a",
+   "value": "{\"job_id\":\"absent-ünïcødé-🧬\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "b-user",
+   "job_id": "absent-ünïcødé-🧬",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org",
+   "value": "{\"job_id\":\"absent-ünïcødé-🧬\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "other-user",
+   "job_id": "absent-ünïcødé-🧬",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-other",
+   "value": "{\"job_id\":\"absent-ünïcødé-🧬\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "other-researcher",
+   "job_id": "absent-ünïcødé-🧬",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-other",
+   "value": "{\"job_id\":\"absent-ünïcødé-🧬\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": true,
+   "caller": "other-admin",
+   "job_id": "absent-ünïcødé-🧬",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-other",
+   "value": "{\"job_id\":\"absent-ünïcødé-🧬\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "a-user",
+   "job_id": "__healthcheck__",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-a",
+   "value": "{\"job_id\":\"__healthcheck__\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": true,
+   "caller": "a-admin",
+   "job_id": "__healthcheck__",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-a",
+   "value": "{\"job_id\":\"__healthcheck__\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "b-user",
+   "job_id": "__healthcheck__",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org",
+   "value": "{\"job_id\":\"__healthcheck__\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "other-user",
+   "job_id": "__healthcheck__",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-other",
+   "value": "{\"job_id\":\"__healthcheck__\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": false,
+   "caller": "other-researcher",
+   "job_id": "__healthcheck__",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-other",
+   "value": "{\"job_id\":\"__healthcheck__\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "admin": true,
+   "caller": "other-admin",
+   "job_id": "__healthcheck__",
+   "ok": true,
+   "op": "ingest_status",
+   "tenant": "tenant-other",
+   "value": "{\"job_id\":\"__healthcheck__\",\"status\":\"unknown\",\"chunk_ids\":[],\"items\":null,\"collection\":null,\"warnings\":[]}"
+  },
+  {
+   "error": "ValidationError",
+   "limit": 1,
+   "ok": false,
+   "op": "list_jobs"
+  },
+  {
+   "error": "ValidationError",
+   "limit": 2,
+   "ok": false,
+   "op": "list_jobs"
+  },
+  {
+   "error": "ValidationError",
+   "limit": 3,
+   "ok": false,
+   "op": "list_jobs"
+  },
+  {
+   "error": "ValidationError",
+   "limit": 25,
+   "ok": false,
+   "op": "list_jobs"
+  },
+  {
+   "error": "ValidationError",
+   "limit": 100,
+   "ok": false,
+   "op": "list_jobs"
+  }
+ ],
+ "job_ids": [
+  "0000000f-0000-0000-9e37-79b100000001",
+  "0000000f-0000-0000-3c6e-f36200000002",
+  "0000000f-0000-0000-daa6-6d1300000003",
+  "0000000f-0000-0000-78dd-e6c400000004",
+  "0000000f-0000-0000-1715-607500000005"
+ ],
+ "store": [
+  {
+   "admin": false,
+   "job_id": "0000000f-0000-0000-9e37-79b100000001",
+   "ok": true,
+   "op": "get",
+   "scope": "unscoped",
+   "tenant": null,
+   "value": {
+    "archive_ref": "",
+    "chunk_ids": [],
+    "collection_id": "",
+    "error": "",
+    "job_id": "0000000f-0000-0000-9e37-79b100000001",
+    "kind": "",
+    "source": "/odd/0",
+    "status": "accepted",
+    "tenant_id": "tenant-a",
+    "updated_at": "2026-12-23T10:00:00+00:00",
+    "warnings": []
+   }
+  },
+  {
+   "admin": false,
+   "job_id": "0000000f-0000-0000-9e37-79b100000001",
+   "ok": true,
+   "op": "get",
+   "scope": "empty-tenant",
+   "tenant": "",
+   "value": null
+  },
+  {
+   "admin": true,
+   "job_id": "0000000f-0000-0000-9e37-79b100000001",
+   "ok": true,
+   "op": "get",
+   "scope": "empty-tenant-admin",
+   "tenant": "",
+   "value": {
+    "archive_ref": "",
+    "chunk_ids": [],
+    "collection_id": "",
+    "error": "",
+    "job_id": "0000000f-0000-0000-9e37-79b100000001",
+    "kind": "",
+    "source": "/odd/0",
+    "status": "accepted",
+    "tenant_id": "tenant-a",
+    "updated_at": "2026-12-23T10:00:00+00:00",
+    "warnings": []
+   }
+  },
+  {
+   "admin": false,
+   "job_id": "0000000f-0000-0000-9e37-79b100000001",
+   "ok": true,
+   "op": "get",
+   "scope": "a",
+   "tenant": "tenant-a",
+   "value": {
+    "archive_ref": "",
+    "chunk_ids": [],
+    "collection_id": "",
+    "error": "",
+    "job_id": "0000000f-0000-0000-9e37-79b100000001",
+    "kind": "",
+    "source": "/odd/0",
+    "status": "accepted",
+    "tenant_id": "tenant-a",
+    "updated_at": "2026-12-23T10:00:00+00:00",
+    "warnings": []
+   }
+  },
+  {
+   "admin": false,
+   "job_id": "0000000f-0000-0000-9e37-79b100000001",
+   "ok": true,
+   "op": "get",
+   "scope": "b",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org",
+   "value": null
+  },
+  {
+   "admin": true,
+   "job_id": "0000000f-0000-0000-9e37-79b100000001",
+   "ok": true,
+   "op": "get",
+   "scope": "other-admin",
+   "tenant": "tenant-other",
+   "value": {
+    "archive_ref": "",
+    "chunk_ids": [],
+    "collection_id": "",
+    "error": "",
+    "job_id": "0000000f-0000-0000-9e37-79b100000001",
+    "kind": "",
+    "source": "/odd/0",
+    "status": "accepted",
+    "tenant_id": "tenant-a",
+    "updated_at": "2026-12-23T10:00:00+00:00",
+    "warnings": []
+   }
+  },
+  {
+   "job_id": "0000000f-0000-0000-9e37-79b100000001",
+   "ok": true,
+   "op": "item_counts",
+   "value": {
+    "completed": 0,
+    "failed": 0,
+    "pending": 0
+   }
+  },
+  {
+   "admin": false,
+   "error": "JSONDecodeError",
+   "job_id": "0000000f-0000-0000-3c6e-f36200000002",
+   "ok": false,
+   "op": "get",
+   "scope": "unscoped",
+   "tenant": null
+  },
+  {
+   "admin": false,
+   "error": "JSONDecodeError",
+   "job_id": "0000000f-0000-0000-3c6e-f36200000002",
+   "ok": false,
+   "op": "get",
+   "scope": "empty-tenant",
+   "tenant": ""
+  },
+  {
+   "admin": true,
+   "error": "JSONDecodeError",
+   "job_id": "0000000f-0000-0000-3c6e-f36200000002",
+   "ok": false,
+   "op": "get",
+   "scope": "empty-tenant-admin",
+   "tenant": ""
+  },
+  {
+   "admin": false,
+   "error": "JSONDecodeError",
+   "job_id": "0000000f-0000-0000-3c6e-f36200000002",
+   "ok": false,
+   "op": "get",
+   "scope": "a",
+   "tenant": "tenant-a"
+  },
+  {
+   "admin": false,
+   "error": "JSONDecodeError",
+   "job_id": "0000000f-0000-0000-3c6e-f36200000002",
+   "ok": false,
+   "op": "get",
+   "scope": "b",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org"
+  },
+  {
+   "admin": true,
+   "error": "JSONDecodeError",
+   "job_id": "0000000f-0000-0000-3c6e-f36200000002",
+   "ok": false,
+   "op": "get",
+   "scope": "other-admin",
+   "tenant": "tenant-other"
+  },
+  {
+   "job_id": "0000000f-0000-0000-3c6e-f36200000002",
+   "ok": true,
+   "op": "item_counts",
+   "value": {
+    "completed": 0,
+    "failed": 0,
+    "pending": 0
+   }
+  },
+  {
+   "admin": false,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-daa6-6d1300000003",
+   "ok": false,
+   "op": "get",
+   "scope": "unscoped",
+   "tenant": null
+  },
+  {
+   "admin": false,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-daa6-6d1300000003",
+   "ok": false,
+   "op": "get",
+   "scope": "empty-tenant",
+   "tenant": ""
+  },
+  {
+   "admin": true,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-daa6-6d1300000003",
+   "ok": false,
+   "op": "get",
+   "scope": "empty-tenant-admin",
+   "tenant": ""
+  },
+  {
+   "admin": false,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-daa6-6d1300000003",
+   "ok": false,
+   "op": "get",
+   "scope": "a",
+   "tenant": "tenant-a"
+  },
+  {
+   "admin": false,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-daa6-6d1300000003",
+   "ok": false,
+   "op": "get",
+   "scope": "b",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org"
+  },
+  {
+   "admin": true,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-daa6-6d1300000003",
+   "ok": false,
+   "op": "get",
+   "scope": "other-admin",
+   "tenant": "tenant-other"
+  },
+  {
+   "job_id": "0000000f-0000-0000-daa6-6d1300000003",
+   "ok": true,
+   "op": "item_counts",
+   "value": {
+    "completed": 0,
+    "failed": 0,
+    "pending": 0
+   }
+  },
+  {
+   "admin": false,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-78dd-e6c400000004",
+   "ok": false,
+   "op": "get",
+   "scope": "unscoped",
+   "tenant": null
+  },
+  {
+   "admin": false,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-78dd-e6c400000004",
+   "ok": false,
+   "op": "get",
+   "scope": "empty-tenant",
+   "tenant": ""
+  },
+  {
+   "admin": true,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-78dd-e6c400000004",
+   "ok": false,
+   "op": "get",
+   "scope": "empty-tenant-admin",
+   "tenant": ""
+  },
+  {
+   "admin": false,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-78dd-e6c400000004",
+   "ok": false,
+   "op": "get",
+   "scope": "a",
+   "tenant": "tenant-a"
+  },
+  {
+   "admin": false,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-78dd-e6c400000004",
+   "ok": false,
+   "op": "get",
+   "scope": "b",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org"
+  },
+  {
+   "admin": true,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-78dd-e6c400000004",
+   "ok": false,
+   "op": "get",
+   "scope": "other-admin",
+   "tenant": "tenant-other"
+  },
+  {
+   "job_id": "0000000f-0000-0000-78dd-e6c400000004",
+   "ok": true,
+   "op": "item_counts",
+   "value": {
+    "completed": 0,
+    "failed": 0,
+    "pending": 0
+   }
+  },
+  {
+   "admin": false,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-1715-607500000005",
+   "ok": false,
+   "op": "get",
+   "scope": "unscoped",
+   "tenant": null
+  },
+  {
+   "admin": false,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-1715-607500000005",
+   "ok": false,
+   "op": "get",
+   "scope": "empty-tenant",
+   "tenant": ""
+  },
+  {
+   "admin": true,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-1715-607500000005",
+   "ok": false,
+   "op": "get",
+   "scope": "empty-tenant-admin",
+   "tenant": ""
+  },
+  {
+   "admin": false,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-1715-607500000005",
+   "ok": false,
+   "op": "get",
+   "scope": "a",
+   "tenant": "tenant-a"
+  },
+  {
+   "admin": false,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-1715-607500000005",
+   "ok": false,
+   "op": "get",
+   "scope": "b",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org"
+  },
+  {
+   "admin": true,
+   "error": "ValidationError",
+   "job_id": "0000000f-0000-0000-1715-607500000005",
+   "ok": false,
+   "op": "get",
+   "scope": "other-admin",
+   "tenant": "tenant-other"
+  },
+  {
+   "job_id": "0000000f-0000-0000-1715-607500000005",
+   "ok": true,
+   "op": "item_counts",
+   "value": {
+    "completed": 0,
+    "failed": 0,
+    "pending": 0
+   }
+  },
+  {
+   "admin": false,
+   "job_id": "00000000-0000-0000-0000-000000000000",
+   "ok": true,
+   "op": "get",
+   "scope": "unscoped",
+   "tenant": null,
+   "value": null
+  },
+  {
+   "admin": false,
+   "job_id": "00000000-0000-0000-0000-000000000000",
+   "ok": true,
+   "op": "get",
+   "scope": "empty-tenant",
+   "tenant": "",
+   "value": null
+  },
+  {
+   "admin": true,
+   "job_id": "00000000-0000-0000-0000-000000000000",
+   "ok": true,
+   "op": "get",
+   "scope": "empty-tenant-admin",
+   "tenant": "",
+   "value": null
+  },
+  {
+   "admin": false,
+   "job_id": "00000000-0000-0000-0000-000000000000",
+   "ok": true,
+   "op": "get",
+   "scope": "a",
+   "tenant": "tenant-a",
+   "value": null
+  },
+  {
+   "admin": false,
+   "job_id": "00000000-0000-0000-0000-000000000000",
+   "ok": true,
+   "op": "get",
+   "scope": "b",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org",
+   "value": null
+  },
+  {
+   "admin": true,
+   "job_id": "00000000-0000-0000-0000-000000000000",
+   "ok": true,
+   "op": "get",
+   "scope": "other-admin",
+   "tenant": "tenant-other",
+   "value": null
+  },
+  {
+   "job_id": "00000000-0000-0000-0000-000000000000",
+   "ok": true,
+   "op": "item_counts",
+   "value": {
+    "completed": 0,
+    "failed": 0,
+    "pending": 0
+   }
+  },
+  {
+   "admin": false,
+   "job_id": "absent-ünïcødé-🧬",
+   "ok": true,
+   "op": "get",
+   "scope": "unscoped",
+   "tenant": null,
+   "value": null
+  },
+  {
+   "admin": false,
+   "job_id": "absent-ünïcødé-🧬",
+   "ok": true,
+   "op": "get",
+   "scope": "empty-tenant",
+   "tenant": "",
+   "value": null
+  },
+  {
+   "admin": true,
+   "job_id": "absent-ünïcødé-🧬",
+   "ok": true,
+   "op": "get",
+   "scope": "empty-tenant-admin",
+   "tenant": "",
+   "value": null
+  },
+  {
+   "admin": false,
+   "job_id": "absent-ünïcødé-🧬",
+   "ok": true,
+   "op": "get",
+   "scope": "a",
+   "tenant": "tenant-a",
+   "value": null
+  },
+  {
+   "admin": false,
+   "job_id": "absent-ünïcødé-🧬",
+   "ok": true,
+   "op": "get",
+   "scope": "b",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org",
+   "value": null
+  },
+  {
+   "admin": true,
+   "job_id": "absent-ünïcødé-🧬",
+   "ok": true,
+   "op": "get",
+   "scope": "other-admin",
+   "tenant": "tenant-other",
+   "value": null
+  },
+  {
+   "job_id": "absent-ünïcødé-🧬",
+   "ok": true,
+   "op": "item_counts",
+   "value": {
+    "completed": 0,
+    "failed": 0,
+    "pending": 0
+   }
+  },
+  {
+   "admin": false,
+   "job_id": "__healthcheck__",
+   "ok": true,
+   "op": "get",
+   "scope": "unscoped",
+   "tenant": null,
+   "value": null
+  },
+  {
+   "admin": false,
+   "job_id": "__healthcheck__",
+   "ok": true,
+   "op": "get",
+   "scope": "empty-tenant",
+   "tenant": "",
+   "value": null
+  },
+  {
+   "admin": true,
+   "job_id": "__healthcheck__",
+   "ok": true,
+   "op": "get",
+   "scope": "empty-tenant-admin",
+   "tenant": "",
+   "value": null
+  },
+  {
+   "admin": false,
+   "job_id": "__healthcheck__",
+   "ok": true,
+   "op": "get",
+   "scope": "a",
+   "tenant": "tenant-a",
+   "value": null
+  },
+  {
+   "admin": false,
+   "job_id": "__healthcheck__",
+   "ok": true,
+   "op": "get",
+   "scope": "b",
+   "tenant": "bvbrc:ünï-数据@patricbrc.org",
+   "value": null
+  },
+  {
+   "admin": true,
+   "job_id": "__healthcheck__",
+   "ok": true,
+   "op": "get",
+   "scope": "other-admin",
+   "tenant": "tenant-other",
+   "value": null
+  },
+  {
+   "job_id": "__healthcheck__",
+   "ok": true,
+   "op": "item_counts",
+   "value": {
+    "completed": 0,
+    "failed": 0,
+    "pending": 0
+   }
+  },
+  {
+   "error": "ValidationError",
+   "limit": 1,
+   "ok": false,
+   "op": "list_jobs"
+  },
+  {
+   "error": "ValidationError",
+   "limit": 2,
+   "ok": false,
+   "op": "list_jobs"
+  },
+  {
+   "error": "ValidationError",
+   "limit": 3,
+   "ok": false,
+   "op": "list_jobs"
+  },
+  {
+   "error": "ValidationError",
+   "limit": 25,
+   "ok": false,
+   "op": "list_jobs"
+  },
+  {
+   "error": "ValidationError",
+   "limit": 100,
+   "ok": false,
+   "op": "list_jobs"
+  }
+ ]
+}
