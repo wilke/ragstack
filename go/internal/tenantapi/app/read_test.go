@@ -56,59 +56,56 @@ func sources(t *testing.T, rec *httptest.ResponseRecorder) []M {
 // authenticated, not valid, not authorized or not servable. A read the
 // caller may not make answers exactly what a collection that does not exist
 // answers.
+//
+// The same requests are then sent to POST /v1/query (step P18), with the
+// refusals only that route has, and no LLM request may be sent either.
 func TestNoStoreCallBeforeAuthorizationAndGate(t *testing.T) {
 	a := newReadApp(t, nil, nil)
-	a.w.mu.Lock()
-	a.w.handles = nil // the startup check built every collection's handles
-	a.w.mu.Unlock()
+	post := a.retrieve
+	llmCalls := func() int { return 0 }
 
-	type req struct {
-		name   string
-		rec    func() *httptest.ResponseRecorder
-		status int
-		detail string
-	}
+	type req = refusalReq
 	unknown := func(id string) string { return "unknown collection '" + id + "'; see GET /v1/collections" }
 	dormant := "collection 'dorm' is dormant: its stores were evicted and only its Workspace archive remains; " +
 		"a BV-BRC user (bearer) token is required to restore it — retry with one"
 	reqs := []req{
 		// not authenticated
-		{"no key", func() *httptest.ResponseRecorder { return a.retrieve("", M{"query": q1}) }, 401, "missing or invalid API key"},
-		{"bad key", func() *httptest.ResponseRecorder { return a.retrieve("nobody", M{"query": q1}) }, 401, "missing or invalid API key"},
+		{"no key", func() *httptest.ResponseRecorder { return post("", M{"query": q1}) }, 401, "missing or invalid API key"},
+		{"bad key", func() *httptest.ResponseRecorder { return post("nobody", M{"query": q1}) }, 401, "missing or invalid API key"},
 		{"no key, chunks", func() *httptest.ResponseRecorder { return a.chunks("", "?ids=pub-alice-d0-c0&collection=pub") }, 401, "missing or invalid API key"},
 		// not valid
-		{"invalid body", func() *httptest.ResponseRecorder { return a.retrieve("alice", M{"query": q1, "top_k": 0}) }, 422, ""},
+		{"invalid body", func() *httptest.ResponseRecorder { return post("alice", M{"query": q1, "top_k": 0}) }, 422, ""},
 		{"invalid filter", func() *httptest.ResponseRecorder {
-			return a.retrieve("alice", M{"query": q1, "collection": "pub", "filters": M{"year": 1.5}})
+			return post("alice", M{"query": q1, "collection": "pub", "filters": M{"year": 1.5}})
 		}, 400, "unsupported filter value for 'year': 1.5 has unsupported type float; a filter value must be a string, an integer or a boolean, " +
 			"or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; " +
 			"floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values"},
 		// not authorized: the 404 of a collection that does not exist
-		{"does not exist", func() *httptest.ResponseRecorder { return a.retrieve("carol", M{"query": q1, "collection": "nope"}) }, 404, unknown("nope")},
-		{"not readable", func() *httptest.ResponseRecorder { return a.retrieve("carol", M{"query": q1, "collection": "team"}) }, 404, unknown("team")},
-		{"not readable, owner elsewhere", func() *httptest.ResponseRecorder { return a.retrieve("alice", M{"query": q1, "collection": "solo"}) }, 404, unknown("solo")},
-		{"not readable and dormant", func() *httptest.ResponseRecorder { return a.retrieve("carol", M{"query": q1, "collection": "dorm"}) }, 404, unknown("dorm")},
+		{"does not exist", func() *httptest.ResponseRecorder { return post("carol", M{"query": q1, "collection": "nope"}) }, 404, unknown("nope")},
+		{"not readable", func() *httptest.ResponseRecorder { return post("carol", M{"query": q1, "collection": "team"}) }, 404, unknown("team")},
+		{"not readable, owner elsewhere", func() *httptest.ResponseRecorder { return post("alice", M{"query": q1, "collection": "solo"}) }, 404, unknown("solo")},
+		{"not readable and dormant", func() *httptest.ResponseRecorder { return post("carol", M{"query": q1, "collection": "dorm"}) }, 404, unknown("dorm")},
 		{"one of two not readable", func() *httptest.ResponseRecorder {
-			return a.retrieve("alice", M{"query": q1, "collections": []string{"pub", "solo"}})
+			return post("alice", M{"query": q1, "collections": []string{"pub", "solo"}})
 		}, 404, unknown("solo")},
 		{"one of two not readable, reversed", func() *httptest.ResponseRecorder {
-			return a.retrieve("alice", M{"query": q1, "collections": []string{"solo", "pub"}})
+			return post("alice", M{"query": q1, "collections": []string{"solo", "pub"}})
 		}, 404, unknown("solo")},
 		{"one of three does not exist", func() *httptest.ResponseRecorder {
-			return a.retrieve("bob", M{"query": q1, "collections": []string{"pub", "team", "nope"}})
+			return post("bob", M{"query": q1, "collections": []string{"pub", "team", "nope"}})
 		}, 404, unknown("nope")},
 		{"chunks, not readable", func() *httptest.ResponseRecorder { return a.chunks("carol", "?ids=team-alice-d0-c0&collection=team") }, 404, unknown("team")},
 		{"chunks, does not exist", func() *httptest.ResponseRecorder { return a.chunks("carol", "?ids=team-alice-d0-c0&collection=nope") }, 404, unknown("nope")},
 		// authorized, not servable
-		{"dormant", func() *httptest.ResponseRecorder { return a.retrieve("alice", M{"query": q1, "collection": "dorm"}) }, 503, dormant},
-		{"dormant, admin", func() *httptest.ResponseRecorder { return a.retrieve("admin", M{"query": q1, "collection": "dorm"}) }, 503, dormant},
-		{"restoring", func() *httptest.ResponseRecorder { return a.retrieve("alice", M{"query": q1, "collection": "rest"}) }, 503,
+		{"dormant", func() *httptest.ResponseRecorder { return post("alice", M{"query": q1, "collection": "dorm"}) }, 503, dormant},
+		{"dormant, admin", func() *httptest.ResponseRecorder { return post("admin", M{"query": q1, "collection": "dorm"}) }, 503, dormant},
+		{"restoring", func() *httptest.ResponseRecorder { return post("alice", M{"query": q1, "collection": "rest"}) }, 503,
 			"collection 'rest' is restoring: a restore is in progress; retry shortly"},
-		{"lost", func() *httptest.ResponseRecorder { return a.retrieve("alice", M{"query": q1, "collection": "gone"}) }, 409,
+		{"lost", func() *httptest.ResponseRecorder { return post("alice", M{"query": q1, "collection": "gone"}) }, 409,
 			"collection 'gone' is lost: its archive could not be restored (archive checksum mismatch); " +
 				"repair the Workspace archive and POST /v1/collections/gone/restore"},
 		{"one of two dormant", func() *httptest.ResponseRecorder {
-			return a.retrieve("alice", M{"query": q1, "collections": []string{"pub", "dorm"}})
+			return post("alice", M{"query": q1, "collections": []string{"pub", "dorm"}})
 		}, 503, dormant},
 		{"chunks, dormant", func() *httptest.ResponseRecorder { return a.chunks("alice", "?ids=dorm-alice-d0-c0&collection=dorm") }, 503, dormant},
 		{"chunks, lost", func() *httptest.ResponseRecorder { return a.chunks("alice", "?ids=x&collection=gone") }, 409,
@@ -116,36 +113,61 @@ func TestNoStoreCallBeforeAuthorizationAndGate(t *testing.T) {
 				"repair the Workspace archive and POST /v1/collections/gone/restore"},
 		// refused after resolution, before retrieval
 		{"reranker required, none configured", func() *httptest.ResponseRecorder {
-			return a.retrieve("alice", M{"query": q1, "collection": "pub", "rerank_required": true})
+			return post("alice", M{"query": q1, "collection": "pub", "rerank_required": true})
 		}, 400, "rerank_required: this server has no reranker (RERANK_ENABLED=false); drop rerank_required or name a registered `reranker`"},
 		{"unknown reranker", func() *httptest.ResponseRecorder {
-			return a.retrieve("alice", M{"query": q1, "collection": "pub", "reranker": "nope"})
+			return post("alice", M{"query": q1, "collection": "pub", "reranker": "nope"})
 		}, 404, "unknown model 'nope'; see GET /v1/models/available"},
 	}
-	for _, r := range reqs {
-		rec := r.rec()
-		if rec.Code != r.status {
-			t.Errorf("%s: status %d, want %d (%s)", r.name, rec.Code, r.status, rec.Body.String())
-		}
-		if r.detail != "" && detail(t, rec) != r.detail {
-			t.Errorf("%s: detail\n got  %q\n want %q", r.name, detail(t, rec), r.detail)
-		}
-		if r.status == 503 && rec.Header().Get("Retry-After") != "30" {
-			t.Errorf("%s: Retry-After %q", r.name, rec.Header().Get("Retry-After"))
-		}
-		if cs := a.w.taken(); len(cs) != 0 {
-			t.Errorf("%s: %d store/embedder calls for a refused request: %v", r.name, len(cs), kinds(cs))
-		}
-		// Every refusal above, the reranker and rerank_required ones too, is
-		// decided before a handle is built.
-		a.w.mu.Lock()
-		n := len(a.w.handles)
-		a.w.handles = nil
-		a.w.mu.Unlock()
-		if n != 0 {
-			t.Errorf("%s: %d store handles were built for a refused request", r.name, n)
-		}
+	queryOnly := []req{
+		{"unknown llm", func() *httptest.ResponseRecorder {
+			return post("carol", M{"query": q1, "collection": "team", "llm": "nope"})
+		}, 404, "unknown model 'nope'; see GET /v1/models/available"},
+		{"llm of another task", func() *httptest.ResponseRecorder {
+			return post("alice", M{"query": q1, "collection": "pub", "llm": "emb"})
+		}, 400, "model 'emb' serves task 'embedding', not 'llm'"},
+		{"llm endpoint not permitted", func() *httptest.ResponseRecorder {
+			return post("alice", M{"query": q1, "collection": "pub", "llm": "llm-blocked"})
+		}, 400, "model 'llm-blocked': its endpoint is not permitted by model_url_allowlist"},
+		{"unknown template", func() *httptest.ResponseRecorder {
+			return post("alice", M{"query": q1, "collection": "pub", "template": "nope"})
+		}, 404, "unknown prompt template: 'nope'"},
+		{"template vars", func() *httptest.ResponseRecorder {
+			return post("alice", M{"query": q1, "collection": "pub", "template": "literature-summary",
+				"template_vars": M{"organism": "{{context}}", "x": "y"}})
+		}, 422, "template 'literature-summary' does not declare ['x']; declared slots: ['genes', 'organism', 'other_terms']"},
+		{"template vars, not readable", func() *httptest.ResponseRecorder {
+			return post("carol", M{"query": q1, "collection": "team", "template": "literature-summary",
+				"template_vars": M{"organism": "x"}, "rewrite_strategies": []string{"hyde", "multiquery"}})
+		}, 404, unknown("team")},
+		{"rewrite, dormant", func() *httptest.ResponseRecorder {
+			return post("alice", M{"query": q1, "collection": "dorm", "rewrite_strategies": []string{"hyde"}})
+		}, 503, dormant},
 	}
+	g := loadQueryGolden(t)
+	for pass, list := range [][]req{reqs, append(append([]req(nil), reqs...), queryOnly...)} {
+		if pass == 1 {
+			qa := newQueryApp(t, g, "assigned", nil)
+			a = qa.readApp
+			post = func(who string, body any) *httptest.ResponseRecorder {
+				b, _ := json.Marshal(body)
+				return a.do("POST", "/v1/query", who, "application/json", bytes.NewReader(b))
+			}
+			llmCalls = qa.llm.count
+		}
+		a.w.mu.Lock()
+		a.w.handles = nil // the startup check built every collection's handles
+		a.w.mu.Unlock()
+		a.w.taken()
+		checkRefusals(t, a, list, llmCalls)
+	}
+	// The counter counts: a served query with a rewrite sends two.
+	before := llmCalls()
+	if rec := post("alice", M{"query": q1, "collection": "pub", "rewrite_strategies": []string{"hyde"}}); rec.Code != 200 ||
+		llmCalls()-before != 2 {
+		t.Errorf("served query: %d with %d LLM requests, want 200 with 2", rec.Code, llmCalls()-before)
+	}
+	a = newReadApp(t, nil, nil)
 	// The embedding input over its limit (refuse policy) is a 400 decided
 	// from the collection's policy alone: no handle either.
 	long := newReadApp(t, map[string]string{"EMBEDDING_MAX_INPUT_CHARS": "10", "EMBEDDING_INPUT_OVERFLOW": "refuse"}, nil)
@@ -837,7 +859,8 @@ func TestServingReadsWritesNothing(t *testing.T) {
 // The routes of later steps still answer 501.
 func TestLaterRoutesStayUnimplemented(t *testing.T) {
 	a := newReadApp(t, nil, nil)
-	for _, r := range [][2]string{{"POST", "/v1/query"}} {
+	// Every phase-1 route is implemented; the list is kept for later steps.
+	for _, r := range [][2]string{} {
 		rec := a.do(r[0], r[1], "admin", "application/json", strings.NewReader(`{"query":"x"}`))
 		if rec.Code != http.StatusNotImplemented {
 			t.Errorf("%s %s: %d", r[0], r[1], rec.Code)
@@ -851,4 +874,46 @@ func TestLaterRoutesStayUnimplemented(t *testing.T) {
 func qsha(q string) string {
 	sum := sha256.Sum256([]byte(q))
 	return hex.EncodeToString(sum[:])[:8]
+}
+
+type refusalReq struct {
+	name   string
+	rec    func() *httptest.ResponseRecorder
+	status int
+	detail string
+}
+
+// checkRefusals sends each request and checks its answer and that nothing
+// reached a store, an embedder, a reranker or the LLM, and no store handle
+// was built.
+func checkRefusals(t *testing.T, a *readApp, reqs []refusalReq, llmCalls func() int) {
+	t.Helper()
+	before := llmCalls()
+	for _, r := range reqs {
+		rec := r.rec()
+		if rec.Code != r.status {
+			t.Errorf("%s: status %d, want %d (%s)", r.name, rec.Code, r.status, rec.Body.String())
+		}
+		if r.detail != "" && detail(t, rec) != r.detail {
+			t.Errorf("%s: detail\n got  %q\n want %q", r.name, detail(t, rec), r.detail)
+		}
+		if r.status == 503 && rec.Header().Get("Retry-After") != "30" {
+			t.Errorf("%s: Retry-After %q", r.name, rec.Header().Get("Retry-After"))
+		}
+		if cs := a.w.taken(); len(cs) != 0 {
+			t.Errorf("%s: %d store/embedder calls for a refused request: %v", r.name, len(cs), kinds(cs))
+		}
+		// Every refusal above, the reranker and rerank_required ones too, is
+		// decided before a handle is built.
+		a.w.mu.Lock()
+		n := len(a.w.handles)
+		a.w.handles = nil
+		a.w.mu.Unlock()
+		if n != 0 {
+			t.Errorf("%s: %d store handles were built for a refused request", r.name, n)
+		}
+		if n := llmCalls() - before; n != 0 {
+			t.Errorf("%s: %d LLM requests for a refused request", r.name, n)
+		}
+	}
 }

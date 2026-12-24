@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -125,6 +126,17 @@ type ReadOptions struct {
 	// is what the Python API does.
 	StrictBodies bool
 	Logger       *slog.Logger
+
+	// Expander runs the rewrite strategies of a request (step P18;
+	// query._expand_query). nil = the plain query only.
+	Expander QueryExpander
+}
+
+// QueryExpander expands a query into retrieval variants (the query first)
+// with the degraded entries of the strategies that failed. The error is
+// non-nil only when ctx ended.
+type QueryExpander interface {
+	Expand(ctx context.Context, query string, strategies []string) ([]string, []wire.DegradedEntry, error)
 }
 
 type readHandlers struct {
@@ -438,4 +450,132 @@ func (h *readHandlers) storeUnavailable(w http.ResponseWriter, r *http.Request, 
 	h.log.WarnContext(r.Context(), store+" unavailable: "+msg, slog.String(loggerKey, "ragstack.api"),
 		slog.String("store", store), slog.String("reason", reason), slog.Int64("elapsed_ms", elapsedMS))
 	FailStore(w, r, reason, store+" unavailable: "+msg)
+}
+
+// ---------------------------------------------------------------------------
+// Steps shared by POST /v1/retrieve and POST /v1/query (step P18). Each
+// writes its refusal and returns ok=false when the request ends there; none
+// sends anything.
+
+// jsonBody is step 2's read of a POST body: FastAPI parses a body as JSON
+// only under a JSON media type; any other body reaches the request model as
+// raw bytes, which is not an object (and an empty one is a missing body).
+func (h *readHandlers) jsonBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	body, err := ReadBody(r)
+	if FailDecode(w, err) {
+		return nil, false
+	}
+	if !jsonContentType(r.Header.Get("Content-Type")) {
+		fe := wire.FieldError{Loc: []string{"body"}, Type: "model_attributes_type",
+			Msg: "Input should be a valid dictionary or object to extract fields from"}
+		if len(body) == 0 {
+			fe.Type, fe.Msg = "missing", "Field required"
+		}
+		FailValidation(w, &wire.ValidationError{Errors: []wire.FieldError{fe}})
+		return nil, false
+	}
+	return body, true
+}
+
+// checkTopK is the top_k ceiling (MAX_TOP_K) of both request models.
+func (h *readHandlers) checkTopK(w http.ResponseWriter, topK int) bool {
+	if fe := wire.CheckTopK(topK, h.o.MaxTopK); fe != nil {
+		FailValidation(w, &wire.ValidationError{Errors: []wire.FieldError{*fe}})
+		return false
+	}
+	return true
+}
+
+// parseFilters is validate_filter_values (query.py:1040-1043) on the exact
+// `filters` member of the body, then exclude_boilerplate's server-built
+// condition (1051-1052). It reads nothing.
+func (h *readHandlers) parseFilters(w http.ResponseWriter, r *http.Request, raw json.RawMessage, excludeBoilerplate bool) (filters.Expr, bool) {
+	expr, err := filters.Parse(raw)
+	if err != nil {
+		var fe *filters.Error
+		if errors.As(err, &fe) {
+			Fail(w, fe.Status(), fe.Error())
+			return filters.Expr{}, false
+		}
+		h.internal(w, r, "filters", errors.New("filters passed the body decoder and not the filter parser"))
+		return filters.Expr{}, false
+	}
+	if excludeBoilerplate {
+		expr = expr.WithExcludeBoilerplate()
+	}
+	return expr, true
+}
+
+// rerankerFor is the reranker of a request and the checks that need no
+// retrieval (_override_model with build_reranker_for, then
+// _check_rerank_required). It needs no store handle.
+func (h *readHandlers) rerankerFor(w http.ResponseWriter, r *http.Request, override *string, required bool, rerankFlag *bool) (rerank.Reranker, bool) {
+	id := ""
+	if override != nil {
+		id = *override
+	}
+	rr, _, err := h.o.Rerankers.ForRequest(id)
+	if err != nil {
+		h.failRead(w, r, err)
+		return nil, false
+	}
+	if err := rerank.CheckRequired(required, rr, rerankFlag); err != nil {
+		h.failRead(w, r, err)
+		return nil, false
+	}
+	return rr, true
+}
+
+// checkInput is _check_embedding_input over the authorized targets: from
+// each collection's policy alone, before any handle is built.
+func (h *readHandlers) checkInput(w http.ResponseWriter, r *http.Request, targets []target, query, mode string) ([]wire.DegradedEntry, bool) {
+	checks := make([]embed.Target, len(targets))
+	for i, t := range targets {
+		pol, ok := h.policy(w, r, t.col)
+		if !ok {
+			return nil, false
+		}
+		checks[i] = embed.Target{ID: t.col.ID, Policy: pol}
+	}
+	degraded, err := embed.CheckQueryInput(checks, query, mode)
+	if err != nil {
+		h.failRead(w, r, err)
+		return nil, false
+	}
+	return degraded, true
+}
+
+// bind is step 7: the caller's filters bound to each collection's own scope.
+func (h *readHandlers) bind(w http.ResponseWriter, r *http.Request, targets []target, expr filters.Expr) ([]retrieval.Collection, bool) {
+	cols := make([]retrieval.Collection, len(targets))
+	for i, t := range targets {
+		scoped, err := expr.Scope(t.scope)
+		if err != nil {
+			h.internal(w, r, "scope", err)
+			return nil, false
+		}
+		cols[i] = retrieval.Collection{ID: t.col.ID, Vector: t.handles.Vector, Text: t.handles.Text,
+			Embedder: t.handles.Embedder, Scope: scoped}
+	}
+	return cols, true
+}
+
+// expand runs the rewrite strategies (after authorization and the gate,
+// so a refused request costs no LLM call). A request whose context ended
+// gets the deadline's 503, or nothing when the client went away.
+func (h *readHandlers) expand(w http.ResponseWriter, r *http.Request, query string, strategies []string) ([]string, []wire.DegradedEntry, bool) {
+	if h.o.Expander == nil {
+		return []string{query}, nil, true
+	}
+	ctx := r.Context()
+	end := stage(ctx, "rewrite")
+	variants, degraded, err := h.o.Expander.Expand(ctx, query, strategies)
+	end()
+	if err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			FailStore(w, r, wire.ReasonTimeout, DetailDeadline)
+		}
+		return nil, nil, false
+	}
+	return variants, degraded, true
 }

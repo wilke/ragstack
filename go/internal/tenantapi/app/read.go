@@ -391,12 +391,31 @@ func buildRead(c Config, log *slog.Logger, acl aclstore.Store) (rs *readStack, h
 		return nil, nil, fmt.Errorf("retrieval settings: %w", err)
 	}
 
-	hs, err := httpapi.ReadHandlers(httpapi.ReadOptions{
+	ro := httpapi.ReadOptions{
 		Authz: az, Gate: gate, Stores: st, Rerankers: rr, Retriever: retr,
 		Touch: rs.tracker.Touch, MaxTopK: s.MaxTopK, MaxChunkIDs: s.MaxChunkIds, Logger: log,
-	})
+	}
+
+	// Generation (step P18): the rewriters of both read routes, and the
+	// query, prompt-templates and models routes.
+	gen, err := buildGeneration(c, log)
 	if err != nil {
 		return nil, nil, err
+	}
+	ro.Expander = gen
+
+	hs, err := httpapi.ReadHandlers(ro)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	// Generation routes (step P18).
+	qs, err := httpapi.QueryHandlers(ro, gen.options())
+	if err != nil {
+		return nil, nil, err
+	}
+	for k, h := range qs {
+		hs[k] = h
 	}
 
 	// --- P19: the listing routes (listings.go) ---

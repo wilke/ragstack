@@ -49,6 +49,10 @@ type Config struct {
 	Text      TextBackend
 	Embedders func(embed.Policy) (retrieval.QueryEmbedder, error)
 	Rerankers httpapi.Rerankers
+
+	// Generation (step P18). LLMTransport carries every chat request
+	// (tests); nil = the generate package's shared transport.
+	LLMTransport http.RoundTripper
 }
 
 // App is the wired server.

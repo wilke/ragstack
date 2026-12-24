@@ -115,6 +115,9 @@ func DecodeQueryRequest(data []byte, opts DecodeOptions) (QueryRequest, error) {
 // member the request was decoded from: the exact key, never a case variant.
 func DecodeQueryRequestRaw(data []byte, opts DecodeOptions) (QueryRequest, json.RawMessage, error) {
 	r := NewQueryRequest("")
+	if errs := templateVarErrors(data); len(errs) > 0 {
+		return QueryRequest{}, nil, &ValidationError{errs}
+	}
 	raw, err := decodeRequest(data, queryFields, opts, &r)
 	if err != nil {
 		return QueryRequest{}, nil, err
@@ -446,4 +449,31 @@ func dup(s []string) bool {
 		seen[x] = true
 	}
 	return false
+}
+
+// templateVarErrors are pydantic's per-value errors of template_vars
+// (dict[str, str]): a value that is not a string, null included, is a
+// string_type error at body.template_vars.<key>. Keys in sorted order.
+func templateVarErrors(data []byte) []FieldError {
+	var top map[string]json.RawMessage
+	if json.Unmarshal(data, &top) != nil {
+		return nil
+	}
+	var vars map[string]json.RawMessage
+	if json.Unmarshal(top["template_vars"], &vars) != nil || vars == nil {
+		return nil
+	}
+	keys := make([]string, 0, len(vars))
+	for k := range vars {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var errs []FieldError
+	for _, k := range keys {
+		v := bytes.TrimSpace(vars[k])
+		if len(v) == 0 || v[0] != '"' {
+			errs = append(errs, typeErr([]string{"body", "template_vars", k}, "string"))
+		}
+	}
+	return errs
 }
