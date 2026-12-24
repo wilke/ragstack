@@ -214,7 +214,9 @@ func (s *sqliteSource) checkShape(ctx context.Context, tx *sql.Tx) error {
 // openErr explains an open failure; the case mode=ro cannot serve is a
 // directory this process cannot write with no -shm in it.
 func (s *sqliteSource) openErr(err error) error {
-	dir := filepath.Dir(s.path)
+	// The -shm is beside the file the path reaches, not beside a link to it.
+	target, _ := sqliteread.Canonical(s.path)
+	dir := filepath.Dir(target)
 	var se *sqlite.Error
 	code := 0
 	if errors.As(err, &se) {
@@ -226,7 +228,7 @@ func (s *sqliteSource) openErr(err error) error {
 			"and SQLite must create %s-shm there to read a WAL database. Run the Go API as the "+
 			"account that owns the job store (plan 4.4 point 5) or make the directory writable "+
 			"by it; the Go API never falls back to a read-write or immutable open (%v)",
-			dir, filepath.Base(s.path), err)
+			dir, filepath.Base(target), err)
 	}
 	return err
 }

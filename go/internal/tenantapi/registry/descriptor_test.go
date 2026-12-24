@@ -125,13 +125,13 @@ func TestSamplersNeverDropAnInProcessWriteLock(t *testing.T) {
 				}
 				close(start)
 				wg.Wait()
-				if st := src.probe.fam.Stats(); st.Open > 2 {
+				if st := src.probe.family().Stats(); st.Open > 2 {
 					t.Fatalf("run %d: %d raw descriptors after one burst, want at most the two kept ones "+
 						"(a second descriptor of an inode already held)", run, st.Open)
 				}
-				before := src.probe.fam.Stats().Deferred
+				before := src.probe.family().Stats().Deferred
 				src.probe.close() // descriptors of the live -wal/-shm: must wait for the writer
-				deferred += src.probe.fam.Stats().Deferred - before
+				deferred += src.probe.family().Stats().Deferred - before
 				_ = s.Refresh(context.Background())
 				src.probe.token()
 
@@ -148,7 +148,7 @@ func TestSamplersNeverDropAnInProcessWriteLock(t *testing.T) {
 				}
 				db.Close()
 				s.Close()
-				if st := src.probe.fam.Stats(); st.Open != 0 || st.Conns != 0 {
+				if st := src.probe.family().Stats(); st.Open != 0 || st.Conns != 0 {
 					t.Fatalf("run %d: after everything closed: %+v", run, st)
 				}
 			}
@@ -174,7 +174,7 @@ func TestSamplersNeverDropAnInProcessWriteLock(t *testing.T) {
 func TestRetireListIsBounded(t *testing.T) {
 	w := newWALState(t)
 	w.header(walIndexHdr(1, 0, 1), walIndexHdr(1, 0, 1))
-	p := newWALProbe(w.path)
+	p := newWALProbe(w.path, nil)
 	defer p.close()
 	pastMargin()
 	if tok, settled := mustToken(t, p); !settled {
@@ -182,18 +182,24 @@ func TestRetireListIsBounded(t *testing.T) {
 	}
 	closes := 0
 	prev := sqliteread.ObserveRawCloses(func(ev sqliteread.RawClose) {
-		if ev.Family == p.fam {
+		if ev.Family.Same(p.family()) {
 			closes++
 		}
 	})
 	defer sqliteread.ObserveRawCloses(prev)
 
-	// A connection of this process on the database (never used: the file
-	// here is not a real database; the gate counts from OpenDB on).
+	// A connection of this process on the database (opened and never used:
+	// the file here is not a real database; the gate counts a connection
+	// from the driver's open of it).
 	db, err := sqliteread.OpenDB(w.path, sqliteDSN(w.path))
 	if err != nil {
 		t.Fatal(err)
 	}
+	held, err := db.Conn(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Close()
 	replace := func() {
 		b, _ := os.ReadFile(w.path + "-shm.src")
 		if b == nil {
@@ -212,7 +218,7 @@ func TestRetireListIsBounded(t *testing.T) {
 	for i := 0; i < 200; i++ {
 		replace()
 		tok, settled := mustToken(t, p)
-		st := p.fam.Stats()
+		st := p.family().Stats()
 		if st.Open > maxOpen {
 			maxOpen = st.Open
 		}
@@ -237,8 +243,9 @@ func TestRetireListIsBounded(t *testing.T) {
 	t.Logf("200 replacements under an open connection: at most %d descriptors open (bound %d), %d samples in the fallback state, 0 closes",
 		maxOpen, bound, full)
 
+	held.Close()
 	db.Close() // the last connection: the gate drains
-	if st := p.fam.Stats(); st.Retired != 0 || st.Open > 2 {
+	if st := p.family().Stats(); st.Retired != 0 || st.Open > 2 {
 		t.Fatalf("after the connection closed: %+v", st)
 	}
 	if tok, _ := mustToken(t, p); strings.Contains(tok, "~") {

@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"io"
+	"io/fs"
+	"log/slog"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -125,6 +128,47 @@ import (
 // SQLite itself). The periodic reload (REGISTRY_RELOAD_SECONDS) ignores the
 // token and is the backstop for all of these.
 //
+// Which files. The configured path is a NAME, and what it reaches can change
+// while the process runs (a symbolic link in it re-pointed, a directory
+// swapped). Every sample therefore resolves it anew, every symbolic link
+// included, to the canonical name SQLite itself would use, and samples the
+// database THAT name reaches and the "-wal" and "-shm" beside it: for a
+// symbolic link to the database file those are beside the link's target,
+// not beside the link. The canonical name is part of
+// the token, so a path that reaches another database is a changed token,
+// and the next read opens whatever the path reaches then. A path that
+// reaches nothing (a dangling link, a missing file) is a token of absent
+// files; the read that follows fails and the registry is unavailable until
+// the path reaches a database again.
+//
+// Resolving costs one lstat per path component, more than the rest of a
+// sample together, so the last resolution is kept, and USED only after this
+// sample has proved, without resolving, that the files it is about to look
+// at are the right ones:
+//
+//   - The final component of the configured path is not a symbolic link (one
+//     lstat, which is also the token's record of the database: a regular
+//     file, the inode of the kept resolution). Then "<path>-wal" and
+//     "<path>-shm" are, by the same walk through the same directories, the
+//     files beside the database the path reaches, whatever links the
+//     directories pass through and whatever they are called. The sidecars
+//     are sampled through the CONFIGURED path; the kept canonical name is
+//     used only to open a descriptor (below), where a stale one is refused.
+//   - The path IS a symbolic link to the database file: the configured path
+//     and the kept canonical name reach the same inode now (two stats, the
+//     second being the token's record), and that inode has exactly one
+//     link. A file with one link has one directory entry, so the kept name
+//     reaches that entry and the files beside it are SQLite's. A linked
+//     database with more than one hard link is resolved in full on every
+//     sample.
+//
+// Anything else (another inode, no file, a failed stat) discards the kept
+// resolution and resolves in full, in the same sample. So does the next
+// sample after a descriptor could not be opened through the kept name: the
+// open follows no symbolic link in any component (openat2), so a name that
+// has stopped being canonical opens nothing (sqliteread.ErrMoved), and a
+// file that is not the one just sampled is not used.
+//
 // What is opened. The -wal and the -shm, read-only, for one pread each per
 // sample (32 and 96 bytes): never mapped, never locked, never written. The
 // database file is never opened here. Both descriptors are KEPT between
@@ -137,11 +181,15 @@ import (
 // registry reader's read mark, the lifecycle writer's write lock) are on the
 // database file and the -shm. A descriptor this probe no longer wants is
 // handed to the descriptor gate (sqliteread, gate.go), which closes it only
-// while no SQLite connection of this process is open on the registry, and
-// never during a pread. While more than sqliteread.MaxRetired descriptors
-// wait there (a connection has been open without a break while the -wal or
-// -shm was replaced that often), the probe opens no new one and reports IN
-// FLUX ('f'): the registry is read on every call until the gate has drained.
+// while no SQLite connection of this process is open on the database the
+// descriptor was opened beside (identified at its open by canonical name
+// and by inode, never by the configured path), and never during a pread.
+// While sqliteread.MaxRetired descriptors wait there (a connection has been
+// open without a break while the -wal or -shm was replaced that often), the
+// probe opens no new one and reports IN FLUX ('f'): the registry is read on
+// every call until the gate has drained. That state is counted
+// (Stats.GateFullSamples, Stats.GateFull) and logged when it is entered and
+// when it is left.
 //
 // The wal-index header is used only if SQLite itself would use it: both
 // copies equal, isInit set, and aCksum correct (walIndexTryHdr). Anything
@@ -178,7 +226,7 @@ type tokenBuilder struct {
 	subSec bool  // some timestamp has a sub-second part
 	flux   bool  // a state that is refreshed on every call: never settled
 	err    error // something could not be sampled at all
-	buf    [320]byte
+	buf    [768]byte
 }
 
 func (tb *tokenBuilder) start() {
@@ -221,6 +269,20 @@ func (tb *tokenBuilder) stat(path string, emptyIsAbsent bool) (st unix.Stat_t, p
 		tb.b = append(tb.b, "-|"...)
 		return st, false
 	}
+	tb.record(&st)
+	return st, true
+}
+
+// name records the canonical name of the database.
+func (tb *tokenBuilder) name(canon string) {
+	tb.b = append(tb.b, canon...)
+	tb.b = append(tb.b, '|')
+}
+
+// record records a file that is present.
+func (tb *tokenBuilder) record(st *unix.Stat_t) {
+	tb.b = strconv.AppendUint(tb.b, uint64(st.Dev), 36)
+	tb.b = append(tb.b, '.')
 	tb.b = strconv.AppendUint(tb.b, st.Ino, 36)
 	tb.b = append(tb.b, ':')
 	tb.b = strconv.AppendInt(tb.b, st.Size, 36)
@@ -229,7 +291,6 @@ func (tb *tokenBuilder) stat(path string, emptyIsAbsent bool) (st unix.Stat_t, p
 	tb.b = append(tb.b, ':')
 	tb.stamp(st.Ctim)
 	tb.b = append(tb.b, '|')
-	return st, true
 }
 
 func (tb *tokenBuilder) hex(p []byte) {
@@ -273,42 +334,182 @@ func (tb *tokenBuilder) finish() (string, bool, error) {
 // descriptor of the -wal and one of the -shm (see "What is opened" above),
 // each of the inode its path named when it was last looked at.
 type walProbe struct {
-	path string // the database file
-	fam  *sqliteread.Family
+	path string // the configured database path, absolute; resolved per sample
+	log  *slog.Logger
 
 	mu       sync.Mutex // serialises replacing a kept descriptor
 	wal, shm atomic.Pointer[sqliteread.Raw]
+	// res is the last resolution of path ("Which files"): a hint that every
+	// sample proves before it uses it.
+	res atomic.Pointer[resolution]
+
+	// The fallback state of the descriptor bound ('f').
+	fullSamples atomic.Uint64 // samples that could not have a descriptor
+	full        atomic.Bool   // the last sample that needed one was refused
+	fullMu      sync.Mutex    // the fields below
+	fullSince   time.Time
+	fullAtEnter uint64    // fullSamples when the state was entered
+	fullLogAt   time.Time // the last "entered" line
+	fullLogged  bool      // the current episode's entry was logged
+	fullQuiet   uint64    // episodes not logged since fullLogAt
 }
 
-func newWALProbe(path string) *walProbe {
-	return &walProbe{path: path, fam: sqliteread.FamilyOf(path)}
+type resolution struct {
+	canon    string // the canonical name
+	dev, ino uint64 // the database it reached
+	viaLink  bool   // the configured path's final component is a symbolic link
 }
+
+// resolve starts the token: the canonical name of the path and the record
+// of the database it reaches. side is the name the -wal and -shm are
+// SAMPLED beside; canon the one a descriptor is opened beside ("Which
+// files").
+func (p *walProbe) resolve(tb *tokenBuilder) (canon, side string, dbst unix.Stat_t, present bool) {
+	if c := p.res.Load(); c != nil {
+		var via unix.Stat_t
+		if c.viaLink {
+			// One link, one directory entry: both names reach it.
+			if statNoIntr(p.path, &via) == nil && via.Nlink == 1 && via.Ino == c.ino && uint64(via.Dev) == c.dev {
+				tb.name(c.canon)
+				dbst, present = tb.stat(c.canon, false)
+				if present && dbst.Ino == via.Ino && dbst.Dev == via.Dev && dbst.Nlink == 1 {
+					return c.canon, c.canon, dbst, true
+				}
+			}
+		} else {
+			// The path's last component is the file: its sidecars are
+			// beside it, by the same walk.
+			err := unix.Lstat(p.path, &via)
+			for errors.Is(err, unix.EINTR) {
+				err = unix.Lstat(p.path, &via)
+			}
+			if err == nil && via.Mode&unix.S_IFMT == unix.S_IFREG && via.Ino == c.ino && uint64(via.Dev) == c.dev {
+				tb.name(c.canon)
+				tb.record(&via)
+				return c.canon, p.path, via, true
+			}
+		}
+		p.res.Store(nil)
+		*tb = tokenBuilder{}
+		tb.start()
+	}
+	canon, err := sqliteread.Canonical(p.path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		var en unix.Errno
+		if !errors.As(err, &en) {
+			en = unix.EIO
+		}
+		tb.fail(en)
+	}
+	tb.name(canon)
+	dbst, present = tb.stat(canon, false)
+	if err == nil && present {
+		// Is the final component of the configured path the file itself?
+		var via unix.Stat_t
+		if lerr := unix.Lstat(p.path, &via); lerr == nil {
+			switch {
+			case via.Mode&unix.S_IFMT == unix.S_IFREG && via.Ino == dbst.Ino && via.Dev == dbst.Dev:
+				p.res.Store(&resolution{canon: canon, dev: uint64(dbst.Dev), ino: dbst.Ino})
+			case via.Mode&unix.S_IFMT == unix.S_IFLNK && dbst.Nlink == 1:
+				p.res.Store(&resolution{canon: canon, dev: uint64(dbst.Dev), ino: dbst.Ino, viaLink: true})
+			}
+		}
+	}
+	return canon, canon, dbst, present
+}
+
+// fullLogGap is the least time between two "entered" lines.
+const fullLogGap = time.Minute
+
+func newWALProbe(path string, log *slog.Logger) *walProbe {
+	if log == nil {
+		log = slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
+	return &walProbe{path: path, log: log}
+}
+
+// family is the gate's family of the database the path reaches now.
+func (p *walProbe) family() *sqliteread.Family { return sqliteread.FamilyOf(p.path) }
 
 // token is the token of the database (token.go).
 func (p *walProbe) token() (string, bool, error) {
 	var tb tokenBuilder
 	tb.start()
-	tb.stat(p.path, false)
-	walPath := p.path + "-wal"
-	st, wal := tb.stat(walPath, true)
+	// The canonical name as of THIS sample ("Which files").
+	canon, side, dbst, present := p.resolve(&tb)
+	var fam *sqliteread.Family
+	if present {
+		fam = sqliteread.FamilyAt(canon, uint64(dbst.Dev), dbst.Ino)
+	} else {
+		fam = sqliteread.FamilyAt(canon, 0, 0)
+	}
+	refused := false
+	st, wal := tb.stat(side+"-wal", true)
 	switch {
 	case !wal:
 		p.drop(&p.wal)
 	case st.Size >= walHeaderSize:
-		p.walHead(&tb, walPath, &st)
+		refused = p.walHead(&tb, fam, canon+"-wal", &st) || refused
 	}
-	p.shmHead(&tb, wal)
+	refused = p.shmHead(&tb, fam, side+"-shm", canon+"-shm", wal) || refused
+	p.noteFull(refused, fam)
 	return tb.finish()
+}
+
+// noteFull keeps the account of the fallback state and logs its edges: one
+// WARN when it is entered (at most one a minute; episodes in between are
+// counted and reported with the next line) and one line when an episode
+// whose entry was logged ends. Nothing is logged that the start-up lines do
+// not already carry: the registry path and counts.
+func (p *walProbe) noteFull(refused bool, fam *sqliteread.Family) {
+	if refused {
+		p.fullSamples.Add(1)
+	}
+	if p.full.Load() == refused {
+		return
+	}
+	p.fullMu.Lock()
+	defer p.fullMu.Unlock()
+	if !p.full.CompareAndSwap(!refused, refused) {
+		return
+	}
+	now := time.Now()
+	gs := fam.Stats()
+	if refused {
+		p.fullSince, p.fullAtEnter = now, p.fullSamples.Load()-1
+		if !p.fullLogAt.IsZero() && now.Sub(p.fullLogAt) < fullLogGap {
+			p.fullLogged = false
+			p.fullQuiet++
+			return
+		}
+		p.log.Warn("collection registry: change check degraded: descriptors of replaced -wal/-shm "+
+			"files wait for a moment without an open SQLite connection of this process and the "+
+			"bound is reached; the registry is read on every request until they are closed",
+			"registry", "sqlite:"+p.path, "waiting", gs.Retired, "bound", sqliteread.MaxRetired,
+			"connections", gs.Conns, "raw_descriptors", gs.Open,
+			"episodes_not_logged", p.fullQuiet)
+		p.fullLogAt, p.fullLogged, p.fullQuiet = now, true, 0
+		return
+	}
+	if !p.fullLogged {
+		return
+	}
+	p.log.Warn("collection registry: change check back to normal: the waiting descriptors were closed",
+		"registry", "sqlite:"+p.path, "after", now.Sub(p.fullSince).Round(time.Millisecond).String(),
+		"samples_degraded", p.fullSamples.Load()-p.fullAtEnter,
+		"waiting", gs.Retired, "connections", gs.Conns, "raw_descriptors", gs.Open)
 }
 
 // errChanged: the path names another inode than the stat of this sample saw.
 var errChanged = errors.New("replaced while it was sampled")
 
-// hold returns the kept descriptor of the inode st describes, which path
-// named a moment ago. It never makes a second descriptor of an inode it
+// hold returns the kept descriptor of the inode st describes, which path (a
+// file beside fam's canonical name) named a moment ago. A descriptor it
+// opens belongs to fam, the family of THIS sample; a kept one stays in the
+// family it was opened through. It never makes a second descriptor of an inode it
 // already holds: the replacement runs under p.mu and looks again first. A
 // descriptor it replaces is retired, never closed here (sqliteread, gate.go).
-func (p *walProbe) hold(slot *atomic.Pointer[sqliteread.Raw], path string, st *unix.Stat_t) (*sqliteread.Raw, error) {
+func (p *walProbe) hold(fam *sqliteread.Family, slot *atomic.Pointer[sqliteread.Raw], path string, st *unix.Stat_t) (*sqliteread.Raw, error) {
 	same := func(r *sqliteread.Raw, st *unix.Stat_t) bool {
 		return r != nil && r.Ino() == st.Ino && r.Dev() == uint64(st.Dev)
 	}
@@ -327,7 +528,7 @@ func (p *walProbe) hold(slot *atomic.Pointer[sqliteread.Raw], path string, st *u
 		var now unix.Stat_t
 		if err := statNoIntr(path, &now); err != nil {
 			if errors.Is(err, unix.ENOENT) {
-				p.fam.Retire(slot.Swap(nil))
+				sqliteread.Retire(slot.Swap(nil))
 			}
 			return nil, err
 		}
@@ -335,20 +536,27 @@ func (p *walProbe) hold(slot *atomic.Pointer[sqliteread.Raw], path string, st *u
 			return nil, errChanged
 		}
 	}
-	r, err := p.fam.OpenRaw(path)
+	r, err := fam.OpenRaw(path)
 	if err != nil {
+		if errors.Is(err, sqliteread.ErrMoved) {
+			p.res.Store(nil) // the kept name is not what it was: resolve in full
+		}
 		if errors.Is(err, unix.ENOENT) {
-			p.fam.Retire(slot.Swap(nil))
+			sqliteread.Retire(slot.Swap(nil))
 		}
 		return nil, err
 	}
 	if same(cur, &unix.Stat_t{Ino: r.Ino(), Dev: r.Dev()}) {
 		// The path went back to the kept inode between the two looks.
-		p.fam.Retire(r)
+		sqliteread.Retire(r)
 		return nil, errChanged
 	}
-	p.fam.Retire(slot.Swap(r))
+	sqliteread.Retire(slot.Swap(r))
 	if !same(r, st) {
+		// Not the file this sample looked at: replaced meanwhile, or the
+		// kept name is not the name of what the path reaches. The next
+		// sample resolves in full and looks again.
+		p.res.Store(nil)
 		return nil, errChanged
 	}
 	return r, nil
@@ -360,7 +568,7 @@ func (p *walProbe) drop(slot *atomic.Pointer[sqliteread.Raw]) {
 		return
 	}
 	p.mu.Lock()
-	p.fam.Retire(slot.Swap(nil))
+	sqliteread.Retire(slot.Swap(nil))
 	p.mu.Unlock()
 }
 
@@ -376,7 +584,7 @@ func (p *walProbe) close() {
 // retire list (why 'f': this state is the fallback of the descriptor bound).
 func (tb *tokenBuilder) headErr(err error, why byte) {
 	switch {
-	case errors.Is(err, unix.ENOENT), errors.Is(err, errChanged),
+	case errors.Is(err, unix.ENOENT), errors.Is(err, errChanged), errors.Is(err, sqliteread.ErrMoved),
 		errors.Is(err, sqliteread.ErrRetired), errors.Is(err, sqliteread.ErrNotRegular):
 		tb.inFlux(why)
 	case errors.Is(err, sqliteread.ErrTooManyRetired):
@@ -386,74 +594,76 @@ func (tb *tokenBuilder) headErr(err error, why byte) {
 	}
 }
 
-// walHead records the -wal header.
-func (p *walProbe) walHead(tb *tokenBuilder, path string, st *unix.Stat_t) {
-	r, err := p.hold(&p.wal, path, st)
+// walHead records the -wal header. refused: no descriptor could be had
+// because the retire list is full.
+func (p *walProbe) walHead(tb *tokenBuilder, fam *sqliteread.Family, path string, st *unix.Stat_t) (refused bool) {
+	r, err := p.hold(fam, &p.wal, path, st)
 	if err != nil {
 		tb.headErr(err, 'w') // removed or replaced since the stat
-		return
+		return errors.Is(err, sqliteread.ErrTooManyRetired)
 	}
 	var buf [walHeaderSize]byte
 	n, err := r.ReadAt(buf[:], 0)
 	if err != nil {
 		tb.headErr(err, 'w')
-		return
+		return false
 	}
 	tb.hex(buf[:n])
 	tb.b = append(tb.b, '|')
+	return false
 }
 
 // shmHead records the wal-index header.
-func (p *walProbe) shmHead(tb *tokenBuilder, walHasContent bool) {
-	path := p.path + "-shm"
+func (p *walProbe) shmHead(tb *tokenBuilder, fam *sqliteread.Family, side, path string, walHasContent bool) (refused bool) {
 	var st unix.Stat_t
-	if err := statNoIntr(path, &st); err != nil {
+	if err := statNoIntr(side, &st); err != nil {
 		if !errors.Is(err, unix.ENOENT) {
 			tb.fail(err)
-			return
+			return false
 		}
 		p.drop(&p.shm)
 		if walHasContent {
 			// Frames without a shared wal-index: it is in a writer's heap
 			// (EXCLUSIVE locking mode), or the last close is in progress.
 			tb.inFlux('x')
-			return
+			return false
 		}
 		tb.b = append(tb.b, "-|"...)
-		return
+		return false
 	}
-	r, err := p.hold(&p.shm, path, &st)
+	r, err := p.hold(fam, &p.shm, path, &st)
 	if err != nil {
 		tb.headErr(err, 'r') // replaced or removed since the stat
-		return
+		return errors.Is(err, sqliteread.ErrTooManyRetired)
 	}
 	var buf [shmHdrSize]byte
 	n, err := r.ReadAt(buf[:], 0)
 	switch {
 	case err != nil:
 		tb.headErr(err, 'r') // retired by a concurrent sample
-		return
+		return false
 	case n != shmHdrSize:
 		tb.inFlux('s') // shorter than a header: truncated for recovery
-		return
+		return false
 	}
 	first, second := buf[:shmHdrCopy], buf[shmHdrCopy:]
 	if !bytes.Equal(first, second) {
 		tb.inFlux('t') // being written
-		return
+		return false
 	}
 	if first[shmIsInit] != 1 {
 		tb.inFlux('i') // not initialised (yet)
-		return
+		return false
 	}
 	if !shmChecksumOK(first) {
 		tb.inFlux('c') // not a header SQLite would accept: it would recover
-		return
+		return false
 	}
 	tb.b = strconv.AppendUint(tb.b, st.Ino, 36)
 	tb.b = append(tb.b, ':')
 	tb.hex(first)
 	tb.b = append(tb.b, '|')
+	return false
 }
 
 // shmChecksum is WalIndexHdr.aCksum as SQLite computes it (wal.c,

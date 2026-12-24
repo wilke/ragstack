@@ -275,12 +275,12 @@ func TestGateDefersACloseWhileAConnectionIsOpen(t *testing.T) {
 	path := walDB(t)
 	other := walDB(t)
 	fam := FamilyOf(path)
-	if FamilyOf(filepath.Join(filepath.Dir(path), ".", "db.sqlite")) != fam {
+	if !FamilyOf(filepath.Join(filepath.Dir(path), ".", "db.sqlite")).Same(fam) {
 		t.Fatal("two spellings of one path are two families")
 	}
 	var closes, unsafe int
 	prev := ObserveRawCloses(func(ev RawClose) {
-		if ev.Family != fam {
+		if !ev.Family.Same(fam) {
 			return
 		}
 		closes++
@@ -325,9 +325,13 @@ func TestGateDefersACloseWhileAConnectionIsOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A connection counts from the driver's open of it (a *sql.DB that has
+	// opened none holds no descriptor) until the driver's close of it.
 	var n int
-	if err := db1.QueryRow("SELECT count(*) FROM t").Scan(&n); err != nil {
-		t.Fatal(err)
+	for _, db := range []*DB{db1, db2} {
+		if err := db.QueryRow("SELECT count(*) FROM t").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var raws []*Raw
 	for i := 0; i < MaxRetired; i++ {

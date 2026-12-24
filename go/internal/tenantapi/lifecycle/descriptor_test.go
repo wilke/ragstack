@@ -247,7 +247,7 @@ func TestNoRawCloseWhileAConnectionIsOpen(t *testing.T) {
 	var closes, unsafe, witnessed atomic.Int64
 	var firstBad atomic.Pointer[string]
 	prev := sqliteread.ObserveRawCloses(func(ev sqliteread.RawClose) {
-		if ev.Family != fam {
+		if !ev.Family.Same(fam) {
 			return
 		}
 		closes.Add(1)

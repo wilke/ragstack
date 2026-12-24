@@ -23,7 +23,10 @@ func sqliteDSN(abs string) string { return sqliteread.DSN(abs) }
 // database over the path is followed on the next refresh (Python opens per
 // operation too), and no SQLite connection of Go keeps the old inode, its
 // -wal or its -shm open. (The change token keeps two read-only descriptors,
-// on the -wal and the -shm the path names now: token.go, "What is opened".)
+// on the -wal and the -shm beside the file the path reaches now: token.go,
+// "Which files" and "What is opened".) The path may be or contain a symbolic
+// link: every read and every token sample resolves it anew, so a link that
+// is re-pointed is followed on the next call like a rename.
 // A read-only close never checkpoints, so opening per refresh does not
 // change the files either.
 //
@@ -94,7 +97,7 @@ func openSQLite(_ context.Context, path string, allowOthers bool, log *slog.Logg
 	if err != nil {
 		return nil, err
 	}
-	return &sqliteSource{file: f, probe: newWALProbe(f.Path()), log: log}, nil
+	return &sqliteSource{file: f, probe: newWALProbe(f.Path(), log), log: log}, nil
 }
 
 func (s *sqliteSource) Describe() string { return "sqlite:" + s.file.Path() }
@@ -104,6 +107,12 @@ func (s *sqliteSource) Describe() string { return "sqlite:" + s.file.Path() }
 // a held connection, which this reader must not have.
 func (s *sqliteSource) Token(context.Context) (string, bool, error) {
 	return s.probe.token()
+}
+
+func (s *sqliteSource) gateStats(st *Stats) {
+	gs := s.probe.family().Stats()
+	st.GateFull, st.GateFullSamples = s.probe.full.Load(), s.probe.fullSamples.Load()
+	st.GateConns, st.GateRetired, st.GateOpen, st.GateDeferred = gs.Conns, gs.Retired, gs.Open, gs.Deferred
 }
 
 func (s *sqliteSource) Load(ctx context.Context) ([]Entry, error) {

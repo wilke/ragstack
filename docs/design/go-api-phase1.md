@@ -765,8 +765,9 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
      one `pread` through a read-only descriptor: never mapped, never locked,
      never written. Both descriptors are KEPT between samples, each for as
      long as its path names its inode, so an unchanged check is three `stat`
-     and one or two `pread` and opens and closes nothing. The database file is
-     never opened for the token. The wal-index header is used only if SQLite
+     and one or two `pread` and opens and closes nothing (four `stat` when
+     the path is a symbolic link to the database file; see "Which file" under
+     the descriptor rule). The database file is never opened for the token. The wal-index header is used only if SQLite
      itself would use it (`walIndexTryHdr`): both copies equal, `isInit` set,
      and `aCksum` correct (computed over native 32-bit words: the wal-index is
      the writer's in-memory struct; `bigEndCksum` describes the `-wal` file's
@@ -792,16 +793,78 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
      flight.**
      - Every SQLite connection of the tenant API (registry reader, ACL
        reader, job store reader, lifecycle touch writer) is opened with
-       `sqliteread.OpenDB`, which counts it in the database's `Family` (keyed
-       by path, directory symlinks resolved) from before `sql.Open` until
-       `Close` has returned. A test fails the build of any other `sql.Open`
-       in `internal/tenantapi` or `cmd/ragstack-api`.
+       `sqliteread.OpenDB`, whose connector counts every DRIVER connection
+       from before the driver opens it until the driver's own `Close` of it
+       has returned. (`(*sql.DB).Close` does not wait for a connection that
+       is checked out or is being discarded after a cancelled context, so the
+       count does not follow the `*sql.DB`: third review, informational.) A
+       test fails the build of any other `sql.Open` in `internal/tenantapi`
+       or `cmd/ragstack-api`.
+     - **Which file (third review, findings 1 and 2).** A path is a name;
+       what it reaches changes while the process runs (a symbolic link
+       re-pointed, a directory swapped, the file replaced by rename). The
+       first version keyed the gate by the path string, resolved once per
+       reader: after a directory link was re-pointed, connections were
+       counted for the new target while the token sampler's descriptors of
+       the new `-shm` were filed under the old one and closed under an open
+       write transaction (Python committed inside Go's in 20 of 20 runs).
+       And the token looked for `<link>-wal` beside a symbolic link to the
+       database FILE, where SQLite puts it beside the link's target (50 of
+       50 commits missed until the periodic reload). Now nothing is keyed by
+       the configured path and no identity is kept from an earlier look.
+       Every connection and every raw descriptor is identified when it is
+       opened, by BOTH the canonical name (every link resolved; the string
+       SQLite derives `-wal`/`-shm` from) and the (device, inode) of the
+       database file that name reaches; a raw descriptor is closed only
+       while no connection is counted under EITHER of its two keys. The name
+       covers what the inode cannot (a connection opens its `-shm` lazily,
+       by name, possibly after the file was replaced; a file replaced and
+       put back between two looks); the inode covers what the name cannot
+       (hard links, a directory renamed under an open connection).
+       - The driver opens by path, so "resolve, then open" could reach
+         another file. The connector counts the connection under (name N,
+         inode D) BEFORE the driver opens, then asks SQLite which name it
+         settled on (`PRAGMA database_list`) and resolves again; only a
+         connection whose SQLite name is N, with the path still resolving
+         to (N, D), is handed out. Any other is closed unused and the step
+         repeated (4 tries, then an error for that read or flush). The
+         driver's open and that pragma take no lock and open no sidecar
+         (tested), so a discarded connection had nothing to lose.
+       - A raw descriptor is opened with `openat2(RESOLVE_NO_SYMLINKS)`
+         through the canonical name: it is of the file SQLite's own string
+         reaches, or it is not opened (a kernel without `openat2`: a plain
+         open, the family resolved again after it, and a descriptor whose
+         family did not hold still waits for a moment without ANY
+         connection in the process).
+       - The token resolves the path for every sample. Resolving in full
+         costs an `lstat` per path component, so the last resolution is
+         kept as a hint and used only after the sample has proved it without
+         resolving: the path's final component is the regular file with the
+         hinted inode (one `lstat`, which is the token's database record;
+         the sidecars are then sampled beside the CONFIGURED path, the same
+         directory walk), or, for a link to the file, the path and the
+         hinted name reach one inode that has one hard link (two `stat`).
+         Otherwise it resolves in full in the same sample. The canonical
+         name is part of the token.
+       - What an operator sees. A link that never changes works, for the
+         file or any directory. A link re-pointed at another database (a
+         restore by link swap): the next request reads and serves the NEW
+         database; descriptors of the old one are closed when the last
+         connection on the old one has gone; nothing is logged beyond the
+         usual `collection registry reloaded`. A link that reaches nothing:
+         503 (`changed and could not be re-read ... does not exist`) until it
+         reaches a database again, then service resumes without a restart.
+       - Not covered: one `-wal`/`-shm` inode reachable under two canonical
+         names whose database files are different inodes (a hard-linked
+         sidecar; a directory renamed under an open connection AND the
+         database replaced before the descriptor is opened). SQLite itself
+         does not survive those layouts.
      - A raw descriptor exists only as a `sqliteread.Raw`, which has no
-       `Close`. `Family.Retire` closes it at once when the family's
-       connection count is zero; otherwise it waits in a list that the
-       release of the last connection closes. Nothing waits for a connection.
-     - The single `close(2)` runs under the family mutex (no connection can
-       start) and the exclusive side of the lock every `pread` holds shared,
+       `Close`. `sqliteread.Retire` closes it at once when no connection is
+       counted under its keys; otherwise it waits in a list that the release
+       of a connection closes. Nothing waits for a connection.
+     - The single `close(2)` runs under the gate's mutex (no connection can
+       be counted in) and the exclusive side of the lock every `pread` holds shared,
        on plain descriptor numbers (an `os.File` would postpone the real close
        to the end of a read in flight, a moment nothing controls).
      - The token sampler never makes a second descriptor of an inode it holds
@@ -815,7 +878,13 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
        connection open without a break while the sidecars were replaced that
        often) no new one is opened and the token is "in flux", i.e. the
        registry is read on every call, until a connection-free moment drains
-       the list. One sampler holds at most 18 descriptors.
+       the list. One sampler holds at most 18 descriptors. That state is in
+       `registry.Store.Stats()` (`GateFull`, `GateFullSamples`, `GateConns`,
+       `GateRetired`, `GateOpen`, `GateDeferred`) and is logged at WARN when
+       it is entered (`change check degraded`, with the counts; at most once
+       a minute, episodes in between counted) and when a logged episode ends
+       (`change check back to normal`, with its duration and sample count)
+       (third review, finding 3).
      - Tested: the reviewer's reproduction with the real touch writer and
        with a plain in-process writer (40 runs each, 0 intrusions; with the
        gate disabled 24 of 24 runs intrude); a run of 200,000 snapshots by 64
@@ -824,6 +893,19 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
        `TRUNCATE` checkpoints, in which no raw close happened with a
        connection counted, nor (read from `/proc/self/fd`) with any other
        descriptor of a registry file open in the process.
+       Third review: the link-swap sequence (directory link and file link,
+       40 runs each, 0 intrusions, 0 failed commits; the same sequence with a
+       plain open and close in place of the gate: every run intrudes); a
+       registry behind a link to the file and behind a link to its directory
+       (300 commits each, 0 missed by the next call, then 0 refreshes in
+       10,000 calls; link re-pointed: the next call serves the new database);
+       64 samplers under a Python connection-per-commit writer with a Go
+       `BEGIN IMMEDIATE` (40 runs, 0 intrusions, 0 locks lost per
+       `/proc/locks`); 100,000 reads in long read transactions against a
+       `TRUNCATE` checkpoint loop (0 torn or moved snapshots); 300 restores
+       by rename (0 missed); hard-link, relative, `./` and link spellings of
+       one database are one family (`sqliteread/identity_test.go`,
+       `registry/identity_test.go`).
    - **Failure (review finding F2).** A refresh that fails leaves the last
      good snapshot published. What is served from it:
      1. The check of this call found the registry **changed** (the token was

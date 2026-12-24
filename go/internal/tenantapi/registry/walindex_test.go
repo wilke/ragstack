@@ -133,7 +133,7 @@ func mustToken(t *testing.T, p *walProbe) (string, bool) {
 // does not move the token.
 func TestTokenSeesTheWalIndexHeader(t *testing.T) {
 	w := newWALState(t)
-	p := newWALProbe(w.path)
+	p := newWALProbe(w.path, nil)
 	defer p.close()
 
 	// The writer wrote its frames and sits in fsync, for longer than the
@@ -212,7 +212,7 @@ func TestTokenSeesTheWalIndexHeader(t *testing.T) {
 	if got, _ := mustToken(t, p); got == recovered {
 		t.Error("a replaced -shm kept the token")
 	}
-	if st := p.fam.Stats(); st.Retired != 0 || st.Open != 2 || p.shm.Load() == nil || p.wal.Load() == nil {
+	if st := p.family().Stats(); st.Retired != 0 || st.Open != 2 || p.shm.Load() == nil || p.wal.Load() == nil {
 		t.Errorf("after a replaced -shm: %+v, want the two kept descriptors and nothing retired", st)
 	}
 
@@ -277,7 +277,7 @@ func (s *stateSource) Close() error     { s.probe.close(); return nil }
 // next call must see it. With the token of the first change this failed.
 func TestInFlightCommitIsNotMissed(t *testing.T) {
 	w := newWALState(t)
-	src := &stateSource{probe: newWALProbe(w.path)}
+	src := &stateSource{probe: newWALProbe(w.path, nil)}
 	old := []Entry{{ID: "a", Collection: "c_a"}}
 	src.visible.Store(&old)
 
@@ -331,7 +331,7 @@ func TestExclusiveWriterIsInFlux(t *testing.T) {
 	if _, err := os.Stat(path + "-shm"); err == nil {
 		t.Skip("this SQLite build created a -shm for an EXCLUSIVE-mode connection: nothing to test")
 	}
-	p := newWALProbe(path)
+	p := newWALProbe(path, nil)
 	defer p.close()
 	pastMargin()
 	tok, settled := mustToken(t, p)

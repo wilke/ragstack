@@ -23,6 +23,10 @@
 //     closing any descriptor of a file drops this process's locks on it.
 //     Every SQLite connection and every such descriptor goes through the
 //     descriptor gate of gate.go, which is the only code that closes one.
+//   - The path may be, or pass through, a symbolic link. It is resolved anew
+//     by every open (and by every token sample), never once at start: the
+//     gate identifies a database by its canonical name and its inode at the
+//     moment of the open (gate.go, "What a database IS").
 //   - Never DDL, never a write, never create the database file.
 //
 // The table shape check (a real table carrying every column read) is offered
@@ -239,7 +243,9 @@ func (f *File) noteMode(mode string) {
 // directory this process cannot write with no -shm in it (SQLite must create
 // one to read a WAL database): SQLITE_CANTOPEN or SQLITE_READONLY_DIRECTORY.
 func (f *File) openErr(err error) error {
-	dir := filepath.Dir(f.path)
+	// The -shm is beside the file the path reaches, not beside a link to it.
+	target, _ := Canonical(f.path)
+	dir := filepath.Dir(target)
 	var se *sqlite.Error
 	code := 0
 	if errors.As(err, &se) {
@@ -251,7 +257,7 @@ func (f *File) openErr(err error) error {
 			"writable by this process and SQLite must create %s-shm there to read a WAL "+
 			"database. Run the Go API as the account that owns the file (plan 4.4 point 5) "+
 			"or make the directory writable by it; the Go API never falls back to a read-write "+
-			"or immutable open (%v)", f.what, f.path, dir, filepath.Base(f.path), err)
+			"or immutable open (%v)", f.what, f.path, dir, filepath.Base(target), err)
 	}
 	return fmt.Errorf("%s %s: %w", f.what, f.path, err)
 }

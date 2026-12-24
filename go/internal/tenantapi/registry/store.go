@@ -220,6 +220,25 @@ type Stats struct {
 	Loads     uint64 // full reads of the registry (any trigger)
 	Published uint64 // full reads that changed the content
 	Failures  uint64 // full reads that failed
+
+	// The change check's descriptors (sqlite only; token.go, "What is
+	// closed"; sqliteread, gate.go), for the database the path reaches now.
+	// GateFull: the check is in its fallback state: descriptors of replaced
+	// -wal/-shm files wait for a moment without an open SQLite connection of
+	// this process, the bound (sqliteread.MaxRetired) is reached, and the
+	// registry is read on every call. GateFullSamples counts the checks made
+	// in that state since start.
+	GateFull        bool
+	GateFullSamples uint64
+	GateConns       int    // SQLite connections of this process open on it
+	GateRetired     int    // descriptors waiting to be closed
+	GateOpen        int    // raw descriptors open, the waiting ones included
+	GateDeferred    uint64 // closes that had to wait for a connection, so far
+}
+
+// gateReporter is a source whose change check keeps descriptors.
+type gateReporter interface {
+	gateStats(*Stats)
 }
 
 // published is what one atomic load gives a reader: the snapshot and the
@@ -615,8 +634,12 @@ func (s *Store) Status() Status {
 
 // Stats returns the freshness counters.
 func (s *Store) Stats() Stats {
-	return Stats{Checks: s.checks.Load(), Unchanged: s.unchanged.Load(), Loads: s.loads.Load(),
+	st := Stats{Checks: s.checks.Load(), Unchanged: s.unchanged.Load(), Loads: s.loads.Load(),
 		Published: s.publishes.Load(), Failures: s.failures.Load()}
+	if g, ok := s.src.(gateReporter); ok {
+		g.gateStats(&st)
+	}
+	return st
 }
 
 // Run re-reads the whole registry every ReloadInterval until ctx ends,
