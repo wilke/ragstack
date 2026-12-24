@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -193,8 +194,9 @@ func newAdminApp(t testing.TB, g *adminGolden, config string, extra map[string]s
 		env[k] = strings.ReplaceAll(strings.ReplaceAll(v, "{stub}", host), "{dir}", dir)
 	}
 	for k, v := range extra {
-		env[k] = v
+		env[k] = strings.ReplaceAll(v, "{stub}", host)
 	}
+	plainLLMEndpoint(env)
 	st, probs := settings.Load(env)
 	if len(probs) > 0 {
 		t.Fatal(probs)
@@ -450,9 +452,11 @@ var fakeSecret = regexp.MustCompile(`FAKE-[A-Za-z0-9-]+`)
 // Python bodies carry one (the golden), for the report.
 func TestAdminBodiesCarryNoSecret(t *testing.T) {
 	g := loadAdminGolden(t)
+	// The numeric values carry six decimals so that no latency (rounded to
+	// one or two decimals) or count in a body can contain one by chance.
 	goOnly := map[string]string{
-		"REQUEST_DEADLINE_SECONDS": "61.25", "QUERY_PARTIAL_LEGS": "false", "TENANT_QUEUE_WAIT_SECONDS": "9.75",
-		"REGISTRY_RELOAD_SECONDS": "4.5", "MODEL_URL_ALLOWLIST_PORTLESS_ANY": "false", "GO_REGISTRY_TOUCH_ENABLED": "false",
+		"REQUEST_DEADLINE_SECONDS": "61.250173", "QUERY_PARTIAL_LEGS": "false", "TENANT_QUEUE_WAIT_SECONDS": "9.750291",
+		"REGISTRY_RELOAD_SECONDS": "4.500387", "MODEL_URL_ALLOWLIST_PORTLESS_ANY": "false", "GO_REGISTRY_TOUCH_ENABLED": "false",
 	}
 	a := newAdminApp(t, g, "full", goOnly)
 	secrets := map[string]bool{}
@@ -505,4 +509,16 @@ func TestAdminBodiesCarryNoSecret(t *testing.T) {
 	for _, n := range names {
 		t.Logf("reference body %s: %d planted value(s) (admin-only routes)", n, refCounts[n])
 	}
+}
+
+// plainLLMEndpoint removes userinfo, query and fragment from LLM_ENDPOINT:
+// the generation client refuses such an endpoint when the app is built, so
+// a fixture that plants them there could not start.
+func plainLLMEndpoint(env map[string]string) {
+	u, err := url.Parse(env["LLM_ENDPOINT"])
+	if err != nil || env["LLM_ENDPOINT"] == "" {
+		return
+	}
+	u.User, u.RawQuery, u.Fragment = nil, "", ""
+	env["LLM_ENDPOINT"] = u.String()
 }

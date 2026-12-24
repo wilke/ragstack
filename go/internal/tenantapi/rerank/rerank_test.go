@@ -3,6 +3,7 @@ package rerank
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -102,7 +103,7 @@ func TestBreakerTiming(t *testing.T) {
 	s.set("/router", 500)
 	for i := 0; i < 3; i++ {
 		a, _ := apply(c, false)
-		if a.Model != "f" || len(a.Degraded) != 1 || !strings.HasPrefix(a.Degraded[0].Reason, "RerankerHTTPError: reranker answered HTTP 500 (x); reranked by f") {
+		if a.Model != "f" || len(a.Degraded) != 1 || !strings.HasPrefix(a.Degraded[0].Reason, "RerankerHTTPError: reranker answered HTTP 500; reranked by f") {
 			t.Fatalf("call %d: %+v", i, a)
 		}
 	}
@@ -207,7 +208,7 @@ func TestConfigErrorIsLoudAndNotCounted(t *testing.T) {
 	s.set("/router", 400)
 	for i := 0; i < 5; i++ {
 		a, err := apply(c, false)
-		if err != nil || a.Model != "f" || a.Degraded[0].Reason != "RerankerHTTPError: reranker answered HTTP 400 (x); reranked by f" {
+		if err != nil || a.Model != "f" || a.Degraded[0].Reason != "RerankerHTTPError: reranker answered HTTP 400; reranked by f" {
 			t.Fatalf("%+v %v", a, err)
 		}
 	}
@@ -220,7 +221,7 @@ func TestConfigErrorIsLoudAndNotCounted(t *testing.T) {
 	// Alone (RERANKER_FALLBACK=none) a 400 degrades to the fused order and
 	// says why; required, it is a 503 without retries.
 	a, _ := apply(c.Primary, false)
-	if a.Reranked || a.Degraded[0].Reason != "RerankerHTTPError: reranker answered HTTP 400 (x)" || a.Verdict.State != wire.StateDown {
+	if a.Reranked || a.Degraded[0].Reason != "RerankerHTTPError: reranker answered HTTP 400" || a.Verdict.State != wire.StateDown {
 		t.Fatalf("%+v", a)
 	}
 	var he *HTTPError
@@ -426,7 +427,35 @@ func TestNoSecretsInErrorsOrLogs(t *testing.T) {
 			t.Fatalf("%q leaked:\n%s", s, text)
 		}
 	}
-	if !strings.Contains(buf.String(), "router_message=\"bad key\"") {
-		t.Fatalf("the router's own error.message is logged on a config error: %s", buf.String())
+	// The router's own text is upstream text: not logged; the status is.
+	if strings.Contains(buf.String(), "bad key") || strings.Contains(buf.String(), "authentication_error") ||
+		!strings.Contains(buf.String(), "status=401") {
+		t.Fatalf("a config error logs the status only: %s", buf.String())
+	}
+}
+
+// An entry is usable only when EVERY base URL passes the gate (the rule
+// modelreg's listing applies): [allowed, refused] is refused as an
+// override, and nothing is called.
+func TestFromEntryGatesEveryBaseURL(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1) }))
+	defer srv.Close()
+	st := mustSettings(t, map[string]string{"MODEL_URL_ALLOWLIST": `["` + srv.URL + `"]`})
+	for _, prov := range []string{"sidecar", "vllm"} {
+		raw, _ := json.Marshal(map[string]any{"models": []any{map[string]any{"id": "mixed", "task": "reranker",
+			"provider": prov, "model": "m", "base_urls": []string{srv.URL, "http://other.invalid:1"}}}})
+		m, err := ParseModels(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = ForRequest(m, st, "mixed", nil, Env{Logger: quietLog()})
+		var re *RequestError
+		if !errors.As(err, &re) || re.Status != 400 || re.Detail != "model 'mixed': its endpoint is not permitted by model_url_allowlist" {
+			t.Errorf("%s: %v", prov, err)
+		}
+	}
+	if hits.Load() != 0 {
+		t.Fatal("a refused entry was called")
 	}
 }

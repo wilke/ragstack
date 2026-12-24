@@ -7,10 +7,7 @@ import (
 	"strings"
 
 	"github.com/ragstack/ragstack/internal/tenantapi/authn"
-	"github.com/ragstack/ragstack/internal/tenantapi/embed"
-	"github.com/ragstack/ragstack/internal/tenantapi/filters"
 	"github.com/ragstack/ragstack/internal/tenantapi/obs"
-	"github.com/ragstack/ragstack/internal/tenantapi/rerank"
 	"github.com/ragstack/ragstack/internal/tenantapi/retrieval"
 	"github.com/ragstack/ragstack/internal/tenantapi/wire"
 )
@@ -18,11 +15,9 @@ import (
 // retrieve is POST /v1/retrieve (api/routers/query.py retrieve, 1168-1250).
 // The numbered steps are those of read.go.
 //
-// Not in this build: rewrite strategies other than the plain query (the
-// rewriters need the LLM client of step P18; an unavailable strategy is a
-// documented skip in Python too, query.py _expand_query) and the graph leg
-// (`use_graph` is accepted and ignored; phase 1 serves GRAPH_BACKEND
-// disabled, plan 4.3.9).
+// Not in this build: the graph leg (`use_graph` is accepted and ignored;
+// phase 1 serves GRAPH_BACKEND disabled, plan 4.3.9). The rewrite strategies
+// run through ReadOptions.Expander (step P18).
 func (h *readHandlers) retrieve(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	p, ok := authn.FromContext(ctx)
@@ -32,20 +27,8 @@ func (h *readHandlers) retrieve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 2. decode and validate.
-	body, err := ReadBody(r)
-	if FailDecode(w, err) {
-		return
-	}
-	if !jsonContentType(r.Header.Get("Content-Type")) {
-		// FastAPI parses a body as JSON only under a JSON media type; any
-		// other body reaches the request model as raw bytes, which is not an
-		// object (and an empty one is a missing body).
-		fe := wire.FieldError{Loc: []string{"body"}, Type: "model_attributes_type",
-			Msg: "Input should be a valid dictionary or object to extract fields from"}
-		if len(body) == 0 {
-			fe.Type, fe.Msg = "missing", "Field required"
-		}
-		FailValidation(w, &wire.ValidationError{Errors: []wire.FieldError{fe}})
+	body, ok := h.jsonBody(w, r)
+	if !ok {
 		return
 	}
 	// The filters are the exact `filters` member of the body, byte for byte
@@ -56,8 +39,7 @@ func (h *readHandlers) retrieve(w http.ResponseWriter, r *http.Request) {
 	if FailDecode(w, err) {
 		return
 	}
-	if fe := wire.CheckTopK(req.TopK, h.o.MaxTopK); fe != nil {
-		FailValidation(w, &wire.ValidationError{Errors: []wire.FieldError{*fe}})
+	if !h.checkTopK(w, req.TopK) {
 		return
 	}
 	if rq := obs.FromContext(ctx); rq != nil {
@@ -65,18 +47,9 @@ func (h *readHandlers) retrieve(w http.ResponseWriter, r *http.Request) {
 	}
 	// Parsing is validate_filter_values (query.py:1042-1045): it runs before
 	// any collection is resolved and reads nothing.
-	expr, err := filters.Parse(rawFilters)
-	if err != nil {
-		var fe *filters.Error
-		if errors.As(err, &fe) {
-			Fail(w, fe.Status(), fe.Error())
-			return
-		}
-		h.internal(w, r, "retrieve", errors.New("filters passed the body decoder and not the filter parser"))
+	expr, ok := h.parseFilters(w, r, rawFilters, req.ExcludeBoilerplate)
+	if !ok {
 		return
-	}
-	if req.ExcludeBoilerplate {
-		expr = expr.WithExcludeBoilerplate()
 	}
 
 	// 3-5. resolve, authorize, gate, scope.
@@ -88,30 +61,12 @@ func (h *readHandlers) retrieve(w http.ResponseWriter, r *http.Request) {
 	// The reranker of this request and the checks that need no retrieval
 	// (query.py:1198-1203). They need no store handle, so they refuse
 	// before step 6 builds any.
-	override := ""
-	if req.Reranker != nil {
-		override = *req.Reranker
-	}
-	rr, _, err := h.o.Rerankers.ForRequest(override)
-	if err != nil {
-		h.failRead(w, r, err)
+	rr, ok := h.rerankerFor(w, r, req.Reranker, req.RerankRequired, req.Rerank)
+	if !ok {
 		return
 	}
-	if err := rerank.CheckRequired(req.RerankRequired, rr, req.Rerank); err != nil {
-		h.failRead(w, r, err)
-		return
-	}
-	checks := make([]embed.Target, len(targets))
-	for i, t := range targets {
-		pol, ok := h.policy(w, r, t.col)
-		if !ok {
-			return
-		}
-		checks[i] = embed.Target{ID: t.col.ID, Policy: pol}
-	}
-	degraded, err := embed.CheckQueryInput(checks, req.Query, req.RetrievalMode)
-	if err != nil {
-		h.failRead(w, r, err)
+	degraded, ok := h.checkInput(w, r, targets, req.Query, req.RetrievalMode)
+	if !ok {
 		return
 	}
 
@@ -121,20 +76,23 @@ func (h *readHandlers) retrieve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 7. bind the caller's filters to each collection's own scope.
-	cols := make([]retrieval.Collection, len(targets))
-	for i, t := range targets {
-		scoped, err := expr.Scope(t.scope)
-		if err != nil {
-			h.internal(w, r, "scope", err)
-			return
-		}
-		cols[i] = retrieval.Collection{ID: t.col.ID, Vector: t.handles.Vector, Text: t.handles.Text,
-			Embedder: t.handles.Embedder, Scope: scoped}
+	cols, ok := h.bind(w, r, targets, expr)
+	if !ok {
+		return
 	}
+
+	// The rewrite strategies (query.py:1213-1216), after authorization and
+	// the gate.
+	variants, rewriteDegraded, ok := h.expand(w, r, req.Query, req.RewriteStrategies)
+	if !ok {
+		return
+	}
+	degraded = append(degraded, rewriteDegraded...)
 
 	// 8. read.
 	res, err := h.o.Retriever.Retrieve(ctx, retrieval.Request{
 		Query:                 req.Query,
+		Variants:              variants,
 		TopK:                  req.TopK,
 		Mode:                  req.RetrievalMode,
 		Multi:                 req.Collections != nil,

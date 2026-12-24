@@ -239,7 +239,7 @@ func TestFormatRedactsEmbedder(t *testing.T) {
 }
 
 // Finding 6: an endpoint with a query or fragment is refused; a path
-// prefix is fine. Upstream status text in errors is bounded.
+// prefix is fine. Upstream status text is never in an error.
 func TestEmbedBaseURLAndStatusText(t *testing.T) {
 	for _, u := range []string{"http://h:1/x?y=1", "http://h:1/#"} {
 		if _, err := New(openaiPolicy(u), Config{Logger: quietLog()}); !IsConfig(err) {
@@ -249,11 +249,11 @@ func TestEmbedBaseURLAndStatusText(t *testing.T) {
 	if _, err := New(openaiPolicy("http://h:1/router/v"), Config{Logger: quietLog()}); err != nil {
 		t.Errorf("path prefix: %v", err)
 	}
-	long := "500 " + strings.Repeat("y", 300) + "\x1b[31m"
-	if got := statusLine(500, long); len([]rune(got)) > 64 || strings.ContainsRune(got, 0x1b) {
+	// The status line the endpoint sent is not read: Go's text only.
+	if got := statusLine(500); got != "500 Internal Server Error" {
 		t.Errorf("statusLine: %q", got)
 	}
-	if got := statusLine(502, "\x00 "); got != "502" {
-		t.Errorf("statusLine of control text: %q", got)
+	if got := statusLine(599); got != "599" {
+		t.Errorf("statusLine of an unknown code: %q", got)
 	}
 }

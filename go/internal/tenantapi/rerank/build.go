@@ -47,7 +47,7 @@ func NewConfigured(st *settings.Settings, env Env) (Reranker, error) {
 	}
 	if st.RerankerAPIKey.IsEmpty() {
 		log.Warn("RERANKER_API_KEY is unset: the vllm reranker is called without an Authorization header "+
-			"(fine for a router without auth; a keyed router answers 401)", "base_url", redactURL(st.RerankerBaseURL))
+			"(fine for a router without auth; a keyed router answers 401)", "setting", "RERANKER_BASE_URL")
 	}
 	primary, err := NewVLLM(VLLMConfig{BaseURL: st.RerankerBaseURL, Model: st.RerankerModel, APIKey: st.RerankerAPIKey,
 		IncludeGlossary: st.RerankIncludeSymbolGlossary, Timeout: secs(st.RerankerTimeout),
@@ -64,7 +64,7 @@ func NewConfigured(st *settings.Settings, env Env) (Reranker, error) {
 		Primary: primary, Fallback: fallback,
 		PrimaryID: st.RerankerModel, FallbackID: st.RerankerFallbackModel,
 		Breaker: NewBreaker(st.RerankerBreakerThreshold, secs(st.RerankerBreakerCooldown),
-			st.RerankerModel+" @ "+redactURL(st.RerankerBaseURL), env.Now, log),
+			st.RerankerModel+" @ RERANKER_BASE_URL", env.Now, log),
 		StrictMaxWait: secs(st.RerankerStrictMaxWait),
 		Sleep:         env.Sleep,
 	}, nil
@@ -107,9 +107,9 @@ func NewDefault(st *settings.Settings, models *Models, env Env) (Reranker, error
 // base_urls[0] asking for entry.model with RERANKER_API_KEY (never a key
 // from the entry) and RERANKER_TIMEOUT; anything else is the crossencoder
 // sidecar at base_urls[0], echoing entry.model or, when that is blank, the
-// id. Only base_urls[0] is used (extra ones are ignored, as in Python).
+// id. Only base_urls[0] is called (as in Python).
 //
-// Before building, base_urls[0] is checked against MODEL_URL_ALLOWLIST
+// Before building, EVERY base URL is checked against MODEL_URL_ALLOWLIST
 // with settings.ModelURLAllowed: the tenant's rule, STRICT by default (a
 // portless entry matches only port 80/443; Python's any-port rule needs
 // MODEL_URL_ALLOWLIST_PORTLESS_ANY=true, see internal/settings/urlgate.go).
@@ -117,26 +117,29 @@ func NewDefault(st *settings.Settings, models *Models, env Env) (Reranker, error
 // entry (ModelRegistry._validate), never when the file is loaded or an entry
 // is used; Go checks before every client it builds, so a hand-edited file
 // cannot point a request at an arbitrary host. The refusal returned to the
-// caller says only that the model's endpoint is not permitted; the URL
-// (userinfo, query and fragment removed) is logged server-side, and the
-// allowlist is never printed. A base URL with a query or fragment is
+// caller says only that the model's endpoint is not permitted; the log names
+// the entry, never its URL or the allowlist. A base URL with a query or fragment is
 // refused too (a path prefix is allowed).
 func FromEntry(e ModelEntry, st *settings.Settings, env Env) (Reranker, error) {
 	if len(e.BaseURLs) == 0 {
 		// Python: IndexError (500) on a hand-edited entry.
 		return nil, &RequestError{Status: 500, Detail: fmt.Sprintf("model %s has no base_urls", pyRepr(e.ID))}
 	}
+	// Every base URL must pass, as modelreg's listing requires: an entry is
+	// usable (and listed) only when none of its URLs is refused.
+	for _, b := range e.BaseURLs {
+		if !st.ModelURLAllowed(b) {
+			logger(env.Logger).Warn("model registry entry refused: its endpoint is not permitted by MODEL_URL_ALLOWLIST",
+				"model", e.ID, "port_rule", st.ModelURLPortRule().String())
+			return nil, &RequestError{Status: 400, Detail: fmt.Sprintf(
+				"model %s: its endpoint is not permitted by model_url_allowlist", pyRepr(e.ID))}
+		}
+		if p := settings.BaseURLProblem(b); p != "" {
+			return nil, &RequestError{Status: 400, Detail: fmt.Sprintf(
+				"model %s: its endpoint %s (a path prefix is allowed)", pyRepr(e.ID), p)}
+		}
+	}
 	u := e.BaseURLs[0]
-	if !st.ModelURLAllowed(u) {
-		logger(env.Logger).Warn("model registry entry refused: its endpoint is not permitted by MODEL_URL_ALLOWLIST",
-			"model", e.ID, "base_url", redactURL(u), "port_rule", st.ModelURLPortRule().String())
-		return nil, &RequestError{Status: 400, Detail: fmt.Sprintf(
-			"model %s: its endpoint is not permitted by model_url_allowlist", pyRepr(e.ID))}
-	}
-	if p := settings.BaseURLProblem(u); p != "" {
-		return nil, &RequestError{Status: 400, Detail: fmt.Sprintf(
-			"model %s: its endpoint %s (a path prefix is allowed)", pyRepr(e.ID), p)}
-	}
 	if e.Provider == "vllm" {
 		if strings.TrimSpace(e.Model) == "" {
 			return nil, &RequestError{Status: 400, Detail: fmt.Sprintf(

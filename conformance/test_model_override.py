@@ -56,9 +56,7 @@ async def test_retrieve_accepts_reranker_field(client: httpx.AsyncClient) -> Non
     assert resp.status_code == 200, resp.text
 
 
-async def test_unknown_llm_override_is_404(client: httpx.AsyncClient, impl: str) -> None:
-    if impl != "python":
-        pytest.skip("override resolution is python-first (Go accepts-and-ignores)")
+async def test_unknown_llm_override_is_404(client: httpx.AsyncClient) -> None:
     resp = await client.post(
         "/v1/query", json={"query": "x", "llm": "__no_such_model__"}, headers=_headers(), timeout=15.0
     )

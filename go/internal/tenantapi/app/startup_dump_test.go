@@ -44,6 +44,7 @@ func TestStartupDumpRedactsURLsAndSecrets(t *testing.T) {
 				urls = append(urls, f.Name)
 			}
 		}
+		plainLLMEndpoint(env)
 		env["API_KEYS"] = `["` + sk + `-k"]`
 		env["API_KEY_TENANTS"] = `{"` + sk + `-k": "t1"}`
 		logs := &syncBuf{}

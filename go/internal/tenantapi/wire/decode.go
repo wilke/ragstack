@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 )
 
 // FieldError is one request-body problem, shaped after FastAPI's validation
@@ -115,6 +116,9 @@ func DecodeQueryRequest(data []byte, opts DecodeOptions) (QueryRequest, error) {
 // member the request was decoded from: the exact key, never a case variant.
 func DecodeQueryRequestRaw(data []byte, opts DecodeOptions) (QueryRequest, json.RawMessage, error) {
 	r := NewQueryRequest("")
+	if errs := templateVarErrors(data); len(errs) > 0 {
+		return QueryRequest{}, nil, &ValidationError{errs}
+	}
 	raw, err := decodeRequest(data, queryFields, opts, &r)
 	if err != nil {
 		return QueryRequest{}, nil, err
@@ -123,7 +127,79 @@ func DecodeQueryRequestRaw(data []byte, opts DecodeOptions) (QueryRequest, json.
 		r.Collection, r.Collections, r.RetrievalMode, r.ContextWindow); len(errs) > 0 {
 		return QueryRequest{}, nil, &ValidationError{errs}
 	}
+	r.UnencodableTemplateVars = unencodableTemplateVars(raw["template_vars"])
 	return r, raw["filters"], nil
+}
+
+// unencodableTemplateVars returns the keys of a template_vars object whose
+// string value, as written, does not decode to valid UTF-8: a \uD800-\uDBFF
+// escape not followed by a \uDC00-\uDFFF escape, a lone \uDC00-\uDFFF
+// escape, or raw bytes that are not UTF-8. encoding/json turns each into
+// U+FFFD silently; this reads the literal. Of duplicate keys the last
+// wins, as in decoding. nil when there is none.
+func unencodableTemplateVars(raw json.RawMessage) map[string]bool {
+	var vars map[string]json.RawMessage
+	if json.Unmarshal(raw, &vars) != nil {
+		return nil
+	}
+	var out map[string]bool
+	for k, v := range vars {
+		if !validStringLiteral(bytes.TrimSpace(v)) {
+			if out == nil {
+				out = map[string]bool{}
+			}
+			out[k] = true
+		}
+	}
+	return out
+}
+
+// validStringLiteral reports whether a JSON string literal decodes to valid
+// UTF-8 (a value that is not a string is reported valid: the type check is
+// elsewhere).
+func validStringLiteral(lit []byte) bool {
+	if len(lit) < 2 || lit[0] != '"' {
+		return true
+	}
+	body := lit[1 : len(lit)-1]
+	if !utf8.Valid(body) {
+		return false
+	}
+	hex4 := func(b []byte) (rune, bool) {
+		if len(b) < 4 {
+			return 0, false
+		}
+		n, err := strconv.ParseUint(string(b[:4]), 16, 16)
+		return rune(n), err == nil
+	}
+	for i := 0; i < len(body); i++ {
+		if body[i] != '\\' || i+1 >= len(body) {
+			continue
+		}
+		if body[i+1] != 'u' {
+			i++ // a two-byte escape
+			continue
+		}
+		r, ok := hex4(body[i+2:])
+		if !ok {
+			return true // malformed: the decoder reports it
+		}
+		i += 5
+		switch {
+		case r >= 0xDC00 && r <= 0xDFFF:
+			return false
+		case r >= 0xD800 && r <= 0xDBFF:
+			if i+2 >= len(body) || body[i+1] != '\\' || body[i+2] != 'u' {
+				return false
+			}
+			lo, ok := hex4(body[i+3:])
+			if !ok || lo < 0xDC00 || lo > 0xDFFF {
+				return false
+			}
+			i += 6
+		}
+	}
+	return true
 }
 
 // DecodeRetrieveRequest parses and validates a POST /v1/retrieve body.
@@ -446,4 +522,31 @@ func dup(s []string) bool {
 		seen[x] = true
 	}
 	return false
+}
+
+// templateVarErrors are pydantic's per-value errors of template_vars
+// (dict[str, str]): a value that is not a string, null included, is a
+// string_type error at body.template_vars.<key>. Keys in sorted order.
+func templateVarErrors(data []byte) []FieldError {
+	var top map[string]json.RawMessage
+	if json.Unmarshal(data, &top) != nil {
+		return nil
+	}
+	var vars map[string]json.RawMessage
+	if json.Unmarshal(top["template_vars"], &vars) != nil || vars == nil {
+		return nil
+	}
+	keys := make([]string, 0, len(vars))
+	for k := range vars {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var errs []FieldError
+	for _, k := range keys {
+		v := bytes.TrimSpace(vars[k])
+		if len(v) == 0 || v[0] != '"' {
+			errs = append(errs, typeErr([]string{"body", "template_vars", k}, "string"))
+		}
+	}
+	return errs
 }

@@ -3,6 +3,8 @@ package rerank
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -30,15 +32,12 @@ const (
 	VLLMDefaultTimeout       = 30 * time.Second  // VLLM_RERANK_DEFAULT_TIMEOUT
 	VLLMConnectTimeout       = 2 * time.Second   // VLLM_RERANK_CONNECT_TIMEOUT
 	VLLMTruncatePromptTokens = -1                // VLLM_RERANK_TRUNCATE_PROMPT_TOKENS
-	vllmLogBodyMax           = 200               // VLLM_RERANK_LOG_BODY_MAX
 	maxResponseBytes         = 16 << 20
 	routerFallbackHeader     = "X-Model-Router-Fallback"
 	routerRequestIDHeader    = "X-Model-Router-Request-Id"
 	routerConfigHeader       = "X-Model-Router-Config"
-	routerBackendHeader      = "X-Model-Router-Backend"
 	routerErrorTypeMaxRunes  = 64
-	requestIDMaxRunes        = 128 // X-Model-Router-Request-Id kept in errors
-	statusLineMaxRunes       = 64  // the sidecar's status line in errors
+	requestIDMaxRunes        = 128 // X-Model-Router-Request-Id kept on HTTPError
 	sidecarTimeoutClass      = "ReadTimeout"
 	vllmTimeoutClass         = "TimeoutError"
 )
@@ -241,8 +240,7 @@ func (s *Sidecar) Score(ctx context.Context, query string, cands []Candidate, to
 		return nil, transportError(err, sidecarTimeoutClass)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, &StatusError{Status: resp.StatusCode, Line: upstreamText(strings.TrimSpace(resp.Status), statusLineMaxRunes),
-			URL: redactURL(target)}
+		return nil, &StatusError{Status: resp.StatusCode}
 	}
 	return decodeSidecar(data, len(cands), k)
 }
@@ -444,15 +442,10 @@ func (v *VLLM) Score(ctx context.Context, query string, cands []Candidate, topK 
 			RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After")),
 		}
 		if herr.ConfigError() {
-			attrs := []any{"model", v.model, "base_url", redactURL(v.baseURL), "error", herr.Error()}
-			if ex := errorExcerpt(data); ex != "" {
-				// The router's own error.message, bounded and single-line, in
-				// the log line ONLY (never the error, which reaches callers).
-				attrs = append(attrs, "router_message", ex)
-			}
-			v.log.Error("reranker configuration error", attrs...)
+			// The status and the model only: no upstream text, no URL.
+			v.log.Error("reranker configuration error", "model", v.model, "status", herr.Status)
 		} else {
-			v.log.Warn("reranker answered an error", "model", v.model, "base_url", redactURL(v.baseURL), "error", herr.Error())
+			v.log.Warn("reranker answered an error", "model", v.model, "status", herr.Status)
 		}
 		return nil, herr
 	}
@@ -467,8 +460,9 @@ func (v *VLLM) noteRouterConfig(h http.Header) {
 	}
 	prev, _ := routerConfigSeen.Swap(v.baseURL, fp)
 	if prev != fp {
-		v.log.Info("reranker router config", "model", v.model, "base_url", redactURL(v.baseURL),
-			"config", fp, "backend", h.Get(routerBackendHeader))
+		// The header is upstream text: only a digest of it is logged.
+		sum := sha256.Sum256([]byte(fp))
+		v.log.Info("reranker router config changed", "model", v.model, "config_sha256", hex.EncodeToString(sum[:6]))
 	}
 }
 
@@ -562,22 +556,6 @@ func routerErrorType(data []byte) string {
 		return ""
 	}
 	return upstreamText(pyFirstLine(t), routerErrorTypeMaxRunes)
-}
-
-// errorExcerpt is scorers._error_message_excerpt (log only).
-func errorExcerpt(data []byte) string {
-	var body map[string]any
-	if json.Unmarshal(data, &body) != nil {
-		return ""
-	}
-	var msg string
-	if e, ok := body["error"].(map[string]any); ok {
-		msg, _ = e["message"].(string)
-	} else {
-		msg, _ = body["detail"].(string)
-	}
-	msg = strings.Join(strings.Fields(msg), " ")
-	return truncateRunes(msg, vllmLogBodyMax)
 }
 
 // parseRetryAfter is scorers.parse_retry_after: whole seconds or nil.

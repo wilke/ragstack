@@ -121,8 +121,8 @@ func TestRegistryEntryStrictPortByDefault(t *testing.T) {
 	if err == nil || err.Error() != "model 'x': its endpoint is not permitted by model_url_allowlist" {
 		t.Fatalf("detail: %v", err)
 	}
-	if !strings.Contains(lb.String(), "elsewhere:1") {
-		t.Errorf("the refusal is not logged server-side: %s", lb.String())
+	if !strings.Contains(lb.String(), "model=x") || strings.Contains(lb.String(), "elsewhere") {
+		t.Errorf("the refusal is logged with the entry name and no URL: %s", lb.String())
 	}
 	for _, bad := range []string{"OPPASS", "ENTRYPASS", "opuser", "internal-host"} {
 		if strings.Contains(err.Error()+lb.String(), bad) {

@@ -91,18 +91,20 @@ func TestAdminRoutesNeverPassOnUpstreamCredentials(t *testing.T) {
 		goweTok  = "FAKE-leak-gowe-query-e5"
 		embPW    = "FAKE-leak-embed-pw-f6"
 		embTok   = "FAKE-leak-embed-query-g7"
-		llmPW    = "FAKE-leak-llm-pw-h8"
-		llmTok   = "FAKE-leak-llm-query-i9"
 		cePW     = "FAKE-leak-ce-pw-j0"
 		esPW     = "FAKE-leak-es-pw-k1"
 		goweTokn = "FAKE-leak-gowe-token-l2"
 	)
-	secrets := []string{openai, rerankK, qdrantK, gowePW, goweTok, embPW, embTok, llmPW, llmTok, cePW, esPW, goweTokn}
+	// LLM_ENDPOINT carries neither userinfo nor a query: the generation
+	// client refuses such an endpoint when the app is built. The LLM fake
+	// still echoes the Authorization it receives (OPENAI_API_KEY) and every
+	// value configured here, which must all be redacted.
+	secrets := []string{openai, rerankK, qdrantK, gowePW, goweTok, embPW, embTok, cePW, esPW, goweTokn}
 	var forbidden []string
 	for _, s := range secrets {
 		forbidden = append(forbidden, s, base64.StdEncoding.EncodeToString([]byte(s)), url.QueryEscape(s))
 	}
-	for _, up := range [][2]string{{"gowe-user", gowePW}, {"emb-user", embPW}, {"llm-user", llmPW}, {"ce-user", cePW}, {"es-user", esPW}} {
+	for _, up := range [][2]string{{"gowe-user", gowePW}, {"emb-user", embPW}, {"ce-user", cePW}, {"es-user", esPW}} {
 		b := base64.StdEncoding.EncodeToString([]byte(up[0] + ":" + up[1]))
 		forbidden = append(forbidden, b, strings.TrimRight(b, "="))
 	}
@@ -146,7 +148,7 @@ func TestAdminRoutesNeverPassOnUpstreamCredentials(t *testing.T) {
 				"ELASTICSEARCH_URL":        withUser("elasticsearch", "es-user", esPW, ""),
 				"EMBEDDING_API":            "openai",
 				"EMBEDDING_ENDPOINTS":      string(emb),
-				"LLM_ENDPOINT":             withUser("llm", "llm-user", llmPW, llmTok),
+				"LLM_ENDPOINT":             ups["llm"].srv.URL + "/llm",
 				"RERANKER_BASE_URL":        ups["reranker"].srv.URL + "/rr",
 				"CROSSENCODER_SIDECAR_URL": withUser("crossencoder", "ce-user", cePW, ""),
 				"GOWE_URL":                 withUser("gowe", "gowe-user", gowePW, goweTok),

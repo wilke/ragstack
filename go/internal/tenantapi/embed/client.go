@@ -295,7 +295,7 @@ func (e *Embedder) pooled(ctx context.Context, path string, body []byte, n int) 
 		last = err
 		tried[ep] = true
 		e.log.Warn("embedding endpoint failed, failing over",
-			"endpoint", redactURL(ep.healthURL), "error", ee.Error())
+			"error", ee.Error())
 	}
 	return nil, &Error{Kind: KindAllFailed, msg: "all embedding endpoints failed", cause: last}
 }
@@ -382,7 +382,7 @@ func (e *Embedder) call(ctx context.Context, ep *endpoint, path string, body []b
 	defer cancel()
 	req, err := http.NewRequestWithContext(cctx, http.MethodPost, target, bytes.NewReader(body))
 	if err != nil {
-		return nil, &Error{Kind: KindConfig, Endpoint: where, msg: "embedding endpoint URL is invalid: " + where}
+		return nil, &Error{Kind: KindConfig, Endpoint: where, msg: "embedding endpoint URL is invalid"}
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if e.policy.API == APIOpenAI && !e.key.IsEmpty() {
@@ -395,10 +395,10 @@ func (e *Embedder) call(ctx context.Context, ep *endpoint, path string, body []b
 		}
 		if cctx.Err() != nil {
 			return nil, &Error{Kind: KindTimeout, Endpoint: where, cause: cctx.Err(),
-				msg: fmt.Sprintf("embedding endpoint %s did not answer within %s", where, e.tmo)}
+				msg: fmt.Sprintf("embedding endpoint did not answer within %s", e.tmo)}
 		}
 		return nil, &Error{Kind: KindTransport, Endpoint: where, cause: err,
-			msg: fmt.Sprintf("embedding endpoint %s is unreachable (%s)", where, transportClass(err))}
+			msg: fmt.Sprintf("embedding endpoint is unreachable (%s)", transportClass(err))}
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
@@ -407,11 +407,11 @@ func (e *Embedder) call(ctx context.Context, ep *endpoint, path string, body []b
 			return nil, ctxErr(ctx.Err(), where)
 		}
 		return nil, &Error{Kind: KindTransport, Endpoint: where, cause: err,
-			msg: fmt.Sprintf("embedding endpoint %s: the answer could not be read (%s)", where, transportClass(err))}
+			msg: fmt.Sprintf("embedding endpoint: the answer could not be read (%s)", transportClass(err))}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, &Error{Kind: KindStatus, Status: resp.StatusCode, Endpoint: where,
-			msg: fmt.Sprintf("embedding endpoint %s answered HTTP %s", where, statusLine(resp.StatusCode, resp.Status))}
+			msg: "embedding endpoint answered HTTP " + statusLine(resp.StatusCode)}
 	}
 	if len(data) > maxResponseBytes {
 		return nil, badResponse(where, "the answer is larger than the response bound")
@@ -423,7 +423,7 @@ func (e *Embedder) call(ctx context.Context, ep *endpoint, path string, body []b
 }
 
 func badResponse(where, why string) error {
-	return &Error{Kind: KindBadResponse, Endpoint: where, msg: fmt.Sprintf("embedding endpoint %s: %s", where, why)}
+	return &Error{Kind: KindBadResponse, Endpoint: where, msg: "embedding endpoint: " + why}
 }
 
 // decodeOpenAI reads {"data": [{"index": i, "embedding": [...]}, ...]} and
@@ -509,11 +509,7 @@ func ctxErr(err error, where string) error {
 	if errors.Is(err, context.DeadlineExceeded) {
 		kind, what = KindTimeout, "the request deadline expired"
 	}
-	msg := "embedding call " + what
-	if where != "" {
-		msg = fmt.Sprintf("embedding call to %s: %s", where, what)
-	}
-	return &Error{Kind: kind, Endpoint: where, cause: err, msg: msg}
+	return &Error{Kind: kind, Endpoint: where, cause: err, msg: "embedding call " + what}
 }
 
 // transportClass names a transport failure without quoting Go's message

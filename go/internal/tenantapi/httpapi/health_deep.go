@@ -524,11 +524,26 @@ func (h *adminHandlers) embedderCheck(ctx context.Context) wire.DeepCheck {
 	return h.verdict.probe(ctx, "embedder", h.httpOp(joinURL(base, path), key)).check("embedder")
 }
 
+// DetailLLMAssignmentRefused is the llm check of a server whose persisted
+// `llm` assignment names an entry it may not call: every request that needs
+// the server's LLM is refused, so the dependency is down.
+const DetailLLMAssignmentRefused = "the persisted llm assignment names a model this server may not call; requests that need the server's LLM are refused"
+
+// llmCheck probes the live generator's base URL (health_deep._llm): the
+// persisted `llm` assignment's entry when there is one, else LLM_ENDPOINT.
+// Both are called with OPENAI_API_KEY (deps._llm_from_entry, _build_llm).
 func (h *adminHandlers) llmCheck(ctx context.Context) wire.DeepCheck {
-	if h.st.LLMEndpoint == "" {
+	base := h.st.LLMEndpoint
+	if h.o.LLM != nil {
+		var err error
+		if base, err = h.o.LLM.ServerEndpoint(); err != nil {
+			return wire.DeepCheck{Name: "llm", OK: false, State: wire.StateDown, Detail: strPtr(DetailLLMAssignmentRefused)}
+		}
+	}
+	if base == "" {
 		return disabledCheck("llm", "LLM_ENDPOINT unset: /v1/query answers with the retrieval-only placeholder")
 	}
-	return h.verdict.probe(ctx, "llm", h.httpOp(joinURL(h.st.LLMEndpoint, "/v1/models"), h.st.OpenAIAPIKey)).check("llm")
+	return h.verdict.probe(ctx, "llm", h.httpOp(joinURL(base, "/v1/models"), h.st.OpenAIAPIKey)).check("llm")
 }
 
 func (h *adminHandlers) ingestEngineCheck(ctx context.Context) wire.DeepCheck {
