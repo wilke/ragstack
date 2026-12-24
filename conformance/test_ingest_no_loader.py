@@ -141,12 +141,14 @@ def scratch(base_url: str, impl: str, auth_headers: dict[str, str]) -> Iterator[
             assert cid not in listed, f"teardown did not remove {cid!r}; delete it by hand"
 
 
+@pytest.mark.needs_write
 def test_a_suffix_with_no_loader_is_a_failed_item_not_text(scratch: _Scratch) -> None:
     body = scratch.ingest(f"{scratch.cid}.rst", PARAGRAPH * 20)
     assert body["status"] == "failed", body
     assert body["items"] == {"total": 1, "completed": 0, "failed": 1, "pending": 0}, body
 
 
+@pytest.mark.needs_write
 def test_the_same_bytes_as_txt_complete(scratch: _Scratch) -> None:
     """Control for the test above: identical bytes, a suffix with a loader."""
     body = scratch.ingest(f"{scratch.cid}.txt", PARAGRAPH * 20)
@@ -154,6 +156,7 @@ def test_the_same_bytes_as_txt_complete(scratch: _Scratch) -> None:
     assert body["items"] == {"total": 1, "completed": 1, "failed": 0, "pending": 0}, body
 
 
+@pytest.mark.needs_write
 def test_a_jats_xml_article_completes(scratch: _Scratch) -> None:
     pmcid = f"PMC{secrets.token_hex(4)}"
     body = scratch.ingest(f"{pmcid}.xml", JATS_ARTICLE.format(pmcid=pmcid, prose=PARAGRAPH * 10))

@@ -560,6 +560,7 @@ def _read_csv(text: str) -> dict[str, dict]:
 # --------------------------------------------------------------------------- #
 # Tests
 # --------------------------------------------------------------------------- #
+@pytest.mark.needs_write
 async def test_created_batch_validates_and_echoes_resolved_readers(scenario, schemas) -> None:
     b = scenario.batch
     _validate(b, "grading_batch", schemas)

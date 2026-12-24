@@ -109,6 +109,7 @@ async def _register_embedding(client: httpx.AsyncClient, model_id: str) -> int:
     return resp.status_code
 
 
+@pytest.mark.needs_write
 async def test_create_collection_python(
     client: httpx.AsyncClient, impl: str, schemas: dict[str, dict]
 ) -> None:
@@ -146,6 +147,7 @@ async def test_create_collection_python(
     assert cid not in {c["id"] for c in after["collections"]}
 
 
+@pytest.mark.needs_write
 async def test_create_unknown_model_is_404(client: httpx.AsyncClient, impl: str) -> None:
     if impl != "python":
         pytest.skip("unknown-model 404 on create is python-first behavior in phase 3")
@@ -159,6 +161,7 @@ async def test_create_unknown_model_is_404(client: httpx.AsyncClient, impl: str)
     assert resp.status_code == 404, resp.text
 
 
+@pytest.mark.needs_write
 async def test_create_collection_go_scaffold(
     client: httpx.AsyncClient, impl: str, schemas: dict[str, dict]
 ) -> None:
@@ -177,6 +180,7 @@ async def test_create_collection_go_scaffold(
     _validate_info(resp.json(), schemas)
 
 
+@pytest.mark.needs_write
 async def test_create_malformed_body_is_422(client: httpx.AsyncClient) -> None:
     """Both impls validate the request body. `embedding` and `chunk` are now
     OPTIONAL (omitted → the server-default build spec, ADR-0003), so a body
@@ -189,6 +193,7 @@ async def test_create_malformed_body_is_422(client: httpx.AsyncClient) -> None:
     assert resp.status_code == 422, resp.text
 
 
+@pytest.mark.needs_write
 async def test_create_without_build_spec_python(
     client: httpx.AsyncClient, impl: str, schemas: dict[str, dict]
 ) -> None:
@@ -224,6 +229,7 @@ async def test_create_without_build_spec_python(
     assert deleted.status_code in (200, 401, 403), deleted.text
 
 
+@pytest.mark.needs_write
 async def test_admin_evict_dry_run_schema(
     client: httpx.AsyncClient, schemas: dict[str, dict], impl: str
 ) -> None:

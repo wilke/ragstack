@@ -68,6 +68,7 @@ async def test_default_puts_no_key_on_any_source(client: httpx.AsyncClient) -> N
         assert all("symbol_glossary" not in s for s in resp.json()["sources"])
 
 
+@pytest.mark.needs_write
 async def test_seeded_definition_comes_back_as_the_glossary(
     client: httpx.AsyncClient, schemas: dict[str, dict], impl: str
 ) -> None:

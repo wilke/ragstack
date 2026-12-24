@@ -42,6 +42,7 @@ async def test_models_status_schema(client: httpx.AsyncClient, schemas: dict[str
     assert roles, "at least one model role must be reported"
 
 
+@pytest.mark.needs_write
 async def test_models_benchmark_schema(client: httpx.AsyncClient, schemas: dict[str, dict]) -> None:
     # Bounded, but it runs a real embed + completion — allow a longer timeout and
     # skip (don't fail) if the live fleet is unavailable.

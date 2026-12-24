@@ -17,6 +17,7 @@ async def test_list_documents_returns_list(client: httpx.AsyncClient) -> None:
     assert isinstance(body, list)
 
 
+@pytest.mark.needs_write
 async def test_delete_document_returns_204(client: httpx.AsyncClient) -> None:
     """DELETE /v1/documents/{doc_id} returns 204 for a nonexistent doc."""
     resp = await client.delete("/v1/documents/nonexistent")

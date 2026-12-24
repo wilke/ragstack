@@ -74,6 +74,7 @@ async def _ids(client: httpx.AsyncClient) -> set[str]:
     return {c["id"] for c in listed.json()["collections"]}
 
 
+@pytest.mark.needs_write
 async def test_semantic_create_is_either_honoured_or_refused_with_an_alternative(
     client: httpx.AsyncClient, impl: str
 ) -> None:
@@ -115,6 +116,7 @@ async def test_semantic_create_is_either_honoured_or_refused_with_an_alternative
     assert deleted.status_code == 200, deleted.text
 
 
+@pytest.mark.needs_write
 @pytest.mark.skipif(
     os.environ.get("RAGSTACK_CONFORMANCE_INGEST_BACKEND") != "gowe",
     reason=(

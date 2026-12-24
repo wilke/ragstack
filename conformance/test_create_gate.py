@@ -49,6 +49,7 @@ _ADMIN_ID = "conf-creategate-admin"
 _USER_ID = "conf-creategate-user"
 
 
+@pytest.mark.needs_write
 @requires_gate
 async def test_non_admin_create_is_refused(
     client: httpx.AsyncClient, nonadmin_headers: dict[str, str], impl: str
@@ -80,6 +81,7 @@ async def test_non_admin_create_is_refused(
     )
 
 
+@pytest.mark.needs_write
 @requires_gate
 async def test_admin_create_still_works(
     client: httpx.AsyncClient, admin_headers: dict[str, str], impl: str

@@ -97,6 +97,7 @@ async def restored(
                 await client.put(URL, json={"loggers": overrides}, headers=admin_headers)
 
 
+@pytest.mark.needs_write
 async def test_get_matches_the_schema(
     client: httpx.AsyncClient,
     schemas: dict[str, dict],
@@ -108,6 +109,7 @@ async def test_get_matches_the_schema(
     assert restored["max_logger_overrides"] > 0
 
 
+@pytest.mark.needs_write
 async def test_put_changes_the_level_and_reports_it(
     client: httpx.AsyncClient,
     schemas: dict[str, dict],
@@ -130,6 +132,7 @@ async def test_put_changes_the_level_and_reports_it(
     assert again["pid"] == body["pid"], "a different worker answered; state is process-local"
 
 
+@pytest.mark.needs_write
 async def test_invalid_level_is_4xx_and_changes_nothing(
     client: httpx.AsyncClient,
     admin_headers: dict[str, str],
@@ -142,6 +145,7 @@ async def test_invalid_level_is_4xx_and_changes_nothing(
     assert after == before
 
 
+@pytest.mark.needs_write
 async def test_delete_resets_to_the_configured_level(
     client: httpx.AsyncClient,
     admin_headers: dict[str, str],
@@ -154,6 +158,7 @@ async def test_delete_resets_to_the_configured_level(
     assert body["logger_override_count"] == 0
 
 
+@pytest.mark.needs_write
 async def test_non_admin_is_forbidden(client: httpx.AsyncClient) -> None:
     """The gate is the whole authorization story for this endpoint: raising the
     level to CRITICAL would blind the deployment, and reading it is already more
@@ -180,6 +185,7 @@ async def test_unauthenticated_is_rejected(anon_client: httpx.AsyncClient) -> No
 # --------------------------------------------------------------------------- #
 
 
+@pytest.mark.needs_write
 async def test_a_ttl_is_reported_and_then_reverts_the_server(
     client: httpx.AsyncClient,
     schemas: dict[str, dict],
@@ -226,6 +232,7 @@ async def test_a_ttl_is_reported_and_then_reverts_the_server(
     assert state["changed_by"] == "", "an auto-revert is attributable to no principal"
 
 
+@pytest.mark.needs_write
 async def test_a_second_put_supersedes_the_first_ttl(
     client: httpx.AsyncClient,
     admin_headers: dict[str, str],
@@ -253,6 +260,7 @@ async def test_a_second_put_supersedes_the_first_ttl(
     assert after["auto_revert_pending"] is False
 
 
+@pytest.mark.needs_write
 async def test_no_ttl_arms_no_expiry(
     client: httpx.AsyncClient,
     schemas: dict[str, dict],
@@ -268,6 +276,7 @@ async def test_no_ttl_arms_no_expiry(
     assert body["expires_in_seconds"] is None
 
 
+@pytest.mark.needs_write
 async def test_an_out_of_range_ttl_is_4xx_and_changes_nothing(
     client: httpx.AsyncClient,
     schemas: dict[str, dict],

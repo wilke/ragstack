@@ -84,6 +84,7 @@ def _retrieve(base_url: str, headers: dict[str, str], cid: str, filters: dict) -
     return resp.json()
 
 
+@pytest.mark.needs_write
 def test_a_scalar_filter_matches_one_element_of_a_list_field(
     scratch: str, base_url: str, auth_headers: dict[str, str]
 ) -> None:
@@ -96,6 +97,7 @@ def test_a_scalar_filter_matches_one_element_of_a_list_field(
     assert src.get("context"), "context expansion dropped the neighbour of a list-field match"
 
 
+@pytest.mark.needs_write
 def test_a_list_filter_matches_by_membership_and_a_miss_is_empty(
     scratch: str, base_url: str, auth_headers: dict[str, str]
 ) -> None:
