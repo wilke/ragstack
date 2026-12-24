@@ -132,8 +132,13 @@ type AdminOptions struct {
 	// client that never follows a redirect.
 	HTTP   *http.Client
 	Logger *slog.Logger
-	// Now is the verdict cache's clock (tests); nil = time.Now.
+	// Now is the verdict cache's clock (tests); nil = time.Now. Ignored
+	// when Dependencies is set.
 	Now func() time.Time
+	// Dependencies is the verdict cache the request path also records into
+	// (ReadOptions.Dependencies); nil = a cache of this handler set's own,
+	// which only the probes write.
+	Dependencies *DependencyHealth
 }
 
 // ServerLLM reports the base URL of the server's LLM: "" with a nil error
@@ -178,11 +183,11 @@ func AdminHandlers(o AdminOptions) (map[string]http.Handler, error) {
 	if h.http == nil {
 		h.http = &http.Client{CheckRedirect: noRedirect}
 	}
-	now := o.Now
-	if now == nil {
-		now = time.Now
+	deps := o.Dependencies
+	if deps == nil {
+		deps = NewDependencyHealth(o.Settings, o.Now)
 	}
-	h.verdict = newVerdictCache(VerdictTTL, now)
+	h.verdict = deps.cache
 	return map[string]http.Handler{
 		"GET /v1/config":        h.adminOnly(h.config),
 		"GET /v1/health/deep":   h.adminOnly(h.healthDeep),

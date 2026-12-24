@@ -176,7 +176,7 @@ func (h *queryHandlers) query(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 6. the reranker override and rerank_required.
-	rr, ok := h.rerankerFor(w, r, req.Reranker, req.RerankRequired, req.Rerank)
+	rr, shared, ok := h.rerankerFor(w, r, req.Reranker, req.RerankRequired, req.Rerank)
 	if !ok {
 		return
 	}
@@ -229,6 +229,7 @@ func (h *queryHandlers) query(w http.ResponseWriter, r *http.Request) {
 		RerankRequired:   req.RerankRequired,
 		ContextWindow:    req.ContextWindow,
 	})
+	h.recordRerank(shared, res.RerankVerdict)
 	if err != nil {
 		h.failRead(w, r, err)
 		return

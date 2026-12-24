@@ -53,6 +53,9 @@ type Config struct {
 	// Generation (step P18). LLMTransport carries every chat request
 	// (tests); nil = the generate package's shared transport.
 	LLMTransport http.RoundTripper
+
+	// Clock is the dependency verdict cache's clock (tests); nil = time.Now.
+	Clock func() time.Time
 }
 
 // App is the wired server.

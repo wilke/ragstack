@@ -131,6 +131,11 @@ type ReadOptions struct {
 	// Expander runs the rewrite strategies of a request (step P18;
 	// query._expand_query). nil = the plain query only.
 	Expander QueryExpander
+
+	// Dependencies records the outcome of each real call of a dependency
+	// deep health reports (dependencies.go): the server's own reranker.
+	// nil = nothing is recorded.
+	Dependencies DependencyRecorder
 }
 
 // QueryExpander expands a query into retrieval variants (the query first)
@@ -510,21 +515,31 @@ func (h *readHandlers) parseFilters(w http.ResponseWriter, r *http.Request, raw 
 // rerankerFor is the reranker of a request and the checks that need no
 // retrieval (_override_model with build_reranker_for, then
 // _check_rerank_required). It needs no store handle.
-func (h *readHandlers) rerankerFor(w http.ResponseWriter, r *http.Request, override *string, required bool, rerankFlag *bool) (rerank.Reranker, bool) {
+func (h *readHandlers) rerankerFor(w http.ResponseWriter, r *http.Request, override *string, required bool, rerankFlag *bool) (rr rerank.Reranker, shared, ok bool) {
 	id := ""
 	if override != nil {
 		id = *override
 	}
-	rr, _, err := h.o.Rerankers.ForRequest(id)
+	rr, shared, err := h.o.Rerankers.ForRequest(id)
 	if err != nil {
 		h.failRead(w, r, err)
-		return nil, false
+		return nil, false, false
 	}
 	if err := rerank.CheckRequired(required, rr, rerankFlag); err != nil {
 		h.failRead(w, r, err)
-		return nil, false
+		return nil, false, false
 	}
-	return rr, true
+	return rr, shared, true
+}
+
+// recordRerank is _maybe_rerank's dependency_health.record: the verdict of
+// the rerank this request ran, when its reranker is the server's own. It
+// runs before the request's own error handling, so a strict failure (503)
+// is recorded too.
+func (h *readHandlers) recordRerank(shared bool, v rerank.Verdict) {
+	if shared {
+		recordDependency(h.o.Dependencies, "reranker", v.State, v.Detail)
+	}
 }
 
 // checkInput is _check_embedding_input over the authorized targets: from
