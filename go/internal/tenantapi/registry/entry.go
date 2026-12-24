@@ -1,11 +1,26 @@
 // Package registry reads the collection registry the Python API owns (plan
 // sections 4.3.12 and 4.4, step P6). It never writes: no DDL, no migration,
-// no backfill, no PRAGMA that changes the file. Three on-disk backends are
-// read (COLLECTION_STORE_BACKEND json | sqlite | postgres; memory is an
-// empty, process-local registry), each into the same Entry, with the exact
-// field semantics of python/ragstack/collection_store.py. A Store holds the
+// no backfill, no PRAGMA that changes the file. Two on-disk backends are
+// read (COLLECTION_STORE_BACKEND json | sqlite; memory is an empty,
+// process-local registry), each into the same Entry, with the exact field
+// semantics of python/ragstack/collection_store.py. The postgres backend is
+// refused at startup ("not supported in this build"): no tenant uses it, and
+// the source interface is where a reader would plug in. A Store holds the
 // last good Snapshot and swaps in a new one only when a reload read the
-// whole registry successfully.
+// whole registry successfully; Store.Snapshot reports ErrStale (handlers:
+// 503, never 404) once that snapshot can no longer be confirmed current.
+//
+// What this reader may touch. SQLite: it opens the database read-only
+// (mode=ro), once per refresh, and may CREATE the -shm (and an empty -wal
+// when there is none), with the database file's mode. It never writes the
+// database file, never writes, truncates or removes the -wal, never changes
+// the journal mode, never checkpoints, and holds no file open between
+// refreshes. JSON: it reads the registry and its lifecycle sidecar under a
+// shared flock on an existing {path}.lock, and creates nothing.
+//
+// Parity note: an unknown lifecycle `state` value reads as active, exactly as
+// in Python. So a newer Python that adds a state is read as ACTIVE by an
+// older Go API until Go learns the state; that is deliberate parity.
 package registry
 
 // Lifecycle states (collection_store.py:345-350).

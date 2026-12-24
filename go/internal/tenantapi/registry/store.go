@@ -2,6 +2,7 @@ package registry
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"reflect"
@@ -28,10 +29,13 @@ type Config struct {
 	CollectionsFile string // json: COLLECTIONS_FILE
 	CollectionsJSON string // json, when CollectionsFile is "": COLLECTIONS_JSON
 	SQLitePath      string // sqlite: COLLECTION_STORE_PATH
-	PostgresDSN     string // postgres: COLLECTION_STORE_DSN, else POSTGRES_DSN
 	// ReloadInterval is REGISTRY_RELOAD_SECONDS: how often Run checks the
 	// change token. 0 disables the periodic check (a miss still checks).
 	ReloadInterval time.Duration
+	// StaleAfter bounds how old the last successful refresh may be before
+	// Snapshot reports ErrStale. 0 = max(6 x ReloadInterval, 30 s). Ignored
+	// when ReloadInterval is 0 (then only a failed refresh makes it stale).
+	StaleAfter time.Duration
 	// AllowForeignOwner skips the SQLite uid check (the access check stays).
 	// For tests and break-glass only; the plan's rule is one account.
 	AllowForeignOwner bool
@@ -40,18 +44,57 @@ type Config struct {
 
 // ConfigFromSettings maps the tenant settings onto a Config.
 func ConfigFromSettings(st *settings.Settings) Config {
-	dsn := st.CollectionStoreDSN.Reveal()
-	if dsn == "" {
-		dsn = st.PostgresDSN.Reveal()
-	}
 	return Config{
 		Backend:         st.CollectionStoreBackend,
 		CollectionsFile: st.CollectionsFile,
 		CollectionsJSON: st.CollectionsJSON,
 		SQLitePath:      st.CollectionStorePath,
-		PostgresDSN:     dsn,
 		ReloadInterval:  time.Duration(st.RegistryReloadSeconds * float64(time.Second)),
 	}
+}
+
+// ErrStale is returned (wrapped in a *StaleError) by Store.Snapshot and
+// Store.Lookup when the registry could not be confirmed current: the last
+// successful refresh is older than the staleness bound, or (periodic reload
+// disabled) the most recent refresh failed. HANDLERS MUST MAP IT TO 503, NOT
+// 404: a collection missing from a stale registry may exist.
+var ErrStale = errors.New("collection registry is stale")
+
+// StaleError says why the registry is stale. errors.Is(err, ErrStale).
+type StaleError struct {
+	Source    string
+	Age       time.Duration // since the last successful refresh
+	Limit     time.Duration // 0 when the periodic reload is disabled
+	LastError string        // the most recent refresh failure, if any
+}
+
+func (e *StaleError) Error() string {
+	msg := fmt.Sprintf("collection registry %s is stale: last successful read %s ago",
+		e.Source, e.Age.Round(time.Millisecond))
+	if e.Limit > 0 {
+		msg += fmt.Sprintf(" (limit %s)", e.Limit)
+	}
+	if e.LastError != "" {
+		msg += "; last error: " + e.LastError
+	}
+	return msg
+}
+
+func (e *StaleError) Unwrap() error { return ErrStale }
+
+// staleLimit is max(6 x interval, 30 s), or 0 (no age bound) when the
+// periodic reload is disabled.
+func staleLimit(interval, override time.Duration) time.Duration {
+	if interval <= 0 {
+		return 0
+	}
+	if override > 0 {
+		return override
+	}
+	if l := 6 * interval; l > 30*time.Second {
+		return l
+	}
+	return 30 * time.Second
 }
 
 // source is one backend: a cheap change token ("" = no cheap token; the
@@ -143,6 +186,14 @@ type Store struct {
 	missGap  time.Duration
 
 	snap atomic.Pointer[Snapshot]
+	// verifiedAt is the UnixNano time of the last successful refresh (a
+	// new snapshot published, or the current one confirmed unchanged);
+	// failing is set while the most recent refresh failed. Read lock-free
+	// by Snapshot.
+	verifiedAt atomic.Int64
+	failing    atomic.Bool
+	staleAfter time.Duration // 0 = no age bound
+	now        func() time.Time
 
 	mu        sync.Mutex // serialises refreshes
 	token     string
@@ -159,7 +210,7 @@ const defaultMissGap = time.Second
 
 // Open builds the configured reader and reads the registry once. Any error
 // here (absent SQLite file, foreign owner, unknown table shape, a row Python
-// would reject) is a startup failure.
+// would reject, a Postgres registry) is a startup failure.
 func Open(ctx context.Context, cfg Config) (*Store, error) {
 	log := cfg.Logger
 	if log == nil {
@@ -175,7 +226,11 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 	case BackendSQLite:
 		src, err = openSQLite(ctx, cfg.SQLitePath, cfg.AllowForeignOwner, log)
 	case BackendPostgres:
-		src, err = openPostgres(ctx, cfg.PostgresDSN, log)
+		// No tenant uses it; the reader returns when a tenant needs it
+		// (plan 4.4, open question). The source interface is where it plugs in.
+		return nil, errors.New("collection registry: COLLECTION_STORE_BACKEND=postgres is not " +
+			"supported in this build of the Go API; run the tenant on the Python API, or use " +
+			"the sqlite or json registry")
 	case BackendMemory:
 		// Process-local in Python: nothing another process could read.
 		log.Warn("collection registry: COLLECTION_STORE_BACKEND=memory is process-local; " +
@@ -192,7 +247,8 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{src: src, interval: cfg.ReloadInterval, log: log, missGap: defaultMissGap}
+	s := &Store{src: src, interval: cfg.ReloadInterval, log: log, missGap: defaultMissGap,
+		staleAfter: staleLimit(cfg.ReloadInterval, cfg.StaleAfter), now: time.Now}
 	s.status.Source = src.Describe()
 	s.mu.Lock()
 	err = s.refreshLocked(ctx, true)
@@ -204,18 +260,48 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 	return s, nil
 }
 
-// Snapshot returns the current snapshot (never nil after Open).
-func (s *Store) Snapshot() *Snapshot { return s.snap.Load() }
+// Snapshot returns the last good snapshot (never nil after Open) and, when
+// it cannot be confirmed current, a *StaleError (errors.Is(err, ErrStale)).
+// Handlers serve requests only when err is nil and map ErrStale to 503, never
+// to 404. The registry is never replaced by an empty one on failure: a stale
+// snapshot is still the last good read, returned for logs and health.
+func (s *Store) Snapshot() (*Snapshot, error) {
+	snap := s.snap.Load()
+	return snap, s.staleErr()
+}
+
+// LastGood returns the last good snapshot without the staleness check. For
+// health reports, diagnostics and tests only; request handlers use Snapshot.
+func (s *Store) LastGood() *Snapshot { return s.snap.Load() }
+
+func (s *Store) staleErr() error {
+	age := s.now().Sub(time.Unix(0, s.verifiedAt.Load()))
+	failing := s.failing.Load()
+	if s.staleAfter > 0 && age <= s.staleAfter {
+		return nil
+	}
+	if s.staleAfter <= 0 && !failing {
+		return nil
+	}
+	e := &StaleError{Source: s.src.Describe(), Age: age, Limit: s.staleAfter}
+	if failing {
+		e.LastError = s.Status().LastError
+	}
+	return e
+}
 
 // Lookup returns the entry for id. On a miss it checks for a newer registry
 // once before answering (plan 4.3.12: a collection Python just created must
-// not 404), at most once per missGap across all callers.
-func (s *Store) Lookup(ctx context.Context, id string) (*Entry, bool) {
-	if e, ok := s.Snapshot().Get(id); ok {
-		return e, true
+// not 404), at most once per missGap across all callers. A non-nil error is
+// a *StaleError and comes with no entry: the caller answers 503.
+func (s *Store) Lookup(ctx context.Context, id string) (*Entry, bool, error) {
+	if snap, err := s.Snapshot(); err == nil {
+		if e, ok := snap.Get(id); ok {
+			return e, true, nil
+		}
 	}
 	if id == ReservedID {
-		return nil, false
+		return nil, false, s.staleErr()
 	}
 	asked := time.Now()
 	s.mu.Lock()
@@ -224,7 +310,12 @@ func (s *Store) Lookup(ctx context.Context, id string) (*Entry, bool) {
 		_ = s.refreshLocked(ctx, false)
 	}
 	s.mu.Unlock()
-	return s.Snapshot().Get(id)
+	snap, err := s.Snapshot()
+	if err != nil {
+		return nil, false, err
+	}
+	e, ok := snap.Get(id)
+	return e, ok, nil
 }
 
 // Refresh checks the change token and, when it moved (or the source has no
@@ -248,6 +339,12 @@ func (s *Store) refreshLocked(ctx context.Context, first bool) error {
 		s.status.Entries, s.status.LoadedAt = snap.Len(), snap.LoadedAt()
 	}
 	s.statusMu.Unlock()
+	if err != nil {
+		s.failing.Store(true)
+	} else {
+		s.verifiedAt.Store(s.now().UnixNano())
+		s.failing.Store(false)
+	}
 	if !first {
 		s.logOutcome(err, now)
 	}
@@ -302,7 +399,7 @@ func (s *Store) logOutcome(err error, now time.Time) {
 	case err != nil && (msg != s.lastLog || now.Sub(s.lastLogAt) >= time.Minute):
 		s.log.Warn("collection registry reload failed; serving the last good snapshot",
 			"registry", s.src.Describe(), "err", msg,
-			"snapshot_age", now.Sub(s.snap.Load().LoadedAt()).Round(time.Second).String())
+			"since_last_success", now.Sub(time.Unix(0, s.verifiedAt.Load())).Round(time.Second).String())
 		s.lastLog, s.lastLogAt = msg, now
 	case err == nil && s.lastLog != "":
 		s.log.Info("collection registry reload recovered", "registry", s.src.Describe())

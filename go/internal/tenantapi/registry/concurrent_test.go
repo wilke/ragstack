@@ -72,7 +72,7 @@ func TestConcurrentPythonWriter(t *testing.T) {
 					t.Errorf("refresh during writes: %v", err)
 				}
 				refreshes++
-				n := s.Snapshot().Len()
+				n := s.LastGood().Len()
 				if n < last {
 					t.Fatalf("entry count went backwards: %d after %d", n, last)
 				}
@@ -96,10 +96,10 @@ func TestConcurrentPythonWriter(t *testing.T) {
 			if err := s.Refresh(context.Background()); err != nil {
 				t.Fatal(err)
 			}
-			if got := s.Snapshot().Len(); got != res.Created {
+			if got := s.LastGood().Len(); got != res.Created {
 				t.Errorf("Go sees %d entries, Python created %d", got, res.Created)
 			}
-			e, ok := s.Snapshot().Get("w00001")
+			e, ok := s.LastGood().Get("w00001")
 			if !ok || e.State != StateDormant || !strings.HasSuffix(e.Label, "updated") ||
 				e.LastAccessedAt == "" {
 				t.Errorf("w00001 after the run: %+v", e)
@@ -120,35 +120,5 @@ func TestConcurrentPythonWriter(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// TestPostgresMatchesPython runs only with RAGSTACK_TEST_POSTGRES_DSN (a
-// scratch database: the generator DELETEs every row of its collections
-// table). The Python store creates and fills the table; Go reads it.
-func TestPostgresMatchesPython(t *testing.T) {
-	dsn := os.Getenv("RAGSTACK_TEST_POSTGRES_DSN")
-	if dsn == "" {
-		t.Skip("SKIPPED — set RAGSTACK_TEST_POSTGRES_DSN to a SCRATCH database to run the " +
-			"postgres reader against rows written by the Python store")
-	}
-	cmd := generator(t, "postgres", "--dsn", dsn)
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("generator: %v", err)
-	}
-	expected := filepath.Join(t.TempDir(), "pg.expected.json")
-	if err := os.WriteFile(expected, out, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	s, err := Open(context.Background(), Config{Backend: "postgres", PostgresDSN: dsn, Logger: quietLog()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	assertMatchesPython(t, s.Snapshot(), expected)
-	if _, err := s.src.(*pgSource).pool.Exec(context.Background(),
-		"UPDATE collections SET label = 'x'"); err == nil {
-		t.Error("the read-only pool wrote")
 	}
 }

@@ -12,12 +12,12 @@ Usage (from the repository root)::
         go/internal/tenantapi/registry/testdata/gen_fixtures.py fixtures OUT_DIR
 
     ... gen_fixtures.py writer --backend sqlite|json --path P --seconds S
-    ... gen_fixtures.py postgres --dsn DSN        # prints expected records
+    ... gen_fixtures.py hold --path P             # stdin: write | quit
 
 ``fixtures`` is run by hand to refresh the committed copy and by the Go test
 (into a temp dir) whenever Python is available. ``writer`` is the concurrent
-writer of the WAL test. ``postgres`` seeds a scratch database for the
-Postgres integration test (only with RAGSTACK_TEST_POSTGRES_DSN).
+writer of the WAL test. ``hold`` keeps a SQLite registry open with commits
+pending in its -wal (a live Python process), for the byte-identity test.
 
 It never touches a deployed file: every path is an argument, and the Go test
 passes only paths under t.TempDir().
@@ -171,8 +171,8 @@ def sqlite_current(out: str) -> None:
 
 def sqlite_wal_pending(out: str) -> None:
     """A database whose last commits exist only in its -wal file: the image a
-    crashed writer leaves. A reader must recover the WAL (so it may not open
-    with mode=ro) and must see those rows."""
+    crashed writer leaves. A reader must see those rows without changing the
+    database or the -wal (the Go reader opens it mode=ro)."""
     path = os.path.join(out, "sqlite_wal_pending.db")
     store = SqliteCollectionStore(path)
     run(store.put(minimal_spec()))
@@ -493,7 +493,7 @@ def fixtures(out: str) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# Concurrent writer (the WAL test) and the Postgres seed
+# Concurrent writer (the WAL test) and the live holder (the byte-identity test)
 # --------------------------------------------------------------------------- #
 
 def writer(backend: str, path: str, seconds: float) -> None:
@@ -524,23 +524,29 @@ def writer(backend: str, path: str, seconds: float) -> None:
           flush=True)
 
 
-def postgres(dsn: str) -> None:
-    store = cs.PostgresCollectionStore(dsn)
-
-    async def go() -> list[dict[str, Any]]:
-        pool = await store._pool_()
-        async with pool.acquire() as conn:
-            await conn.execute("DELETE FROM collections")
-        for spec in (minimal_spec(), full_spec(), empty_values_spec(), unicode_spec()):
-            await store.put(spec)
-        await store.set_state("full", cs.DORMANT, reason="evicted")
-        await store.append_version("full", 1)
-        await store.set_archive_pending("empties", True)
-        out = dump_records(await store.list_records())
-        await store.close()
-        return out
-
-    print(json.dumps(asyncio.run(go()), ensure_ascii=False))
+def hold(path: str) -> None:
+    """A live Python process with commits pending in the -wal: a holder
+    connection with autocheckpoint off keeps every store connection from being
+    the last to close, so nothing is checkpointed. ``write`` on stdin commits
+    once more (prints ``wrote``); ``quit`` (or EOF) closes and prints
+    ``done``."""
+    store = SqliteCollectionStore(path)
+    run(store.put(minimal_spec()))
+    holder = sqlite3.connect(path)
+    holder.execute("PRAGMA wal_autocheckpoint=0")
+    holder.execute("SELECT count(*) FROM collections").fetchall()
+    run(store.put(full_spec()))
+    print("ready", flush=True)
+    while True:
+        line = sys.stdin.readline()
+        cmd = line.strip()
+        if cmd == "write":
+            run(store.set_state("minimal", cs.LOST, reason="held"))
+            print("wrote", flush=True)
+        elif cmd == "quit" or not line:
+            break
+    holder.close()
+    print("done", flush=True)
 
 
 def main(argv: list[str]) -> None:
@@ -555,8 +561,8 @@ def main(argv: list[str]) -> None:
         p.add_argument("--seconds", type=float, default=3.0)
         a = p.parse_args(argv[1:])
         writer(a.backend, a.path, a.seconds)
-    elif len(argv) >= 3 and argv[0] == "postgres" and argv[1] == "--dsn":
-        postgres(argv[2])
+    elif len(argv) == 3 and argv[0] == "hold" and argv[1] == "--path":
+        hold(argv[2])
     else:
         raise SystemExit(__doc__)
 

@@ -51,9 +51,16 @@ func since(col string) string {
 type SchemaError struct {
 	Where   string
 	Missing []string // empty when the table itself is absent
+	// NotTable is the sqlite_master type of a `collections` object that is
+	// not a real table (a view); "" otherwise.
+	NotTable string
 }
 
 func (e *SchemaError) Error() string {
+	if e.NotTable != "" {
+		return fmt.Sprintf("collection registry %s: `collections` is a %s, not a table; the "+
+			"Go API reads only the table the Python API creates", e.Where, e.NotTable)
+	}
 	if len(e.Missing) == 0 {
 		return fmt.Sprintf("collection registry %s: no collections table; the Python API "+
 			"creates it on boot, and the Go API never runs DDL", e.Where)

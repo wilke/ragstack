@@ -61,26 +61,26 @@ func TestReloadOnChangeAndLastGoodOnFailure(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registry.json")
 	writeAtomic(t, path, marshal(t, rows[:2]))
 	s := openJSON(t, path)
-	first := s.Snapshot()
+	first := s.LastGood()
 	if first.Len() != 2 {
 		t.Fatalf("%d entries", first.Len())
 	}
 	// Unchanged token: no reload, same snapshot object.
-	if err := s.Refresh(ctx); err != nil || s.Snapshot() != first {
+	if err := s.Refresh(ctx); err != nil || s.LastGood() != first {
 		t.Fatalf("an unchanged file was reloaded (%v)", err)
 	}
 	// A new row: published as a whole new snapshot.
 	writeAtomic(t, path, marshal(t, rows[:3]))
-	if err := s.Refresh(ctx); err != nil || s.Snapshot().Len() != 3 {
-		t.Fatalf("reload: %v, %d entries", err, s.Snapshot().Len())
+	if err := s.Refresh(ctx); err != nil || s.LastGood().Len() != 3 {
+		t.Fatalf("reload: %v, %d entries", err, s.LastGood().Len())
 	}
-	good := s.Snapshot()
+	good := s.LastGood()
 	// A torn / broken file: the reload fails, the last good snapshot stays.
 	writeAtomic(t, path, []byte(`[{"id": "x", `))
 	if err := s.Refresh(ctx); err == nil {
 		t.Fatal("a broken registry reloaded")
 	}
-	if s.Snapshot() != good {
+	if s.LastGood() != good {
 		t.Fatal("a failed reload replaced the snapshot")
 	}
 	st := s.Status()
@@ -97,12 +97,12 @@ func TestReloadOnChangeAndLastGoodOnFailure(t *testing.T) {
 	if err := s.Refresh(ctx); err == nil || !strings.Contains(err.Error(), "both serve") {
 		t.Fatalf("alias accepted: %v", err)
 	}
-	if s.Snapshot() != good {
+	if s.LastGood() != good {
 		t.Fatal("an invalid registry replaced the snapshot")
 	}
 	// Recovery.
 	writeAtomic(t, path, marshal(t, rows))
-	if err := s.Refresh(ctx); err != nil || s.Snapshot().Len() != 4 || s.Status().LastError != "" {
+	if err := s.Refresh(ctx); err != nil || s.LastGood().Len() != 4 || s.Status().LastError != "" {
 		t.Fatalf("recovery: %v %+v", err, s.Status())
 	}
 	// The lifecycle sidecar alone moves the token too.
@@ -110,7 +110,7 @@ func TestReloadOnChangeAndLastGoodOnFailure(t *testing.T) {
 	if err := s.Refresh(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if e, _ := s.Snapshot().Get("minimal"); e.State != StateDormant {
+	if e, _ := s.LastGood().Get("minimal"); e.State != StateDormant {
 		t.Errorf("sidecar change not seen: %q", e.State)
 	}
 }
@@ -131,22 +131,22 @@ func TestLookupRefreshesOnMiss(t *testing.T) {
 	writeAtomic(t, path, marshal(t, rows[:1]))
 	s := openJSON(t, path)
 	s.missGap = 0
-	if _, ok := s.Lookup(context.Background(), "full"); ok {
+	if _, ok, _ := s.Lookup(context.Background(), "full"); ok {
 		t.Fatal("found before it exists")
 	}
 	writeAtomic(t, path, marshal(t, rows[:2])) // "Python created a collection"
-	if e, ok := s.Lookup(context.Background(), "full"); !ok || e.ID != "full" {
+	if e, ok, _ := s.Lookup(context.Background(), "full"); !ok || e.ID != "full" {
 		t.Fatal("a miss did not refresh")
 	}
 	// The pointer name never triggers a read and never resolves.
-	if _, ok := s.Lookup(context.Background(), ReservedID); ok {
+	if _, ok, _ := s.Lookup(context.Background(), ReservedID); ok {
 		t.Error("'default' resolved")
 	}
 	// The miss gap rate-limits miss-driven reads.
 	s.missGap = time.Hour
 	s.lastMiss = time.Now()
 	writeAtomic(t, path, marshal(t, rows[:3]))
-	if _, ok := s.Lookup(context.Background(), "empties"); ok {
+	if _, ok, _ := s.Lookup(context.Background(), "empties"); ok {
 		t.Error("the miss gap was not honoured")
 	}
 }
@@ -165,7 +165,7 @@ func TestRunReloadsOnInterval(t *testing.T) {
 	go func() { s.Run(ctx); close(done) }()
 	writeAtomic(t, path, marshal(t, rows))
 	deadline := time.Now().Add(5 * time.Second)
-	for s.Snapshot().Len() != 4 {
+	for s.LastGood().Len() != 4 {
 		if time.Now().After(deadline) {
 			t.Fatal("Run never reloaded")
 		}
@@ -194,7 +194,7 @@ func TestSnapshotReadsDuringReload(t *testing.T) {
 					return
 				default:
 				}
-				snap := s.Snapshot()
+				snap := s.LastGood()
 				if n := snap.Len(); n != 2 && n != 4 {
 					t.Errorf("half-read snapshot: %d entries", n)
 					return
@@ -227,27 +227,27 @@ func TestSQLiteReplacedDeletedAndDowngraded(t *testing.T) {
 	tmp := copyFixture(t, committedFixtures, "sqlite_current.db", "sqlite_empty.db", "sqlite_v1_6_26.db")
 	path := filepath.Join(tmp, "sqlite_current.db")
 	s := openSQLiteStore(t, path)
-	if s.Snapshot().Len() != 4 {
-		t.Fatalf("%d entries", s.Snapshot().Len())
+	if s.LastGood().Len() != 4 {
+		t.Fatalf("%d entries", s.LastGood().Len())
 	}
 	// A restore replaces the file: Go follows the new inode.
 	if err := os.Rename(filepath.Join(tmp, "sqlite_empty.db"), path); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Refresh(ctx); err != nil || s.Snapshot().Len() != 0 {
-		t.Fatalf("replaced file: %v, %d entries", err, s.Snapshot().Len())
+	if err := s.Refresh(ctx); err != nil || s.LastGood().Len() != 0 {
+		t.Fatalf("replaced file: %v, %d entries", err, s.LastGood().Len())
 	}
-	empty := s.Snapshot()
+	empty := s.LastGood()
 	// An older shape put in place: refused, last good kept.
 	if err := os.Rename(filepath.Join(tmp, "sqlite_v1_6_26.db"), path); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Refresh(ctx); err == nil || s.Snapshot() != empty {
+	if err := s.Refresh(ctx); err == nil || s.LastGood() != empty {
 		t.Fatalf("legacy shape: %v", err)
 	}
 	// Deleted: refused, last good kept.
 	os.Remove(path)
-	if err := s.Refresh(ctx); err == nil || s.Snapshot() != empty {
+	if err := s.Refresh(ctx); err == nil || s.LastGood() != empty {
 		t.Fatalf("deleted: %v", err)
 	}
 	if _, err := os.Stat(path); err == nil {
