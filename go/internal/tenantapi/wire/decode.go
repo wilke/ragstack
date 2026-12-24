@@ -5,7 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
+	"sort"
+	"strconv"
 	"strings"
+	"sync"
 )
 
 // FieldError is one request-body problem, shaped after FastAPI's validation
@@ -101,28 +105,46 @@ func typeErr(loc []string, kind string) FieldError {
 // DecodeQueryRequest parses and validates a POST /v1/query body. Absent
 // fields take the model defaults. Errors are *ValidationError.
 func DecodeQueryRequest(data []byte, opts DecodeOptions) (QueryRequest, error) {
+	r, _, err := DecodeQueryRequestRaw(data, opts)
+	return r, err
+}
+
+// DecodeQueryRequestRaw is DecodeQueryRequest that also returns the body's
+// `filters` member byte for byte as sent (key order kept; nil when absent),
+// for the filter grammar, which needs the caller's key order. It is the
+// member the request was decoded from: the exact key, never a case variant.
+func DecodeQueryRequestRaw(data []byte, opts DecodeOptions) (QueryRequest, json.RawMessage, error) {
 	r := NewQueryRequest("")
-	if err := decodeRequest(data, queryFields, opts, &r); err != nil {
-		return QueryRequest{}, err
+	raw, err := decodeRequest(data, queryFields, opts, &r)
+	if err != nil {
+		return QueryRequest{}, nil, err
 	}
 	if errs := validateCommon(r.TopK, r.RewriteStrategies, r.RerankCandidates,
 		r.Collection, r.Collections, r.RetrievalMode, r.ContextWindow); len(errs) > 0 {
-		return QueryRequest{}, &ValidationError{errs}
+		return QueryRequest{}, nil, &ValidationError{errs}
 	}
-	return r, nil
+	return r, raw["filters"], nil
 }
 
 // DecodeRetrieveRequest parses and validates a POST /v1/retrieve body.
 func DecodeRetrieveRequest(data []byte, opts DecodeOptions) (RetrieveRequest, error) {
+	r, _, err := DecodeRetrieveRequestRaw(data, opts)
+	return r, err
+}
+
+// DecodeRetrieveRequestRaw is DecodeRetrieveRequest plus the raw `filters`
+// member (see DecodeQueryRequestRaw).
+func DecodeRetrieveRequestRaw(data []byte, opts DecodeOptions) (RetrieveRequest, json.RawMessage, error) {
 	r := NewRetrieveRequest("")
-	if err := decodeRequest(data, retrieveFields, opts, &r); err != nil {
-		return RetrieveRequest{}, err
+	raw, err := decodeRequest(data, retrieveFields, opts, &r)
+	if err != nil {
+		return RetrieveRequest{}, nil, err
 	}
 	if errs := validateCommon(r.TopK, r.RewriteStrategies, r.RerankCandidates,
 		r.Collection, r.Collections, r.RetrievalMode, r.ContextWindow); len(errs) > 0 {
-		return RetrieveRequest{}, &ValidationError{errs}
+		return RetrieveRequest{}, nil, &ValidationError{errs}
 	}
-	return r, nil
+	return r, raw["filters"], nil
 }
 
 // CheckTopK applies the settings-driven ceiling (max_top_k; <= 0 disables).
@@ -134,7 +156,20 @@ func CheckTopK(topK, max int) *FieldError {
 	return nil
 }
 
-func decodeRequest(data []byte, spec []fieldSpec, opts DecodeOptions, dst any) error {
+// decodeRequest decodes data into dst (a pointer to a request struct) and
+// returns the body's top-level members by their exact keys.
+//
+// Keys are matched byte for byte, as pydantic matches them: only a member
+// whose key is exactly the JSON name of a field of dst reaches the struct,
+// at the top level and inside every nested struct-typed field (also through
+// pointers, slices, arrays and map values). encoding/json alone would also
+// fill a field from a case variant ("Filters", "TOP_K"), the last match
+// winning, while Python ignores such a key as unknown; here a case variant
+// is an unknown key: dropped, or refused with extra_forbidden when
+// AllowUnknown is false. Free-form members (a map[string]any, a
+// map[string]string) keep their keys as sent. Of two members with the same
+// exact key the last wins, as in Python's json.loads.
+func decodeRequest(data []byte, spec []fieldSpec, opts DecodeOptions, dst any) (map[string]json.RawMessage, error) {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil || raw == nil {
 		t, msg := "json_invalid", "JSON decode error"
@@ -142,7 +177,7 @@ func decodeRequest(data []byte, spec []fieldSpec, opts DecodeOptions, dst any) e
 		if errors.As(err, &ute) || (err == nil && raw == nil) {
 			t, msg = "model_attributes_type", "Input should be a valid dictionary or object to extract fields from"
 		}
-		return &ValidationError{[]FieldError{{Loc: []string{"body"}, Type: t, Msg: msg}}}
+		return nil, &ValidationError{[]FieldError{{Loc: []string{"body"}, Type: t, Msg: msg}}}
 	}
 	known := map[string]fieldSpec{}
 	for _, f := range spec {
@@ -163,23 +198,179 @@ func decodeRequest(data []byte, spec []fieldSpec, opts DecodeOptions, dst any) e
 			errs = append(errs, FieldError{[]string{"body", f.name}, "missing", "Field required"})
 		}
 	}
+	// Only the exact keys of the struct's fields go on to the decoder.
+	var nested [][]string
+	exact := exactObject(raw, reflect.TypeOf(dst).Elem(), []string{"body"}, &nested)
+	if !opts.AllowUnknown {
+		for _, loc := range nested {
+			if len(loc) > 2 { // the top level was checked against spec above
+				errs = append(errs, FieldError{loc, "extra_forbidden", "Extra inputs are not permitted"})
+			}
+		}
+	}
 	if len(errs) > 0 {
 		sortErrs(errs)
-		return &ValidationError{errs}
+		return nil, &ValidationError{errs}
 	}
 	// A key that is null for a nullable field must reach the struct as nil,
 	// which Unmarshal does; a null for a non-nullable one was rejected above.
-	d := json.NewDecoder(bytes.NewReader(data))
+	d := json.NewDecoder(bytes.NewReader(exact))
 	d.UseNumber()
 	if err := d.Decode(dst); err != nil {
 		var ute *json.UnmarshalTypeError
 		if errors.As(err, &ute) {
 			loc := append([]string{"body"}, strings.Split(ute.Field, ".")...)
-			return &ValidationError{[]FieldError{typeErr(loc, goKind(ute.Type.Kind().String()))}}
+			return nil, &ValidationError{[]FieldError{typeErr(loc, goKind(ute.Type.Kind().String()))}}
 		}
-		return &ValidationError{[]FieldError{{[]string{"body"}, "json_invalid", err.Error()}}}
+		return nil, &ValidationError{[]FieldError{{[]string{"body"}, "json_invalid", err.Error()}}}
 	}
-	return nil
+	return raw, nil
+}
+
+// exactObject re-encodes the members of obj whose key is exactly the JSON
+// name of a field of struct type t (each value filtered for its field's
+// type), in sorted key order. Every other key is appended, with its path
+// from loc, to unknown.
+func exactObject(obj map[string]json.RawMessage, t reflect.Type, loc []string, unknown *[][]string) []byte {
+	fields := jsonFields(t)
+	keys := make([]string, 0, len(obj))
+	for k := range obj {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var b bytes.Buffer
+	b.WriteByte('{')
+	n := 0
+	for _, k := range keys {
+		ft, ok := fields[k]
+		path := append(loc[:len(loc):len(loc)], k)
+		if !ok {
+			*unknown = append(*unknown, path)
+			continue
+		}
+		if n > 0 {
+			b.WriteByte(',')
+		}
+		n++
+		kb, _ := json.Marshal(k)
+		b.Write(kb)
+		b.WriteByte(':')
+		b.Write(exactValue(obj[k], ft, path, unknown))
+	}
+	b.WriteByte('}')
+	return b.Bytes()
+}
+
+// exactValue applies exactObject to every struct-typed position of a value
+// of type t. A value of the wrong JSON kind is returned unchanged, for the
+// decoder to report.
+func exactValue(raw json.RawMessage, t reflect.Type, loc []string, unknown *[][]string) []byte {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if !hasStruct(t) {
+		return raw
+	}
+	switch t.Kind() {
+	case reflect.Struct:
+		var obj map[string]json.RawMessage
+		if json.Unmarshal(raw, &obj) != nil || obj == nil {
+			return raw
+		}
+		return exactObject(obj, t, loc, unknown)
+	case reflect.Slice, reflect.Array:
+		var items []json.RawMessage
+		if json.Unmarshal(raw, &items) != nil || items == nil {
+			return raw
+		}
+		var b bytes.Buffer
+		b.WriteByte('[')
+		for i, it := range items {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			b.Write(exactValue(it, t.Elem(), append(loc[:len(loc):len(loc)], strconv.Itoa(i)), unknown))
+		}
+		b.WriteByte(']')
+		return b.Bytes()
+	case reflect.Map:
+		var obj map[string]json.RawMessage
+		if json.Unmarshal(raw, &obj) != nil || obj == nil {
+			return raw
+		}
+		keys := make([]string, 0, len(obj))
+		for k := range obj {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		var b bytes.Buffer
+		b.WriteByte('{')
+		for i, k := range keys {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			kb, _ := json.Marshal(k)
+			b.Write(kb)
+			b.WriteByte(':')
+			b.Write(exactValue(obj[k], t.Elem(), append(loc[:len(loc):len(loc)], k), unknown))
+		}
+		b.WriteByte('}')
+		return b.Bytes()
+	}
+	return raw
+}
+
+var unmarshalerType = reflect.TypeOf((*json.Unmarshaler)(nil)).Elem()
+
+// hasStruct reports whether a value of type t has a struct-typed position
+// that encoding/json fills by field name (a type with its own UnmarshalJSON
+// decodes itself and is left alone).
+func hasStruct(t reflect.Type) bool {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if reflect.PointerTo(t).Implements(unmarshalerType) {
+		return false
+	}
+	switch t.Kind() {
+	case reflect.Struct:
+		return true
+	case reflect.Slice, reflect.Array, reflect.Map:
+		return hasStruct(t.Elem())
+	}
+	return false
+}
+
+var fieldCache sync.Map // reflect.Type -> map[string]reflect.Type
+
+// jsonFields maps the JSON names of struct type t's decodable fields to
+// their types, by encoding/json's naming rules (tag name, else the Go
+// name; "-" and unexported fields excluded). Embedded structs are not used
+// by the request types and are not flattened.
+func jsonFields(t reflect.Type) map[string]reflect.Type {
+	if m, ok := fieldCache.Load(t); ok {
+		return m.(map[string]reflect.Type)
+	}
+	m := map[string]reflect.Type{}
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		if !f.IsExported() {
+			continue
+		}
+		name := f.Name
+		if tag, ok := f.Tag.Lookup("json"); ok {
+			n, _, _ := strings.Cut(tag, ",")
+			if n == "-" {
+				continue
+			}
+			if n != "" {
+				name = n
+			}
+		}
+		m[name] = f.Type
+	}
+	fieldCache.Store(t, m)
+	return m
 }
 
 func goKind(k string) string {

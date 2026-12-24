@@ -136,14 +136,39 @@ func TestNoStoreCallBeforeAuthorizationAndGate(t *testing.T) {
 		if cs := a.w.taken(); len(cs) != 0 {
 			t.Errorf("%s: %d store/embedder calls for a refused request: %v", r.name, len(cs), kinds(cs))
 		}
-		if r.status == 401 || r.status == 404 || r.status == 409 || r.status == 503 || r.status == 422 {
-			a.w.mu.Lock()
-			n := len(a.w.handles)
-			a.w.handles = nil
-			a.w.mu.Unlock()
-			if n != 0 && !strings.Contains(r.name, "reranker") {
-				t.Errorf("%s: %d store handles were built for a refused request", r.name, n)
-			}
+		// Every refusal above, the reranker and rerank_required ones too, is
+		// decided before a handle is built.
+		a.w.mu.Lock()
+		n := len(a.w.handles)
+		a.w.handles = nil
+		a.w.mu.Unlock()
+		if n != 0 {
+			t.Errorf("%s: %d store handles were built for a refused request", r.name, n)
+		}
+	}
+	// The embedding input over its limit (refuse policy) is a 400 decided
+	// from the collection's policy alone: no handle either.
+	long := newReadApp(t, map[string]string{"EMBEDDING_MAX_INPUT_CHARS": "10", "EMBEDDING_INPUT_OVERFLOW": "refuse"}, nil)
+	// (the settings-derived collection: the limit is a setting, which the
+	// registry entries of this fixture override.)
+	for _, body := range []M{{"query": "a query well over ten characters"}} {
+		long.w.mu.Lock()
+		long.w.handles = nil
+		long.w.mu.Unlock()
+		rec := long.retrieve("carol", body)
+		var env M
+		_ = json.Unmarshal(rec.Body.Bytes(), &env)
+		if rec.Code != 400 || env["reason"] != "embedding_input_too_long" {
+			t.Errorf("input too long %v: %d %s", body, rec.Code, rec.Body)
+		}
+		long.w.mu.Lock()
+		n := len(long.w.handles)
+		long.w.mu.Unlock()
+		if n != 0 {
+			t.Errorf("input too long %v: %d store handles were built", body, n)
+		}
+		if cs := long.w.taken(); len(cs) != 0 {
+			t.Errorf("input too long %v: calls %v", body, kinds(cs))
 		}
 	}
 	// The denied read and the missing collection are one answer.

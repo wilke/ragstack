@@ -82,8 +82,13 @@ type CollectionHandles struct {
 // Collection of an authz.Decision that allows read (Decision.Collection);
 // the handlers call For only after authorization and the lifecycle gate.
 // For sends nothing.
+//
+// Policy is the embedding input policy alone, which For's handles carry
+// too: the handlers use it to refuse an over-long query before any handle
+// is built. It builds nothing and sends nothing.
 type CollectionStores interface {
 	For(ctx context.Context, c authz.Collection) (CollectionHandles, error)
+	Policy(ctx context.Context, c authz.Collection) (*embed.Policy, error)
 }
 
 // Rerankers resolves the reranker of a request: the server's own for id ""
@@ -182,10 +187,20 @@ func bvbrcBearer(p authn.Principal) bool {
 	return p.Credential == authn.CredentialBearer && p.Issuer == "bvbrc" && p.Subject != ""
 }
 
-// resolve is steps 3-6 for the collection(s) of a request: single (nil =
+// resolve is steps 3-6: authorize, then handles.
+func (h *readHandlers) resolve(w http.ResponseWriter, r *http.Request, p authn.Principal,
+	single *string, many []string) ([]target, bool) {
+	targets, ok := h.authorize(w, r, p, single, many)
+	if !ok || !h.handles(w, r, targets) {
+		return nil, false
+	}
+	return targets, true
+}
+
+// authorize is steps 3-5 for the collection(s) of a request: single (nil =
 // the caller's default) or many (the `collections` form, when non-nil). It
 // writes the refusal and returns ok=false when the request ends here.
-func (h *readHandlers) resolve(w http.ResponseWriter, r *http.Request, p authn.Principal,
+func (h *readHandlers) authorize(w http.ResponseWriter, r *http.Request, p authn.Principal,
 	single *string, many []string) ([]target, bool) {
 	ctx := r.Context()
 	end := stage(ctx, "authz")
@@ -253,18 +268,8 @@ func (h *readHandlers) resolve(w http.ResponseWriter, r *http.Request, p authn.P
 		h.internal(w, r, "tenancy", err)
 		return nil, false
 	}
-	// 6. the clients of each collection (nothing is sent).
 	for i := range targets {
 		targets[i].scope = scopes[i]
-		hd, err := h.o.Stores.For(ctx, targets[i].col)
-		if err != nil {
-			h.log.ErrorContext(ctx, "collection clients cannot be built",
-				slog.String(loggerKey, "ragstack.api"), slog.String("coll", targets[i].col.ID),
-				slog.String("error", err.Error()))
-			Fail(w, http.StatusServiceUnavailable, DetailCollectionConfig)
-			return nil, false
-		}
-		targets[i].handles = hd
 	}
 	if rq := obs.FromContext(ctx); rq != nil {
 		n := 0
@@ -274,6 +279,40 @@ func (h *readHandlers) resolve(w http.ResponseWriter, r *http.Request, p authn.P
 		rq.SetCollections(targets[len(targets)-1].col.ID, n)
 	}
 	return targets, true
+}
+
+// handles is step 6: the clients of each target (nothing is sent). It
+// writes the refusal and returns false when one cannot be built.
+func (h *readHandlers) handles(w http.ResponseWriter, r *http.Request, targets []target) bool {
+	ctx := r.Context()
+	for i := range targets {
+		hd, err := h.o.Stores.For(ctx, targets[i].col)
+		if err != nil {
+			h.failConfig(w, r, targets[i].col.ID, err)
+			return false
+		}
+		targets[i].handles = hd
+	}
+	return true
+}
+
+// policy is the embedding input policy of one target, without its handles.
+func (h *readHandlers) policy(w http.ResponseWriter, r *http.Request, c authz.Collection) (*embed.Policy, bool) {
+	pol, err := h.o.Stores.Policy(r.Context(), c)
+	if err != nil {
+		h.failConfig(w, r, c.ID, err)
+		return nil, false
+	}
+	return pol, true
+}
+
+// failConfig is the fail-closed 503 of a collection whose clients cannot be
+// built; the cause is logged.
+func (h *readHandlers) failConfig(w http.ResponseWriter, r *http.Request, id string, err error) {
+	h.log.ErrorContext(r.Context(), "collection clients cannot be built",
+		slog.String(loggerKey, "ragstack.api"), slog.String("coll", id),
+		slog.String("error", err.Error()))
+	Fail(w, http.StatusServiceUnavailable, DetailCollectionConfig)
 }
 
 // touch is step 9.

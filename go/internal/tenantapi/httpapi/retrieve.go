@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"errors"
 	"mime"
 	"net/http"
@@ -49,7 +48,11 @@ func (h *readHandlers) retrieve(w http.ResponseWriter, r *http.Request) {
 		FailValidation(w, &wire.ValidationError{Errors: []wire.FieldError{fe}})
 		return
 	}
-	req, err := wire.DecodeRetrieveRequest(body, wire.DecodeOptions{AllowUnknown: !h.o.StrictBodies})
+	// The filters are the exact `filters` member of the body, byte for byte
+	// in the caller's key order (wire.RetrieveRequest holds them as a map,
+	// which has none): the decoder's own, so the two cannot disagree on
+	// which key is the filter.
+	req, rawFilters, err := wire.DecodeRetrieveRequestRaw(body, wire.DecodeOptions{AllowUnknown: !h.o.StrictBodies})
 	if FailDecode(w, err) {
 		return
 	}
@@ -60,18 +63,9 @@ func (h *readHandlers) retrieve(w http.ResponseWriter, r *http.Request) {
 	if rq := obs.FromContext(ctx); rq != nil {
 		rq.SetQSHA(querySHA(req.Query))
 	}
-	// The filters are parsed from the body's own bytes, in the caller's key
-	// order (wire.RetrieveRequest holds them as a map, which has none).
 	// Parsing is validate_filter_values (query.py:1042-1045): it runs before
 	// any collection is resolved and reads nothing.
-	var raw struct {
-		Filters json.RawMessage `json:"filters"`
-	}
-	if err := json.Unmarshal(body, &raw); err != nil {
-		h.internal(w, r, "retrieve", errors.New("a decoded body no longer parses"))
-		return
-	}
-	expr, err := filters.Parse(raw.Filters)
+	expr, err := filters.Parse(rawFilters)
 	if err != nil {
 		var fe *filters.Error
 		if errors.As(err, &fe) {
@@ -85,14 +79,15 @@ func (h *readHandlers) retrieve(w http.ResponseWriter, r *http.Request) {
 		expr = expr.WithExcludeBoilerplate()
 	}
 
-	// 3-6. resolve, authorize, gate, scope, clients.
-	targets, ok := h.resolve(w, r, p, req.Collection, req.Collections)
+	// 3-5. resolve, authorize, gate, scope.
+	targets, ok := h.authorize(w, r, p, req.Collection, req.Collections)
 	if !ok {
 		return
 	}
 
 	// The reranker of this request and the checks that need no retrieval
-	// (query.py:1198-1203).
+	// (query.py:1198-1203). They need no store handle, so they refuse
+	// before step 6 builds any.
 	override := ""
 	if req.Reranker != nil {
 		override = *req.Reranker
@@ -108,11 +103,20 @@ func (h *readHandlers) retrieve(w http.ResponseWriter, r *http.Request) {
 	}
 	checks := make([]embed.Target, len(targets))
 	for i, t := range targets {
-		checks[i] = embed.Target{ID: t.col.ID, Policy: t.handles.Policy}
+		pol, ok := h.policy(w, r, t.col)
+		if !ok {
+			return
+		}
+		checks[i] = embed.Target{ID: t.col.ID, Policy: pol}
 	}
 	degraded, err := embed.CheckQueryInput(checks, req.Query, req.RetrievalMode)
 	if err != nil {
 		h.failRead(w, r, err)
+		return
+	}
+
+	// 6. the clients of each collection.
+	if !h.handles(w, r, targets) {
 		return
 	}
 

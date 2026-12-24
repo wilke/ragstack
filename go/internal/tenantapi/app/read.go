@@ -190,11 +190,12 @@ type cachedEmbedder struct {
 // For implements httpapi.CollectionStores. c.ID, c.Physical and c.TextIndex
 // are the registry's (an authz.Collection is only ever made from a registry
 // entry or the settings), never request data.
-func (s *stores) For(_ context.Context, c authz.Collection) (httpapi.CollectionHandles, error) {
-	policy, err := embed.ResolvePolicy(s.st, c.Entry)
+func (s *stores) For(ctx context.Context, c authz.Collection) (httpapi.CollectionHandles, error) {
+	pp, err := s.Policy(ctx, c)
 	if err != nil {
-		return httpapi.CollectionHandles{}, fmt.Errorf("collection %q: embedding policy: %w", c.ID, err)
+		return httpapi.CollectionHandles{}, err
 	}
+	policy := *pp
 	vc, err := s.vec.Collection(c.ID, c.Physical)
 	if err != nil {
 		return httpapi.CollectionHandles{}, fmt.Errorf("collection %q: vector store: %w", c.ID, err)
@@ -208,6 +209,16 @@ func (s *stores) For(_ context.Context, c authz.Collection) (httpapi.CollectionH
 		return httpapi.CollectionHandles{}, fmt.Errorf("collection %q: embedder: %w", c.ID, err)
 	}
 	return httpapi.CollectionHandles{Vector: vc, Text: ts, Embedder: emb, Policy: &policy}, nil
+}
+
+// Policy implements httpapi.CollectionStores: the collection's embedding
+// input policy, from its registry entry (or the settings); nothing is built.
+func (s *stores) Policy(_ context.Context, c authz.Collection) (*embed.Policy, error) {
+	policy, err := embed.ResolvePolicy(s.st, c.Entry)
+	if err != nil {
+		return nil, fmt.Errorf("collection %q: embedding policy: %w", c.ID, err)
+	}
+	return &policy, nil
 }
 
 func (s *stores) embedder(id string, p embed.Policy) (retrieval.QueryEmbedder, error) {
