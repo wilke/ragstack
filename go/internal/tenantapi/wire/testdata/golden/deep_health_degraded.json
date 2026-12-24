@@ -1,0 +1,1 @@
+{"status":"degraded","checks":[{"name":"vector","ok":false,"state":"down","detail":"qdrant: ConnectError: refused","latency_ms":3000}]}

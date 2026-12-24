@@ -1,0 +1,1 @@
+{"tenant":"default","role":"user","readable":["default","public"],"restricted_to":null,"auth_enabled":false,"policy":null,"tenants":[{"tenant":"default","own":true,"collections":[{"collection":"c","label":"C","vector_count":null,"text_count":null}]}]}
