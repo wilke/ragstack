@@ -603,9 +603,18 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
    for the read pool (several connections), plus a single-connection write handle
    without `query_only` and with `_txlock=immediate` for the two phase-1 writes.
    Go does not set `journal_mode`: it accepts the mode the file has (Python set
-   WAL) and logs it. Never `mode=ro` (a read-only connection cannot recover a WAL
-   after a crashed writer) and never `immutable=1` on a live file
+   WAL) and logs it. Never `immutable=1` on a live file
    (`internal/ctl/drivers/sqlite.go` uses it for backup copies only).
+
+   **Corrected by step P6 (review of #1093):** stores Go only reads (the
+   collection registry) are opened with `mode=ro` in addition to `query_only`,
+   one open per refresh, no pooled connection. Measured: without `mode=ro`,
+   closing Go's last connection checkpoints the WAL into the database file and
+   deletes the `-wal` (`query_only` does not prevent it), and a held connection
+   keeps reading the old file after a restore renames a new one into place.
+   With `mode=ro` the reader still sees WAL-pending rows and leaves the database
+   and `-wal` byte-identical; it may create `-shm` (and an empty `-wal`). A
+   restore must remove stale `-wal`/`-shm` files before placing a new database.
 3. Who writes, in phase 1:
 
    | Table | Python | Go phase 1 |

@@ -1,0 +1,119 @@
+[
+  {
+    "id": "minimal",
+    "label": "",
+    "owner": "",
+    "collection": "ragstack_minimal",
+    "text_index": "",
+    "embedding_api": "openai",
+    "embedding_model": "",
+    "embedding_model_dim": 384,
+    "embedding_endpoints": [],
+    "embedding_sidecar_url": "",
+    "chunk_method": "",
+    "chunk_size": null,
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "_alias_note": "kept verbatim, ignored on read"
+  },
+  {
+    "id": "full",
+    "label": "Full spec",
+    "owner": "bvbrc:alice@patricbrc.org",
+    "collection": "ragstack_full_vec",
+    "text_index": "ragstack_full_text",
+    "embedding_api": "openai",
+    "embedding_model": "nvidia/llama-embed-nemotron-8b",
+    "embedding_model_dim": 4096,
+    "embedding_endpoints": [
+      "http://b:8000/v1",
+      "http://a:8000/v1"
+    ],
+    "embedding_sidecar_url": "http://sidecar:50053",
+    "chunk_method": "semantic",
+    "chunk_size": 512,
+    "chunk_overlap": 0,
+    "chunk_params": {
+      "buffer_size": 2,
+      "breakpoint_percentile_threshold": 95.0,
+      "min_chunk_length": 0,
+      "nested": {
+        "z": [
+          1,
+          2.5,
+          1e-05,
+          1e+16,
+          true,
+          null
+        ]
+      }
+    },
+    "max_chunks": 0,
+    "embedding_extra_body": {
+      "encoding_format": "float",
+      "truncate": "END"
+    },
+    "embedding_input_normalize": [
+      "strip_whitespace",
+      "uppercase"
+    ],
+    "embedding_max_input_chars": 8000,
+    "embedding_input_overflow": "refuse",
+    "vector_datatype": "float16",
+    "embedding_query_prefix": "Instruct: retrieve passages\nQuery: ",
+    "embedding_passage_prefix": "passage: ",
+    "embedding_query_extra_body": {
+      "input_type": "query"
+    },
+    "embedding_output_dim": 1024
+  },
+  {
+    "id": "empties",
+    "label": "",
+    "owner": "",
+    "collection": "ragstack_empties",
+    "text_index": "",
+    "embedding_api": "sidecar",
+    "embedding_model": "",
+    "embedding_model_dim": 768,
+    "embedding_endpoints": [],
+    "embedding_sidecar_url": "",
+    "chunk_method": "",
+    "chunk_size": null,
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "max_chunks": 250000,
+    "embedding_extra_body": {},
+    "embedding_input_normalize": [],
+    "embedding_max_input_chars": 0,
+    "vector_datatype": "float32",
+    "embedding_query_prefix": "",
+    "embedding_passage_prefix": "",
+    "embedding_query_extra_body": {}
+  },
+  {
+    "id": "biblioth\u00e8que-\u6570\u636e-\ud83e\uddec",
+    "label": "\u00dcn\u00efc\u00f6d\u00e9 label \u2713",
+    "owner": "oidc:https://issuer.example/\u00fcn\u00ef",
+    "collection": "ragstack_lib_biblioth_que_768_1a2b3c4d",
+    "text_index": "",
+    "embedding_api": "openai",
+    "embedding_model": "mod\u00e8le/\u00fc",
+    "embedding_model_dim": 768,
+    "embedding_endpoints": [],
+    "embedding_sidecar_url": "",
+    "chunk_method": "sentence",
+    "chunk_size": -1,
+    "chunk_overlap": null,
+    "chunk_params": {
+      "cl\u00e9": "v\u00e4lue",
+      "size_unit": "tokens"
+    },
+    "embedding_query_prefix": "requ\u00eate : "
+  },
+  {
+    "id": "default",
+    "collection": "ragstack_x",
+    "embedding_model_dim": 8
+  }
+]
