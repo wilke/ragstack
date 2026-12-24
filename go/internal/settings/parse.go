@@ -17,7 +17,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"net/url"
 	"regexp"
 	"sort"
 	"strconv"
@@ -544,49 +543,4 @@ func ParseNormalize(v string) ([]string, error) {
 		}
 	}
 	return out, nil
-}
-
-// URLAllowed is config.py's url_allowed, the MODEL_URL_ALLOWLIST gate: fail
-// closed on an empty list; match parsed scheme and host (both lower-cased,
-// as urlsplit does), and the port when the entry pins one. A malformed URL
-// or port is refused.
-func URLAllowed(raw string, allowlist []string) bool {
-	if len(allowlist) == 0 {
-		return false
-	}
-	scheme, host, port, ok := splitURL(raw)
-	if !ok || scheme == "" || host == "" {
-		return false
-	}
-	for _, prefix := range allowlist {
-		ps, ph, pp, ok := splitURL(prefix)
-		if !ok {
-			return false // Python: the ValueError aborts the whole check
-		}
-		if scheme != ps || host != ph {
-			continue
-		}
-		if pp >= 0 && port != pp {
-			continue
-		}
-		return true
-	}
-	return false
-}
-
-// splitURL returns lower-cased scheme and host and the port (-1 if none).
-func splitURL(raw string) (scheme, host string, port int, ok bool) {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return "", "", 0, false
-	}
-	port = -1
-	if p := u.Port(); p != "" {
-		n, err := strconv.Atoi(p)
-		if err != nil || n < 0 || n > 65535 {
-			return "", "", 0, false
-		}
-		port = n
-	}
-	return strings.ToLower(u.Scheme), strings.ToLower(u.Hostname()), port, true
 }

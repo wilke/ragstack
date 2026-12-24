@@ -226,6 +226,11 @@ var fields = []Field{
 	{Name: "QUERY_PARTIAL_LEGS", Kind: Bool, Default: "false", Class: Public, Phase: 1, Source: "go", GoOnly: true},
 	{Name: "TENANT_QUEUE_WAIT_SECONDS", Kind: Float, Default: "10", Range: Range{HasMin: true, Min: 0, Finite: true}, Class: Public, Phase: 1, Source: "go", GoOnly: true},
 	{Name: "REGISTRY_RELOAD_SECONDS", Kind: Float, Default: "5", Range: Range{HasMin: true, Min: 0, Finite: true}, Class: Public, Phase: 1, Source: "go", GoOnly: true},
+	// MODEL_URL_ALLOWLIST_PORTLESS_ANY=true restores Python's port rule for
+	// MODEL_URL_ALLOWLIST (a portless entry permits any port). A migration
+	// aid only: the Go default is strict (urlgate.go, plan "Corrected by
+	// step P15").
+	{Name: "MODEL_URL_ALLOWLIST_PORTLESS_ANY", Kind: Bool, Default: "false", Class: Public, Phase: 1, Source: "go", GoOnly: true},
 }
 
 // Fields returns a copy of the table, in table order.

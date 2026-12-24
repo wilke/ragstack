@@ -260,26 +260,3 @@ func TestParseEnum(t *testing.T) {
 		t.Error("CHUNK_METHOD compares verbatim: want an error")
 	}
 }
-
-func TestURLAllowed(t *testing.T) {
-	allow := []string{"http://localhost", "http://127.0.0.1:8000"}
-	for u, want := range map[string]bool{
-		"http://localhost:9005/v1":  true, // no port in the entry: any port
-		"http://LOCALHOST/v1":       true, // urlsplit lower-cases the host
-		"http://localhost.evil.com": false,
-		"https://localhost":         false,
-		"http://127.0.0.1:8000/x":   true,
-		"http://127.0.0.1:8001/x":   false,
-		"http://127.0.0.1/x":        false, // the entry pins a port
-		"localhost:8000":            false,
-		"http://localhost:99999":    false, // bad port: ValueError -> refused
-		"":                          false,
-	} {
-		if got := URLAllowed(u, allow); got != want {
-			t.Errorf("URLAllowed(%q) = %v, want %v", u, got, want)
-		}
-	}
-	if URLAllowed("http://localhost", nil) {
-		t.Error("an empty allowlist permits nothing")
-	}
-}

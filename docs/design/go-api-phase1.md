@@ -202,6 +202,32 @@ cases above hand-written.
   `JOB_STORE_DSN`, which Python does not have (jobs use `POSTGRES_DSN`,
   `api/deps.py:2664-2666`).
 
+**Corrected by step P15 — `MODEL_URL_ALLOWLIST` (deliberate difference from
+Python).** `config.url_allowed` lets an allowlist entry without a port permit
+*any* port on that host, so the default `["http://localhost",
+"http://127.0.0.1"]` lets a registered model point at Qdrant `:6333`,
+Elasticsearch `:9200`, the ctl or another tenant's API, which then receives
+the query, the passages and `RERANKER_API_KEY`. Go has ONE gate,
+`internal/settings/urlgate.go` (`URLAllowed`, `Settings.ModelURLAllowed`),
+used by `tenantapi/rerank` for every registry reranker and by
+`tenantapi/embed` for every embedding endpoint a collection's registry entry
+supplies (Python gates neither at use; the tenant's own endpoints are trusted
+as settings). Its rules: strict `net/url` parsing — userinfo, fragments,
+percent-escapes, non-ASCII or control characters, bracketed hosts that are
+not IPv6 literals and non-http(s) schemes are refused; scheme and host compare
+exactly after ASCII lower-casing; a malformed entry is skipped with a start-up
+warning and does not affect the others; and the port rule is **strict by
+default**: a portless entry matches only port 80/443, an entry with a port
+only that port. Python's any-port rule is available only through the Go-only
+`MODEL_URL_ALLOWLIST_PORTLESS_ANY=true`, a migration aid (default `false`).
+`RERANKER_BASE_URL`, the tenant's own setting, is still checked at start-up
+with Python's port rule. **Before a tenant moves to Go**, its operator lists
+every model-registry and collection embedding endpoint as a `host:port` entry
+(`MODEL_URL_ALLOWLIST='["http://127.0.0.1:8011","http://localhost:50053"]'`),
+or sets `MODEL_URL_ALLOWLIST_PORTLESS_ANY=true` until they have. The
+differential test (`urlgate_test.go`, table generated from Python by
+`testdata/gen_allowlist.py`) holds Go to never allowing what Python refuses.
+
 ### 3.2 Proposal: `go/internal/settings`
 
 One table is the single Go definition; everything else derives from it.
@@ -280,7 +306,8 @@ on query, retrieve and chunks (`api/routers/query.py:901,1171,1282,1385`).
 New settings proposed by this plan (section 5), all ignored by Python as process
 environment: `REQUEST_DEADLINE_SECONDS`, `QUERY_PARTIAL_LEGS`,
 `TENANT_QUEUE_WAIT_SECONDS`, `API_KEY_DIGESTS`, `API_KEY_DIGEST_TENANTS`,
-`API_KEY_DIGEST_ROLES`, `REGISTRY_RELOAD_SECONDS`. Whether pydantic's default
+`API_KEY_DIGEST_ROLES`, `REGISTRY_RELOAD_SECONDS`, and (step P15)
+`MODEL_URL_ALLOWLIST_PORTLESS_ANY`. Whether pydantic's default
 `extra="forbid"` rejects them when they arrive through a `.env` file rather than
 the process environment was reasoned from the library's behaviour, not run (Q4).
 
