@@ -120,13 +120,17 @@ func (s *SQLite) UpsertSeen(context.Context, string, string, string, string) err
 }
 
 // read runs fn in one read transaction after the shape check. Every error
-// leaving it matches ErrUnavailable.
+// leaving it matches ErrUnavailable. The read runs detached from ctx
+// (sqliteread.Detached): a cancelled request returns at once, its read ends
+// within its bound, and what fn wrote is read only after a nil error.
 func (s *SQLite) read(ctx context.Context, op string, fn func(context.Context, *sql.Tx) error) error {
-	err := s.file.Read(ctx, func(ctx context.Context, tx *sql.Tx) error {
-		if err := s.checkShape(ctx, tx); err != nil {
-			return err
-		}
-		return fn(ctx, tx)
+	err := sqliteread.Detached(ctx, func(ctx context.Context) error {
+		return s.file.Read(ctx, func(ctx context.Context, tx *sql.Tx) error {
+			if err := s.checkShape(ctx, tx); err != nil {
+				return err
+			}
+			return fn(ctx, tx)
+		})
 	})
 	if err == nil || errors.Is(err, ErrUnavailable) {
 		return err

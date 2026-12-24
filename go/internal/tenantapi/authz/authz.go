@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 
 	"github.com/ragstack/ragstack/internal/settings"
 	"github.com/ragstack/ragstack/internal/tenantapi/aclstore"
@@ -162,6 +163,18 @@ type Authorizer struct {
 	acl ACL
 	reg Registry
 	log *slog.Logger
+	// built is the serving view of the snapshot it was built from. The
+	// registry publishes a new *Snapshot exactly when its content changed
+	// (registry.Snapshot), so the pointer is the cache key: the view can
+	// never outlive the registry content it describes, and it is never
+	// older than the registry read the same request just made.
+	built atomic.Pointer[builtView]
+}
+
+type builtView struct {
+	snap *registry.Snapshot
+	v    *view
+	err  error
 }
 
 // New builds an Authorizer. It refuses:
@@ -356,27 +369,41 @@ func (a *Authorizer) view() (*view, error) {
 	if snap == nil {
 		return nil, errRegistry(errors.New("no registry snapshot"))
 	}
-	v, err := buildView(snap.Entries(), a.cfg.Derived, a.cfg.DefaultCollectionID)
-	if err != nil {
-		return nil, errRegistry(err)
+	b := a.built.Load()
+	if b == nil || b.snap != snap {
+		b = &builtView{snap: snap}
+		b.v, b.err = buildView(snap.Entries(), a.cfg.Derived, a.cfg.DefaultCollectionID)
+		a.built.Store(b)
 	}
-	return v, nil
+	if b.err != nil {
+		return nil, errRegistry(b.err)
+	}
+	return b.v, nil
 }
 
-// viewFor is view, and for an id the snapshot lacks it first lets the
-// registry look for a newer file once (plan 4.3.12; rate-limited there).
-func (a *Authorizer) viewFor(ctx context.Context, id string) (*view, error) {
+// viewFor is view for a decision about ids. Snapshot is current as of the
+// call (the registry checks its change token on every call), except inside
+// the staleness bound after a failed refresh: there the last good snapshot
+// is served, and an id it lacks is not known to be absent. So for an id the
+// view lacks, the registry is asked (Lookup): it answers "stale" (503)
+// instead of "not found" when it could not confirm the registry current
+// (plan 4.3.12). One Lookup settles it for every id: the confirmation is of
+// the whole registry.
+func (a *Authorizer) viewFor(ctx context.Context, ids ...string) (*view, error) {
 	v, err := a.view()
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := v.idx[id]; ok {
-		return v, nil
+	for _, id := range ids {
+		if _, ok := v.idx[id]; ok || id == registry.ReservedID {
+			continue
+		}
+		if _, _, err := a.reg.Lookup(ctx, id); err != nil {
+			return nil, errRegistry(err)
+		}
+		return a.view()
 	}
-	if _, _, err := a.reg.Lookup(ctx, id); err != nil {
-		return nil, errRegistry(err)
-	}
-	return a.view()
+	return v, nil
 }
 
 // ResolveAccess decides what p may do with collectionID. The id is taken
@@ -455,7 +482,7 @@ func (a *Authorizer) ResolveReadMany(ctx context.Context, p Principal, ids []str
 	if err != nil {
 		return nil, err
 	}
-	v, err := a.view()
+	v, err := a.viewFor(ctx, ids...)
 	if err != nil {
 		return nil, err
 	}
@@ -577,13 +604,13 @@ func (a *Authorizer) FilterReadable(ctx context.Context, p Principal, entries []
 	if err != nil {
 		return nil, err
 	}
-	v, err := a.view()
-	if err != nil {
-		return nil, err
-	}
 	ids := make([]string, len(entries))
 	for i, e := range entries {
 		ids[i] = e.ID
+	}
+	v, err := a.viewFor(ctx, ids...)
+	if err != nil {
+		return nil, err
 	}
 	l, err := a.listing(ctx, w, v, ids)
 	if err != nil {

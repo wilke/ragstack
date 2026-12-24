@@ -17,6 +17,9 @@ import (
 const committedFixtures = "testdata/fixtures"
 
 func TestMain(m *testing.M) {
+	if path := os.Getenv("REGISTRY_LOCK_PROBE"); path != "" {
+		os.Exit(runLockProbe(path, os.Getenv("REGISTRY_LOCK_PROBE_RANGES")))
+	}
 	code := m.Run()
 	if freshDir != "" {
 		os.RemoveAll(freshDir)

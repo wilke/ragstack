@@ -577,7 +577,10 @@ when a cheap change token moves (SQLite `PRAGMA data_version`; Postgres
 `max(updated_at), count(*)`; JSON file mtime+size), checked at most every
 `REGISTRY_RELOAD_SECONDS` (default 5) and once immediately on an unknown id
 before answering 404. This is required for the split-front arrangement in 6.1,
-where Python creates and Go reads.
+where Python creates and Go reads. **Corrected by the registry freshness fix
+(4.4 point 2):** the token is checked on every use of the registry, not every
+`REGISTRY_RELOAD_SECONDS`, and it is file metadata under a settle rule plus
+the wal-index header, not `PRAGMA data_version`; the interval is now only the backstop re-read.
 
 ### 4.4 Persistence: schemas and concurrent access
 
@@ -644,6 +647,329 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
    With `mode=ro` the reader still sees WAL-pending rows and leaves the database
    and `-wal` byte-identical; it may create `-shm` (and an empty `-wal`). A
    restore must remove stale `-wal`/`-shm` files before placing a new database.
+
+   **Corrected by the registry freshness fix.** Found with reads on Go and
+   writes on Python over one state: the registry snapshot was up to
+   `REGISTRY_RELOAD_SECONDS` old (a collection just created was missing from
+   `GET /v1/collections`, a purged one still listed), and the refresh on an
+   unknown id was limited by a process-wide 1 s gap, so any unknown-id request
+   in the last second made a just-created collection answer 404. The rules
+   above stand unchanged (`mode=ro`, `query_only`, one open per refresh, no
+   held connection, nothing written); what is added is a change check in
+   front of every use of the registry (`tenantapi/registry`, `token.go`):
+
+   - **Guarantee.** Every `Store.Snapshot` and `Store.Lookup` observes every
+     registry write that committed before the call (read-your-writes across
+     the two processes), and reads nothing when nothing was written. Everything
+     derived from the registry goes through those two calls or is keyed on the
+     `*Snapshot` they return (a new pointer exactly when the content changed):
+     the authorization view and default-collection resolution, the per-entry
+     embedder cache (fingerprint: the whole `embed.Policy` the embedder was
+     built from; store handles are built per request and never kept), and the
+     lifecycle gate, which no longer caches (`COLLECTION_STATE_CACHE_SECONDS`
+     is not applied by Go: its lookup is the snapshot behind the token check, so
+     a time-based cache could only serve a collection Python just marked
+     dormant, restoring or lost, or refuse one it just restored).
+   - **The token** is sampled BEFORE the read it is published with. For
+     SQLite it records: presence, inode, size, mtime and ctime of the database
+     file and of the `-wal`; the 32-byte `-wal` header (salts, checkpoint
+     sequence); and the **wal-index header**: the inode of the `-shm` and the
+     first of the two 48-byte header copies at its start (`iChange`,
+     `mxFrame`, page count, running frame checksum, salts). For the JSON
+     backend: the registry file and its lifecycle sidecar. An empty `-wal`
+     counts as absent (connections create and remove it without any commit).
+     `PRAGMA data_version` is not usable: it needs a held connection.
+   - **Why the wal-index header (review finding F1).** The first version of
+     this fix recorded file metadata only and missed commits with a slow
+     fsync. A WAL commit writes its frames to the `-wal` (size and mtime move
+     there), fsyncs the `-wal` (the Python stores run with `synchronous=FULL`),
+     and only then writes the wal-index header, which is what makes the commit
+     visible to readers. A refresh that fell inside that fsync read the OLD
+     content and published it under the NEW file metadata; once those were
+     100 ms old the token was trusted and the commit was not seen until the
+     next write or the periodic reload. Measured by the reviewer with the
+     Python writer's fsync delayed under `strace`: 99 of 100 commits missed at
+     85 ms, 100 of 100 at 115 and 200 ms. The header is what a reader's view
+     is computed from, so it is now part of the token, and the guarantee no
+     longer depends on how long anything takes.
+   - **The argument.** Let T be a published settled token sampled from time
+     *a*, L the read after it, T' an equal later sample. (1) No `write()`
+     reached the database file or the `-wal` between *a* and T': a write
+     stamps its file with the current time, which either makes T unsettled or
+     is later than everything T recorded (this is the settle rule, below; it
+     is the only step that reads a clock, and it concerns timestamp
+     granularity, not durations). (2) A reader's view is a function of the
+     bytes of those two files and of the wal-index header, so with constant
+     files it moves only with the header. (3) With constant files the header
+     can move in two ways only: the one commit whose frames were all written
+     before *a* completes (`mxFrame` rises, `iChange` + 1), or the first
+     connection to open recovers it (`mxFrame` = last valid commit frame,
+     `iChange` = 0); every other change (a new commit, a WAL restart, a
+     checkpoint) writes a file. `mxFrame` never decreases under those two, so
+     the header cannot leave T's value and come back to it with a different
+     view in between: L, T and T' saw the same registry.
+   - **The settle rule (kept; needed for step 1).** Timestamps advance with
+     the kernel tick (1 to 10 ms). Two commits inside one tick by a connection
+     per commit (which is how the Python stores work: every commit is
+     checkpointed and the `-wal` and `-shm` are removed again) can leave the
+     database file's inode, size and both timestamps identical: measured on
+     tmpfs, 1,511 of 3,000 back-to-back commits. So a token is trusted as
+     proof of "unchanged" only when it is *settled*: every timestamp in it is
+     at least 100 ms older than the moment it was sampled (2.5 s when the file
+     system stores whole seconds). For 100 ms after a write every request
+     refreshes (single flight: one refresh at a time, and a caller never
+     shares a refresh that was already running when it arrived), and once more
+     after that. The margin covers clock granularity only; it is no longer
+     what covers a commit in progress.
+   - **States that are refreshed on every call** (the token is marked "in
+     flux" and never trusted): the two header copies differ (a writer is
+     between its two stores); the header is not initialised or the `-shm` is
+     shorter than a header (the first connection truncates it before
+     recovery); the `-shm` or `-wal` changed under the sample; a non-empty
+     `-wal` without a `-shm` (a writer in `locking_mode=EXCLUSIVE` keeps its
+     wal-index in heap memory where no other process can see it; no Python
+     store sets that mode; it is also the instant between the two unlinks of a
+     last close); and any token not yet settled.
+   - **Other journal modes.** No `-shm` and no (or an empty) `-wal` means no
+     connection has the database open in WAL mode, or the database is in a
+     rollback journal mode; the database file's record decides. That is
+     correct for rollback modes without further signal: the writer holds the
+     exclusive file lock from its first write to the database file until the
+     journal is gone, so a reader cannot read between "file written" and
+     "commit visible" (it waits on `busy_timeout` or fails). Tested with
+     `journal_mode=DELETE`, also under delayed fsync.
+   - **The reader's own traces.** A `mode=ro` connection still creates the
+     `-shm` (and an empty `-wal`) when it is the first to open, truncates and
+     rebuilds it, and writes read marks behind the header. None of that is in
+     the token: no size or timestamp of the `-shm` is recorded, the read marks
+     lie after the 96 bytes read, and recovering an unchanged `-wal` writes
+     the same header every time. After a write the reader refreshes at most
+     twice more (the `-shm` appeared; its own recovery reset `iChange`) and
+     then not at all: 0 refreshes in 10,000 calls in every file state tested.
+   - **What it does not cover.** Timestamps must come from the clock this
+     process reads: a local file system. A network file system that caches
+     attributes voids step 1 (WAL mode does not work there either); a backward
+     clock step larger than the margin reduces it to "missed only if the
+     commit lands on the recorded nanosecond". Reading the header with `pread`
+     needs a file system whose `read()` sees what another process stored
+     through a shared mapping (ext4, xfs, tmpfs: every local Linux file
+     system). Removing the `-shm` of a database a process still has open hides
+     that process's commits from the token (and corrupts the database for
+     SQLite itself). The periodic reload stays as the backstop: every
+     `REGISTRY_RELOAD_SECONDS` the registry is read whatever the token says.
+   - **Why this is not the pre-check that step P6 removed, and what is
+     opened.** That check stat-ed the sidecars to decide WHETHER TO OPEN, and
+     raced with Python creating and deleting them. The token never decides
+     that: a wrong "changed" costs one refresh and the open is still its own
+     test. The `-wal` (32 bytes) and the `-shm` (96 bytes) are each read with
+     one `pread` through a read-only descriptor: never mapped, never locked,
+     never written. Both descriptors are KEPT between samples, each for as
+     long as its path names its inode, so an unchanged check is three `stat`
+     and one or two `pread` and opens and closes nothing (four `stat` when
+     the path is a symbolic link to the database file; see "Which file" under
+     the descriptor rule). The database file is never opened for the token. The wal-index header is used only if SQLite
+     itself would use it (`walIndexTryHdr`): both copies equal, `isInit` set,
+     and `aCksum` correct (computed over native 32-bit words: the wal-index is
+     the writer's in-memory struct; `bigEndCksum` describes the `-wal` file's
+     checksums, not this one). Anything else is "in flux".
+   - **The descriptor rule (second review, F1/F2).** POSIX record locks
+     belong to the PROCESS, per file: when a process closes ANY descriptor of
+     a file, the kernel drops every lock that process holds on that file,
+     whichever descriptor took it. SQLite (the Go driver too, even with
+     `mode=ro`) keeps such locks on the database file and on the `-shm` for as
+     long as a connection is open (measured by a second process asking the
+     kernel with `F_GETLK`, and with strace: the database and the `-shm`,
+     never the `-wal`): the read mark that pins a
+     reader's snapshot, the write lock of the lifecycle writer's
+     `BEGIN IMMEDIATE`. The first version closed replaced `-shm` descriptors
+     at the start of a refresh, serialised only with the registry reader;
+     concurrent samplers had put duplicates of the LIVE inode on that list,
+     and closing them released the write lock of the touch writer in the same
+     process (a Python writer committed inside Go's transaction in 9 of 12
+     runs, Go's commit failed with `SQLITE_PROTOCOL`). The rule is now
+     process-wide and enforced in one place, `tenantapi/sqliteread/gate.go`:
+     **a raw descriptor of a file of a database's family (database, `-wal`,
+     `-shm`, `-journal`) is closed only while no SQLite connection of this
+     process is open on that database and no read on the descriptor is in
+     flight.**
+     - Every SQLite connection of the tenant API (registry reader, ACL
+       reader, job store reader, lifecycle touch writer) is opened with
+       `sqliteread.OpenDB`, whose connector counts every DRIVER connection
+       from before the driver opens it until the driver's own `Close` of it
+       has returned. (`(*sql.DB).Close` does not wait for a connection that
+       is checked out or is being discarded after a cancelled context, so the
+       count does not follow the `*sql.DB`: third review, informational.) A
+       test fails the build of any other `sql.Open` in `internal/tenantapi`
+       or `cmd/ragstack-api`.
+     - **Which file (third review, findings 1 and 2).** A path is a name;
+       what it reaches changes while the process runs (a symbolic link
+       re-pointed, a directory swapped, the file replaced by rename). The
+       first version keyed the gate by the path string, resolved once per
+       reader: after a directory link was re-pointed, connections were
+       counted for the new target while the token sampler's descriptors of
+       the new `-shm` were filed under the old one and closed under an open
+       write transaction (Python committed inside Go's in 20 of 20 runs).
+       And the token looked for `<link>-wal` beside a symbolic link to the
+       database FILE, where SQLite puts it beside the link's target (50 of
+       50 commits missed until the periodic reload). Now nothing is keyed by
+       the configured path and no identity is kept from an earlier look.
+       Every connection and every raw descriptor is identified when it is
+       opened, by BOTH the canonical name (every link resolved; the string
+       SQLite derives `-wal`/`-shm` from) and the (device, inode) of the
+       database file that name reaches; a raw descriptor is closed only
+       while no connection is counted under EITHER of its two keys. The name
+       covers what the inode cannot (a connection opens its `-shm` lazily,
+       by name, possibly after the file was replaced; a file replaced and
+       put back between two looks); the inode covers what the name cannot
+       (hard links, a directory renamed under an open connection).
+       - The driver opens by path, so "resolve, then open" could reach
+         another file. The connector counts the connection under (name N,
+         inode D) BEFORE the driver opens, then asks SQLite which name it
+         settled on (`PRAGMA database_list`) and resolves again; only a
+         connection whose SQLite name is N, with the path still resolving
+         to (N, D), is handed out. Any other is closed unused and the step
+         repeated (4 tries, then an error for that read or flush). The
+         driver's open and that pragma take no lock and open no sidecar
+         (tested), so a discarded connection had nothing to lose.
+       - A raw descriptor is opened with `openat2(RESOLVE_NO_SYMLINKS)`
+         through the canonical name: it is of the file SQLite's own string
+         reaches, or it is not opened (a kernel without `openat2`: a plain
+         open, the family resolved again after it, and a descriptor whose
+         family did not hold still waits for a moment without ANY
+         connection in the process).
+       - The token resolves the path for every sample. Resolving in full
+         costs an `lstat` per path component, so the last resolution is
+         kept as a hint and used only after the sample has proved it without
+         resolving: the path's final component is the regular file with the
+         hinted inode (one `lstat`, which is the token's database record;
+         the sidecars are then sampled beside the CONFIGURED path, the same
+         directory walk), or, for a link to the file, the path and the
+         hinted name reach one inode that has one hard link (two `stat`).
+         Otherwise it resolves in full in the same sample. The canonical
+         name is part of the token.
+       - What an operator sees. A link that never changes works, for the
+         file or any directory. A link re-pointed at another database (a
+         restore by link swap): the next request reads and serves the NEW
+         database; descriptors of the old one are closed when the last
+         connection on the old one has gone; nothing is logged beyond the
+         usual `collection registry reloaded`. A link that reaches nothing:
+         503 (`changed and could not be re-read ... does not exist`) until it
+         reaches a database again, then service resumes without a restart.
+       - Not covered: one `-wal`/`-shm` inode reachable under two canonical
+         names whose database files are different inodes (a hard-linked
+         sidecar; a directory renamed under an open connection AND the
+         database replaced before the descriptor is opened). SQLite itself
+         does not survive those layouts. Nor a directory exchanged with a
+         symbolic link and back during SQLite's own open: under a deliberate
+         exchange loop a large share of connections were counted under a
+         different inode than the one they reached. Not expected in
+         operation.
+     - A raw descriptor exists only as a `sqliteread.Raw`, which has no
+       `Close`. `sqliteread.Retire` closes it at once when no connection is
+       counted under its keys; otherwise it waits in a list that the release
+       of a connection closes. Nothing waits for a connection.
+     - The single `close(2)` runs under the gate's mutex (no connection can
+       be counted in) and the exclusive side of the lock every `pread` holds shared,
+       on plain descriptor numbers (an `os.File` would postpone the real close
+       to the end of a read in flight, a moment nothing controls).
+     - The token sampler never makes a second descriptor of an inode it holds
+       (replacement under a mutex, with a second look), and hands over every
+       descriptor it no longer wants, those of replaced, unlinked inodes
+       included. Locks are per inode, so closing a descriptor of the old inode
+       cannot drop a lock on the new one (tested), but a connection of this
+       process may still have the old inode open: one rule, no cases. The
+       `-wal` is held the same way although the driver takes no lock on it.
+     - Bound: while 16 descriptors of a database wait (`sqliteread.MaxRetired`:
+       a connection open without a break while the sidecars were replaced
+       that often) no new one is opened and the token is "in flux", i.e. the
+       registry is read on every call, until a connection-free moment drains
+       the list. A kept descriptor given up WITHOUT a replacement being opened
+       (its file is gone, the reader is closed) still joins the list, so the
+       list can pass 16 by the descriptors the samplers kept: a sampler keeps
+       at most two (the `-wal` and the `-shm`), so with one sampler at most 18
+       wait and at most 18 are open, waiting and kept together (a review run
+       saw 17 waiting). That state is in
+       `registry.Store.Stats()` (`GateFull`, `GateFullSamples`, `GateConns`,
+       `GateRetired`, `GateOpen`, `GateDeferred`) and is logged at WARN when
+       it is entered (`change check degraded`, with the counts; at most once
+       a minute, episodes in between counted) and when a logged episode ends
+       (`change check back to normal`, with its duration and sample count)
+       (third review, finding 3).
+     - Tested: the reviewer's reproduction with the real touch writer and
+       with a plain in-process writer (40 runs each, 0 intrusions; with the
+       gate disabled 24 of 24 runs intrude); a run of 200,000 snapshots by 64
+       goroutines with refreshers, a reader reopened in a loop, the touch
+       writer and a Python writer cycling connection-per-commit, `RESTART` and
+       `TRUNCATE` checkpoints, in which no raw close happened with a
+       connection counted, nor (read from `/proc/self/fd`) with any other
+       descriptor of a registry file open in the process.
+       Third review: the link-swap sequence (directory link and file link,
+       40 runs each, 0 intrusions, 0 failed commits; the same sequence with a
+       plain open and close in place of the gate: every run intrudes); a
+       registry behind a link to the file and behind a link to its directory
+       (300 commits each, 0 missed by the next call, then 0 refreshes in
+       10,000 calls; link re-pointed: the next call serves the new database);
+       64 samplers under a Python connection-per-commit writer with a Go
+       `BEGIN IMMEDIATE` (40 runs, 0 intrusions; and 400 runs under `-race`
+       in which a second process asking the kernel with `F_GETLK` found the
+       Go connection's write lock and DMS lock on the `-shm` held before and
+       after every time); 100,000 reads in long read transactions against a
+       `TRUNCATE` checkpoint loop (0 torn or moved snapshots); 300 restores
+       by rename (0 missed); hard-link, relative, `./` and link spellings of
+       one database are one family (`sqliteread/identity_test.go`,
+       `registry/identity_test.go`).
+   - **Failure (review finding F2).** A refresh that fails leaves the last
+     good snapshot published. What is served from it:
+     1. The check of this call found the registry **changed** (the token was
+        sampled and is not the snapshot's, or the files are in flux) and the
+        refresh failed: 503 at once, for every collection id, hit or miss,
+        and for listings (`StaleError.Outdated`). No authorization or routing
+        decision rests on a snapshot Go knows to be outdated. The first
+        version served hits from it for the whole staleness bound; the
+        reviewer purged a collection, replaced the file by junk, and was
+        served the purged collection for 29.7 s.
+     2. The refresh failed and nothing says the registry changed (the token
+        could not be sampled at all, or equals the snapshot's): the snapshot
+        is served until the last successful check is older than the staleness
+        bound (30 s or six reload intervals), then 503; with the periodic
+        reload off there is no bound and it is 503 at once.
+     3. In case 2 an id the snapshot lacks is 503 at once all the same,
+        never 404.
+     `Store.Snapshot` (listings) and `Store.Lookup` apply the same rule. The
+     next call after the file is repaired is served. A failing registry is
+     re-read at most every 250 ms while its token does not move, and an
+     unknown id costs no read while the token is unchanged, so callers cannot
+     make the process read.
+   - **One unservable row.** A registry row whose clients cannot be built
+     (its embedding endpoint is refused by `MODEL_URL_ALLOWLIST`) answers 503
+     on reads of that collection only. It stays in `GET /v1/collections` for
+     the callers who may see it, described from its row as the Python API
+     describes it (the listing reaches no embedder and reports no endpoint); a
+     store handle that cannot be built gives a null count, as a failed count
+     does. Start-up still refuses on tenant-wide misconfiguration.
+   - **Measured** (tmpfs, 1,000-entry registry, `registry` package tests and
+     benchmarks): an unchanged check is 4 system calls (3 `stat`, 1 `pread`;
+     7 while the `-wal` holds frames), about 13 µs (8 µs with the 2 `stat`
+     calls of the first version); a refresh about 23 ms (rows whose values did
+     not change are not decoded again); a Python writer committing 50 times a
+     second was not slowed by 32 Go readers asking back to back and never
+     failed. The slow-fsync reproduction, the Python writer under `strace` with
+     every fsync delayed (`TestSlowFsyncCommits`; `TestInFlightCommitIsNotMissed`
+     is the same sequence as file states, without `strace`): delays of 85,
+     115, 200 and 1,000 ms, 300 commits each, with a held writer connection,
+     with a connection per commit, and in `journal_mode=DELETE`: 0 commits
+     missed in all twelve runs (the first version: 30 of 30 with a held
+     connection at 115 ms). Without delay, 2,500 commits each followed by 32
+     concurrent lookups, in both WAL modes: 0 wrong.
+   - The ACL reader and the job reader hold no cache (one read-only open per
+     call), so a grant, a revocation or a job is seen by the next request;
+     tested with the Python stores as the writer. Their reads run detached
+     from the request, as a registry refresh does (`sqliteread.Detached`:
+     bounded by the request's deadline and 30 s): a cancelled request returns
+     at once and its read finishes in the background. On the request's own
+     context a read cancelled mid-statement could leave the connection's files,
+     and their locks, open after its close (2,000 such ACL reads left 321
+     descriptors open; detached, 0).
 3. Who writes, in phase 1:
 
    | Table | Python | Go phase 1 |

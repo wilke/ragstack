@@ -29,8 +29,9 @@ type Config struct {
 	CollectionsFile string // json: COLLECTIONS_FILE
 	CollectionsJSON string // json, when CollectionsFile is "": COLLECTIONS_JSON
 	SQLitePath      string // sqlite: COLLECTION_STORE_PATH
-	// ReloadInterval is REGISTRY_RELOAD_SECONDS: how often Run checks the
-	// change token. 0 disables the periodic check (a miss still checks).
+	// ReloadInterval is REGISTRY_RELOAD_SECONDS: how often Run re-reads the
+	// whole registry whatever the change token says (the backstop). 0
+	// disables it; every Snapshot and Lookup still checks the token.
 	ReloadInterval time.Duration
 	// StaleAfter bounds how old the last successful refresh may be before
 	// Snapshot reports ErrStale. 0 = max(6 x ReloadInterval, 30 s). Ignored
@@ -54,10 +55,22 @@ func ConfigFromSettings(st *settings.Settings) Config {
 }
 
 // ErrStale is returned (wrapped in a *StaleError) by Store.Snapshot and
-// Store.Lookup when the registry could not be confirmed current: the last
-// successful refresh is older than the staleness bound, or (periodic reload
-// disabled) the most recent refresh failed. HANDLERS MUST MAP IT TO 503, NOT
-// 404: a collection missing from a stale registry may exist.
+// Store.Lookup when the registry could not be confirmed current. The rule:
+//
+//  1. The check of this call found the registry CHANGED (its token differs
+//     from the published snapshot's, or the files are in flux) and the
+//     refresh failed: ErrStale at once, for every id and for listings
+//     (StaleError.Outdated). Nothing is decided on a snapshot known to be
+//     outdated, however recent it is.
+//  2. The refresh failed but nothing says the registry changed (the token
+//     could not be sampled at all, or equals the snapshot's): the last good
+//     snapshot is served until the last successful check is older than the
+//     staleness bound, then ErrStale; with the periodic reload disabled
+//     there is no bound and ErrStale is immediate.
+//  3. In case 2 an id the snapshot lacks is ErrStale at once all the same.
+//
+// HANDLERS MUST MAP IT TO 503, NOT 404: a collection missing from a stale
+// registry may exist.
 var ErrStale = errors.New("collection registry is stale")
 
 // StaleError says why the registry is stale. errors.Is(err, ErrStale).
@@ -66,12 +79,30 @@ type StaleError struct {
 	Age       time.Duration // since the last successful refresh
 	Limit     time.Duration // 0 when the periodic reload is disabled
 	LastError string        // the most recent refresh failure, if any
+	// Outdated: the registry is known to have changed since the snapshot
+	// was read and could not be re-read (rule 1 of ErrStale).
+	Outdated bool
+}
+
+// outdatedError marks a refresh failure for a registry whose token was
+// sampled and differs from the published snapshot's.
+type outdatedError struct{ err error }
+
+func (e *outdatedError) Error() string { return e.err.Error() }
+func (e *outdatedError) Unwrap() error { return e.err }
+
+func isOutdated(err error) bool {
+	var oe *outdatedError
+	return errors.As(err, &oe)
 }
 
 func (e *StaleError) Error() string {
 	msg := fmt.Sprintf("collection registry %s is stale: last successful read %s ago",
 		e.Source, e.Age.Round(time.Millisecond))
-	if e.Limit > 0 {
+	if e.Outdated {
+		msg = fmt.Sprintf("collection registry %s changed and could not be re-read: last "+
+			"successful read %s ago", e.Source, e.Age.Round(time.Millisecond))
+	} else if e.Limit > 0 {
 		msg += fmt.Sprintf(" (limit %s)", e.Limit)
 	}
 	if e.LastError != "" {
@@ -97,10 +128,12 @@ func staleLimit(interval, override time.Duration) time.Duration {
 	return 30 * time.Second
 }
 
-// source is one backend: a cheap change token ("" = no cheap token; the
-// Store then compares full reads) and a full read.
+// source is one backend: a cheap change token and a full read.
 type source interface {
-	Token(ctx context.Context) (string, error)
+	// Token samples the change token (token.go). "" means the source has
+	// none: every check is a full read. settled reports whether an equal
+	// later sample proves "unchanged".
+	Token(ctx context.Context) (tok string, settled bool, err error)
 	Load(ctx context.Context) ([]Entry, error)
 	Describe() string
 	Close() error
@@ -108,13 +141,16 @@ type source interface {
 
 type memorySource struct{}
 
-func (memorySource) Token(context.Context) (string, error) { return "memory", nil }
-func (memorySource) Load(context.Context) ([]Entry, error) { return nil, nil }
-func (memorySource) Describe() string                      { return "memory" }
-func (memorySource) Close() error                          { return nil }
+func (memorySource) Token(context.Context) (string, bool, error) { return "memory", true, nil }
+func (memorySource) Load(context.Context) ([]Entry, error)       { return nil, nil }
+func (memorySource) Describe() string                            { return "memory" }
+func (memorySource) Close() error                                { return nil }
 
 // Snapshot is one complete, validated read of the registry. It is never
-// modified after it is published; treat its entries as read-only.
+// modified after it is published; treat its entries as read-only. The Store
+// publishes a NEW Snapshot only when the registry's content changed, so the
+// pointer identifies the content: a cache derived from a Snapshot is valid
+// exactly as long as Store.Snapshot returns the same pointer.
 type Snapshot struct {
 	entries  []Entry
 	index    map[string]int
@@ -172,41 +208,104 @@ type Status struct {
 	Source      string
 	Entries     int
 	LoadedAt    time.Time // the published snapshot's read time
-	CheckedAt   time.Time // the last successful token check or read
+	CheckedAt   time.Time // the last successful full read
 	LastError   string    // "" when the last attempt succeeded
 	LastErrorAt time.Time
 }
 
-// Store serves the last good Snapshot and refreshes it. Reads never block on
-// a refresh: Snapshot is one atomic load.
+// Stats counts what the freshness check did, for measurements and health.
+type Stats struct {
+	Checks    uint64 // token checks made by Snapshot and Lookup
+	Unchanged uint64 // of those, answered by the token alone (nothing read)
+	Loads     uint64 // full reads of the registry (any trigger)
+	Published uint64 // full reads that changed the content
+	Failures  uint64 // full reads that failed
+
+	// The change check's descriptors (sqlite only; token.go, "What is
+	// closed"; sqliteread, gate.go), for the database the path reaches now.
+	// GateFull: the check is in its fallback state: descriptors of replaced
+	// -wal/-shm files wait for a moment without an open SQLite connection of
+	// this process, the bound (sqliteread.MaxRetired) is reached, and the
+	// registry is read on every call. GateFullSamples counts the checks made
+	// in that state since start.
+	GateFull        bool
+	GateFullSamples uint64
+	GateConns       int    // SQLite connections of this process open on it
+	GateRetired     int    // descriptors waiting to be closed
+	GateOpen        int    // raw descriptors open, the waiting ones included
+	GateDeferred    uint64 // closes that had to wait for a connection, so far
+}
+
+// gateReporter is a source whose change check keeps descriptors.
+type gateReporter interface {
+	gateStats(*Stats)
+}
+
+// published is what one atomic load gives a reader: the snapshot and the
+// token sampled BEFORE that snapshot was read (so the snapshot is at least
+// as new as the token).
+type published struct {
+	snap    *Snapshot
+	tok     string
+	settled bool // an equal later sample proves the snapshot current
+}
+
+// Store serves the registry with read-your-writes freshness across
+// processes: every Snapshot and Lookup first samples the change token
+// (token.go; a few system calls: three stats, the -wal header and one read
+// of the wal-index header) and
+// returns the published snapshot only when the token proves it current.
+// Otherwise it refreshes first. Refreshes are single-flight: one runs at a
+// time, and a caller that waited for one that STARTED after it arrived
+// shares its result (a refresh already running when the caller arrived may
+// predate the write the caller must see, so that caller runs the next one,
+// together with everyone else who is waiting).
 type Store struct {
 	src      source
 	interval time.Duration
 	log      *slog.Logger
-	missGap  time.Duration
 
-	snap atomic.Pointer[Snapshot]
-	// verifiedAt is the UnixNano time of the last successful refresh (a
-	// new snapshot published, or the current one confirmed unchanged);
-	// failing is set while the most recent refresh failed. Read lock-free
-	// by Snapshot.
+	cur atomic.Pointer[published]
+	// verifiedAt is the UnixNano time (Store.now) the published snapshot was
+	// last confirmed current: a refresh succeeded or a token check matched.
+	// failing is set while the most recent refresh failed.
 	verifiedAt atomic.Int64
 	failing    atomic.Bool
 	staleAfter time.Duration // 0 = no age bound
 	now        func() time.Time
 
-	mu        sync.Mutex // serialises refreshes
-	token     string
-	lastMiss  time.Time
+	// The single flight. sem serialises refreshes; started counts refreshes
+	// begun (read by arriving callers before they wait), finished and lastErr
+	// describe the last one that ended (guarded by sem).
+	sem      chan struct{}
+	started  atomic.Uint64
+	finished uint64
+	lastErr  error
+	// The failure memo (guarded by sem): a refresh that failed is not
+	// repeated for failGap while the token still reads the same, so a
+	// registry that cannot be read does not turn every request into a read.
+	// Requests in that gap get the recorded failure, never a "not found".
+	failTok string
+	failAt  time.Time
+	failErr error
+	failGap time.Duration
+
+	checks, unchanged, loads, publishes, failures atomic.Uint64
+
 	status    Status
 	statusMu  sync.Mutex
 	lastLogAt time.Time
 	lastLog   string
 }
 
-// defaultMissGap bounds how often an unknown id may trigger a refresh, so a
-// flood of 404s cannot turn into a flood of registry reads.
-const defaultMissGap = time.Second
+// defaultFailGap is how long a failed refresh is remembered for an unchanged
+// token.
+const defaultFailGap = 250 * time.Millisecond
+
+// refreshTimeout bounds one refresh. A refresh runs detached from the
+// request that triggered it (others share its result): SQLite's busy timeout
+// is 10 s and an open is retried once; the JSON lock wait is 10 s.
+const refreshTimeout = 30 * time.Second
 
 // Open builds the configured reader and reads the registry once. Any error
 // here (absent SQLite file, foreign owner, unknown table shape, a row Python
@@ -247,32 +346,43 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{src: src, interval: cfg.ReloadInterval, log: log, missGap: defaultMissGap,
-		staleAfter: staleLimit(cfg.ReloadInterval, cfg.StaleAfter), now: time.Now}
+	s := &Store{src: src, interval: cfg.ReloadInterval, log: log, failGap: defaultFailGap,
+		staleAfter: staleLimit(cfg.ReloadInterval, cfg.StaleAfter), now: time.Now,
+		sem: make(chan struct{}, 1)}
 	s.status.Source = src.Describe()
-	s.mu.Lock()
-	err = s.refreshLocked(ctx, true)
-	s.mu.Unlock()
-	if err != nil {
+	if err := s.flight(ctx, true, true); err != nil {
 		src.Close()
 		return nil, err
 	}
 	return s, nil
 }
 
-// Snapshot returns the last good snapshot (never nil after Open) and, when
-// it cannot be confirmed current, a *StaleError (errors.Is(err, ErrStale)).
-// Handlers serve requests only when err is nil and map ErrStale to 503, never
-// to 404. The registry is never replaced by an empty one on failure: a stale
-// snapshot is still the last good read, returned for logs and health.
+// Snapshot returns the registry as of this call: it checks the change token
+// and refreshes first when the token does not prove the published snapshot
+// current. The snapshot is never nil after Open. The error, when not nil, is
+// a *StaleError (errors.Is(err, ErrStale)): the registry could not be
+// confirmed current for longer than the staleness bound (or at all, when
+// the periodic reload is disabled). Handlers serve requests only when err
+// is nil and map ErrStale to 503, never to 404. The registry is never
+// replaced by an empty one on failure: the snapshot returned with an error
+// is still the last good read, for logs and health.
+//
+// A failed refresh of a registry that is not known to have changed returns
+// the last good snapshot with a nil error inside the bound (the plan's
+// staleness bound; ErrStale, rule 2). "Not in this snapshot" is then not
+// proof of absence; Lookup reports that case as stale. A failed refresh of
+// a registry known to have changed is an error at once (rule 1).
 func (s *Store) Snapshot() (*Snapshot, error) {
-	snap := s.snap.Load()
-	return snap, s.staleErr()
+	if err := s.ensure(context.Background()); isOutdated(err) {
+		return s.cur.Load().snap, s.outdated(err)
+	}
+	return s.cur.Load().snap, s.staleErr()
 }
 
-// LastGood returns the last good snapshot without the staleness check. For
-// health reports, diagnostics and tests only; request handlers use Snapshot.
-func (s *Store) LastGood() *Snapshot { return s.snap.Load() }
+// LastGood returns the last good snapshot without any check. For health
+// reports, diagnostics, tests, and code that runs after a Snapshot or Lookup
+// of the same request; request handlers use Snapshot.
+func (s *Store) LastGood() *Snapshot { return s.cur.Load().snap }
 
 func (s *Store) staleErr() error {
 	age := s.now().Sub(time.Unix(0, s.verifiedAt.Load()))
@@ -290,56 +400,138 @@ func (s *Store) staleErr() error {
 	return e
 }
 
-// Lookup returns the entry for id. On a miss it checks for a newer registry
-// once before answering (plan 4.3.12: a collection Python just created must
-// not 404), at most once per missGap across all callers. A non-nil error is
-// a *StaleError and comes with no entry: the caller answers 503.
-func (s *Store) Lookup(ctx context.Context, id string) (*Entry, bool, error) {
-	if snap, err := s.Snapshot(); err == nil {
-		if e, ok := snap.Get(id); ok {
-			return e, true, nil
-		}
+// unconfirmed is the error of an answer that would need a current registry
+// (an id the snapshot lacks) when the check for it failed.
+func (s *Store) unconfirmed(cause error) error {
+	var se *StaleError
+	if errors.As(cause, &se) {
+		return se
 	}
+	return &StaleError{Source: s.src.Describe(), Limit: s.staleAfter,
+		Age:       s.now().Sub(time.Unix(0, s.verifiedAt.Load())),
+		LastError: cause.Error()}
+}
+
+// outdated is the error of rule 1 of ErrStale.
+func (s *Store) outdated(cause error) error {
+	return &StaleError{Source: s.src.Describe(), Limit: s.staleAfter, Outdated: true,
+		Age:       s.now().Sub(time.Unix(0, s.verifiedAt.Load())),
+		LastError: cause.Error()}
+}
+
+// Lookup returns the entry for id as of this call (see Snapshot: the token
+// is checked first, so a collection the Python API created before this call
+// is found and one it purged is not; plan 4.3.12). An id the registry lacks
+// costs no read while the token is unchanged, so unknown ids cannot be used
+// to make this process read. A non-nil error is a *StaleError and comes with
+// no entry: the caller answers 503. In particular a miss is reported as
+// stale, never as "not found", when the check for this call failed; and so
+// is a hit when that check found the registry changed (ErrStale, rule 1): a
+// collection purged before this call is never served from the old snapshot.
+func (s *Store) Lookup(ctx context.Context, id string) (*Entry, bool, error) {
 	if id == ReservedID {
+		// The pointer name is never a row and never causes a read.
 		return nil, false, s.staleErr()
 	}
-	asked := time.Now()
-	s.mu.Lock()
-	if s.status.CheckedAt.Before(asked) && time.Since(s.lastMiss) >= s.missGap {
-		s.lastMiss = time.Now()
-		_ = s.refreshLocked(ctx, false)
+	cerr := s.ensure(ctx)
+	if isOutdated(cerr) {
+		return nil, false, s.outdated(cerr)
 	}
-	s.mu.Unlock()
-	snap, err := s.Snapshot()
-	if err != nil {
+	if err := s.staleErr(); err != nil {
 		return nil, false, err
 	}
-	e, ok := snap.Get(id)
-	return e, ok, nil
-}
-
-// Refresh checks the change token and, when it moved (or the source has no
-// cheap token), reads the whole registry and publishes it. On failure the
-// previous snapshot stays published and the error is returned and recorded.
-func (s *Store) Refresh(ctx context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.refreshLocked(ctx, false)
-}
-
-func (s *Store) refreshLocked(ctx context.Context, first bool) error {
-	err := s.reload(ctx, first)
-	now := time.Now()
-	s.statusMu.Lock()
-	if err != nil {
-		s.status.LastError, s.status.LastErrorAt = err.Error(), now
-	} else {
-		s.status.LastError, s.status.CheckedAt = "", now
-		snap := s.snap.Load()
-		s.status.Entries, s.status.LoadedAt = snap.Len(), snap.LoadedAt()
+	if e, ok := s.cur.Load().snap.Get(id); ok {
+		return e, true, nil
 	}
-	s.statusMu.Unlock()
+	if cerr != nil {
+		return nil, false, s.unconfirmed(cerr)
+	}
+	return nil, false, nil
+}
+
+// markVerified records that the published snapshot was just proven current.
+func (s *Store) markVerified() {
+	now := s.now().UnixNano()
+	// One shared word: write it at most every 10 ms, not on every request.
+	if last := s.verifiedAt.Load(); now-last > int64(10*time.Millisecond) || now < last {
+		s.verifiedAt.Store(now)
+	}
+	if s.failing.Load() {
+		s.failing.Store(false)
+	}
+}
+
+// ensure makes the published snapshot current as of this call, or returns
+// why it could not. The fast path is one token sample.
+func (s *Store) ensure(ctx context.Context) error {
+	s.checks.Add(1)
+	tok, _, terr := s.src.Token(ctx)
+	if p := s.cur.Load(); terr == nil && tok != "" && p.settled && tok == p.tok {
+		s.unchanged.Add(1)
+		s.markVerified()
+		return nil
+	}
+	err := s.flight(ctx, false, false)
+	if err != nil && !isOutdated(err) && ctx.Err() != nil &&
+		terr == nil && tok != "" && tok != s.cur.Load().tok {
+		// No refresh was run for this caller (it gave up waiting), and its
+		// own sample says the registry changed.
+		err = &outdatedError{err}
+	}
+	return err
+}
+
+// Refresh reads the whole registry whatever the change token says and
+// publishes it when its content changed. On failure the previous snapshot
+// stays published and the error is returned and recorded.
+func (s *Store) Refresh(ctx context.Context) error { return s.flight(ctx, true, false) }
+
+// flight runs or shares one refresh (see Store). force: read even when the
+// token is unchanged, and share nobody else's result.
+func (s *Store) flight(ctx context.Context, force, first bool) error {
+	before := s.started.Load()
+	select {
+	case s.sem <- struct{}{}:
+	case <-ctx.Done():
+		return s.unconfirmed(ctx.Err())
+	}
+	defer func() { <-s.sem }()
+	if !force && s.finished > before {
+		// A refresh that started after this caller arrived has ended.
+		return s.lastErr
+	}
+	n := s.started.Add(1)
+	// A refresh others may share runs detached from the request that
+	// happened to start it; a forced one (Open, Run, Refresh) is its caller's.
+	rctx, cancel := ctx, context.CancelFunc(func() {})
+	if !force {
+		rctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), refreshTimeout)
+	}
+	err := s.refresh(rctx, force, first)
+	cancel()
+	s.finished, s.lastErr = n, err
+	return err
+}
+
+// refresh is one refresh, under sem.
+func (s *Store) refresh(ctx context.Context, force, first bool) error {
+	loaded, err := s.reload(ctx, force, first)
+	now := time.Now()
+	if loaded || err != nil {
+		s.statusMu.Lock()
+		if err != nil {
+			s.status.LastError, s.status.LastErrorAt = err.Error(), now
+		} else {
+			s.status.LastError, s.status.CheckedAt = "", now
+			snap := s.cur.Load().snap
+			s.status.Entries, s.status.LoadedAt = snap.Len(), snap.LoadedAt()
+		}
+		s.statusMu.Unlock()
+	}
 	if err != nil {
+		if loaded {
+			s.failures.Add(1)
+		}
 		s.failing.Store(true)
 	} else {
 		s.verifiedAt.Store(s.now().UnixNano())
@@ -351,34 +543,60 @@ func (s *Store) refreshLocked(ctx context.Context, first bool) error {
 	return err
 }
 
-func (s *Store) reload(ctx context.Context, first bool) error {
-	tok, err := s.src.Token(ctx)
-	if err != nil {
-		return fmt.Errorf("collection registry %s: change check: %w", s.src.Describe(), err)
+func (s *Store) reload(ctx context.Context, force, first bool) (loaded bool, err error) {
+	// The token is sampled BEFORE the read: the snapshot is then at least as
+	// new as its token, and a write that lands in between only makes the
+	// next check refresh once more.
+	tok, settled, terr := s.src.Token(ctx)
+	pubTok := tok // what the snapshot is published with
+	if terr != nil {
+		pubTok, settled = "", false // an incomplete sample proves nothing later
 	}
-	if !first && tok != "" && tok == s.token {
-		return nil
+	cur := s.cur.Load()
+	if !force && cur != nil && tok != "" {
+		if cur.settled && tok == cur.tok {
+			return false, nil // a refresh that ran while this one waited already read it
+		}
+		if s.failErr != nil && tok == s.failTok && time.Since(s.failAt) < s.failGap {
+			return false, s.failErr
+		}
+	}
+	// Rule 1 of ErrStale: the token was sampled and is not the published
+	// snapshot's, so the registry is known to have changed.
+	changed := terr == nil && tok != "" && cur != nil && tok != cur.tok
+	fail := func(err error) (bool, error) {
+		if changed {
+			err = &outdatedError{err}
+		}
+		s.failTok, s.failAt, s.failErr = tok, time.Now(), err
+		return true, err
 	}
 	at := time.Now()
+	s.loads.Add(1)
 	entries, err := s.src.Load(ctx)
 	if err != nil {
-		return err
-	}
-	if !first && tok == "" {
-		if cur := s.snap.Load(); cur != nil && reflect.DeepEqual(cur.entries, nonNil(entries)) {
-			return nil
+		if terr != nil {
+			err = fmt.Errorf("%w (change check: %v)", err, terr)
 		}
+		return fail(err)
+	}
+	s.failErr, s.failTok = nil, ""
+	if cur != nil && reflect.DeepEqual(cur.snap.entries, nonNil(entries)) {
+		// Same content (a checkpoint, a reader's -shm, a write of a column
+		// this reader does not carry): keep the snapshot, move the token.
+		s.cur.Store(&published{snap: cur.snap, tok: pubTok, settled: settled})
+		return true, nil
 	}
 	snap, err := newSnapshot(entries, at)
 	if err != nil {
-		return err
+		return fail(err)
 	}
-	s.snap.Store(snap)
-	s.token = tok
+	s.cur.Store(&published{snap: snap, tok: pubTok, settled: settled})
+	s.publishes.Add(1)
 	if !first {
 		s.log.Info("collection registry reloaded", "registry", s.src.Describe(), "entries", snap.Len())
 	}
-	return nil
+	return true, nil
 }
 
 func nonNil(e []Entry) []Entry {
@@ -389,7 +607,7 @@ func nonNil(e []Entry) []Entry {
 }
 
 // logOutcome logs a failure when it is new, and again at most once a minute
-// while it persists; and logs the recovery.
+// while it persists; and logs the recovery. Called under sem.
 func (s *Store) logOutcome(err error, now time.Time) {
 	msg := ""
 	if err != nil {
@@ -414,8 +632,20 @@ func (s *Store) Status() Status {
 	return s.status
 }
 
-// Run refreshes every ReloadInterval until ctx ends. Each refresh is bounded
-// by the interval (at least 10 s), so a hung store cannot stack refreshes.
+// Stats returns the freshness counters.
+func (s *Store) Stats() Stats {
+	st := Stats{Checks: s.checks.Load(), Unchanged: s.unchanged.Load(), Loads: s.loads.Load(),
+		Published: s.publishes.Load(), Failures: s.failures.Load()}
+	if g, ok := s.src.(gateReporter); ok {
+		g.gateStats(&st)
+	}
+	return st
+}
+
+// Run re-reads the whole registry every ReloadInterval until ctx ends,
+// whatever the change token says: the backstop for anything the token could
+// miss (token.go, Limits). Each read is bounded by the interval (at least
+// 10 s), so a hung store cannot stack reads.
 func (s *Store) Run(ctx context.Context) {
 	if s.interval <= 0 {
 		return
@@ -438,5 +668,5 @@ func (s *Store) Run(ctx context.Context) {
 	}
 }
 
-// Close releases the reader's connections.
+// Close releases the reader.
 func (s *Store) Close() error { return s.src.Close() }

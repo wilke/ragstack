@@ -10,9 +10,17 @@
 // whole registry successfully; Store.Snapshot reports ErrStale (handlers:
 // 503, never 404) once that snapshot can no longer be confirmed current.
 //
+// Freshness: every Store.Snapshot and Store.Lookup observes every registry
+// write that committed before the call, by checking a change token first
+// (token.go: what it is, why it is correct for SQLite in WAL mode with
+// another process writing, and its limits) and refreshing when the token
+// does not prove the snapshot current.
+//
 // What this reader may touch. SQLite: it opens the database read-only
 // (mode=ro), once per refresh, and may CREATE the -shm (and an empty -wal
-// when there is none), with the database file's mode. It never writes the
+// when there is none), with the database file's mode. For the change token
+// it stats the database file and the -wal and reads the -wal's 32-byte
+// header. It never writes the
 // database file, never writes, truncates or removes the -wal, never changes
 // the journal mode, never checkpoints, and holds no file open between
 // refreshes. JSON: it reads the registry and its lifecycle sidecar under a

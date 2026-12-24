@@ -11,9 +11,22 @@
 //     read transaction and closes. No connection is held between reads, so a
 //     restore that renames another database over the path is followed on the
 //     next read and Go never keeps an old inode, -wal or -shm open.
-//   - The -wal and -shm are never stat-ed beforehand (Python creates and
-//     deletes them on every connection, so a pre-check races); the open itself
-//     is the test, and its failure is explained.
+//   - The -wal and -shm are never examined to decide whether or how to open
+//     (Python creates and deletes them on every connection, so a pre-check
+//     races); the open itself is the test, and its failure is explained. The
+//     registry's change token (tenantapi/registry, token.go) does stat the
+//     -wal and read its header, for another purpose: to decide whether a
+//     read is NEEDED, where a wrong "changed" costs one read and "unchanged"
+//     is only trusted under its settle rule. It keeps read-only descriptors
+//     of the -wal and the -shm for that, and never closes one itself:
+//     SQLite holds POSIX locks on the database file and the -shm, and
+//     closing any descriptor of a file drops this process's locks on it.
+//     Every SQLite connection and every such descriptor goes through the
+//     descriptor gate of gate.go, which is the only code that closes one.
+//   - The path may be, or pass through, a symbolic link. It is resolved anew
+//     by every open (and by every token sample), never once at start: the
+//     gate identifies a database by its canonical name and its inode at the
+//     moment of the open (gate.go, "What a database IS").
 //   - Never DDL, never a write, never create the database file.
 //
 // The table shape check (a real table carrying every column read) is offered
@@ -117,6 +130,45 @@ func CheckFile(what, path string, allowOthers bool) error {
 // RetryDelay is the pause before the one retry of a failed open.
 const RetryDelay = 50 * time.Millisecond
 
+// ReadTimeout bounds a read that runs detached from its caller (Detached),
+// as the registry's refreshTimeout bounds a refresh: SQLite's busy timeout
+// is 10 s and an open is retried once.
+const ReadTimeout = 30 * time.Second
+
+// Detached runs fn on a context that the caller's cancellation does not
+// reach, the registry's pattern (registry.Store.flight):
+// context.WithoutCancel(ctx) bounded by ReadTimeout, and by ctx's deadline
+// when it has one. A read on a context cancelled mid-statement is
+// interrupted and its connection discarded by database/sql without waiting
+// for the driver's close, which can leave the connection's files (and their
+// POSIX locks) open after the *sql.DB is closed. When ctx ends first,
+// Detached returns ctx.Err() at once and fn finishes in the background
+// within its bound: the caller may read what fn writes only when Detached
+// returned nil.
+func Detached(ctx context.Context, fn func(context.Context) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), ReadTimeout)
+	if dl, ok := ctx.Deadline(); ok {
+		var cancel2 context.CancelFunc
+		dctx, cancel2 = context.WithDeadline(dctx, dl)
+		c1 := cancel
+		cancel = func() { cancel2(); c1() }
+	}
+	done := make(chan error, 1)
+	go func() {
+		defer cancel()
+		done <- fn(dctx)
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 // File is one read-only SQLite file. It holds NO connection: every Read opens,
 // reads in one transaction and closes. Read is safe for concurrent use; each
 // call has its own connection.
@@ -187,7 +239,7 @@ func (f *File) Read(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx
 }
 
 func (f *File) readOnce(ctx context.Context, fn func(context.Context, *sql.Tx) error) (opening bool, err error) {
-	db, err := sql.Open("sqlite", DSN(f.path))
+	db, err := OpenDB(f.path, DSN(f.path))
 	if err != nil {
 		return true, err
 	}
@@ -230,7 +282,9 @@ func (f *File) noteMode(mode string) {
 // directory this process cannot write with no -shm in it (SQLite must create
 // one to read a WAL database): SQLITE_CANTOPEN or SQLITE_READONLY_DIRECTORY.
 func (f *File) openErr(err error) error {
-	dir := filepath.Dir(f.path)
+	// The -shm is beside the file the path reaches, not beside a link to it.
+	target, _ := Canonical(f.path)
+	dir := filepath.Dir(target)
 	var se *sqlite.Error
 	code := 0
 	if errors.As(err, &se) {
@@ -242,7 +296,7 @@ func (f *File) openErr(err error) error {
 			"writable by this process and SQLite must create %s-shm there to read a WAL "+
 			"database. Run the Go API as the account that owns the file (plan 4.4 point 5) "+
 			"or make the directory writable by it; the Go API never falls back to a read-write "+
-			"or immutable open (%v)", f.what, f.path, dir, filepath.Base(f.path), err)
+			"or immutable open (%v)", f.what, f.path, dir, filepath.Base(target), err)
 	}
 	return fmt.Errorf("%s %s: %w", f.what, f.path, err)
 }

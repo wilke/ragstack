@@ -10,11 +10,13 @@
 // starts a restore: where Python would compare-and-set dormant -> restoring
 // and submit a GoWe workflow, or reset an orphaned `restoring` row, the Go
 // API answers the 503 Python gives when it has no restore workflow (plan
-// risk R4). The registry lookup is memoised per id for
-// COLLECTION_STATE_CACHE_SECONDS (5 s), misses included, exactly as Python;
-// the lookup itself reads the registry snapshot, which is at most
-// REGISTRY_RELOAD_SECONDS old, so a state change made by Python is seen by
-// Go within the sum of the two.
+// risk R4). The gate can memoise the registry lookup per id for a TTL,
+// misses included, as Python does (GateConfig.CacheTTL), but the Go API runs
+// it with the cache OFF: its lookup is registry.Store.Lookup, the snapshot
+// behind a change-token check, which already costs no read while the
+// registry is unchanged and is current as of the call. So a state change
+// made by Python (dormant, restoring, lost, or back to active) decides the
+// next Go request; COLLECTION_STATE_CACHE_SECONDS is not applied by Go.
 //
 // # The tracker and the one write
 //

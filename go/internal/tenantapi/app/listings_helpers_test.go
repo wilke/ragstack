@@ -307,6 +307,13 @@ func newListApp(t testing.TB, extra map[string]string) *listApp {
 // newListAppErr is newListApp returning Build's error.
 func newListAppErr(t testing.TB, extra map[string]string) (*listApp, error) {
 	t.Helper()
+	return newListAppPrep(t, extra, nil)
+}
+
+// newListAppPrep is newListAppErr with prep run on the copied store files
+// before the app is built (prep may be nil).
+func newListAppPrep(t testing.TB, extra map[string]string, prep func(dir string)) (*listApp, error) {
+	t.Helper()
 	g := loadListingsGolden(t)
 	dir := t.TempDir()
 	src := filepath.Join("testdata", "listings")
@@ -323,6 +330,9 @@ func newListAppErr(t testing.TB, extra map[string]string) (*listApp, error) {
 	}
 	for _, m := range ms {
 		copyFile(t, filepath.Join(src, "manifests", m.Name()), filepath.Join(mdir, m.Name()))
+	}
+	if prep != nil {
+		prep(dir)
 	}
 	keys, _ := json.Marshal(mapKeys(g.Tenants))
 	tenants, _ := json.Marshal(g.Tenants)

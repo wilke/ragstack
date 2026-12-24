@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ragstack/ragstack/internal/tenantapi/sqliteread"
 	"golang.org/x/sys/unix"
 	sqlite "modernc.org/sqlite"
 )
@@ -96,8 +97,22 @@ const retryDelay = 50 * time.Millisecond
 
 // view runs fn in one read transaction on a connection opened for it.
 // Errors other than a *DecodeError or *LimitError come back as an
-// *UnavailableError; a cancelled context as ctx.Err().
+// *UnavailableError; a cancelled context as ctx.Err(). The read runs
+// detached from ctx (sqliteread.Detached; the reader's statements use the
+// detached context, whatever context they are passed): a cancelled request
+// returns at once, its read ends within its bound, and what fn wrote is read
+// only after a nil error.
 func (s *sqliteSource) view(ctx context.Context, fn func(reader) error) error {
+	if err := sqliteread.Detached(ctx, func(dctx context.Context) error { return s.viewDetached(dctx, fn) }); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return err
+	}
+	return nil
+}
+
+func (s *sqliteSource) viewDetached(ctx context.Context, fn func(reader) error) error {
 	opening, err := s.viewOnce(ctx, fn)
 	if err != nil && opening && ctx.Err() == nil {
 		// One bounded retry of a transient open error (Python creating or
@@ -129,7 +144,7 @@ func (s *sqliteSource) view(ctx context.Context, fn func(reader) error) error {
 }
 
 func (s *sqliteSource) viewOnce(ctx context.Context, fn func(reader) error) (opening bool, err error) {
-	db, err := sql.Open("sqlite", sqliteDSN(s.path))
+	db, err := sqliteread.OpenDB(s.path, sqliteDSN(s.path))
 	if err != nil {
 		return true, err
 	}
@@ -153,7 +168,7 @@ func (s *sqliteSource) viewOnce(ctx context.Context, fn func(reader) error) (ope
 	if err := s.checkShape(ctx, tx); err != nil {
 		return false, err
 	}
-	return false, fn(sqlReader{tx: tx})
+	return false, fn(sqlReader{tx: tx, ctx: ctx})
 }
 
 func (s *sqliteSource) noteMode(mode string) {
@@ -213,7 +228,9 @@ func (s *sqliteSource) checkShape(ctx context.Context, tx *sql.Tx) error {
 // openErr explains an open failure; the case mode=ro cannot serve is a
 // directory this process cannot write with no -shm in it.
 func (s *sqliteSource) openErr(err error) error {
-	dir := filepath.Dir(s.path)
+	// The -shm is beside the file the path reaches, not beside a link to it.
+	target, _ := sqliteread.Canonical(s.path)
+	dir := filepath.Dir(target)
 	var se *sqlite.Error
 	code := 0
 	if errors.As(err, &se) {
@@ -225,7 +242,7 @@ func (s *sqliteSource) openErr(err error) error {
 			"and SQLite must create %s-shm there to read a WAL database. Run the Go API as the "+
 			"account that owns the job store (plan 4.4 point 5) or make the directory writable "+
 			"by it; the Go API never falls back to a read-write or immutable open (%v)",
-			dir, filepath.Base(s.path), err)
+			dir, filepath.Base(target), err)
 	}
 	return err
 }
@@ -239,7 +256,12 @@ var (
 	itemCountSQL = "SELECT status, COUNT(*) FROM job_items WHERE job_id = ? GROUP BY status"
 )
 
-type sqlReader struct{ tx *sql.Tx }
+// sqlReader runs its statements on ctx, the read's own (detached) context,
+// not on the one a caller passes (see view).
+type sqlReader struct {
+	tx  *sql.Tx
+	ctx context.Context
+}
 
 func scanRow(sc interface{ Scan(...any) error }) (row, error) {
 	vals := make(row, len(jobColumns))
@@ -253,16 +275,16 @@ func scanRow(sc interface{ Scan(...any) error }) (row, error) {
 	return vals, nil
 }
 
-func (r sqlReader) job(ctx context.Context, id string) (row, error) {
-	raw, err := scanRow(r.tx.QueryRowContext(ctx, getJobSQL, id))
+func (r sqlReader) job(_ context.Context, id string) (row, error) {
+	raw, err := scanRow(r.tx.QueryRowContext(r.ctx, getJobSQL, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	return raw, err
 }
 
-func (r sqlReader) jobs(ctx context.Context, limit int) ([]row, error) {
-	rows, err := r.tx.QueryContext(ctx, listJobsSQL, limit)
+func (r sqlReader) jobs(_ context.Context, limit int) ([]row, error) {
+	rows, err := r.tx.QueryContext(r.ctx, listJobsSQL, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -278,9 +300,9 @@ func (r sqlReader) jobs(ctx context.Context, limit int) ([]row, error) {
 	return out, rows.Err()
 }
 
-func (r sqlReader) counts(ctx context.Context, id string) (ItemCounts, error) {
+func (r sqlReader) counts(_ context.Context, id string) (ItemCounts, error) {
 	var c ItemCounts
-	rows, err := r.tx.QueryContext(ctx, itemCountSQL, id)
+	rows, err := r.tx.QueryContext(r.ctx, itemCountSQL, id)
 	if err != nil {
 		return c, err
 	}
