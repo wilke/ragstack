@@ -67,8 +67,9 @@ func assertAllFailClosed(t *testing.T, s Reader, why string) {
 	}
 	d, err := s.ServiceAccountDisabled(ctx, "svc-off")
 	mustUnavailable(t, why+": service_account_disabled", err)
-	if d {
-		t.Errorf("%s: disabled=true with an error", why)
+	if !d {
+		// Fail closed even for a caller that drops the error.
+		t.Errorf("%s: disabled=false with an error", why)
 	}
 	a, err := s.StoredRoleIsAdmin(ctx, "bvbrc:carol")
 	mustUnavailable(t, why+": stored_role_is_admin", err)
@@ -303,6 +304,10 @@ func TestUndecodableRowsFailClosed(t *testing.T) {
 			"INSERT INTO shares VALUES ('s1','c-alpha','user','bvbrc:bob','owner',0,'x','2026','','')",
 			"INSERT INTO shares VALUES ('s2','c-alpha','user','bvbrc:eve','owner',0,'x','2026','','')"},
 			[]check{owner, owners}, &IntegrityError{}},
+		{"invalid UTF-8 owner grantee", []string{"INSERT INTO shares VALUES ('s1','c-alpha','user',CAST(x'ff41' AS TEXT),'owner',0,'x','2026','','')"},
+			[]check{owner, owners}, &DecodeError{}},
+		{"invalid UTF-8 user email", []string{"INSERT INTO users VALUES ('svc-off',CAST(x'ff' AS TEXT),'','',0,'','','service','','',0,'','','','','','','')"},
+			[]check{disabled}, &DecodeError{}},
 		{"NULL disabled", []string{"INSERT INTO users VALUES ('svc-off','','','',0,'','','service','','',NULL,'','','','','','','')"},
 			[]check{disabled, admin}, &DecodeError{}},
 		{"TEXT disabled", []string{"INSERT INTO users VALUES ('svc-off','','','',0,'','','service','','','no','','','','','','','')"},

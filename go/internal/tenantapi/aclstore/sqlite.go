@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/ragstack/ragstack/internal/tenantapi/sqliteread"
 )
@@ -337,7 +338,10 @@ func (s *SQLite) User(ctx context.Context, subject string) (User, bool, error) {
 func (s *SQLite) ServiceAccountDisabled(ctx context.Context, subject string) (bool, error) {
 	u, found, err := s.User(ctx, subject)
 	if err != nil {
-		return false, err
+		// true with the error: a caller that drops err must not read an
+		// unreadable store as "not disabled" (Python's non-strict variant,
+		// security.py:310-320, fails open; Go does not offer that).
+		return true, err
 	}
 	return serviceDisabled(u, found), nil
 }
@@ -364,6 +368,11 @@ func (s *SQLite) decodeErr(table, key, col, reason string) error {
 func (s *SQLite) text(v any, table, key, col string) (string, error) {
 	switch x := v.(type) {
 	case string:
+		// Python's sqlite3 raises on TEXT that is not valid UTF-8, and its
+		// callers fail closed; returning the bytes would be more permissive.
+		if !utf8.ValidString(x) {
+			return "", s.decodeErr(table, key, col, "TEXT that is not valid UTF-8 (Python cannot decode it)")
+		}
 		return x, nil
 	case nil:
 		return "", s.decodeErr(table, key, col, "NULL where the Python record requires a string")
