@@ -42,6 +42,11 @@ import (
 //     ("timeout", "unreachable", "HTTP n"), never the exception text;
 //   - the verdict is the probe's only: this build's request path does not
 //     record verdicts, so no detail carries "[request path]";
+//   - every text taken from a dependency's answer (a model name, an error,
+//     a backend name or state) has every configured credential replaced,
+//     URLs in it redacted, control characters dropped and is cut to 200
+//     bytes (sanitise.go); probes send no Basic credential derived from URL
+//     userinfo;
 //   - doi_resolver is "disabled": this process does not ingest;
 //   - /v1/stats/models has no pool view (in_flight, pool_healthy are null).
 
@@ -165,18 +170,16 @@ func storeCheck(ctx context.Context, name, backend string, op func(context.Conte
 }
 
 // readyVerdict is _ready_verdict: a sidecar /ready or an OpenAI-style
-// /v1/models answer onto a state. u is already redacted.
+// /v1/models answer onto a state. u is already redacted; every value read
+// from the answer was sanitised by get.
 func readyVerdict(u string, a probeAnswer) (string, string) {
 	if a.failure != "" {
 		return wire.StateDown, u + ": " + a.failure
 	}
-	var body map[string]any
-	if json.Unmarshal(a.body, &body) != nil {
-		body = nil
-	}
+	body := a.doc // sanitised by get
 	if a.status >= 200 && a.status < 300 {
 		if m, ok := body["model"]; ok && truthy(m) {
-			return wire.StateOK, u + ": " + oneLine(pyStr(m))
+			return wire.StateOK, u + ": " + clip(pyStr(m))
 		}
 		return wire.StateOK, u + ": HTTP " + strconv.Itoa(a.status)
 	}
@@ -188,7 +191,7 @@ func readyVerdict(u string, a probeAnswer) (string, string) {
 		var parts []string
 		for _, k := range []string{"error", "detail"} {
 			if v, ok := body[k]; ok && truthy(v) {
-				parts = append(parts, oneLine(pyStr(v)))
+				parts = append(parts, clip(pyStr(v)))
 			}
 		}
 		what := strings.Join(parts, ": ")
@@ -273,12 +276,11 @@ func (h *adminHandlers) vllmReady(ctx context.Context, v *rerank.VLLM) readyResu
 	if a.failure != "" {
 		return readyResult{detail: where + ": " + a.failure}
 	}
-	var body map[string]any
-	_ = json.Unmarshal(a.body, &body)
+	body := a.doc // sanitised by get
 	etype := ""
 	if e, ok := body["error"].(map[string]any); ok {
 		if t, ok := e["type"].(string); ok {
-			etype = oneLine(t)
+			etype = clip(t)
 			if len(etype) > 64 {
 				etype = etype[:64]
 			}
@@ -316,11 +318,11 @@ func (h *adminHandlers) vllmReady(ctx context.Context, v *rerank.VLLM) readyResu
 		if e["state"] != nil {
 			st = pyStr(e["state"])
 		}
-		states[oneLine(st)] = true
+		states[clip(st)] = true
 		if s, _ := e["state"].(string); s == "running" {
 			name := "?"
 			if n, ok := e["name"]; ok && truthy(n) {
-				name = oneLine(pyStr(n))
+				name = clip(pyStr(n))
 			}
 			running = append(running, name)
 		}

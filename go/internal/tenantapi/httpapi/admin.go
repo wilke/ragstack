@@ -2,16 +2,18 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"math"
 	"net/http"
-	"strconv"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ragstack/ragstack/internal/settings"
 	"github.com/ragstack/ragstack/internal/tenantapi/authn"
@@ -138,6 +140,7 @@ type adminHandlers struct {
 	http    *http.Client
 	cfg     *configRenderer
 	verdict *verdictCache
+	clean   *sanitiser
 }
 
 // AdminHandlers returns the handlers of the five admin and statistics
@@ -158,7 +161,7 @@ func AdminHandlers(o AdminOptions) (map[string]http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := &adminHandlers{o: o, st: o.Settings, log: o.Logger, http: o.HTTP, cfg: cfg}
+	h := &adminHandlers{o: o, st: o.Settings, log: o.Logger, http: o.HTTP, cfg: cfg, clean: newSanitiser(o.Settings)}
 	if h.log == nil {
 		h.log = discardLogger()
 	}
@@ -263,21 +266,32 @@ func guard(ctx context.Context, fn func()) {
 
 // ---------------------------------------------------------------- probes
 
-// probeAnswer is what one bounded GET learned.
+// probeAnswer is what one bounded GET learned. The answer's text is held
+// only as doc, already sanitised (sanitise.go); the raw body never leaves
+// get.
 type probeAnswer struct {
 	status  int
-	body    []byte
-	failure string // "" when an answer arrived: "timeout", "unreachable"
+	doc     map[string]any // the JSON object answered, sanitised; nil if none
+	failure string         // "" when an answer arrived: "timeout", "unreachable"
 	elapsed time.Duration
 }
 
 // get is one bounded GET of rawURL. key, when set, is sent as a Bearer
-// token and is never part of anything returned.
+// token and is never part of anything returned. Userinfo is removed from
+// the URL before the request, so the client derives no Basic credential
+// from it: no probe needs one (the ingest engine's health, the sidecars'
+// /ready and /health, and the routers' /v1/models and /setup answer
+// without it, or take the configured key).
 func (h *adminHandlers) get(ctx context.Context, rawURL string, key settings.Hidden[string], bound time.Duration) probeAnswer {
 	start := time.Now()
 	ctx, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return probeAnswer{failure: "unreachable", elapsed: time.Since(start)}
+	}
+	u.User = nil
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return probeAnswer{failure: "unreachable", elapsed: time.Since(start)}
 	}
@@ -294,7 +308,12 @@ func (h *adminHandlers) get(ctx context.Context, rawURL string, key settings.Hid
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxProbeBody))
-	return probeAnswer{status: resp.StatusCode, body: body, elapsed: time.Since(start)}
+	a := probeAnswer{status: resp.StatusCode, elapsed: time.Since(start)}
+	var v any
+	if json.Unmarshal(body, &v) == nil {
+		a.doc, _ = h.clean.value(v).(map[string]any)
+	}
+	return a
 }
 
 func isTimeout(err error) bool {
@@ -315,54 +334,25 @@ func ms(d time.Duration, digits int) *float64 {
 
 // ---------------------------------------------------------------- redaction
 
-// redactURL is the only form in which a configured URL reaches a response
-// body: userinfo removed (admin.py _redact_url; the host is lower-cased and
-// a numeric port normalised, as urlsplit's hostname and port are), and,
-// unlike Python, the query and fragment removed too, since either can carry
-// a credential. Everything between "//" and the LAST "@" is dropped, so an
-// unencoded "@", "/" or "?" inside a password cannot leave a part of it
-// behind. A URL without userinfo, query or fragment is returned unchanged.
-func redactURL(raw string) string {
-	prefix, rest := "", raw
-	if i := strings.Index(raw, "//"); i >= 0 {
-		prefix, rest = raw[:i+2], raw[i+2:]
-	}
-	if at := strings.LastIndexByte(rest, '@'); at >= 0 {
-		rest = normaliseHost(rest[at+1:])
-	}
-	if i := strings.IndexAny(rest, "?#"); i >= 0 {
-		rest = rest[:i]
-	}
-	return prefix + rest
-}
+// redactURL is settings.RedactURL: the only form in which a configured URL
+// reaches a response body (userinfo, query and fragment removed; a value
+// that does not parse as a URL is settings.URLPlaceholder). Python's
+// _redact_url keeps the query and fragment; Go removes them, since either
+// can carry a credential.
+func redactURL(raw string) string { return settings.RedactURL(raw) }
 
-// normaliseHost lower-cases the host[:port] at the start of s (up to the
-// first "/", "?" or "#") and writes a numeric port without leading zeros.
-func normaliseHost(s string) string {
-	end := strings.IndexAny(s, "/?#")
-	if end < 0 {
-		end = len(s)
+// clip bounds a text built from sanitised upstream values (a JSON
+// rendering of a nested value can be longer than one value): at most
+// maxUpstreamText bytes, on a rune boundary.
+func clip(s string) string {
+	if len(s) <= maxUpstreamText {
+		return s
 	}
-	hp, tail := strings.ToLower(s[:end]), s[end:]
-	if c := strings.LastIndexByte(hp, ':'); c >= 0 && !strings.Contains(hp[c:], "]") {
-		if n, err := strconv.Atoi(hp[c+1:]); err == nil && n >= 0 {
-			hp = hp[:c+1] + strconv.Itoa(n)
-		}
+	cut := maxUpstreamText
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
 	}
-	return hp + tail
-}
-
-// oneLine bounds a text taken from an upstream answer: its first line, at
-// most 200 bytes, valid UTF-8.
-func oneLine(s string) string {
-	s = strings.TrimSpace(s)
-	if i := strings.IndexAny(s, "\r\n"); i >= 0 {
-		s = s[:i]
-	}
-	if len(s) > 200 {
-		s = s[:200]
-	}
-	return strings.ToValidUTF8(s, "")
+	return s[:cut]
 }
 
 func strPtr(s string) *string { return &s }

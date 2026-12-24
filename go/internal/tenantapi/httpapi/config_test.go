@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -94,25 +95,125 @@ func TestConfigRendersOnlyTheTable(t *testing.T) {
 	}
 }
 
+// TestRedactURL: userinfo is taken only from the authority, a value that
+// does not parse is the placeholder, lists are redacted element by element.
 func TestRedactURL(t *testing.T) {
-	for in, want := range map[string]string{
-		"http://localhost:6333":           "http://localhost:6333",
-		"http://localhost:6333/":          "http://localhost:6333/",
-		"http://user:pw@Host.X:0080/path": "http://host.x:80/path",
-		"bolt://neo4j:secret@graph:7687":  "bolt://graph:7687",
-		"http://u:p@w@h/x":                "http://h/x",
-		"http://u:pa/ss@h:1/x":            "http://h:1/x",
-		"http://u:pa?ss@h:1/x":            "http://h:1/x",
-		"http://h/x?api_key=s":            "http://h/x",
-		"http://h/x#s":                    "http://h/x",
-		"https://[::1]:8443/x":            "https://[::1]:8443/x",
-		"https://u:p@[::1]:8443/x":        "https://[::1]:8443/x",
-		"":                                "",
-		"not a url":                       "not a url",
-		"user:pw@host":                    "host",
+	const ph = settings.URLPlaceholder
+	for _, c := range []struct{ in, want string }{
+		{"http://localhost:6333", "http://localhost:6333"},
+		{"http://localhost:6333/", "http://localhost:6333/"},
+		{"http://user:pw@Host.X:0080/path", "http://host.x:80/path"},
+		{"bolt://neo4j:FAKE-pw@graph:7687", "bolt://graph:7687"},
+		// "@" outside the authority is not userinfo.
+		{"http://h:6333/?x=a@b", "http://h:6333/"},
+		{"http://h:6333/p@q", "http://h:6333/p@q"},
+		{"http://h:6333/#a@b", "http://h:6333/"},
+		// userinfo holding "@" and ":".
+		{"http://u:p@w@h/x", "http://h/x"},
+		{"http://u@x:p:w@h:1/x", "http://h:1/x"},
+		{"http://u%40x:p%3Aw@h:1/x", "http://h:1/x"},
+		// an unencoded "/" or "?" in a password ends the authority: refused.
+		{"http://u:pa/ss@h:1/x", ph},
+		{"http://u:pa?ss@h:1/x", ph},
+		{"http://h/x?api_key=FAKE-q", "http://h/x"},
+		{"http://h/x#FAKE-f", "http://h/x"},
+		// IPv6 literals.
+		{"https://[::1]:8443/x", "https://[::1]:8443/x"},
+		{"https://u:p@[::1]:8443/x", "https://[::1]:8443/x"},
+		{"https://u:p@[FE80::1]:08443/x?k=v", "https://[fe80::1]:8443/x"},
+		{"http://[::1/x", ph},
+		// comma-separated lists.
+		{"http://u:p@a:1,http://b:2?k=FAKE-q", "http://a:1,http://b:2"},
+		{"http://a:1,user:pw@host", "http://a:1," + ph},
+		{"", ""},
+		{"not a url", ph},
+		{"user:pw@host", ph},
+		{"host:6333", ph},
+		{"http://h\nx", ph},
 	} {
-		if got := redactURL(in); got != want {
-			t.Errorf("redactURL(%q) = %q, want %q", in, got, want)
+		if got := redactURL(c.in); got != c.want {
+			t.Errorf("redactURL(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// TestConfigURLRowsNeverShowCredentials plants userinfo, a query token and
+// a fragment in every row of the /v1/config table whose setting is
+// URL-typed (settings.Field.URL), and requires the rendered value to carry
+// none of them. Driven from the table and the settings field table, so a
+// URL row switched to show its raw value fails here.
+func TestConfigURLRowsNeverShowCredentials(t *testing.T) {
+	const user, pw, tok, frag = "FAKE-user-77", "FAKE-pw-77", "FAKE-tok-77", "FAKE-frag-77"
+	planted := func(host string) string {
+		return "http://" + user + ":" + pw + "@" + host + "/p?api_key=" + tok + "#" + frag
+	}
+	env := map[string]string{}
+	var rows []configField
+	for _, f := range configFields {
+		sf, ok := settings.Lookup(f.Env)
+		if !ok || !sf.URL {
+			if f.How == exposeURL || f.How == exposeURLList {
+				t.Errorf("%s is rendered as a URL but %s is not URL-typed in the settings table", f.JSON, f.Env)
+			}
+			continue
+		}
+		if f.How != exposeURL && f.How != exposeURLList {
+			t.Errorf("%s: %s is URL-typed and rendered with %d, not as a redacted URL", f.JSON, f.Env, f.How)
+		}
+		if sf.Kind == settings.SplitList {
+			b, _ := json.Marshal([]string{planted("a:1"), planted("b:2")})
+			env[f.Env] = string(b)
+		} else {
+			env[f.Env] = planted("h-" + strings.ReplaceAll(f.JSON, "_", "-") + ":1")
+		}
+		rows = append(rows, f)
+	}
+	if len(rows) < 6 {
+		t.Fatalf("only %d URL rows", len(rows))
+	}
+	st, probs := settings.Load(env)
+	if len(probs) > 0 {
+		t.Fatal(probs)
+	}
+	cr, err := newConfigRenderer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := cr.render(st, map[string]any{"embedding_extra_body": map[string]any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(body)
+	var got map[string]any
+	_ = json.Unmarshal(b, &got)
+	for _, f := range rows {
+		v := got[f.JSON]
+		raw, _ := json.Marshal(v)
+		for _, s := range []string{user, pw, tok, frag, "@", "?", "#"} {
+			if strings.Contains(string(raw), s) {
+				t.Errorf("%s (%s) renders %s, which carries %q", f.JSON, f.Env, raw, s)
+			}
+		}
+		if !strings.Contains(string(raw), "/p") {
+			t.Errorf("%s (%s) renders %s: the host and path should stay", f.JSON, f.Env, raw)
+		}
+	}
+	// Mutation: any URL row switched to exposeValue shows the credential.
+	saved := configFields
+	defer func() { configFields = saved }()
+	for i, f := range saved {
+		if f.How != exposeURL && f.How != exposeURLList {
+			continue
+		}
+		configFields = append([]configField(nil), saved...)
+		configFields[i].How = exposeValue
+		cr, err := newConfigRenderer()
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := cr.render(st, map[string]any{"embedding_extra_body": map[string]any{}})
+		if b, _ := json.Marshal(body); !strings.Contains(string(b), pw) {
+			t.Errorf("%s as exposeValue: the planted fixture does not reach the body; the test would not catch it", f.JSON)
 		}
 	}
 }

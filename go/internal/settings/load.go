@@ -182,6 +182,12 @@ type Settings struct {
 	RegistryReloadSeconds                 float64                   `env:"REGISTRY_RELOAD_SECONDS"`
 	ModelURLAllowlistPortlessAny          bool                      `env:"MODEL_URL_ALLOWLIST_PORTLESS_ANY"`
 	GoRegistryTouchEnabled                bool                      `env:"GO_REGISTRY_TOUCH_ENABLED"`
+
+	// phase0Secrets are the set string values of the Secret-class fields
+	// this build does not read (GOWE_TOKEN): never used, only listed by
+	// CredentialValues, so a dependency that knows one cannot have it
+	// passed on either.
+	phase0Secrets Hidden[[]string]
 }
 
 // Environ turns os.Environ() into a map (the first "=" splits).
@@ -271,6 +277,7 @@ func Load(env map[string]string) (*Settings, []Problem) {
 	vals, probs := canonical(env)
 	s := &Settings{}
 	members := memberIndex()
+	var phase0 []string
 	for _, f := range fields {
 		raw, present := vals[f.Name]
 		var v any
@@ -299,6 +306,9 @@ func Load(env map[string]string) (*Settings, []Problem) {
 			continue
 		}
 		if f.Phase < 1 {
+			if str, ok := v.(string); ok && f.Class == Secret && str != "" {
+				phase0 = append(phase0, str) // never used, only never passed on
+			}
 			continue
 		}
 		idx, ok := members[f.Name]
@@ -310,6 +320,7 @@ func Load(env map[string]string) (*Settings, []Problem) {
 			probs = append(probs, Problem{Key: f.Name, Msg: "internal: " + err.Error()})
 		}
 	}
+	s.phase0Secrets = NewHidden(phase0)
 	if len(probs) == 0 {
 		probs = append(probs, s.modelChecks()...)
 	}
@@ -482,7 +493,10 @@ func assign(dst reflect.Value, v any) error {
 
 // Redacted returns env name -> textual value of every Phase-1 field, with
 // each set Secret-class value replaced by Redacted (an empty one stays "").
-// Lists and maps are compact JSON; an unset optional number is "".
+// Lists and maps are compact JSON; an unset optional number is "". A
+// URL-typed field (Field.URL) is rendered through RedactURL: every URL of
+// it, list elements and map values included, loses its userinfo, query and
+// fragment.
 func (s Settings) Redacted() map[string]string {
 	out := map[string]string{}
 	v := reflect.ValueOf(&s).Elem() // addressable, for the Hidden check
@@ -492,7 +506,11 @@ func (s Settings) Redacted() map[string]string {
 		if tag == "" {
 			continue
 		}
-		out[tag] = text(v.Field(i))
+		fv := v.Field(i)
+		if f, ok := Lookup(tag); ok && f.URL {
+			fv = redactURLValue(fv)
+		}
+		out[tag] = text(fv)
 	}
 	return out
 }

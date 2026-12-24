@@ -75,6 +75,12 @@ func (s Hidden[T]) MarshalJSON() ([]byte, error) { return json.Marshal(s.String(
 // LogValue makes slog print the redacted string.
 func (s Hidden[T]) LogValue() slog.Value { return slog.StringValue(s.String()) }
 
+// revealAny is Reveal as an interface value, for CredentialValues only.
+func (s Hidden[T]) revealAny() any { return s.Reveal() }
+
+// revealer is what CredentialValues reads a Hidden[T] through.
+type revealer interface{ revealAny() any }
+
 // secretValue lets Load fill a Hidden[T] through reflection.
 type secretValue interface {
 	setAny(v any) bool

@@ -155,4 +155,9 @@ type Field struct {
 	// GoOnly: a new setting of the Go API (plan section 5). Python ignores it
 	// when it arrives as process environment; see the Q4 note in load.go.
 	GoOnly bool
+	// URL: the value is a URL, a list of URLs or a map whose values are
+	// URLs. Every textual view of Settings (String, Format, LogValue,
+	// MarshalJSON, Redacted) renders it through RedactURL, and its userinfo
+	// and query values count as credentials (CredentialValues).
+	URL bool
 }
