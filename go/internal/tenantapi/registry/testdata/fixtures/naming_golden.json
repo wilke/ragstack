@@ -1,0 +1,2294 @@
+{
+ "chunk_descriptor": [
+  {
+   "method": "",
+   "out": "//",
+   "overlap": null,
+   "params": null,
+   "size": null
+  },
+  {
+   "method": "fixed",
+   "out": "fixed/1000/200",
+   "overlap": 200,
+   "params": null,
+   "size": 1000
+  },
+  {
+   "method": "fixed",
+   "out": "fixed/1000/200",
+   "overlap": 200,
+   "params": {},
+   "size": 1000
+  },
+  {
+   "method": "semantic",
+   "out": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "overlap": null,
+   "params": {
+    "breakpoint_percentile_threshold": 95.0,
+    "buffer_size": 2
+   },
+   "size": null
+  },
+  {
+   "method": "sentence",
+   "out": "sentence/-1/0/{\"cl\\u00e9\":\"\\u00fc\",\"ctl\":\"a\\u0001\\u007f\\\"\\\\\",\"emoji\":\"\\ud83e\\uddec\"}",
+   "overlap": 0,
+   "params": {
+    "clé": "ü",
+    "ctl": "a\u0001\"\\",
+    "emoji": "🧬"
+   },
+   "size": -1
+  },
+  {
+   "method": "words",
+   "out": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"k\":-0.0,\"l\":12345678901234567890,\"m\":2.5e-300,\"n\":0.30000000000000004}",
+   "overlap": 30,
+   "params": {
+    "f": 1e-05,
+    "g": 1234567.0,
+    "h": 1e+16,
+    "k": -0.0,
+    "l": 12345678901234567890,
+    "m": 2.5e-300,
+    "n": 0.30000000000000004
+   },
+   "size": 300
+  }
+ ],
+ "collection_name": [
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 384,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": null,
+   "name": "open-access",
+   "out": "ragstack_lib_open_access_default_384_fixed_token_512_64_6a00c7cf"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 384,
+   "embed": "",
+   "model": null,
+   "name": "___",
+   "out": "ragstack_lib_default_384_semantic_breakpoint_b64a932a"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": null,
+   "model": null,
+   "name": "open-access",
+   "out": "ragstack_lib_open_access_default_768_c57c6573"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": null,
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "ragstack_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_default_768_fixed_token_512_64_ab151629"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": null,
+   "name": "open access",
+   "out": "ragstack_lib_open_access_default_768_sentence_1_cl_u00e9_227d298d"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 4096,
+   "embed": "",
+   "model": null,
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "ragstack_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_default_4096_defe3dd4"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 4096,
+   "embed": null,
+   "model": null,
+   "name": "open access",
+   "out": "ragstack_lib_open_access_default_4096_fixed_1000_200_48b4b67c"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 4096,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": null,
+   "name": "数据",
+   "out": "ragstack_lib_default_4096_sentence_1_cl_u00e9_6916d2e7"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 0,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": null,
+   "name": "",
+   "out": "ragstack_default_0__e4d4c3ca"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 0,
+   "embed": "",
+   "model": null,
+   "name": "数据",
+   "out": "ragstack_lib_default_0_fixed_1000_200_f676154f"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 0,
+   "embed": null,
+   "model": null,
+   "name": "",
+   "out": "ragstack_default_0_words_300_30_f_1e_05_g_1_129a1fb1"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 384,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "",
+   "name": "Bibliothèque",
+   "out": "ragstack_lib_biblioth_que_default_384_3e1a8086"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 384,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "",
+   "name": null,
+   "out": "ragstack_default_384_semantic_breakpoint_perc_688daaf3"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 384,
+   "embed": "",
+   "model": "",
+   "name": "Bibliothèque",
+   "out": "ragstack_lib_biblioth_que_default_384_words_300_30_f_1e_05_d0aca384"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": null,
+   "model": "",
+   "name": null,
+   "out": "ragstack_default_768_fixed_token_512_64_bb82a36c"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 768,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "",
+   "name": "open-access",
+   "out": "ragstack_lib_open_access_default_768_semantic_breakpoint_6560228b"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "",
+   "name": "___",
+   "out": "ragstack_lib_default_768_words_300_30_f_1e_05_162ed9e7"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 4096,
+   "embed": "",
+   "model": "",
+   "name": "open-access",
+   "out": "ragstack_lib_open_access_default_4096_fixed_token_512_64_adce5484"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 4096,
+   "embed": null,
+   "model": "",
+   "name": "___",
+   "out": "ragstack_lib_default_4096_semantic_breakpoint_244aeb45"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "",
+   "name": "open access",
+   "out": "ragstack_lib_open_access_default_0_2896402a"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 0,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "ragstack_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_default_0_fixed_token_512_64_df47f167"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 0,
+   "embed": "",
+   "model": "",
+   "name": "open access",
+   "out": "ragstack_lib_open_access_default_0_sentence_1_cl_u00e9_192dc6e5"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 384,
+   "embed": null,
+   "model": "text-embedding-3-small",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "ragstack_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_text_embedding_3_small_384_adaafb6a"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 384,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "text-embedding-3-small",
+   "name": "",
+   "out": "ragstack_text_embedding_3_small_384_fixed_1000_200_87226bea"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 384,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "text-embedding-3-small",
+   "name": "数据",
+   "out": "ragstack_lib_text_embedding_3_small_384_sentence_1_cl_u00e9_96d9256a"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 768,
+   "embed": "",
+   "model": "text-embedding-3-small",
+   "name": "",
+   "out": "ragstack_text_embedding_3_small_768__475ba329"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 768,
+   "embed": null,
+   "model": "text-embedding-3-small",
+   "name": "数据",
+   "out": "ragstack_lib_text_embedding_3_small_768_fixed_1000_200_a691264e"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 768,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "text-embedding-3-small",
+   "name": null,
+   "out": "ragstack_text_embedding_3_small_768_words_300_30_f_1e_05_g_1_51254c84"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 4096,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "text-embedding-3-small",
+   "name": "Bibliothèque",
+   "out": "ragstack_lib_biblioth_que_text_embedding_3_small_4096_e8c743f6"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 4096,
+   "embed": "",
+   "model": "text-embedding-3-small",
+   "name": null,
+   "out": "ragstack_text_embedding_3_small_4096_semantic_breakpoint_perc_7ad84196"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 4096,
+   "embed": null,
+   "model": "text-embedding-3-small",
+   "name": "Bibliothèque",
+   "out": "ragstack_lib_biblioth_que_text_embedding_3_small_4096_words_300_30_f_1e_05_ed6e49dc"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "text-embedding-3-small",
+   "name": "___",
+   "out": "ragstack_lib_text_embedding_3_small_0_5f297bb1"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 0,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "text-embedding-3-small",
+   "name": "open-access",
+   "out": "ragstack_lib_open_access_text_embedding_3_small_0_semantic_breakpoint_b5e6e689"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 0,
+   "embed": "",
+   "model": "text-embedding-3-small",
+   "name": "___",
+   "out": "ragstack_lib_text_embedding_3_small_0_words_300_30_f_1e_05_9b9f6674"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 384,
+   "embed": null,
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "open-access",
+   "out": "ragstack_lib_open_access_baai_bge_base_en_v1_5_384_fixed_token_512_64_369cdb53"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 384,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "ragstack_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_baai_bge_base_en_v1_5_384_semantic_breakpoint_baf2444d"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "open access",
+   "out": "ragstack_lib_open_access_baai_bge_base_en_v1_5_768_7eb8ace9"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "ragstack_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_baai_bge_base_en_v1_5_768_fixed_token_512_64_9361e4e1"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 768,
+   "embed": null,
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "open access",
+   "out": "ragstack_lib_open_access_baai_bge_base_en_v1_5_768_sentence_1_cl_u00e9_f731fb9e"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 4096,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "数据",
+   "out": "ragstack_lib_baai_bge_base_en_v1_5_4096_a7d2babe"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 4096,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "",
+   "out": "ragstack_baai_bge_base_en_v1_5_4096_fixed_1000_200_a501eb8f"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 4096,
+   "embed": "",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "数据",
+   "out": "ragstack_lib_baai_bge_base_en_v1_5_4096_sentence_1_cl_u00e9_649774d8"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 0,
+   "embed": null,
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "",
+   "out": "ragstack_baai_bge_base_en_v1_5_0__e6652b95"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "Bibliothèque",
+   "out": "ragstack_lib_biblioth_que_baai_bge_base_en_v1_5_0_fixed_1000_200_0e5c9eb2"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 0,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": null,
+   "out": "ragstack_baai_bge_base_en_v1_5_0_words_300_30_f_1e_05_g_1_8e9a9dbb"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 384,
+   "embed": "",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "Bibliothèque",
+   "out": "ragstack_lib_biblioth_que_nvidia_llama_embed_nemot_384_7b06b4d4"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 384,
+   "embed": null,
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": null,
+   "out": "ragstack_nvidia_llama_embed_nemotron_8b_384_semantic_breakpoint_perc_e3a3d302"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 384,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "open-access",
+   "out": "ragstack_lib_open_access_nvidia_llama_embed_nemot_384_words_300_30_f_1e_05_da97d2d0"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "___",
+   "out": "ragstack_lib_nvidia_llama_embed_nemot_768_5e84dbfc"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 768,
+   "embed": "",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "open-access",
+   "out": "ragstack_lib_open_access_nvidia_llama_embed_nemot_768_semantic_breakpoint_1faf1242"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 768,
+   "embed": null,
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "___",
+   "out": "ragstack_lib_nvidia_llama_embed_nemot_768_words_300_30_f_1e_05_962fe372"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 4096,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "open access",
+   "out": "ragstack_lib_open_access_nvidia_llama_embed_nemot_4096_fixed_token_512_64_4345720d"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 4096,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "ragstack_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_nvidia_llama_embed_nemot_4096_semantic_breakpoint_082c6b0a"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 0,
+   "embed": "",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "open access",
+   "out": "ragstack_lib_open_access_nvidia_llama_embed_nemot_0_d9d01e58"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 0,
+   "embed": null,
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "ragstack_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_nvidia_llama_embed_nemot_0_fixed_token_512_64_c24e85af"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "",
+   "out": "ragstack_nvidia_llama_embed_nemotron_8b_0_sentence_1_cl_u00e9_u00f_e2430f6f"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 384,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "Ünïcode Model ✓",
+   "name": "数据",
+   "out": "ragstack_lib_n_code_model_384_5719c204"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 384,
+   "embed": "",
+   "model": "Ünïcode Model ✓",
+   "name": "",
+   "out": "ragstack_n_code_model_384_fixed_1000_200_d846c3f9"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 384,
+   "embed": null,
+   "model": "Ünïcode Model ✓",
+   "name": "数据",
+   "out": "ragstack_lib_n_code_model_384_sentence_1_cl_u00e9_e99dc7fd"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 768,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "Ünïcode Model ✓",
+   "name": null,
+   "out": "ragstack_n_code_model_768__8660fcdf"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "Ünïcode Model ✓",
+   "name": "Bibliothèque",
+   "out": "ragstack_lib_biblioth_que_n_code_model_768_fixed_1000_200_e4f8a8fe"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 768,
+   "embed": "",
+   "model": "Ünïcode Model ✓",
+   "name": null,
+   "out": "ragstack_n_code_model_768_words_300_30_f_1e_05_g_1_4d201bfe"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 4096,
+   "embed": null,
+   "model": "Ünïcode Model ✓",
+   "name": "Bibliothèque",
+   "out": "ragstack_lib_biblioth_que_n_code_model_4096_42394200"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 4096,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "Ünïcode Model ✓",
+   "name": "___",
+   "out": "ragstack_lib_n_code_model_4096_fixed_1000_200_d132c26d"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 4096,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "Ünïcode Model ✓",
+   "name": "open-access",
+   "out": "ragstack_lib_open_access_n_code_model_4096_words_300_30_f_1e_05_12c806e6"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 0,
+   "embed": "",
+   "model": "Ünïcode Model ✓",
+   "name": "___",
+   "out": "ragstack_lib_n_code_model_0_c411df9b"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 0,
+   "embed": null,
+   "model": "Ünïcode Model ✓",
+   "name": "open-access",
+   "out": "ragstack_lib_open_access_n_code_model_0_semantic_breakpoint_e1b1832f"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "Ünïcode Model ✓",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "ragstack_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_n_code_model_0_words_300_30_f_1e_05_fbe33206"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 384,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "open access",
+   "out": "ragstack_lib_open_access_xxxxxxxxxxxxxxxxxxxxxxxx_384_fixed_token_512_64_681d43b3"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 384,
+   "embed": "",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "ragstack_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_xxxxxxxxxxxxxxxxxxxxxxxx_384_semantic_breakpoint_1171b1c9"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": null,
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "open access",
+   "out": "ragstack_lib_open_access_xxxxxxxxxxxxxxxxxxxxxxxx_768_d0e4a860"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "数据",
+   "out": "ragstack_lib_xxxxxxxxxxxxxxxxxxxxxxxx_768_fixed_token_512_64_7a34f676"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "",
+   "out": "ragstack_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_768_sentence_1_cl_u00e9_u00f_ef61d649"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 4096,
+   "embed": "",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "数据",
+   "out": "ragstack_lib_xxxxxxxxxxxxxxxxxxxxxxxx_4096_f708fb26"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 4096,
+   "embed": null,
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "",
+   "out": "ragstack_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_4096_fixed_1000_200_438823f4"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 4096,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "Bibliothèque",
+   "out": "ragstack_lib_biblioth_que_xxxxxxxxxxxxxxxxxxxxxxxx_4096_sentence_1_cl_u00e9_cedb9f79"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 0,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": null,
+   "out": "ragstack_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_0__50bdebb8"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 0,
+   "embed": "",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "Bibliothèque",
+   "out": "ragstack_lib_biblioth_que_xxxxxxxxxxxxxxxxxxxxxxxx_0_fixed_1000_200_dd08437c"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 0,
+   "embed": null,
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": null,
+   "out": "ragstack_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_0_words_300_30_f_1e_05_g_1_d50ed203"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 384,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "__under__score__",
+   "name": "open-access",
+   "out": "ragstack_lib_open_access_under_score_384_a868cdb0"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 384,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "__under__score__",
+   "name": "___",
+   "out": "ragstack_lib_under_score_384_fixed_1000_200_a3f8e873"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 384,
+   "embed": "",
+   "model": "__under__score__",
+   "name": "open-access",
+   "out": "ragstack_lib_open_access_under_score_384_words_300_30_f_1e_05_9b53fc10"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 768,
+   "embed": null,
+   "model": "__under__score__",
+   "name": "___",
+   "out": "ragstack_lib_under_score_768_4155f877"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 768,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "__under__score__",
+   "name": "open access",
+   "out": "ragstack_lib_open_access_under_score_768_semantic_breakpoint_e44530b6"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "__under__score__",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "ragstack_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_under_score_768_words_300_30_f_1e_05_590efc90"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 4096,
+   "embed": "",
+   "model": "__under__score__",
+   "name": "open access",
+   "out": "ragstack_lib_open_access_under_score_4096_fixed_token_512_64_87c9fc7b"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 4096,
+   "embed": null,
+   "model": "__under__score__",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "ragstack_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_under_score_4096_semantic_breakpoint_0ca8b9bc"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "__under__score__",
+   "name": "",
+   "out": "ragstack_under_score_0_36c9643b"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 0,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "__under__score__",
+   "name": "数据",
+   "out": "ragstack_lib_under_score_0_fixed_token_512_64_528b606f"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 0,
+   "embed": "",
+   "model": "__under__score__",
+   "name": "",
+   "out": "ragstack_under_score_0_sentence_1_cl_u00e9_u00f_4d4a6389"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 384,
+   "embed": null,
+   "model": "A-B.C/D",
+   "name": "数据",
+   "out": "ragstack_lib_a_b_c_d_384_e710fbe0"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 384,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "A-B.C/D",
+   "name": null,
+   "out": "ragstack_a_b_c_d_384_fixed_1000_200_0c564d60"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 384,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "A-B.C/D",
+   "name": "Bibliothèque",
+   "out": "ragstack_lib_biblioth_que_a_b_c_d_384_sentence_1_cl_u00e9_20dfc361"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 768,
+   "embed": "",
+   "model": "A-B.C/D",
+   "name": null,
+   "out": "ragstack_a_b_c_d_768__87c9e3fe"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 768,
+   "embed": null,
+   "model": "A-B.C/D",
+   "name": "Bibliothèque",
+   "out": "ragstack_lib_biblioth_que_a_b_c_d_768_fixed_1000_200_939beef6"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 768,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "A-B.C/D",
+   "name": "___",
+   "out": "ragstack_lib_a_b_c_d_768_sentence_1_cl_u00e9_7f67ef94"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 4096,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "A-B.C/D",
+   "name": "open-access",
+   "out": "ragstack_lib_open_access_a_b_c_d_4096_365be356"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed/1000/200",
+   "dim": 4096,
+   "embed": "",
+   "model": "A-B.C/D",
+   "name": "___",
+   "out": "ragstack_lib_a_b_c_d_4096_fixed_1000_200_64e79016"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 4096,
+   "embed": null,
+   "model": "A-B.C/D",
+   "name": "open-access",
+   "out": "ragstack_lib_open_access_a_b_c_d_4096_words_300_30_f_1e_05_6d534545"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "",
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "A-B.C/D",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "ragstack_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_a_b_c_d_0_cd4699cd"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 0,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "A-B.C/D",
+   "name": "open access",
+   "out": "ragstack_lib_open_access_a_b_c_d_0_semantic_breakpoint_e4bceb48"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 0,
+   "embed": "",
+   "model": "A-B.C/D",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "ragstack_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_a_b_c_d_0_words_300_30_f_1e_05_ed9888ce"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 384,
+   "embed": null,
+   "model": null,
+   "name": "open access",
+   "out": "rs-tenant.A_lib_open_access_default_384_fixed_token_512_64_d57e8c56"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 384,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": null,
+   "name": "数据",
+   "out": "rs-tenant.A_lib_default_384_semantic_breakpoint_2749a261"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": null,
+   "name": "",
+   "out": "rs-tenant.A_default_768_530314e3"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "",
+   "model": null,
+   "name": "数据",
+   "out": "rs-tenant.A_lib_default_768_fixed_token_512_64_533f3fe0"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 768,
+   "embed": null,
+   "model": null,
+   "name": "",
+   "out": "rs-tenant.A_default_768_sentence_1_cl_u00e9_u00f_42d801bd"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 4096,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": null,
+   "name": "Bibliothèque",
+   "out": "rs-tenant.A_lib_biblioth_que_default_4096_0d80c314"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 4096,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": null,
+   "name": null,
+   "out": "rs-tenant.A_default_4096_fixed_1000_200_10bfea9b"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 4096,
+   "embed": "",
+   "model": null,
+   "name": "Bibliothèque",
+   "out": "rs-tenant.A_lib_biblioth_que_default_4096_sentence_1_cl_u00e9_59aee400"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "",
+   "dim": 0,
+   "embed": null,
+   "model": null,
+   "name": null,
+   "out": "rs-tenant.A_default_0__3e8da9f0"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": null,
+   "name": "open-access",
+   "out": "rs-tenant.A_lib_open_access_default_0_fixed_1000_200_16502e17"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 0,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": null,
+   "name": "___",
+   "out": "rs-tenant.A_lib_default_0_sentence_1_cl_u00e9_0cdde04d"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "",
+   "dim": 384,
+   "embed": "",
+   "model": "",
+   "name": "open-access",
+   "out": "rs-tenant.A_lib_open_access_default_384_8a0c2eba"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 384,
+   "embed": null,
+   "model": "",
+   "name": "___",
+   "out": "rs-tenant.A_lib_default_384_fixed_1000_200_ff587cb7"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 384,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "",
+   "name": "open access",
+   "out": "rs-tenant.A_lib_open_access_default_384_words_300_30_f_1e_05_8da48220"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "rs-tenant.A_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_default_768_f10928e9"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 768,
+   "embed": "",
+   "model": "",
+   "name": "open access",
+   "out": "rs-tenant.A_lib_open_access_default_768_semantic_breakpoint_eade1437"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 768,
+   "embed": null,
+   "model": "",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "rs-tenant.A_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_default_768_words_300_30_f_1e_05_9d559d52"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 4096,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "",
+   "name": "",
+   "out": "rs-tenant.A_default_4096_fixed_token_512_64_b0c97d86"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 4096,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "",
+   "name": "数据",
+   "out": "rs-tenant.A_lib_default_4096_semantic_breakpoint_82f0ef9f"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 0,
+   "embed": "",
+   "model": "",
+   "name": "",
+   "out": "rs-tenant.A_default_0_da39a3ee"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 0,
+   "embed": null,
+   "model": "",
+   "name": "数据",
+   "out": "rs-tenant.A_lib_default_0_fixed_token_512_64_f4a0c2a4"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "",
+   "name": null,
+   "out": "rs-tenant.A_default_0_sentence_1_cl_u00e9_u00f_c1717cd9"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 384,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "text-embedding-3-small",
+   "name": "Bibliothèque",
+   "out": "rs-tenant.A_lib_biblioth_que_text_embedding_3_small_384_48acd5d5"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 384,
+   "embed": "",
+   "model": "text-embedding-3-small",
+   "name": null,
+   "out": "rs-tenant.A_text_embedding_3_small_384_fixed_1000_200_0826ef2d"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 384,
+   "embed": null,
+   "model": "text-embedding-3-small",
+   "name": "Bibliothèque",
+   "out": "rs-tenant.A_lib_biblioth_que_text_embedding_3_small_384_sentence_1_cl_u00e9_b4a44a30"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 768,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "text-embedding-3-small",
+   "name": "___",
+   "out": "rs-tenant.A_lib_text_embedding_3_small_768_74d5f32b"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "text-embedding-3-small",
+   "name": "open-access",
+   "out": "rs-tenant.A_lib_open_access_text_embedding_3_small_768_fixed_1000_200_d9bda484"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 768,
+   "embed": "",
+   "model": "text-embedding-3-small",
+   "name": "___",
+   "out": "rs-tenant.A_lib_text_embedding_3_small_768_sentence_1_cl_u00e9_97f16574"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "",
+   "dim": 4096,
+   "embed": null,
+   "model": "text-embedding-3-small",
+   "name": "open-access",
+   "out": "rs-tenant.A_lib_open_access_text_embedding_3_small_4096_985aada7"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 4096,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "text-embedding-3-small",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "rs-tenant.A_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_text_embedding_3_small_4096_fixed_1000_200_c892cb8f"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 4096,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "text-embedding-3-small",
+   "name": "open access",
+   "out": "rs-tenant.A_lib_open_access_text_embedding_3_small_4096_words_300_30_f_1e_05_e0fb0a95"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "",
+   "dim": 0,
+   "embed": "",
+   "model": "text-embedding-3-small",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "rs-tenant.A_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_text_embedding_3_small_0_267340b7"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 0,
+   "embed": null,
+   "model": "text-embedding-3-small",
+   "name": "open access",
+   "out": "rs-tenant.A_lib_open_access_text_embedding_3_small_0_semantic_breakpoint_bab849f5"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "text-embedding-3-small",
+   "name": "数据",
+   "out": "rs-tenant.A_lib_text_embedding_3_small_0_words_300_30_f_1e_05_ce4a6f53"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 384,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "",
+   "out": "rs-tenant.A_baai_bge_base_en_v1_5_384_fixed_token_512_64_34016f78"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 384,
+   "embed": "",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "数据",
+   "out": "rs-tenant.A_lib_baai_bge_base_en_v1_5_384_semantic_breakpoint_bebd3c1a"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 768,
+   "embed": null,
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "",
+   "out": "rs-tenant.A_baai_bge_base_en_v1_5_768_0896d168"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "Bibliothèque",
+   "out": "rs-tenant.A_lib_biblioth_que_baai_bge_base_en_v1_5_768_fixed_token_512_64_8534eac7"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": null,
+   "out": "rs-tenant.A_baai_bge_base_en_v1_5_768_sentence_1_cl_u00e9_u00f_c5a6e64b"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 4096,
+   "embed": "",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "Bibliothèque",
+   "out": "rs-tenant.A_lib_biblioth_que_baai_bge_base_en_v1_5_4096_a9fff56e"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 4096,
+   "embed": null,
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": null,
+   "out": "rs-tenant.A_baai_bge_base_en_v1_5_4096_fixed_1000_200_190b0f08"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 4096,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "open-access",
+   "out": "rs-tenant.A_lib_open_access_baai_bge_base_en_v1_5_4096_sentence_1_cl_u00e9_f9f5bd5a"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 0,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "___",
+   "out": "rs-tenant.A_lib_baai_bge_base_en_v1_5_0_9d6f1488"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 0,
+   "embed": "",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "open-access",
+   "out": "rs-tenant.A_lib_open_access_baai_bge_base_en_v1_5_0_fixed_1000_200_324276d5"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 0,
+   "embed": null,
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": "___",
+   "out": "rs-tenant.A_lib_baai_bge_base_en_v1_5_0_sentence_1_cl_u00e9_20b712e5"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "",
+   "dim": 384,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "open access",
+   "out": "rs-tenant.A_lib_open_access_nvidia_llama_embed_nemot_384_3e7df839"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 384,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "rs-tenant.A_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_nvidia_llama_embed_nemot_384_fixed_1000_200_f9f94988"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 384,
+   "embed": "",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "open access",
+   "out": "rs-tenant.A_lib_open_access_nvidia_llama_embed_nemot_384_words_300_30_f_1e_05_cd7ca734"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "",
+   "dim": 768,
+   "embed": null,
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "rs-tenant.A_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_nvidia_llama_embed_nemot_768_aeff4676"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 768,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "",
+   "out": "rs-tenant.A_nvidia_llama_embed_nemotron_8b_768_semantic_breakpoint_perc_ee1d605b"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "数据",
+   "out": "rs-tenant.A_lib_nvidia_llama_embed_nemot_768_words_300_30_f_1e_05_19229aa2"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 4096,
+   "embed": "",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "",
+   "out": "rs-tenant.A_nvidia_llama_embed_nemotron_8b_4096_fixed_token_512_64_b2dc2199"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 4096,
+   "embed": null,
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "数据",
+   "out": "rs-tenant.A_lib_nvidia_llama_embed_nemot_4096_semantic_breakpoint_e271e1a8"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": null,
+   "out": "rs-tenant.A_nvidia_llama_embed_nemotron_8b_0_ba4a7226"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 0,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": "Bibliothèque",
+   "out": "rs-tenant.A_lib_biblioth_que_nvidia_llama_embed_nemot_0_fixed_token_512_64_2bb68c66"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 0,
+   "embed": "",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": null,
+   "out": "rs-tenant.A_nvidia_llama_embed_nemotron_8b_0_sentence_1_cl_u00e9_u00f_080409b7"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 384,
+   "embed": null,
+   "model": "Ünïcode Model ✓",
+   "name": "Bibliothèque",
+   "out": "rs-tenant.A_lib_biblioth_que_n_code_model_384_1084f531"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 384,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "Ünïcode Model ✓",
+   "name": "___",
+   "out": "rs-tenant.A_lib_n_code_model_384_fixed_token_512_64_f304232a"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 384,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "Ünïcode Model ✓",
+   "name": "open-access",
+   "out": "rs-tenant.A_lib_open_access_n_code_model_384_sentence_1_cl_u00e9_16dab8bc"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 768,
+   "embed": "",
+   "model": "Ünïcode Model ✓",
+   "name": "___",
+   "out": "rs-tenant.A_lib_n_code_model_768_fb6980a8"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 768,
+   "embed": null,
+   "model": "Ünïcode Model ✓",
+   "name": "open-access",
+   "out": "rs-tenant.A_lib_open_access_n_code_model_768_fixed_1000_200_6cc9177d"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 768,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "Ünïcode Model ✓",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "rs-tenant.A_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_n_code_model_768_sentence_1_cl_u00e9_44d66e1c"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "",
+   "dim": 4096,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "Ünïcode Model ✓",
+   "name": "open access",
+   "out": "rs-tenant.A_lib_open_access_n_code_model_4096_bdb75a1b"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 4096,
+   "embed": "",
+   "model": "Ünïcode Model ✓",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "rs-tenant.A_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_n_code_model_4096_fixed_1000_200_57437766"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 4096,
+   "embed": null,
+   "model": "Ünïcode Model ✓",
+   "name": "open access",
+   "out": "rs-tenant.A_lib_open_access_n_code_model_4096_words_300_30_f_1e_05_b007f5cc"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "",
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "Ünïcode Model ✓",
+   "name": "数据",
+   "out": "rs-tenant.A_lib_n_code_model_0_ad182026"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 0,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "Ünïcode Model ✓",
+   "name": "",
+   "out": "rs-tenant.A_n_code_model_0_semantic_breakpoint_perc_2dc5a820"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 0,
+   "embed": "",
+   "model": "Ünïcode Model ✓",
+   "name": "数据",
+   "out": "rs-tenant.A_lib_n_code_model_0_words_300_30_f_1e_05_619c7f11"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 384,
+   "embed": null,
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "",
+   "out": "rs-tenant.A_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_384_fixed_token_512_64_f43d8e3b"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 384,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "Bibliothèque",
+   "out": "rs-tenant.A_lib_biblioth_que_xxxxxxxxxxxxxxxxxxxxxxxx_384_semantic_breakpoint_5d2db359"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": null,
+   "out": "rs-tenant.A_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_768_644b1e08"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "Bibliothèque",
+   "out": "rs-tenant.A_lib_biblioth_que_xxxxxxxxxxxxxxxxxxxxxxxx_768_fixed_token_512_64_e87a776e"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 768,
+   "embed": null,
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": null,
+   "out": "rs-tenant.A_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_768_sentence_1_cl_u00e9_u00f_754ca3a3"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 4096,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "open-access",
+   "out": "rs-tenant.A_lib_open_access_xxxxxxxxxxxxxxxxxxxxxxxx_4096_181e8574"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 4096,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "___",
+   "out": "rs-tenant.A_lib_xxxxxxxxxxxxxxxxxxxxxxxx_4096_fixed_token_512_64_e1d50d5f"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 4096,
+   "embed": "",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "open-access",
+   "out": "rs-tenant.A_lib_open_access_xxxxxxxxxxxxxxxxxxxxxxxx_4096_sentence_1_cl_u00e9_0418d10a"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 0,
+   "embed": null,
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "___",
+   "out": "rs-tenant.A_lib_xxxxxxxxxxxxxxxxxxxxxxxx_0_96911355"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "open access",
+   "out": "rs-tenant.A_lib_open_access_xxxxxxxxxxxxxxxxxxxxxxxx_0_fixed_1000_200_0aaa038b"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 0,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "rs-tenant.A_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_xxxxxxxxxxxxxxxxxxxxxxxx_0_sentence_1_cl_u00e9_586c3209"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "",
+   "dim": 384,
+   "embed": "",
+   "model": "__under__score__",
+   "name": "open access",
+   "out": "rs-tenant.A_lib_open_access_under_score_384_135ce1f5"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 384,
+   "embed": null,
+   "model": "__under__score__",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "rs-tenant.A_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_under_score_384_fixed_1000_200_766e55b2"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 384,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "__under__score__",
+   "name": "",
+   "out": "rs-tenant.A_under_score_384_words_300_30_f_1e_05_g_1_b52ad941"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "__under__score__",
+   "name": "数据",
+   "out": "rs-tenant.A_lib_under_score_768_af6e573e"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 768,
+   "embed": "",
+   "model": "__under__score__",
+   "name": "",
+   "out": "rs-tenant.A_under_score_768_semantic_breakpoint_perc_d95c6f29"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 768,
+   "embed": null,
+   "model": "__under__score__",
+   "name": "数据",
+   "out": "rs-tenant.A_lib_under_score_768_words_300_30_f_1e_05_b6c05e40"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 4096,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "__under__score__",
+   "name": null,
+   "out": "rs-tenant.A_under_score_4096_fixed_token_512_64_84273c7b"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 4096,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "__under__score__",
+   "name": "Bibliothèque",
+   "out": "rs-tenant.A_lib_biblioth_que_under_score_4096_semantic_breakpoint_56fc09ef"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 0,
+   "embed": "",
+   "model": "__under__score__",
+   "name": null,
+   "out": "rs-tenant.A_under_score_0_a861344e"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 0,
+   "embed": null,
+   "model": "__under__score__",
+   "name": "Bibliothèque",
+   "out": "rs-tenant.A_lib_biblioth_que_under_score_0_fixed_token_512_64_22cadbc7"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "__under__score__",
+   "name": "___",
+   "out": "rs-tenant.A_lib_under_score_0_semantic_breakpoint_a1ac43bc"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 384,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "A-B.C/D",
+   "name": "open-access",
+   "out": "rs-tenant.A_lib_open_access_a_b_c_d_384_08e45b95"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed_token/512/64",
+   "dim": 384,
+   "embed": "",
+   "model": "A-B.C/D",
+   "name": "___",
+   "out": "rs-tenant.A_lib_a_b_c_d_384_fixed_token_512_64_715cb954"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 384,
+   "embed": null,
+   "model": "A-B.C/D",
+   "name": "open-access",
+   "out": "rs-tenant.A_lib_open_access_a_b_c_d_384_sentence_1_cl_u00e9_abc55231"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": null,
+   "dim": 768,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "A-B.C/D",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "rs-tenant.A_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_a_b_c_d_768_e20adb51"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "A-B.C/D",
+   "name": "open access",
+   "out": "rs-tenant.A_lib_open_access_a_b_c_d_768_fixed_1000_200_a7434a06"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 768,
+   "embed": "",
+   "model": "A-B.C/D",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_b_b_b_b_b_b_b_b_b_b",
+   "out": "rs-tenant.A_lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_a_b_c_d_768_sentence_1_cl_u00e9_4bf20fda"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "",
+   "dim": 4096,
+   "embed": null,
+   "model": "A-B.C/D",
+   "name": "open access",
+   "out": "rs-tenant.A_lib_open_access_a_b_c_d_4096_60c9875b"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "fixed/1000/200",
+   "dim": 4096,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "A-B.C/D",
+   "name": "数据",
+   "out": "rs-tenant.A_lib_a_b_c_d_4096_fixed_1000_200_e0f3b911"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 4096,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "A-B.C/D",
+   "name": "",
+   "out": "rs-tenant.A_a_b_c_d_4096_words_300_30_f_1e_05_g_1_4f423039"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "",
+   "dim": 0,
+   "embed": "",
+   "model": "A-B.C/D",
+   "name": "数据",
+   "out": "rs-tenant.A_lib_a_b_c_d_0_4bc2e63e"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "semantic///{\"breakpoint_percentile_threshold\":95.0,\"buffer_size\":2}",
+   "dim": 0,
+   "embed": null,
+   "model": "A-B.C/D",
+   "name": "",
+   "out": "rs-tenant.A_a_b_c_d_0_semantic_breakpoint_perc_f85c31e8"
+  },
+  {
+   "base": "rs-tenant.A",
+   "chunk": "words/300/30/{\"f\":1e-05,\"g\":1234567.0,\"h\":1e+16,\"i\":[true,null,0.1],\"j\":{\"a\":2,\"b\":1}}",
+   "dim": 0,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "A-B.C/D",
+   "name": "Bibliothèque",
+   "out": "rs-tenant.A_lib_biblioth_que_a_b_c_d_0_words_300_30_f_1e_05_f7e26a7d"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": null,
+   "model": null,
+   "name": null,
+   "out": "ragstack_default_768_da39a3ee"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": null,
+   "name": null,
+   "out": "ragstack_default_768_530314e3"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": null,
+   "model": null,
+   "name": null,
+   "out": "ragstack_default_768_fixed_token_512_64_bb82a36c"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": null,
+   "name": null,
+   "out": "ragstack_default_768_fixed_token_512_64_1432359e"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": null,
+   "model": "",
+   "name": null,
+   "out": "ragstack_default_768_da39a3ee"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "",
+   "name": null,
+   "out": "ragstack_default_768_530314e3"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": null,
+   "model": "",
+   "name": null,
+   "out": "ragstack_default_768_fixed_token_512_64_bb82a36c"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "",
+   "name": null,
+   "out": "ragstack_default_768_fixed_token_512_64_1432359e"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": null,
+   "model": "text-embedding-3-small",
+   "name": null,
+   "out": "ragstack_text_embedding_3_small_768_452995af"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "text-embedding-3-small",
+   "name": null,
+   "out": "ragstack_text_embedding_3_small_768_b170831d"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": null,
+   "model": "text-embedding-3-small",
+   "name": null,
+   "out": "ragstack_text_embedding_3_small_768_fixed_token_512_64_4b10b5b2"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "text-embedding-3-small",
+   "name": null,
+   "out": "ragstack_text_embedding_3_small_768_fixed_token_512_64_679ce3a6"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": null,
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": null,
+   "out": "ragstack_baai_bge_base_en_v1_5_768_0896d168"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": null,
+   "out": "ragstack_baai_bge_base_en_v1_5_768_fa5fc589"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": null,
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": null,
+   "out": "ragstack_baai_bge_base_en_v1_5_768_fixed_token_512_64_a3c446b1"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "BAAI/bge-base-en-v1.5",
+   "name": null,
+   "out": "ragstack_baai_bge_base_en_v1_5_768_fixed_token_512_64_d3f3865b"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": null,
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": null,
+   "out": "ragstack_nvidia_llama_embed_nemotron_8b_768_3c479e44"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": null,
+   "out": "ragstack_nvidia_llama_embed_nemotron_8b_768_af9b3444"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": null,
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": null,
+   "out": "ragstack_nvidia_llama_embed_nemotron_8b_768_fixed_token_512_64_fc8ed660"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "nvidia/llama-embed-nemotron-8b",
+   "name": null,
+   "out": "ragstack_nvidia_llama_embed_nemotron_8b_768_fixed_token_512_64_7bcb10e8"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": null,
+   "model": "Ünïcode Model ✓",
+   "name": null,
+   "out": "ragstack_n_code_model_768_d7a21aa4"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "Ünïcode Model ✓",
+   "name": null,
+   "out": "ragstack_n_code_model_768_af429dca"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": null,
+   "model": "Ünïcode Model ✓",
+   "name": null,
+   "out": "ragstack_n_code_model_768_fixed_token_512_64_459a05a8"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "Ünïcode Model ✓",
+   "name": null,
+   "out": "ragstack_n_code_model_768_fixed_token_512_64_439a8c8b"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": null,
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": null,
+   "out": "ragstack_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_768_06ced2e0"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": null,
+   "out": "ragstack_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_768_644b1e08"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": null,
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": null,
+   "out": "ragstack_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_768_fixed_token_512_64_91968c8c"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": null,
+   "out": "ragstack_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_768_fixed_token_512_64_3cb20378"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": null,
+   "model": "__under__score__",
+   "name": null,
+   "out": "ragstack_under_score_768_a861344e"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "__under__score__",
+   "name": null,
+   "out": "ragstack_under_score_768_1c91f6fb"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": null,
+   "model": "__under__score__",
+   "name": null,
+   "out": "ragstack_under_score_768_fixed_token_512_64_f63c2853"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "__under__score__",
+   "name": null,
+   "out": "ragstack_under_score_768_fixed_token_512_64_818ed19b"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": null,
+   "model": "A-B.C/D",
+   "name": null,
+   "out": "ragstack_a_b_c_d_768_ecbdea63"
+  },
+  {
+   "base": "ragstack",
+   "chunk": null,
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "A-B.C/D",
+   "name": null,
+   "out": "ragstack_a_b_c_d_768_128e115e"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": null,
+   "model": "A-B.C/D",
+   "name": null,
+   "out": "ragstack_a_b_c_d_768_fixed_token_512_64_2f4cf0ae"
+  },
+  {
+   "base": "ragstack",
+   "chunk": "fixed_token/512/64",
+   "dim": 768,
+   "embed": "{\"embedding_query_prefix\":\"query: \"}",
+   "model": "A-B.C/D",
+   "name": null,
+   "out": "ragstack_a_b_c_d_768_fixed_token_512_64_22ca19ea"
+  }
+ ],
+ "role_identity": [
+  {
+   "fields": null,
+   "out": ""
+  },
+  {
+   "fields": {},
+   "out": ""
+  },
+  {
+   "fields": {
+    "embedding_query_prefix": ""
+   },
+   "out": ""
+  },
+  {
+   "fields": {
+    "embedding_query_extra_body": {}
+   },
+   "out": ""
+  },
+  {
+   "fields": {
+    "embedding_query_prefix": "query: "
+   },
+   "out": "{\"embedding_query_prefix\":\"query: \"}"
+  },
+  {
+   "fields": {
+    "embedding_output_dim": 512,
+    "embedding_passage_prefix": "passage: "
+   },
+   "out": "{\"embedding_output_dim\":512,\"embedding_passage_prefix\":\"passage: \"}"
+  },
+  {
+   "fields": {
+    "embedding_query_extra_body": {
+     "a": null,
+     "b": [
+      1,
+      2.0
+     ]
+    },
+    "embedding_query_prefix": "é\n🧬\t\""
+   },
+   "out": "{\"embedding_query_extra_body\":{\"a\":null,\"b\":[1,2.0]},\"embedding_query_prefix\":\"é\\n🧬\\t\\\"\"}"
+  }
+ ],
+ "spec_hash": [
+  {
+   "chunk": "//",
+   "dim": 0,
+   "embed": "",
+   "model": "",
+   "out": "df8d45e2"
+  },
+  {
+   "chunk": "fixed/1000/200",
+   "dim": 1536,
+   "embed": "",
+   "model": "text-embedding-3-small",
+   "out": "9e7b81c8"
+  },
+  {
+   "chunk": "sentence/-1//{\"cl\\u00e9\":\"\\u00fc\",\"size_unit\":\"tokens\"}",
+   "dim": 768,
+   "embed": "{\"embedding_output_dim\":1024,\"embedding_passage_prefix\":\"passage: \",\"embedding_query_extra_body\":{\"input_type\":\"query\",\"n\":1.0},\"embedding_query_prefix\":\"Instruct: é\\nQuery: \"}",
+   "model": "modèle",
+   "out": "3e76a59e"
+  }
+ ]
+}
