@@ -1,0 +1,367 @@
+{
+ "answers": {
+  "get": {
+   "": null,
+   " bvbrc:alice": null,
+   "1efecaf0fddd47d492027cb170ff43c4": null,
+   "BVBRC:alice": null,
+   "bvbrc:ALICE": null,
+   "bvbrc:alice": {
+    "created_by": "",
+    "disabled": false,
+    "disabled_at": "",
+    "disabled_by": "",
+    "display_name": "",
+    "email": "",
+    "enabled_at": "",
+    "enabled_by": "",
+    "first_seen_at": "2026-12-24T02:37:05.358693+00:00",
+    "issuer": "bvbrc",
+    "kind": "human",
+    "last_seen_at": "2026-12-24T02:37:05.358693+00:00",
+    "provisional": false,
+    "purpose": "",
+    "role": "",
+    "role_set_at": "",
+    "role_set_by": "",
+    "subject": "bvbrc:alice"
+   },
+   "bvbrc:alice ": null,
+   "bvbrc:bob": {
+    "created_by": "",
+    "disabled": false,
+    "disabled_at": "",
+    "disabled_by": "",
+    "display_name": "",
+    "email": "",
+    "enabled_at": "",
+    "enabled_by": "",
+    "first_seen_at": "2026-12-24T02:37:05.374333+00:00",
+    "issuer": "bvbrc",
+    "kind": "human",
+    "last_seen_at": "",
+    "provisional": true,
+    "purpose": "",
+    "role": "",
+    "role_set_at": "",
+    "role_set_by": "",
+    "subject": "bvbrc:bob"
+   },
+   "nobody": null,
+   "oidc:ümlaut-ß": null,
+   "public": null,
+   "svc-ingest\u0000": null,
+   "svc-late": {
+    "created_by": "bvbrc:alice",
+    "disabled": true,
+    "disabled_at": "2026-12-24T02:37:05.369123+00:00",
+    "disabled_by": "bvbrc:alice",
+    "display_name": "",
+    "email": "",
+    "enabled_at": "",
+    "enabled_by": "",
+    "first_seen_at": "2026-12-24T02:37:05.366337+00:00",
+    "issuer": "",
+    "kind": "service",
+    "last_seen_at": "",
+    "provisional": false,
+    "purpose": "only in the wal",
+    "role": "",
+    "role_set_at": "",
+    "role_set_by": "",
+    "subject": "svc-late"
+   },
+   "system:backfill": null
+  },
+  "grants_for_subject": {
+   "": [],
+   " bvbrc:alice": [],
+   "1efecaf0fddd47d492027cb170ff43c4": [],
+   "BVBRC:alice": [],
+   "bvbrc:ALICE": [],
+   "bvbrc:alice": [
+    {
+     "collection_id": "c-one",
+     "grant_option": false,
+     "granted_at": "2026-12-24T02:37:05.362326+00:00",
+     "granted_by": "bvbrc:alice",
+     "grantee_id": "bvbrc:alice",
+     "grantee_type": "user",
+     "id": "a1b32bc35b7e4d6e869786dd6a418f63",
+     "permission": "owner",
+     "revoked_at": "",
+     "revoked_by": ""
+    }
+   ],
+   "bvbrc:alice ": [],
+   "bvbrc:bob": [
+    {
+     "collection_id": "c-one",
+     "grant_option": false,
+     "granted_at": "2026-12-24T02:37:05.377632+00:00",
+     "granted_by": "bvbrc:alice",
+     "grantee_id": "1efecaf0fddd47d492027cb170ff43c4",
+     "grantee_type": "group",
+     "id": "19065ed533ae4d3c8fff181c9e75fcc6",
+     "permission": "read",
+     "revoked_at": "",
+     "revoked_by": ""
+    },
+    {
+     "collection_id": "c-two",
+     "grant_option": false,
+     "granted_at": "2026-12-24T02:37:05.379603+00:00",
+     "granted_by": "bvbrc:bob",
+     "grantee_id": "bvbrc:bob",
+     "grantee_type": "user",
+     "id": "b19f195790ab449eaf5347da857ffe85",
+     "permission": "owner",
+     "revoked_at": "",
+     "revoked_by": ""
+    }
+   ],
+   "nobody": [],
+   "oidc:ümlaut-ß": [],
+   "public": [],
+   "svc-ingest\u0000": [],
+   "svc-late": [],
+   "system:backfill": []
+  },
+  "owner_of": {
+   "": null,
+   "C-alpha": null,
+   "c-ALPHA": null,
+   "c-alpha ": null,
+   "c-one": "bvbrc:alice",
+   "c-two": "bvbrc:bob",
+   "nope": null,
+   "ü": null
+  },
+  "owners_of": [
+   {
+    "ids": [
+     "c-one",
+     "c-two"
+    ],
+    "owners": {
+     "c-one": "bvbrc:alice",
+     "c-two": "bvbrc:bob"
+    }
+   },
+   {
+    "ids": [],
+    "owners": {}
+   },
+   {
+    "ids": [
+     "nope"
+    ],
+    "owners": {
+     "nope": null
+    }
+   },
+   {
+    "ids": [
+     "c-alpha",
+     "c-alpha",
+     "nope",
+     "C-ALPHA"
+    ],
+    "owners": {
+     "C-ALPHA": null,
+     "c-alpha": null,
+     "nope": null
+    }
+   },
+   {
+    "ids": [
+     "c-moved",
+     "c-noowner",
+     "c-delta"
+    ],
+    "owners": {
+     "c-delta": null,
+     "c-moved": null,
+     "c-noowner": null
+    }
+   }
+  ],
+  "service_account_disabled": {
+   "": false,
+   " bvbrc:alice": false,
+   "1efecaf0fddd47d492027cb170ff43c4": false,
+   "BVBRC:alice": false,
+   "bvbrc:ALICE": false,
+   "bvbrc:alice": false,
+   "bvbrc:alice ": false,
+   "bvbrc:bob": false,
+   "nobody": false,
+   "oidc:ümlaut-ß": false,
+   "public": false,
+   "svc-ingest\u0000": false,
+   "svc-late": true,
+   "system:backfill": false
+  },
+  "shares_for": {
+   "": [],
+   "C-alpha": [],
+   "c-ALPHA": [],
+   "c-alpha ": [],
+   "c-one": [
+    {
+     "collection_id": "c-one",
+     "grant_option": false,
+     "granted_at": "2026-12-24T02:37:05.362326+00:00",
+     "granted_by": "bvbrc:alice",
+     "grantee_id": "bvbrc:alice",
+     "grantee_type": "user",
+     "id": "a1b32bc35b7e4d6e869786dd6a418f63",
+     "permission": "owner",
+     "revoked_at": "",
+     "revoked_by": ""
+    },
+    {
+     "collection_id": "c-one",
+     "grant_option": false,
+     "granted_at": "2026-12-24T02:37:05.377632+00:00",
+     "granted_by": "bvbrc:alice",
+     "grantee_id": "1efecaf0fddd47d492027cb170ff43c4",
+     "grantee_type": "group",
+     "id": "19065ed533ae4d3c8fff181c9e75fcc6",
+     "permission": "read",
+     "revoked_at": "",
+     "revoked_by": ""
+    }
+   ],
+   "c-two": [
+    {
+     "collection_id": "c-two",
+     "grant_option": false,
+     "granted_at": "2026-12-24T02:37:05.379603+00:00",
+     "granted_by": "bvbrc:bob",
+     "grantee_id": "bvbrc:bob",
+     "grantee_type": "user",
+     "id": "b19f195790ab449eaf5347da857ffe85",
+     "permission": "owner",
+     "revoked_at": "",
+     "revoked_by": ""
+    }
+   ],
+   "nope": [],
+   "ü": []
+  },
+  "shares_for_all": {
+   "": [],
+   "C-alpha": [],
+   "c-ALPHA": [],
+   "c-alpha ": [],
+   "c-one": [
+    {
+     "collection_id": "c-one",
+     "grant_option": false,
+     "granted_at": "2026-12-24T02:37:05.362326+00:00",
+     "granted_by": "bvbrc:alice",
+     "grantee_id": "bvbrc:alice",
+     "grantee_type": "user",
+     "id": "a1b32bc35b7e4d6e869786dd6a418f63",
+     "permission": "owner",
+     "revoked_at": "",
+     "revoked_by": ""
+    },
+    {
+     "collection_id": "c-one",
+     "grant_option": false,
+     "granted_at": "2026-12-24T02:37:05.377632+00:00",
+     "granted_by": "bvbrc:alice",
+     "grantee_id": "1efecaf0fddd47d492027cb170ff43c4",
+     "grantee_type": "group",
+     "id": "19065ed533ae4d3c8fff181c9e75fcc6",
+     "permission": "read",
+     "revoked_at": "",
+     "revoked_by": ""
+    }
+   ],
+   "c-two": [
+    {
+     "collection_id": "c-two",
+     "grant_option": false,
+     "granted_at": "2026-12-24T02:37:05.379603+00:00",
+     "granted_by": "bvbrc:bob",
+     "grantee_id": "bvbrc:bob",
+     "grantee_type": "user",
+     "id": "b19f195790ab449eaf5347da857ffe85",
+     "permission": "owner",
+     "revoked_at": "",
+     "revoked_by": ""
+    }
+   ],
+   "nope": [],
+   "ü": []
+  },
+  "stored_role_is_admin": {
+   "": false,
+   " bvbrc:alice": false,
+   "1efecaf0fddd47d492027cb170ff43c4": false,
+   "BVBRC:alice": false,
+   "bvbrc:ALICE": false,
+   "bvbrc:alice": false,
+   "bvbrc:alice ": false,
+   "bvbrc:bob": false,
+   "nobody": false,
+   "oidc:ümlaut-ß": false,
+   "public": false,
+   "svc-ingest\u0000": false,
+   "svc-late": false,
+   "system:backfill": false
+  }
+ },
+ "questions": {
+  "collections": [
+   "c-one",
+   "c-two",
+   "nope",
+   "c-ALPHA",
+   "C-alpha",
+   "",
+   "c-alpha ",
+   "ü"
+  ],
+  "owner_lists": [
+   [
+    "c-one",
+    "c-two"
+   ],
+   [],
+   [
+    "nope"
+   ],
+   [
+    "c-alpha",
+    "c-alpha",
+    "nope",
+    "C-ALPHA"
+   ],
+   [
+    "c-moved",
+    "c-noowner",
+    "c-delta"
+   ]
+  ],
+  "subjects": [
+   "bvbrc:alice",
+   "bvbrc:bob",
+   "svc-late",
+   "1efecaf0fddd47d492027cb170ff43c4",
+   "public",
+   "nobody",
+   "",
+   "BVBRC:alice",
+   "bvbrc:alice ",
+   " bvbrc:alice",
+   "bvbrc:ALICE",
+   "oidc:ümlaut-ß",
+   "svc-ingest\u0000",
+   "system:backfill"
+  ]
+ }
+}
