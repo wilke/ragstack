@@ -77,7 +77,9 @@ const hexDigits = "0123456789abcdef"
 // appendPyString writes s as serde_json does: '"' and '\\' escaped, \b \f
 // \n \r \t, other C0 controls as \u00xx (lower-case hex), everything else
 // (DEL, U+2028, '<', '&', non-ASCII) raw UTF-8. Invalid UTF-8 is written as
-// U+FFFD (a Go string from encoding/json never holds any).
+// U+FFFD (a Go string from encoding/json never holds any). Parity note: for
+// a lone surrogate Python raises (pydantic-core / httpx cannot encode it)
+// and the request fails, where Go sends U+FFFD; see the package doc.
 func appendPyString(b []byte, s string) []byte {
 	b = append(b, '"')
 	for i := 0; i < len(s); {
@@ -151,7 +153,11 @@ func appendCond(b []byte, c filters.Cond) []byte {
 
 // appendFilter is _build_filter over a Scoped: must from Clauses' must,
 // must_not from its mustNot, omitted when empty. The Scoped's error
-// (filters.ErrUnscoped) is returned and nothing is written.
+// (filters.ErrUnscoped) is returned and nothing is written. Parity note: Go
+// is stricter than _build_filter on two shapes. An empty filter dict is
+// filter=None in Python (an unfiltered read) and a negation-only dict is a
+// must_not-only Filter (no tenant clause); here an empty must is refused
+// with ErrUnscoped, and neither shape can be a Scoped. See the package doc.
 func appendFilter(b []byte, scope filters.Scoped) ([]byte, error) {
 	must, mustNot, err := scope.Clauses()
 	if err != nil {

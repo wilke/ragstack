@@ -23,12 +23,18 @@ const (
 	KindNotFound
 	// KindBadRequest: Qdrant answered 400 or 422 (it refused the request).
 	KindBadRequest
-	// KindUpstream: any other non-2xx answer (5xx, 429, 401, 403, ...).
+	// KindUpstream: any other non-2xx answer (5xx, 429, 401, 403, ...),
+	// including every 3xx: redirects are never followed (qdrant-client
+	// raises UnexpectedResponse for one, which _failure_kind maps to
+	// KIND_ERROR), and a 3xx body is never decoded.
 	KindUpstream
 	// KindProtocol: a 2xx answer this client could not decode.
 	KindProtocol
 	// KindCanceled: the caller's context was canceled (not a deadline).
 	KindCanceled
+	// KindReplyTooLarge: a 2xx reply body exceeded Config.MaxReplyBytes;
+	// nothing of it is decoded. Reason() is "error".
+	KindReplyTooLarge
 )
 
 func (k Kind) String() string {
@@ -47,18 +53,21 @@ func (k Kind) String() string {
 		return "protocol"
 	case KindCanceled:
 		return "canceled"
+	case KindReplyTooLarge:
+		return "reply_too_large"
 	}
 	return "unknown"
 }
 
 // Sentinels for errors.Is; an *Error matches the one of its Kind.
 var (
-	ErrTimeout     = errors.New("vector: qdrant timed out")
-	ErrUnreachable = errors.New("vector: qdrant unreachable")
-	ErrNotFound    = errors.New("vector: qdrant collection not found")
-	ErrBadRequest  = errors.New("vector: qdrant refused the request")
-	ErrUpstream    = errors.New("vector: qdrant answered with an error")
-	ErrProtocol    = errors.New("vector: qdrant reply not understood")
+	ErrTimeout       = errors.New("vector: qdrant timed out")
+	ErrUnreachable   = errors.New("vector: qdrant unreachable")
+	ErrNotFound      = errors.New("vector: qdrant collection not found")
+	ErrBadRequest    = errors.New("vector: qdrant refused the request")
+	ErrUpstream      = errors.New("vector: qdrant answered with an error")
+	ErrProtocol      = errors.New("vector: qdrant reply not understood")
+	ErrReplyTooLarge = errors.New("vector: qdrant reply exceeds the size cap")
 )
 
 // ErrInvalidArgument is returned, before anything is sent, for a call this
@@ -119,6 +128,8 @@ func (e *Error) Is(target error) bool {
 		return e.Kind == KindUpstream
 	case ErrProtocol:
 		return e.Kind == KindProtocol
+	case ErrReplyTooLarge:
+		return e.Kind == KindReplyTooLarge
 	}
 	return false
 }

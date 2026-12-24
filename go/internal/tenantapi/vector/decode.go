@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"math/big"
 	"strconv"
@@ -43,7 +44,8 @@ type ScoredChunk struct {
 // CollectionInfo is collection_health plus the vectors config.
 type CollectionInfo struct {
 	// Status is Qdrant's collection status, lower-case (green, yellow, grey,
-	// red); "green" when absent, as collection_health defaults.
+	// red). Required in the reply (Go refuses a reply without it; Python's
+	// getattr default "green" is unreachable through the pydantic model).
 	Status string
 	// OptimizerOK is false when optimizer_status carries an error.
 	OptimizerOK         bool
@@ -59,74 +61,187 @@ type CollectionInfo struct {
 	VectorDatatype string
 }
 
-type envelope struct {
-	Result json.RawMessage `json:"result"`
-}
+// The reply decoders are strict where encoding/json is lenient: object keys
+// match case-sensitively ("result", "points", "count", ...; encoding/json
+// would take "Result"), a number field refuses a quoted number (json.Number
+// would take "0.5"), and the reply must be exactly one JSON value (trailing
+// data is refused).
 
-func decodeResult(raw []byte, dst any) error {
-	var env envelope
-	if err := unmarshalNumber(raw, &env); err != nil {
-		return err
-	}
-	if len(env.Result) == 0 || bytes.Equal(env.Result, []byte("null")) {
-		return errors.New("reply has no result")
-	}
-	return unmarshalNumber(env.Result, dst)
-}
-
+// unmarshalNumber decodes exactly one JSON value into dst, numbers as
+// json.Number, and refuses trailing data.
 func unmarshalNumber(raw []byte, dst any) error {
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.UseNumber()
 	if err := d.Decode(dst); err != nil {
 		return err
 	}
+	if _, err := d.Token(); err != io.EOF {
+		return errors.New("trailing data after the JSON value")
+	}
 	return nil
 }
 
+// object decodes raw as a JSON object with exact (case-sensitive) keys.
+func object(raw []byte) (map[string]json.RawMessage, error) {
+	if !isKind(raw, '{') {
+		return nil, errors.New("not a JSON object")
+	}
+	var m map[string]json.RawMessage
+	if err := unmarshalNumber(raw, &m); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+// isKind reports whether raw's first non-blank byte is c.
+func isKind(raw []byte, c byte) bool {
+	t := bytes.TrimLeft(raw, " \t\r\n")
+	return len(t) > 0 && t[0] == c
+}
+
+func isNull(raw json.RawMessage) bool {
+	return bytes.Equal(bytes.TrimSpace(raw), []byte("null"))
+}
+
+// number is a JSON number literal (never a quoted one).
+func number(raw json.RawMessage) (json.Number, error) {
+	t := bytes.TrimSpace(raw)
+	if len(t) == 0 || !(t[0] == '-' || (t[0] >= '0' && t[0] <= '9')) {
+		return "", errors.New("not a JSON number")
+	}
+	var n json.Number
+	if err := unmarshalNumber(t, &n); err != nil {
+		return "", err
+	}
+	return n, nil
+}
+
+// nonNegInt is a JSON integer literal >= 0.
+func nonNegInt(raw json.RawMessage) (int64, error) {
+	n, err := number(raw)
+	if err != nil {
+		return 0, err
+	}
+	i, err := strconv.ParseInt(string(n), 10, 64)
+	if err != nil || i < 0 {
+		return 0, errors.New("not a non-negative integer")
+	}
+	return i, nil
+}
+
+func decodeResult(raw []byte) (json.RawMessage, error) {
+	env, err := object(raw)
+	if err != nil {
+		return nil, err
+	}
+	res, ok := env["result"]
+	if !ok || isNull(res) {
+		return nil, errors.New("reply has no result")
+	}
+	return res, nil
+}
+
 type wirePoint struct {
-	ID      json.RawMessage `json:"id"`
-	Score   json.Number     `json:"score"`
-	Payload map[string]any  `json:"payload"`
+	ID      json.RawMessage
+	Score   float64
+	Payload map[string]any
 	// vector (unnamed list, named map, or null) is not requested and is
 	// ignored when present.
 }
 
-func decodeSearch(raw []byte) ([]ScoredChunk, error) {
-	var res struct {
-		Points *[]wirePoint `json:"points"`
+// decodePoint reads one point object; withScore requires a numeric score.
+func decodePoint(raw json.RawMessage, withScore bool) (wirePoint, error) {
+	m, err := object(raw)
+	if err != nil {
+		return wirePoint{}, errors.New("point is not an object")
 	}
-	if err := decodeResult(raw, &res); err != nil {
+	p := wirePoint{ID: m["id"]}
+	if withScore {
+		sc, ok := m["score"]
+		if !ok {
+			return wirePoint{}, errors.New("point has no numeric score")
+		}
+		n, err := number(sc)
+		if err != nil {
+			return wirePoint{}, errors.New("point has no numeric score")
+		}
+		if p.Score, err = strconv.ParseFloat(string(n), 64); err != nil {
+			return wirePoint{}, errors.New("point has no numeric score")
+		}
+	}
+	if pl, ok := m["payload"]; ok && !isNull(pl) {
+		if !isKind(pl, '{') {
+			return wirePoint{}, errors.New("point payload is not an object")
+		}
+		if err := unmarshalNumber(pl, &p.Payload); err != nil {
+			return wirePoint{}, err
+		}
+	}
+	return p, nil
+}
+
+func decodePoints(raw json.RawMessage, withScore bool) ([]wirePoint, error) {
+	if !isKind(raw, '[') {
+		return nil, errors.New("points is not a list")
+	}
+	var items []json.RawMessage
+	if err := unmarshalNumber(raw, &items); err != nil {
 		return nil, err
 	}
-	if res.Points == nil {
-		return nil, errors.New("reply has no points")
-	}
-	out := make([]ScoredChunk, 0, len(*res.Points))
-	for _, p := range *res.Points {
-		id, err := pointIDText(p.ID)
+	out := make([]wirePoint, 0, len(items))
+	for _, it := range items {
+		p, err := decodePoint(it, withScore)
 		if err != nil {
 			return nil, err
 		}
-		score, err := strconv.ParseFloat(string(p.Score), 64)
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+func decodeSearch(raw []byte) ([]ScoredChunk, error) {
+	resRaw, err := decodeResult(raw)
+	if err != nil {
+		return nil, err
+	}
+	res, err := object(resRaw)
+	if err != nil {
+		return nil, err
+	}
+	ptsRaw, ok := res["points"]
+	if !ok || isNull(ptsRaw) {
+		return nil, errors.New("reply has no points")
+	}
+	pts, err := decodePoints(ptsRaw, true)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ScoredChunk, 0, len(pts))
+	for _, p := range pts {
+		id, err := pointIDText(p.ID)
 		if err != nil {
-			return nil, errors.New("point has no numeric score")
+			return nil, err
 		}
 		ch, err := chunkFromPayload(p.Payload, id)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ScoredChunk{Chunk: ch, Score: score, PointID: id})
+		out = append(out, ScoredChunk{Chunk: ch, Score: p.Score, PointID: id})
 	}
 	return out, nil
 }
 
 func decodeRetrieve(raw []byte) ([]Chunk, error) {
-	var res []wirePoint
-	if err := decodeResult(raw, &res); err != nil {
+	resRaw, err := decodeResult(raw)
+	if err != nil {
 		return nil, err
 	}
-	out := make([]Chunk, 0, len(res))
-	for _, p := range res {
+	pts, err := decodePoints(resRaw, false)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Chunk, 0, len(pts))
+	for _, p := range pts {
 		id, err := pointIDText(p.ID)
 		if err != nil {
 			return nil, err
@@ -140,98 +255,133 @@ func decodeRetrieve(raw []byte) ([]Chunk, error) {
 	return out, nil
 }
 
+// decodeCount reads result.count: a JSON integer >= 0 (not quoted).
 func decodeCount(raw []byte) (int64, error) {
-	var res struct {
-		Count *json.Number `json:"count"`
-	}
-	if err := decodeResult(raw, &res); err != nil {
+	resRaw, err := decodeResult(raw)
+	if err != nil {
 		return 0, err
 	}
-	if res.Count == nil {
+	res, err := object(resRaw)
+	if err != nil {
+		return 0, err
+	}
+	c, ok := res["count"]
+	if !ok {
 		return 0, errors.New("reply has no count")
 	}
-	return strconv.ParseInt(string(*res.Count), 10, 64)
+	return nonNegInt(c)
 }
 
+// decodeInfo is collection_health over the CollectionInfo model. The fields
+// it reports are required, not defaulted: status (a string),
+// optimizer_status (present), segments_count (an integer >= 0), and the
+// keys points_count and indexed_vectors_count, which Qdrant's model makes
+// nullable (null is 0, as Python's `or 0`). The vectors config stays
+// optional (VectorSize nil when unreadable).
 func decodeInfo(raw []byte) (CollectionInfo, error) {
-	var res struct {
-		Status          any         `json:"status"`
-		OptimizerStatus any         `json:"optimizer_status"`
-		Segments        json.Number `json:"segments_count"`
-		Points          json.Number `json:"points_count"`
-		Indexed         json.Number `json:"indexed_vectors_count"`
-		Config          struct {
-			Params struct {
-				Vectors json.RawMessage `json:"vectors"`
-			} `json:"params"`
-		} `json:"config"`
-	}
-	if err := decodeResult(raw, &res); err != nil {
+	resRaw, err := decodeResult(raw)
+	if err != nil {
 		return CollectionInfo{}, err
 	}
-	info := CollectionInfo{Status: "green", OptimizerOK: true}
-	if s, ok := res.Status.(string); ok {
-		info.Status = strings.ToLower(s)
+	res, err := object(resRaw)
+	if err != nil {
+		return CollectionInfo{}, err
 	}
-	if m, ok := res.OptimizerStatus.(map[string]any); ok {
+	var info CollectionInfo
+	st, ok := res["status"]
+	if !ok {
+		return CollectionInfo{}, errors.New("reply has no status")
+	}
+	var status string
+	if !isKind(st, '"') || unmarshalNumber(st, &status) != nil {
+		return CollectionInfo{}, errors.New("status is not a string")
+	}
+	info.Status = strings.ToLower(status)
+	opt, ok := res["optimizer_status"]
+	if !ok || isNull(opt) {
+		return CollectionInfo{}, errors.New("reply has no optimizer_status")
+	}
+	info.OptimizerOK = true
+	if isKind(opt, '{') {
+		var m map[string]any
+		if err := unmarshalNumber(opt, &m); err != nil {
+			return CollectionInfo{}, err
+		}
 		info.OptimizerOK = !pyTruthy(m["error"])
 	}
-	info.SegmentsCount = numOrZero(res.Segments)
-	info.PointsCount = numOrZero(res.Points)
-	info.IndexedVectorsCount = numOrZero(res.Indexed)
-	info.VectorSize, info.VectorDatatype = vectorsConfig(res.Config.Params.Vectors)
+	seg, ok := res["segments_count"]
+	if !ok {
+		return CollectionInfo{}, errors.New("reply has no segments_count")
+	}
+	if info.SegmentsCount, err = nonNegInt(seg); err != nil {
+		return CollectionInfo{}, fmt.Errorf("segments_count: %w", err)
+	}
+	for _, f := range []struct {
+		key string
+		dst *int64
+	}{{"points_count", &info.PointsCount}, {"indexed_vectors_count", &info.IndexedVectorsCount}} {
+		v, ok := res[f.key]
+		if !ok {
+			return CollectionInfo{}, errors.New("reply has no " + f.key)
+		}
+		if isNull(v) {
+			continue
+		}
+		if *f.dst, err = nonNegInt(v); err != nil {
+			return CollectionInfo{}, fmt.Errorf("%s: %w", f.key, err)
+		}
+	}
+	info.VectorSize, info.VectorDatatype = vectorsConfig(configVectors(res["config"]))
 	return info, nil
 }
 
-func numOrZero(n json.Number) int64 {
-	i, err := strconv.ParseInt(string(n), 10, 64)
+// configVectors is config.params.vectors, case-sensitively; nil when absent.
+func configVectors(cfg json.RawMessage) json.RawMessage {
+	c, err := object(cfg)
 	if err != nil {
-		return 0
+		return nil
 	}
-	return i
-}
-
-type vectorParams struct {
-	Size     *json.Number `json:"size"`
-	Datatype *string      `json:"datatype"`
+	p, err := object(c["params"])
+	if err != nil {
+		return nil
+	}
+	return p["vectors"]
 }
 
 // vectorsConfig is _existing_vector_size and _existing_vector_datatype: an
 // unnamed {size, datatype}, or a named map read only when it has exactly one
-// entry.
+// entry. Keys are case-sensitive and size must be a JSON integer.
 func vectorsConfig(raw json.RawMessage) (*int64, string) {
-	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
+	probe, err := object(raw)
+	if err != nil {
 		return nil, ""
 	}
-	var probe map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &probe); err != nil {
-		return nil, ""
-	}
-	var vp vectorParams
-	if _, unnamed := probe["size"]; unnamed {
-		if json.Unmarshal(raw, &vp) != nil {
-			return nil, ""
-		}
-	} else {
+	vp := probe
+	if _, unnamed := probe["size"]; !unnamed {
 		if len(probe) != 1 {
 			return nil, ""
 		}
 		for _, v := range probe {
-			if json.Unmarshal(v, &vp) != nil {
+			if vp, err = object(v); err != nil {
 				return nil, ""
 			}
 		}
 	}
-	if vp.Size == nil {
+	sz, ok := vp["size"]
+	if !ok {
 		return nil, ""
 	}
-	n, err := strconv.ParseInt(string(*vp.Size), 10, 64)
+	n, err := nonNegInt(sz)
 	if err != nil {
 		return nil, ""
 	}
 	dt := "float32"
-	if vp.Datatype != nil {
-		dt = strings.ToLower(*vp.Datatype)
+	if d, ok := vp["datatype"]; ok && !isNull(d) {
+		var s string
+		if !isKind(d, '"') || unmarshalNumber(d, &s) != nil {
+			return nil, ""
+		}
+		dt = strings.ToLower(s)
 	}
 	return &n, dt
 }

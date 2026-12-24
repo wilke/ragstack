@@ -52,14 +52,57 @@
 //
 // # Deadlines and errors
 //
-// The caller's context is the deadline. Config.Timeout (QDRANT_TIMEOUT) is
-// an upper bound on a single call, never a default that extends the
-// context; the exact count is further bounded at 5 s (_COUNT_TIMEOUT_S) and
-// sends ?timeout=5. Failures are *Error with a Kind (timeout, unreachable,
+// Every call runs under a deadline: context.WithTimeout of Config.Timeout
+// (QDRANT_TIMEOUT; 0 = DefaultTimeout, 5 s, httpx's default, see
+// python/ragstack/config.py:122-128) on top of the caller's context, so the
+// earlier of the two wins and a store that never answers cannot block a
+// caller whose context has no deadline. The exact count is further bounded
+// at 5 s (_COUNT_TIMEOUT_S) and sends ?timeout=5. The default transport is a
+// clone of http.DefaultTransport with MaxConnsPerHost 100 and
+// MaxIdleConnsPerHost 20 (httpx's default Limits; no QDRANT_* setting names
+// them) and ResponseHeaderTimeout equal to the per-call timeout. Failures are *Error with a Kind (timeout, unreachable,
 // not found, bad request, upstream, protocol, canceled) and Reason() in
 // Python's STORE_FAILURE_KINDS (timeout|unreachable|error). Error text names
 // the operation, the collection and the HTTP status; it never carries a
 // vector, a filter key or value, a response body or the API key.
+//
+// # Replies
+//
+// Redirects are never followed (CheckRedirect returns ErrUseLastResponse, as
+// Python's httpx client has follow_redirects=False): a 3xx is a KindUpstream
+// error and its body is never decoded, so neither the api-key nor a vector
+// or filter is re-sent to another host. The status is checked before any
+// body is read; a non-2xx body is read at most 64 KiB and discarded; a 2xx
+// body above Config.MaxReplyBytes (DefaultMaxReplyBytes, 32 MiB) is a
+// KindReplyTooLarge error, never a silent truncation. Decoding is strict:
+// keys are case-sensitive, numbers are unquoted JSON numbers, a count is
+// >= 0, trailing data is refused, and Info requires the fields it reports.
+//
+// Search re-checks each point's payload tenant_id against the scope's
+// Tenants() when the payload carries the field; a point outside the scope
+// is dropped and reported through Config.OnScopeDrop (the request still
+// succeeds). Python's search does not do this; GetChunks keeps Python's
+// payload_matches re-check. Neither changes a byte sent.
+//
+// # Collection names
+//
+// A physical collection name must come from the registry Entry, never from
+// request data. Pool.Collection also refuses "", ".", "..", and any name
+// holding '/', '\\' or a control character, as defence in depth.
+//
+// # Known parity differences (no behaviour change intended)
+//
+//   - A lone surrogate (or any invalid UTF-8) in a string sent to Qdrant is
+//     written as U+FFFD; Python raises (UnicodeEncodeError from
+//     pydantic-core / httpx) and the request fails. Go strings from
+//     encoding/json never hold one, so this is reachable only from a caller
+//     building a Go string by hand.
+//   - Go is stricter than _build_filter on two filter shapes: an empty
+//     filter dict (Python returns filter=None and sends an UNFILTERED read)
+//     and a filter holding only must_not conditions (Python sends
+//     {"must_not":[...]} with no tenant clause). Both are unreachable as a
+//     filters.Scoped, whose Clauses always carry the tenant condition, and
+//     appendFilter refuses an empty must with filters.ErrUnscoped.
 //
 // This package does not log.
 package vector

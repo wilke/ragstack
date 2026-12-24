@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/ragstack/ragstack/internal/settings"
 	"github.com/ragstack/ragstack/internal/tenantapi/filters"
@@ -23,9 +25,34 @@ const SearchHNSWEFMax = 4096
 // timeout from that parameter). A var so tests can shorten it.
 var countExactBound = 5 * time.Second
 
-// maxReplyBytes bounds a reply body read (a search reply with payloads of
-// a few hundred points is well under this).
-const maxReplyBytes = 256 << 20
+// DefaultTimeout bounds one call when Config.Timeout is 0: httpx's own
+// default (httpx/_config.py DEFAULT_TIMEOUT_CONFIG = Timeout(timeout=5.0)),
+// which is what Python's client fell back to before QDRANT_TIMEOUT existed
+// (python/ragstack/config.py:122-127). Settings default QDRANT_TIMEOUT to
+// 30 s (config.py:128), so this applies only to a hand-built Config or an
+// explicit QDRANT_TIMEOUT=0. A call never runs without a deadline.
+const DefaultTimeout = 5 * time.Second
+
+// defaultTimeout is DefaultTimeout as a var so tests can shorten it.
+var defaultTimeout = DefaultTimeout
+
+// DefaultMaxReplyBytes is the cap on a 2xx reply body when
+// Config.MaxReplyBytes is 0. A search of a few hundred points with payloads
+// is well under 1 MiB; a reply above the cap is a typed
+// KindReplyTooLarge error, never silently truncated.
+const DefaultMaxReplyBytes = 32 << 20
+
+// maxErrorBodyBytes is how much of a non-2xx body is read (and discarded,
+// so the connection can be reused); error text never carries the body.
+const maxErrorBodyBytes = 64 << 10
+
+// Transport bounds of the default transport (no QDRANT_* setting names
+// them): httpx's default Limits (max_connections=100,
+// max_keepalive_connections=20), per instance.
+const (
+	maxConnsPerHost     = 100
+	maxIdleConnsPerHost = 20
+)
 
 // Config is what a Pool needs. Build it with ConfigFromSettings.
 type Config struct {
@@ -37,14 +64,24 @@ type Config struct {
 	// APIKey is QDRANT_API_KEY, sent as the "api-key" header to every
 	// instance (the default and every route) when non-empty.
 	APIKey settings.Hidden[string]
-	// Timeout is QDRANT_TIMEOUT: an upper bound on one call. 0 = the
-	// caller's context only.
+	// Timeout is QDRANT_TIMEOUT: an upper bound on one call, applied on top
+	// of the caller's context (the earlier deadline wins). 0 =
+	// DefaultTimeout; there is no unbounded call.
 	Timeout time.Duration
+	// MaxReplyBytes caps a 2xx reply body; 0 = DefaultMaxReplyBytes.
+	MaxReplyBytes int64
+	// OnScopeDrop, when set, is called once per Search reply that held
+	// points whose payload tenant_id is outside the scope's tenants (they
+	// are dropped; see ScopeDrop). It must not block.
+	OnScopeDrop func(ScopeDrop)
 	// HNSWEF is QDRANT_SEARCH_HNSW_EF, sent as params.hnsw_ef with every
 	// search when set (1..SearchHNSWEFMax).
 	HNSWEF *int
 	// Transport overrides the HTTP transport (tests). nil = a clone of
-	// http.DefaultTransport per instance.
+	// http.DefaultTransport per instance with MaxConnsPerHost 100,
+	// MaxIdleConnsPerHost 20 and ResponseHeaderTimeout equal to the
+	// per-call timeout (never shorter than a call may take). Redirects are
+	// never followed, whatever the transport.
 	Transport http.RoundTripper
 }
 
@@ -117,14 +154,23 @@ type Pool struct {
 	routes    map[string]*endpoint // physical name → endpoint
 	endpoints []*endpoint
 	hnswEF    *int
+	onDrop    func(ScopeDrop)
 }
 
 type endpoint struct {
-	base    string // no trailing slash
-	client  *http.Client
-	apiKey  settings.Hidden[string]
-	timeout time.Duration
+	base     string // no trailing slash
+	client   *http.Client
+	apiKey   settings.Hidden[string]
+	timeout  time.Duration // > 0
+	maxReply int64         // > 0
 }
+
+// noRedirect makes a 3xx the final answer: following one would re-send the
+// api-key (and, for 307/308, the vector and tenant filter) to whatever host
+// the Location names, and a 302/303 would turn the scoped POST into an
+// unfiltered GET. Python's httpx client does not follow redirects either
+// (follow_redirects=False); do() reports the 3xx as KindUpstream.
+func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 // NewPool validates cfg and builds the pool. It sends nothing.
 func NewPool(cfg Config) (*Pool, error) {
@@ -133,6 +179,17 @@ func NewPool(cfg Config) (*Pool, error) {
 	}
 	if cfg.Timeout < 0 {
 		return nil, errors.New("vector: QDRANT_TIMEOUT must not be negative")
+	}
+	if cfg.MaxReplyBytes < 0 {
+		return nil, errors.New("vector: MaxReplyBytes must not be negative")
+	}
+	timeout := cfg.Timeout
+	if timeout == 0 {
+		timeout = defaultTimeout
+	}
+	maxReply := cfg.MaxReplyBytes
+	if maxReply == 0 {
+		maxReply = DefaultMaxReplyBytes
 	}
 	byBase := map[string]*endpoint{}
 	p := &Pool{routes: map[string]*endpoint{}}
@@ -146,9 +203,16 @@ func NewPool(cfg Config) (*Pool, error) {
 		}
 		rt := cfg.Transport
 		if rt == nil {
-			rt = http.DefaultTransport.(*http.Transport).Clone()
+			tr := http.DefaultTransport.(*http.Transport).Clone()
+			tr.MaxConnsPerHost = maxConnsPerHost
+			tr.MaxIdleConnsPerHost = maxIdleConnsPerHost
+			// The per-call context deadline is the real bound; the header
+			// timeout only backs it up and must not cut a call shorter.
+			tr.ResponseHeaderTimeout = timeout
+			rt = tr
 		}
-		ep := &endpoint{base: base, client: &http.Client{Transport: rt}, apiKey: cfg.APIKey, timeout: cfg.Timeout}
+		ep := &endpoint{base: base, client: &http.Client{Transport: rt, CheckRedirect: noRedirect},
+			apiKey: cfg.APIKey, timeout: timeout, maxReply: maxReply}
 		byBase[base] = ep
 		p.endpoints = append(p.endpoints, ep)
 		return ep, nil
@@ -168,6 +232,7 @@ func NewPool(cfg Config) (*Pool, error) {
 		v := *cfg.HNSWEF
 		p.hnswEF = &v
 	}
+	p.onDrop = cfg.OnScopeDrop
 	return p, nil
 }
 
@@ -193,12 +258,34 @@ func (p *Pool) endpointFor(physical string) *endpoint {
 	return p.def
 }
 
-// Collection returns the handle; it sends nothing.
+// Collection returns the handle; it sends nothing. physical must be the
+// physical name of a registry Entry, never a value taken from request data;
+// as defence in depth, "", ".", "..", and any name holding a path separator
+// ('/' or '\\') or a control character are refused (ErrInvalidArgument),
+// so a name can never address another URL path on the store.
 func (p *Pool) Collection(physical string) (Collection, error) {
-	if physical == "" {
-		return nil, fmt.Errorf("%w: empty collection name", ErrInvalidArgument)
+	if err := checkCollectionName(physical); err != nil {
+		return nil, err
 	}
-	return &remote{ep: p.endpointFor(physical), name: physical, hnswEF: p.hnswEF}, nil
+	return &remote{ep: p.endpointFor(physical), name: physical, hnswEF: p.hnswEF, onDrop: p.onDrop}, nil
+}
+
+func checkCollectionName(physical string) error {
+	switch physical {
+	case "":
+		return fmt.Errorf("%w: empty collection name", ErrInvalidArgument)
+	case ".", "..":
+		return fmt.Errorf("%w: collection name is a path segment", ErrInvalidArgument)
+	}
+	for _, r := range physical {
+		if r == '/' || r == '\\' {
+			return fmt.Errorf("%w: collection name holds a path separator", ErrInvalidArgument)
+		}
+		if unicode.IsControl(r) || r == utf8.RuneError {
+			return fmt.Errorf("%w: collection name holds a control character", ErrInvalidArgument)
+		}
+	}
+	return nil
 }
 
 // Healthcheck is QdrantVectorStore.healthcheck on the default instance.
@@ -218,6 +305,7 @@ type remote struct {
 	ep     *endpoint
 	name   string
 	hnswEF *int
+	onDrop func(ScopeDrop)
 }
 
 func (r *remote) Name() string { return r.name }
@@ -234,6 +322,10 @@ func (r *remote) Search(ctx context.Context, scope filters.Scoped, q Query) ([]S
 	if err != nil {
 		return nil, err
 	}
+	tenants, err := scope.Tenants()
+	if err != nil {
+		return nil, err
+	}
 	raw, err := r.ep.do(ctx, "search", r.name, http.MethodPost, r.path("/points/query"), "", body, 0)
 	if err != nil {
 		return nil, err
@@ -242,7 +334,11 @@ func (r *remote) Search(ctx context.Context, scope filters.Scoped, q Query) ([]S
 	if err != nil {
 		return nil, &Error{Kind: KindProtocol, Op: "search", Collection: r.name, Status: 200, err: err}
 	}
-	return out, nil
+	kept, dropped := keepInTenants(out, tenants)
+	if dropped > 0 && r.onDrop != nil {
+		r.onDrop(ScopeDrop{Op: "search", Collection: r.name, Dropped: dropped})
+	}
+	return kept, nil
 }
 
 func (r *remote) GetChunks(ctx context.Context, scope filters.Scoped, chunkIDs []string) ([]Chunk, error) {
@@ -335,18 +431,15 @@ func (r *remote) Info(ctx context.Context) (CollectionInfo, error) {
 }
 
 // do sends one request and returns the 2xx body. bound, when > 0, is an
-// extra upper bound below the endpoint's timeout.
+// extra upper bound below the endpoint's timeout. Every call runs under a
+// deadline: the earlier of the caller's and the endpoint timeout (or bound).
 func (ep *endpoint) do(parent context.Context, op, coll, method, path, query string, body []byte, bound time.Duration) ([]byte, error) {
-	ctx := parent
 	limit := ep.timeout
-	if bound > 0 && (limit == 0 || bound < limit) {
+	if bound > 0 && bound < limit {
 		limit = bound
 	}
-	if limit > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(parent, limit)
-		defer cancel()
-	}
+	ctx, cancel := context.WithTimeout(parent, limit)
+	defer cancel()
 	u := ep.base + path
 	if query != "" {
 		u += "?" + query
@@ -372,15 +465,81 @@ func (ep *endpoint) do(parent context.Context, op, coll, method, path, query str
 		return nil, &Error{Kind: classifyTransport(err, parent), Op: op, Collection: coll, Elapsed: time.Since(started), err: err}
 	}
 	defer resp.Body.Close()
-	data, rerr := io.ReadAll(io.LimitReader(resp.Body, maxReplyBytes))
-	elapsed := time.Since(started)
+	// Status first: a non-2xx (a 3xx included: redirects are not followed)
+	// is never decoded, and only a bounded prefix of its body is read.
 	if resp.StatusCode != 200 && resp.StatusCode != 201 && resp.StatusCode != 202 {
-		return nil, &Error{Kind: kindOfStatus(resp.StatusCode), Op: op, Collection: coll, Status: resp.StatusCode, Elapsed: elapsed}
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxErrorBodyBytes))
+		return nil, &Error{Kind: kindOfStatus(resp.StatusCode), Op: op, Collection: coll, Status: resp.StatusCode, Elapsed: time.Since(started)}
 	}
+	if resp.ContentLength > ep.maxReply {
+		return nil, &Error{Kind: KindReplyTooLarge, Op: op, Collection: coll, Status: resp.StatusCode, Elapsed: time.Since(started)}
+	}
+	data, rerr := io.ReadAll(io.LimitReader(resp.Body, ep.maxReply+1))
+	elapsed := time.Since(started)
 	if rerr != nil {
 		return nil, &Error{Kind: classifyTransport(rerr, parent), Op: op, Collection: coll, Status: resp.StatusCode, Elapsed: elapsed, err: rerr}
 	}
+	if int64(len(data)) > ep.maxReply {
+		return nil, &Error{Kind: KindReplyTooLarge, Op: op, Collection: coll, Status: resp.StatusCode, Elapsed: elapsed}
+	}
 	return data, nil
+}
+
+// ScopeDrop reports Search points dropped by the payload tenant re-check:
+// a point whose payload carries tenant_id with no value among the scope's
+// Tenants() (Qdrant applied a filter it should not have answered with).
+// The request still succeeds with the remaining points. Python's search
+// does NOT re-check (it trusts the store's filter); this is Go-only defence
+// in depth and changes no byte sent.
+type ScopeDrop struct {
+	Op         string // "search"
+	Collection string
+	Dropped    int
+}
+
+// keepInTenants drops points whose payload tenant_id is present and holds no
+// tenant of the scope. A string matches by equality; a list (Qdrant's
+// MatchAny over an array field) by any string element; any other value
+// cannot satisfy the tenant MatchAny and is dropped. A point without the
+// field is kept (Qdrant could not have matched it, but Python keeps it and
+// so do the captures' canned replies).
+func keepInTenants(pts []ScoredChunk, tenants []string) ([]ScoredChunk, int) {
+	in := func(v any) bool {
+		s, ok := v.(string)
+		if !ok {
+			return false
+		}
+		for _, t := range tenants {
+			if s == t {
+				return true
+			}
+		}
+		return false
+	}
+	kept := pts[:0]
+	dropped := 0
+	for _, p := range pts {
+		v, present := p.Chunk.Metadata[filters.OwnerField]
+		ok := !present
+		if present {
+			if list, isList := v.([]any); isList {
+				for _, e := range list {
+					if in(e) {
+						ok = true
+						break
+					}
+				}
+			} else {
+				ok = in(v)
+			}
+		}
+		if ok {
+			kept = append(kept, p)
+		} else {
+			dropped++
+		}
+	}
+	return kept, dropped
 }
 
 func dedupe(ids []string) []string {

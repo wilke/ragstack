@@ -31,7 +31,7 @@ func TestDecodeSearchPoints(t *testing.T) {
 	 {"id":"x","score":-0.5,"payload":null},
 	 {"id":"y","score":2,"payload":{"chunk_id":7,"doc_id":null,"content":true,"start_char":"12","end_char":3.9}}
 	]}}`)
-	got, err := coll.Search(context.Background(), scopeOf(t, "acme"), Query{Vector: []float64{1}, TopK: 4})
+	got, err := coll.Search(context.Background(), scopeOf(t, "acme", "public"), Query{Vector: []float64{1}, TopK: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,11 +160,11 @@ func TestDecodeInfo(t *testing.T) {
 	}{
 		{"unnamed float16", `{"result":{"status":"green","optimizer_status":"ok","segments_count":8,"points_count":100,"indexed_vectors_count":90,
 		  "config":{"params":{"vectors":{"size":768,"distance":"Cosine","datatype":"float16"}}}}}`, 768, "float16", "green", true},
-		{"unnamed no datatype", `{"result":{"status":"Yellow","config":{"params":{"vectors":{"size":4096,"distance":"Cosine"}}}}}`, 4096, "float32", "yellow", true},
-		{"one named", `{"result":{"status":"green","config":{"params":{"vectors":{"dense":{"size":1024,"datatype":"Uint8"}}}}}}`, 1024, "uint8", "green", true},
-		{"two named", `{"result":{"config":{"params":{"vectors":{"a":{"size":1},"b":{"size":2}}}}}}`, -1, "", "green", true},
-		{"no vectors", `{"result":{"optimizer_status":{"error":"disk full"}}}`, -1, "", "green", false},
-		{"optimizer empty error", `{"result":{"optimizer_status":{"error":""}}}`, -1, "", "green", true},
+		{"unnamed no datatype", `{"result":{"status":"Yellow","optimizer_status":"ok","segments_count":1,"points_count":null,"indexed_vectors_count":0,"config":{"params":{"vectors":{"size":4096,"distance":"Cosine"}}}}}`, 4096, "float32", "yellow", true},
+		{"one named", `{"result":{"status":"green","optimizer_status":"ok","segments_count":1,"points_count":null,"indexed_vectors_count":0,"config":{"params":{"vectors":{"dense":{"size":1024,"datatype":"Uint8"}}}}}}`, 1024, "uint8", "green", true},
+		{"two named", `{"result":{"status":"green","optimizer_status":"ok","segments_count":1,"points_count":null,"indexed_vectors_count":0,"config":{"params":{"vectors":{"a":{"size":1},"b":{"size":2}}}}}}`, -1, "", "green", true},
+		{"no vectors", `{"result":{"status":"green","optimizer_status":{"error":"disk full"},"segments_count":0,"points_count":0,"indexed_vectors_count":0}}`, -1, "", "green", false},
+		{"optimizer empty error", `{"result":{"status":"green","optimizer_status":{"error":""},"segments_count":0,"points_count":0,"indexed_vectors_count":0}}`, -1, "", "green", true},
 	}
 	for _, tc := range cases {
 		_, coll := cannedPool(t, tc.reply)
