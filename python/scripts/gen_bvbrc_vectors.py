@@ -16,7 +16,8 @@ Writes ``contracts/fixtures/identity/bvbrc/``:
 * ``vectors.json``          — the replay table. ``python/tests/unit/
   test_identity_bvbrc_vectors.py`` replays it against
   :class:`ragstack.identity.bvbrc.BvbrcSignedToken`; the Go control plane's
-  verifier (``go/internal/ctl/auth/bvbrc.go``) replays the same file, so the two
+  verifier (``go/internal/tenantapi/identity/bvbrc.go``, since the Go tenant
+  API shares it) replays the same file, so the two
   verifiers cannot drift on the cases that matter (tampering, wrong key, the
   signed-region boundary, first-wins parsing, expiry).
 

@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ragstack/ragstack/internal/settings"
+	"github.com/ragstack/ragstack/internal/tenantapi/aclstore"
 	"github.com/ragstack/ragstack/internal/tenantapi/authn"
 	"github.com/ragstack/ragstack/internal/tenantapi/httpapi"
 	"github.com/ragstack/ragstack/internal/tenantapi/obs"
@@ -33,6 +35,8 @@ type Config struct {
 	Started  time.Time
 	Log      io.Writer     // log destination (stderr)
 	Drain    time.Duration // 0 = deadline + DrainSlack
+	// ACL replaces the ACL store opened from the settings (tests).
+	ACL aclstore.Store
 }
 
 // App is the wired server.
@@ -41,13 +45,19 @@ type App struct {
 	Logger  *slog.Logger
 	Version version.Info
 	Drain   time.Duration
+
+	authn *authn.Service
+	acl   aclstore.Store
 }
 
 // Seconds converts a settings float to a duration.
 func Seconds(s float64) time.Duration { return time.Duration(s * float64(time.Second)) }
 
-// Build wires every component from the settings.
-func Build(c Config) *App {
+// Build wires every component from the settings. An error is a
+// configuration this build refuses to serve (the ACL store cannot be opened,
+// or an authentication setting Python's startup refuses too); the caller
+// must not start. Close releases what Build opened.
+func Build(c Config) (*App, error) {
 	s := c.Settings
 	level, warn := obs.ParseLevel(s.LogLevel)
 	log := slog.New(obs.NewHandler(c.Log, s.LogFormat, level)).With(slog.String(obs.LoggerKey, logger))
@@ -68,13 +78,25 @@ func Build(c Config) *App {
 	if drain <= 0 {
 		drain = deadline + DrainSlack
 	}
+	acl := c.ACL
+	if acl == nil {
+		cfg := aclstore.ConfigFromSettings(s)
+		cfg.Logger = log
+		var err error
+		if acl, err = aclstore.Open(context.Background(), cfg); err != nil {
+			return nil, err
+		}
+	}
+	ac := authn.ConfigFromSettings(s)
+	ac.Store, ac.Writer, ac.Logger = acl, acl, log
+	auth, err := authn.New(ac)
+	if err != nil {
+		_ = acl.Close()
+		return nil, fmt.Errorf("authentication settings: %w", err)
+	}
 	h := httpapi.New(httpapi.Options{
-		Logger: log,
-		Authenticator: authn.Interim{
-			KeysConfigured:   !s.APIKeys.IsEmpty(),
-			IdentityProvider: s.IdentityProvider,
-			DefaultRole:      s.DefaultRole,
-		},
+		Logger:         log,
+		Authenticator:  auth,
 		Limiter:        quota.New(s.TenantMaxConcurrency, Seconds(s.TenantQueueWaitSeconds)),
 		Version:        vi,
 		Deadline:       deadline,
@@ -82,7 +104,19 @@ func Build(c Config) *App {
 		RootPath:       s.RootPath,
 	})
 	log.Debug("settings", slog.Any("settings", *s)) // Settings.LogValue: secrets print as settings.Redacted
-	return &App{Handler: h, Logger: log, Version: vi, Drain: drain}
+	return &App{Handler: h, Logger: log, Version: vi, Drain: drain, authn: auth, acl: acl}, nil
+}
+
+// Close waits for the authenticator's pending last-seen writes and closes
+// the ACL store. Call it after Run returns.
+func (a *App) Close() error {
+	if a.authn != nil {
+		a.authn.Drain()
+	}
+	if a.acl != nil {
+		return a.acl.Close()
+	}
+	return nil
 }
 
 // Run serves on ln until ctx ends (SIGTERM in main), then drains.
