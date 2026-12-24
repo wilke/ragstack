@@ -40,8 +40,8 @@ import (
 //     the configured URL, userinfo included);
 //   - a failed store probe or transport error is a fixed classification
 //     ("timeout", "unreachable", "HTTP n"), never the exception text;
-//   - the verdict is the probe's only: this build's request path does not
-//     record verdicts, so no detail carries "[request path]";
+//   - a verdict the request path recorded (dependencies.go) carries Go's
+//     closed-set reason, never the upstream exception text or a URL;
 //   - every text taken from a dependency's answer (a model name, an error,
 //     a backend name or state) has every configured credential replaced,
 //     URLs in it redacted, control characters dropped and is cut to 200
@@ -56,6 +56,9 @@ type verdict struct {
 	detail    string
 	latency   time.Duration
 	checkedAt time.Time
+	// request: the request path recorded it (DependencyHealth); served
+	// with "[request path]" and no latency.
+	request bool
 }
 
 type verdictCache struct {
@@ -79,6 +82,15 @@ func (c *verdictCache) fresh(name string) (verdict, bool) {
 		return verdict{}, false
 	}
 	return v, true
+}
+
+// record is DependencyHealth.record: newer evidence replaces older,
+// whichever side produced it. It takes only the map lock, never a probe's.
+func (c *verdictCache) record(name, state, detail string) {
+	v := verdict{state: state, detail: detail, checkedAt: c.now(), request: true}
+	c.mu.Lock()
+	c.known[name] = v
+	c.mu.Unlock()
 }
 
 // probe is DependencyHealth.probe: the fresh verdict, else one run of op
@@ -115,9 +127,17 @@ func (c *verdictCache) probe(ctx context.Context, name string, op func(ctx conte
 	return v
 }
 
+// check is health_deep._from_verdict.
 func (v verdict) check(name string) wire.DeepCheck {
-	return wire.DeepCheck{Name: name, OK: v.state == wire.StateOK || v.state == wire.StateDisabled,
+	c := wire.DeepCheck{Name: name, OK: v.state == wire.StateOK || v.state == wire.StateDisabled,
 		State: v.state, Detail: strPtr(v.detail), LatencyMS: ms(v.latency, 2)}
+	if v.request {
+		c.LatencyMS = nil
+		if v.detail != "" {
+			c.Detail = strPtr(v.detail + " [request path]")
+		}
+	}
+	return c
 }
 
 func disabledCheck(name, why string) wire.DeepCheck {

@@ -29,6 +29,7 @@ type adminDeps struct {
 	rerankers httpapi.Rerankers
 	llm       httpapi.ServerLLM // the generation step's server LLM
 	derived   authz.Derived
+	deps      *httpapi.DependencyHealth // shared with the read and query routes
 }
 
 // counters is httpapi.CountStores over the read stack's clients.
@@ -102,5 +103,7 @@ func adminHandlers(d adminDeps) (map[string]http.Handler, error) {
 		Rerankers: d.rerankers,
 		LLM:       d.llm,
 		Logger:    d.log,
+
+		Dependencies: d.deps,
 	})
 }

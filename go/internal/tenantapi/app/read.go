@@ -452,9 +452,13 @@ func buildRead(c Config, log *slog.Logger, acl aclstore.Store) (rs *readStack, h
 		return nil, nil, fmt.Errorf("retrieval settings: %w", err)
 	}
 
+	// One dependency verdict cache per process: the read and query routes
+	// record the server reranker's outcome into it, deep health serves it.
+	deps := httpapi.NewDependencyHealth(s, c.Clock)
 	ro := httpapi.ReadOptions{
 		Authz: az, Gate: gate, Stores: st, Rerankers: rr, Retriever: retr,
 		Touch: rs.tracker.Touch, MaxTopK: s.MaxTopK, MaxChunkIDs: s.MaxChunkIds, Logger: log,
+		Dependencies: deps,
 	}
 
 	// Generation (step P18): the rewriters of both read routes, and the
@@ -489,7 +493,7 @@ func buildRead(c Config, log *slog.Logger, acl aclstore.Store) (rs *readStack, h
 	}
 	// --- end P19 ---
 	// Admin and statistics routes (step P20).
-	adm, err := adminHandlers(adminDeps{st: s, log: log, az: az, vec: rs.vec, txt: txt, rerankers: rr, llm: gen.gens, derived: derived})
+	adm, err := adminHandlers(adminDeps{st: s, log: log, az: az, vec: rs.vec, txt: txt, rerankers: rr, llm: gen.gens, derived: derived, deps: deps})
 	if err != nil {
 		return nil, nil, err
 	}

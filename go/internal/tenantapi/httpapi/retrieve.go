@@ -61,7 +61,7 @@ func (h *readHandlers) retrieve(w http.ResponseWriter, r *http.Request) {
 	// The reranker of this request and the checks that need no retrieval
 	// (query.py:1198-1203). They need no store handle, so they refuse
 	// before step 6 builds any.
-	rr, ok := h.rerankerFor(w, r, req.Reranker, req.RerankRequired, req.Rerank)
+	rr, shared, ok := h.rerankerFor(w, r, req.Reranker, req.RerankRequired, req.Rerank)
 	if !ok {
 		return
 	}
@@ -104,6 +104,7 @@ func (h *readHandlers) retrieve(w http.ResponseWriter, r *http.Request) {
 		ContextWindow:         req.ContextWindow,
 		IncludeSymbolGlossary: req.IncludeSymbolGlossary,
 	})
+	h.recordRerank(shared, res.RerankVerdict)
 	if err != nil {
 		h.failRead(w, r, err)
 		return
