@@ -151,7 +151,7 @@ PAGES = [
         blurb="",
     ),
     dict(
-        src="adr/0006-execution-topology-revised.md", out="adr/0006-execution-topology-revised.html", label="ADR 0006 · Proposed",
+        src="adr/0006-execution-topology-revised.md", out="adr/0006-execution-topology-revised.html", label="ADR 0006 · Proposed · superseded in part by 0016",
         card="ADR 0006 — Execution topology, revised", index=False,
         blurb="",
     ),
