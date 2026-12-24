@@ -16,9 +16,6 @@ type Env struct {
 	Logger    *slog.Logger
 	Now       func() time.Time // the breaker's clock; nil = time.Now
 	Sleep     SleepFunc        // strict waits; nil = RealSleep
-	// PortRule is the allowlist rule for registry entries; the zero value
-	// is DefaultPortRule (Python parity).
-	PortRule PortRule
 }
 
 func secs(f float64) time.Duration { return time.Duration(f * float64(time.Second)) }
@@ -38,6 +35,12 @@ func NewConfigured(st *settings.Settings, env Env) (Reranker, error) {
 		return nil, nil
 	}
 	log := logger(env.Logger)
+	if p := settings.BaseURLProblem(st.CrossencoderSidecarURL); p != "" {
+		return nil, &ArgumentError{Msg: "CROSSENCODER_SIDECAR_URL " + p + " (a path prefix is allowed)"}
+	}
+	if p := settings.BaseURLProblem(st.RerankerBaseURL); p != "" && st.RerankerProvider == "vllm" {
+		return nil, &ArgumentError{Msg: "RERANKER_BASE_URL " + p + " (a path prefix is allowed)"}
+	}
 	if st.RerankerProvider != "vllm" {
 		return NewSidecar(SidecarConfig{BaseURL: st.CrossencoderSidecarURL, Model: st.RerankerModel,
 			IncludeGlossary: st.RerankIncludeSymbolGlossary, Transport: env.Transport}), nil
@@ -107,23 +110,32 @@ func NewDefault(st *settings.Settings, models *Models, env Env) (Reranker, error
 // id. Only base_urls[0] is used (extra ones are ignored, as in Python).
 //
 // Before building, base_urls[0] is checked against MODEL_URL_ALLOWLIST
-// with env.PortRule. Python checks a registry URL only when an admin
-// creates or updates the entry (ModelRegistry._validate), never when the
-// file is loaded or an entry is used; Go checks before every client it
-// builds, so a hand-edited file cannot point a request at an arbitrary host.
+// with settings.ModelURLAllowed: the tenant's rule, STRICT by default (a
+// portless entry matches only port 80/443; Python's any-port rule needs
+// MODEL_URL_ALLOWLIST_PORTLESS_ANY=true, see internal/settings/urlgate.go).
+// Python checks a registry URL only when an admin creates or updates the
+// entry (ModelRegistry._validate), never when the file is loaded or an entry
+// is used; Go checks before every client it builds, so a hand-edited file
+// cannot point a request at an arbitrary host. The refusal returned to the
+// caller says only that the model's endpoint is not permitted; the URL
+// (userinfo, query and fragment removed) is logged server-side, and the
+// allowlist is never printed. A base URL with a query or fragment is
+// refused too (a path prefix is allowed).
 func FromEntry(e ModelEntry, st *settings.Settings, env Env) (Reranker, error) {
 	if len(e.BaseURLs) == 0 {
 		// Python: IndexError (500) on a hand-edited entry.
 		return nil, &RequestError{Status: 500, Detail: fmt.Sprintf("model %s has no base_urls", pyRepr(e.ID))}
 	}
 	u := e.BaseURLs[0]
-	if !URLAllowed(u, st.ModelURLAllowlist, env.PortRule) {
-		configured := "<none>"
-		if len(st.ModelURLAllowlist) > 0 {
-			configured = pyListRepr(st.ModelURLAllowlist)
-		}
+	if !st.ModelURLAllowed(u) {
+		logger(env.Logger).Warn("model registry entry refused: its endpoint is not permitted by MODEL_URL_ALLOWLIST",
+			"model", e.ID, "base_url", redactURL(u), "port_rule", st.ModelURLPortRule().String())
 		return nil, &RequestError{Status: 400, Detail: fmt.Sprintf(
-			"url %s is not permitted by model_url_allowlist (configured prefixes: %s)", pyRepr(redactURL(u)), configured)}
+			"model %s: its endpoint is not permitted by model_url_allowlist", pyRepr(e.ID))}
+	}
+	if p := settings.BaseURLProblem(u); p != "" {
+		return nil, &RequestError{Status: 400, Detail: fmt.Sprintf(
+			"model %s: its endpoint %s (a path prefix is allowed)", pyRepr(e.ID), p)}
 	}
 	if e.Provider == "vllm" {
 		if strings.TrimSpace(e.Model) == "" {

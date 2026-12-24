@@ -177,6 +177,7 @@ type Settings struct {
 	QueryPartialLegs                      bool                      `env:"QUERY_PARTIAL_LEGS"`
 	TenantQueueWaitSeconds                float64                   `env:"TENANT_QUEUE_WAIT_SECONDS"`
 	RegistryReloadSeconds                 float64                   `env:"REGISTRY_RELOAD_SECONDS"`
+	ModelURLAllowlistPortlessAny          bool                      `env:"MODEL_URL_ALLOWLIST_PORTLESS_ANY"`
 }
 
 // Environ turns os.Environ() into a map (the first "=" splits).
@@ -344,7 +345,12 @@ func (s *Settings) modelChecks() []Problem {
 			probs = append(probs, Problem{Key: "RERANKER_BASE_URL", Msg: "RERANKER_PROVIDER=vllm requires RERANKER_BASE_URL (the router base)"})
 		case strings.TrimSpace(s.RerankerModel) == "":
 			probs = append(probs, Problem{Key: "RERANKER_MODEL", Msg: "RERANKER_PROVIDER=vllm requires RERANKER_MODEL (the served model id)"})
-		case !URLAllowed(s.RerankerBaseURL, s.ModelURLAllowlist):
+		// The tenant's own setting: held to the allowlist as Python holds it,
+		// with Python's port rule (a portless entry permits any port), so a
+		// tenant.env Python accepts is not refused here for its port alone.
+		// The stricter Go parsing (urlgate.go) still applies. Registry URLs
+		// use the tenant's rule (Settings.ModelURLAllowed), strict by default.
+		case !URLAllowed(s.RerankerBaseURL, s.ModelURLAllowlist, PortlessAnyPort):
 			probs = append(probs, Problem{Key: "RERANKER_BASE_URL", Msg: fmt.Sprintf(
 				"%q is not permitted by MODEL_URL_ALLOWLIST (configured prefixes: %v)", s.RerankerBaseURL, s.ModelURLAllowlist)})
 		}

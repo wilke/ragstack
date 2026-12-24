@@ -16,8 +16,23 @@
 //     a degraded entry, or the strict error;
 //   - NewDefault / ForRequest / FromEntry: the configured default, the
 //     model registry's persisted assignment and the per-request `reranker`
-//     override, each registry URL held to MODEL_URL_ALLOWLIST (URLAllowed,
-//     whose portless-entry rule is DefaultPortRule — see allowlist.go).
+//     override, each registry URL held to MODEL_URL_ALLOWLIST through
+//     settings.ModelURLAllowed, the one gate (internal/settings/urlgate.go).
+//
+// DELIBERATE DIFFERENCE FROM PYTHON (step P15): the allowlist port rule is
+// STRICT. An entry without a port ("http://localhost") matches only the
+// scheme's default port (80/443), never "any port on that host" as in
+// config.url_allowed, and URLs with userinfo, fragments, bracketed non-IPv6
+// hosts or other oddities are refused. Before a tenant moves to Go its
+// operator lists every registry reranker as a host:port entry
+// (MODEL_URL_ALLOWLIST='["http://127.0.0.1:8011"]'), or sets the Go-only
+// MODEL_URL_ALLOWLIST_PORTLESS_ANY=true as a migration aid. The tenant's
+// own RERANKER_BASE_URL keeps Python's port rule (it is checked once, at
+// start-up, as in Python).
+//
+// Every client built without an explicit Transport shares one bounded
+// http.Transport per connect timeout (clients.go), so per-request overrides
+// reuse connections instead of opening a pool each.
 //
 // Request bodies are byte-identical to Python's (testdata/golden.json,
 // captured by ../embed/testdata/gen_golden.py). Error messages and logs

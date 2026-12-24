@@ -126,6 +126,12 @@ func loadSettings(t *testing.T, env map[string]any, base string) *settings.Setti
 	for k, v := range env {
 		m[k] = expand(v, base).(string)
 	}
+	// The goldens are Python's verdicts: replay them under Python's port
+	// rule (the recording server listens on a random port of 127.0.0.1,
+	// which Python's default portless allowlist entries permit).
+	if _, ok := m["MODEL_URL_ALLOWLIST_PORTLESS_ANY"]; !ok {
+		m["MODEL_URL_ALLOWLIST_PORTLESS_ANY"] = "true"
+	}
 	st, probs := settings.Load(m)
 	if len(probs) > 0 {
 		t.Fatalf("settings.Load: %v", probs)

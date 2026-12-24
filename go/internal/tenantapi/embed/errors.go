@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // Kind classifies an *Error for the HTTP layer.
@@ -134,9 +135,20 @@ func redactURL(raw string) string {
 
 func sortStrings(s []string) { sort.Strings(s) }
 
-// statusText is "<code> <phrase>" as the server sent it, else Go's phrase.
+// statusLine is "<code> <phrase>" as the server sent it (control
+// characters removed, at most 64 code points: it is upstream free text),
+// else the code.
 func statusLine(code int, status string) string {
-	if s := strings.TrimSpace(status); s != "" {
+	s := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r == 0x2028 || r == 0x2029 {
+			return -1
+		}
+		return r
+	}, status)
+	if s = strings.TrimSpace(s); s != "" {
+		if r := []rune(s); len(r) > 64 {
+			s = string(r[:64])
+		}
 		return s
 	}
 	return fmt.Sprintf("%d", code)

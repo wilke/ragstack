@@ -124,6 +124,12 @@ func loadSettings(t *testing.T, env map[string]any, base string) *settings.Setti
 	for k, v := range env {
 		m[k] = expand(v, base).(string)
 	}
+	// The goldens are Python's verdicts: replay them under Python's port
+	// rule (the recording server listens on a random port of 127.0.0.1,
+	// which Python's default portless allowlist entries permit).
+	if _, ok := m["MODEL_URL_ALLOWLIST_PORTLESS_ANY"]; !ok {
+		m["MODEL_URL_ALLOWLIST_PORTLESS_ANY"] = "true"
+	}
 	st, probs := settings.Load(m)
 	if len(probs) > 0 {
 		t.Fatalf("settings.Load: %v", probs)
@@ -218,4 +224,16 @@ func cannedFrom(t *testing.T, v any) []canned {
 		out = append(out, canned{int(st), hd, body})
 	}
 	return out
+}
+
+// regFor is a model registry with one reranker entry "x" at url.
+func regFor(t testing.TB, url, provider string) *Models {
+	t.Helper()
+	raw, _ := json.Marshal(map[string]any{"models": []any{map[string]any{
+		"id": "x", "task": "reranker", "provider": provider, "base_urls": []string{url}, "model": "served"}}})
+	m, err := ParseModels(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
 }

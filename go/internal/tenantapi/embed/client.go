@@ -31,10 +31,30 @@ const (
 	maxResponseBytes = 64 << 20
 )
 
+// Connection bounds of the shared transport.
+const (
+	sharedMaxIdleConns        = 64
+	sharedMaxIdleConnsPerHost = 16
+	sharedMaxConnsPerHost     = 64
+	sharedIdleConnTimeout     = 60 * time.Second
+)
+
+// sharedTransport carries every Embedder built without an explicit
+// Transport, so building an Embedder (per collection, per request) never
+// opens a connection pool of its own (review finding, P15).
+var sharedTransport = func() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.MaxIdleConns = sharedMaxIdleConns
+	t.MaxIdleConnsPerHost = sharedMaxIdleConnsPerHost
+	t.MaxConnsPerHost = sharedMaxConnsPerHost
+	t.IdleConnTimeout = sharedIdleConnTimeout
+	return t
+}()
+
 // Config is how the client reaches the embedding service.
 type Config struct {
-	// Transport carries the requests; nil = a clone of
-	// http.DefaultTransport. Redirects are never followed (httpx's default).
+	// Transport carries the requests; nil = the package's shared, bounded
+	// transport. Redirects are never followed (httpx's default).
 	Transport http.RoundTripper
 	// APIKey is OPENAI_API_KEY, sent as "Authorization: Bearer" to an
 	// openai-api endpoint when non-empty (deps.py:289, embedders.py:99-101).
@@ -102,9 +122,15 @@ func New(p Policy, cfg Config) (*Embedder, error) {
 	if len(p.Endpoints) == 0 {
 		return nil, configErr("no embedding endpoint configured")
 	}
+	for _, u := range p.Endpoints {
+		if prob := settings.BaseURLProblem(u); prob != "" {
+			return nil, &Error{Kind: KindConfig, Endpoint: redactURL(u),
+				msg: "an embedding endpoint URL " + prob + " (a path prefix is allowed)"}
+		}
+	}
 	tr := cfg.Transport
 	if tr == nil {
-		tr = http.DefaultTransport.(*http.Transport).Clone()
+		tr = sharedTransport
 	}
 	e := &Embedder{
 		policy: p,
@@ -152,6 +178,15 @@ func New(p Policy, cfg Config) (*Embedder, error) {
 
 // Policy returns the policy the embedder applies.
 func (e *Embedder) Policy() Policy { return e.policy }
+
+// Format prints the embedder without its key or the endpoints' userinfo,
+// for every verb (%v, %+v, %#v, %s).
+func (e *Embedder) Format(f fmt.State, _ rune) {
+	fmt.Fprintf(f, "embed.Embedder{policy:%v api_key_set:%v}", e.policy, !e.key.IsEmpty())
+}
+
+// String is Format's %v.
+func (e *Embedder) String() string { return fmt.Sprint(e) }
 
 // EmbedQuery embeds one caller query in the query role, exactly as
 // HybridRetriever does (retriever.py:186: embed_as(embedder, [query],
@@ -211,6 +246,9 @@ func (e *Embedder) request(sent []string, role Role) (string, []byte, error) {
 		return "embed", b, err
 	}
 	fields := e.policy.BodyFor(role)
+	if err := checkBody(fields); err != nil {
+		return "", nil, err
+	}
 	fields = append(fields, orderedField{"model", e.policy.Model}, orderedField{"input", sent})
 	b, err := encodeOrdered(fields)
 	if err != nil {
@@ -393,8 +431,8 @@ func badResponse(where, why string) error {
 func decodeOpenAI(data []byte, where string, n int) ([][]float64, error) {
 	var body struct {
 		Data *[]struct {
-			Index     *int       `json:"index"`
-			Embedding *[]float64 `json:"embedding"`
+			Index     *int        `json:"index"`
+			Embedding *[]*float64 `json:"embedding"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(data, &body); err != nil {
@@ -415,7 +453,28 @@ func decodeOpenAI(data []byte, where string, n int) ([][]float64, error) {
 	}
 	out := make([][]float64, len(items))
 	for i, it := range items {
-		out[i] = *it.Embedding
+		v, err := numbers(*it.Embedding, where)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = v
+	}
+	return out, nil
+}
+
+// numbers turns a decoded vector into floats; a null component is an
+// error (encoding/json would make it 0; Python keeps None and the vector
+// store refuses it), never a silent zero.
+func numbers(v []*float64, where string) ([]float64, error) {
+	if v == nil {
+		return nil, badResponse(where, "an embedding is null")
+	}
+	out := make([]float64, len(v))
+	for i, x := range v {
+		if x == nil {
+			return nil, badResponse(where, "an embedding has a null component")
+		}
+		out[i] = *x
 	}
 	return out, nil
 }
@@ -423,7 +482,7 @@ func decodeOpenAI(data []byte, where string, n int) ([][]float64, error) {
 // decodeSidecar reads {"embeddings": [[...], ...]} (embedders.py:54).
 func decodeSidecar(data []byte, where string, n int) ([][]float64, error) {
 	var body struct {
-		Embeddings *[][]float64 `json:"embeddings"`
+		Embeddings *[][]*float64 `json:"embeddings"`
 	}
 	if err := json.Unmarshal(data, &body); err != nil {
 		return nil, badResponse(where, "the answer is not an embeddings object")
@@ -434,7 +493,15 @@ func decodeSidecar(data []byte, where string, n int) ([][]float64, error) {
 	if len(*body.Embeddings) != n {
 		return nil, badResponse(where, fmt.Sprintf("the answer has %d embeddings for %d inputs", len(*body.Embeddings), n))
 	}
-	return *body.Embeddings, nil
+	out := make([][]float64, n)
+	for i, v := range *body.Embeddings {
+		f, err := numbers(v, where)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = f
+	}
+	return out, nil
 }
 
 func ctxErr(err error, where string) error {

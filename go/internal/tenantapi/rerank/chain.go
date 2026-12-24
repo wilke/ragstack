@@ -195,7 +195,7 @@ func (c *Chain) ScoreWithOutcome(ctx context.Context, query string, cands []Cand
 		}
 		return res, Outcome{Used: c.FallbackID, BreakerOpen: true}, nil
 	}
-	res, perr := c.Primary.Score(ctx, query, cands, topK)
+	res, perr := c.scorePrimary(ctx, decision, query, cands, topK)
 	if perr == nil {
 		c.Breaker.RecordSuccess()
 		return res, Outcome{Used: c.PrimaryID}, nil
@@ -220,4 +220,23 @@ func (c *Chain) ScoreWithOutcome(ctx context.Context, query string, cands []Cand
 		return nil, Outcome{}, &FallbackError{Err: ferr, Primary: perr, PrimaryName: c.PrimaryID}
 	}
 	return res, Outcome{Used: c.FallbackID, PrimaryError: perr}, nil
+}
+
+// scorePrimary calls the primary. When the call is the breaker's half-open
+// trial and the primary PANICS, the deferred release hands the trial slot
+// back before the panic propagates; without it every later request would
+// see a trial in progress and skip the primary forever.
+func (c *Chain) scorePrimary(ctx context.Context, decision Decision, query string, cands []Candidate, topK int) (res []Result, err error) {
+	if decision != Trial {
+		return c.Primary.Score(ctx, query, cands, topK)
+	}
+	returned := false
+	defer func() {
+		if !returned {
+			c.Breaker.ReleaseTrial()
+		}
+	}()
+	res, err = c.Primary.Score(ctx, query, cands, topK)
+	returned = true
+	return res, err
 }

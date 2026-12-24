@@ -37,6 +37,8 @@ const (
 	routerConfigHeader       = "X-Model-Router-Config"
 	routerBackendHeader      = "X-Model-Router-Backend"
 	routerErrorTypeMaxRunes  = 64
+	requestIDMaxRunes        = 128 // X-Model-Router-Request-Id kept in errors
+	statusLineMaxRunes       = 64  // the sidecar's status line in errors
 	sidecarTimeoutClass      = "ReadTimeout"
 	vllmTimeoutClass         = "TimeoutError"
 )
@@ -90,13 +92,44 @@ func passages(cands []Candidate, glossary bool) []string {
 	return out
 }
 
-func newHTTPClient(tr http.RoundTripper, connect time.Duration) *http.Client {
+// Connection bounds of the shared transports. One Transport per connect
+// timeout is shared by EVERY client built without an explicit Transport (the
+// configured reranker, the registry assignment and each per-request
+// `reranker` override), so building a client is cheap and never opens a
+// connection pool of its own: 300 overrides reuse the same idle
+// connections instead of leaving 300 open (review finding, P15).
+const (
+	sharedMaxIdleConns        = 64
+	sharedMaxIdleConnsPerHost = 16
+	sharedMaxConnsPerHost     = 64
+	sharedIdleConnTimeout     = 60 * time.Second
+)
+
+var (
+	// sidecarTransport: the crossencoder sidecar (httpx's default connect
+	// bound is the whole-call timeout; the dialer's 30 s caps it).
+	sidecarTransport = newSharedTransport(0)
+	// vllmTransport: the vLLM / router client, VLLMConnectTimeout to connect.
+	vllmTransport = newSharedTransport(VLLMConnectTimeout)
+)
+
+func newSharedTransport(connect time.Duration) *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	d := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
+	if connect > 0 {
+		d.Timeout = connect
+	}
+	t.DialContext = d.DialContext
+	t.MaxIdleConns = sharedMaxIdleConns
+	t.MaxIdleConnsPerHost = sharedMaxIdleConnsPerHost
+	t.MaxConnsPerHost = sharedMaxConnsPerHost
+	t.IdleConnTimeout = sharedIdleConnTimeout
+	return t
+}
+
+func newHTTPClient(tr http.RoundTripper, shared *http.Transport) *http.Client {
 	if tr == nil {
-		t := http.DefaultTransport.(*http.Transport).Clone()
-		if connect > 0 {
-			t.DialContext = (&net.Dialer{Timeout: connect, KeepAlive: 30 * time.Second}).DialContext
-		}
-		tr = t
+		tr = shared
 	}
 	return &http.Client{
 		Transport:     tr,
@@ -135,7 +168,15 @@ type Sidecar struct {
 	glossary bool
 	timeout  time.Duration
 	client   *http.Client
+	badBase  string // settings.BaseURLProblem of baseURL; "" = usable
 }
+
+// Format prints the sidecar without its URL's userinfo, query or fragment,
+// for every verb (%v, %+v, %#v, %s).
+func (s *Sidecar) Format(f fmt.State, _ rune) {
+	fmt.Fprintf(f, "rerank.Sidecar{model:%q base_url:%q}", s.model, redactURL(s.baseURL))
+}
+func (s *Sidecar) String() string { return fmt.Sprint(s) }
 
 // SidecarConfig builds a Sidecar.
 type SidecarConfig struct {
@@ -153,7 +194,7 @@ func NewSidecar(c SidecarConfig) *Sidecar {
 		t = SidecarTimeout
 	}
 	return &Sidecar{baseURL: strings.TrimRight(c.BaseURL, "/"), model: c.Model, glossary: c.IncludeGlossary,
-		timeout: t, client: newHTTPClient(c.Transport, 0)}
+		timeout: t, client: newHTTPClient(c.Transport, sidecarTransport), badBase: settings.BaseURLProblem(c.BaseURL)}
 }
 
 func (s *Sidecar) BaseURL() string             { return s.baseURL }
@@ -167,6 +208,9 @@ func (s *Sidecar) Score(ctx context.Context, query string, cands []Candidate, to
 	}
 	if err := checkTopK(topK); err != nil {
 		return nil, err
+	}
+	if s.badBase != "" {
+		return nil, &TransportError{Class: "InvalidURL", Msg: "the sidecar URL " + s.badBase}
 	}
 	k := len(cands)
 	if topK != NoTopK && topK < k {
@@ -197,12 +241,20 @@ func (s *Sidecar) Score(ctx context.Context, query string, cands []Candidate, to
 		return nil, transportError(err, sidecarTimeoutClass)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, &StatusError{Status: resp.StatusCode, Line: strings.TrimSpace(resp.Status), URL: redactURL(target)}
+		return nil, &StatusError{Status: resp.StatusCode, Line: upstreamText(strings.TrimSpace(resp.Status), statusLineMaxRunes),
+			URL: redactURL(target)}
 	}
-	return decodeSidecar(data, len(cands))
+	return decodeSidecar(data, len(cands), k)
 }
 
-func decodeSidecar(data []byte, n int) ([]Result, error) {
+// decodeSidecar checks the answer to a request for the top k of n
+// candidates. Python raises on a null score (float(None): TypeError, which
+// _maybe_rerank reports as an outage) and accepts a SHORT or EMPTY answer,
+// presenting the fewer chunks as the ranked result; Go refuses both as an
+// invalid answer (ValueError class), so a non-strict request keeps the
+// fused order with a degraded entry and a strict one is unavailable —
+// never a silently shortened "ranked" list.
+func decodeSidecar(data []byte, n, k int) ([]Result, error) {
 	var obj map[string]json.RawMessage
 	if err := json.Unmarshal(data, &obj); err != nil {
 		return nil, invalid("rerank answer is not a JSON object")
@@ -215,9 +267,14 @@ func decodeSidecar(data []byte, n int) ([]Result, error) {
 	if !ok {
 		return nil, missingKey("indices")
 	}
-	var scores []float64
+	var scores []*float64
 	if err := json.Unmarshal(rawScores, &scores); err != nil {
 		return nil, invalid("rerank returned non-numeric scores")
+	}
+	for _, sc := range scores {
+		if sc == nil {
+			return nil, invalid("rerank returned a null score")
+		}
 	}
 	var idx []json.RawMessage
 	if err := json.Unmarshal(rawIdx, &idx); err != nil {
@@ -226,6 +283,9 @@ func decodeSidecar(data []byte, n int) ([]Result, error) {
 	if len(scores) != len(idx) {
 		return nil, invalid("rerank returned %d scores for %d indices", len(scores), len(idx))
 	}
+	if len(idx) != k {
+		return nil, invalid("rerank returned %d results for the top %d of %d", len(idx), k, n)
+	}
 	seen := make(map[int]bool, len(idx))
 	out := make([]Result, len(idx))
 	for i, raw := range idx {
@@ -233,7 +293,7 @@ func decodeSidecar(data []byte, n int) ([]Result, error) {
 		if !ok {
 			return nil, invalid("rerank returned an out-of-range index (pool size %d)", n)
 		}
-		out[i] = Result{Index: k, Score: scores[i]}
+		out[i] = Result{Index: k, Score: *scores[i]}
 	}
 	for _, r := range out {
 		if seen[r.Index] {
@@ -275,6 +335,13 @@ type VLLM struct {
 	log      *slog.Logger
 }
 
+// Format prints the client without the key or its URL's userinfo, query
+// or fragment, for every verb (%v, %+v, %#v, %s).
+func (v *VLLM) Format(f fmt.State, _ rune) {
+	fmt.Fprintf(f, "rerank.VLLM{model:%q base_url:%q api_key_set:%v}", v.model, redactURL(v.baseURL), v.KeySet())
+}
+func (v *VLLM) String() string { return fmt.Sprint(v) }
+
 // VLLMConfig builds a VLLM.
 type VLLMConfig struct {
 	BaseURL         string
@@ -302,6 +369,9 @@ func NewVLLM(c VLLMConfig) (*VLLM, error) {
 	if tr != -1 && tr < 1 {
 		return nil, &ArgumentError{Msg: fmt.Sprintf("truncate_prompt_tokens must be -1 (cut to the model's own limit) or a positive int, got %d", tr)}
 	}
+	if p := settings.BaseURLProblem(c.BaseURL); p != "" {
+		return nil, &ArgumentError{Msg: "the reranker base URL " + p + " (a path prefix is allowed)"}
+	}
 	t := c.Timeout
 	if t <= 0 {
 		t = VLLMDefaultTimeout
@@ -311,7 +381,7 @@ func NewVLLM(c VLLMConfig) (*VLLM, error) {
 		lg = slog.Default()
 	}
 	return &VLLM{baseURL: strings.TrimRight(c.BaseURL, "/"), model: c.Model, key: c.APIKey, glossary: c.IncludeGlossary,
-		timeout: t, truncate: tr, client: newHTTPClient(c.Transport, VLLMConnectTimeout), log: lg}, nil
+		timeout: t, truncate: tr, client: newHTTPClient(c.Transport, vllmTransport), log: lg}, nil
 }
 
 func (v *VLLM) BaseURL() string             { return v.baseURL }
@@ -370,7 +440,7 @@ func (v *VLLM) Score(ctx context.Context, query string, cands []Candidate, topK 
 		herr := &HTTPError{
 			Status:     resp.StatusCode,
 			ErrorType:  routerErrorType(data),
-			RequestID:  resp.Header.Get(routerRequestIDHeader),
+			RequestID:  upstreamText(resp.Header.Get(routerRequestIDHeader), requestIDMaxRunes),
 			RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After")),
 		}
 		if herr.ConfigError() {
@@ -491,7 +561,7 @@ func routerErrorType(data []byte) string {
 	if t == "" {
 		return ""
 	}
-	return truncateRunes(pyFirstLine(t), routerErrorTypeMaxRunes)
+	return upstreamText(pyFirstLine(t), routerErrorTypeMaxRunes)
 }
 
 // errorExcerpt is scorers._error_message_excerpt (log only).

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -181,7 +182,7 @@ func DegradedReason(err error) string {
 	if text != "" {
 		first = strings.TrimSpace(pyFirstLine(text))
 	}
-	first = userinfoRE.ReplaceAllString(first, "${1}***@")
+	first = stripControl(userinfoRE.ReplaceAllString(first, "${1}***@"))
 	reason := class + ":"
 	if first != "" {
 		reason = class + ": " + first
@@ -203,6 +204,26 @@ func pyFirstLine(s string) string {
 		}
 	}
 	return s
+}
+
+// stripControl removes control characters (C0, DEL, C1) and the Unicode
+// line/paragraph separators from text that came from upstream, so a reason
+// or error a caller or a log line receives cannot carry terminal escapes or
+// forged line breaks.
+func stripControl(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r == 0x2028 || r == 0x2029 {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+// upstreamText bounds free text an upstream sent (a router error.type, a
+// request-id header, a status line) before it goes into an error: control
+// characters removed, surrounding space trimmed, at most n code points.
+func upstreamText(s string, n int) string {
+	return truncateRunes(strings.TrimSpace(stripControl(s)), n)
 }
 
 // truncateRunes is s[:n] on code points.

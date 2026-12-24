@@ -37,8 +37,20 @@ func TestLoadDefaults(t *testing.T) {
 		t.Errorf("secret defaults: %v %v", s.APIKeys.Reveal(), s.LLMMaxOutputTokens.Reveal())
 	}
 	// Go-only settings (plan section 5, Q13/Q14 defaults).
-	if s.RequestDeadlineSeconds != 60 || s.QueryPartialLegs || s.TenantQueueWaitSeconds != 10 || s.RegistryReloadSeconds != 5 {
-		t.Errorf("Go-only defaults: %v %v %v %v", s.RequestDeadlineSeconds, s.QueryPartialLegs, s.TenantQueueWaitSeconds, s.RegistryReloadSeconds)
+	if s.RequestDeadlineSeconds != 60 || s.QueryPartialLegs || s.TenantQueueWaitSeconds != 10 || s.RegistryReloadSeconds != 5 ||
+		s.ModelURLAllowlistPortlessAny || s.ModelURLPortRule() != PortStrict {
+		t.Errorf("Go-only defaults: %v %v %v %v %v", s.RequestDeadlineSeconds, s.QueryPartialLegs, s.TenantQueueWaitSeconds,
+			s.RegistryReloadSeconds, s.ModelURLAllowlistPortlessAny)
+	}
+	var goOnly []string
+	for _, f := range Fields() {
+		if f.GoOnly {
+			goOnly = append(goOnly, f.Name)
+		}
+	}
+	if want := []string{"REQUEST_DEADLINE_SECONDS", "QUERY_PARTIAL_LEGS", "TENANT_QUEUE_WAIT_SECONDS",
+		"REGISTRY_RELOAD_SECONDS", "MODEL_URL_ALLOWLIST_PORTLESS_ANY"}; !reflect.DeepEqual(goOnly, want) {
+		t.Errorf("Go-only fields %v, want %v", goOnly, want)
 	}
 }
 

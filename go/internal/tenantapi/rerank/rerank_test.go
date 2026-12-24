@@ -312,10 +312,13 @@ func TestVLLMTimeout(t *testing.T) {
 	}
 }
 
-// TestAllowlistPortRule documents the known weakness of Python's rule and
-// checks the strict alternative.
+// TestAllowlistPortRule: registry entries are held to the tenant's rule,
+// strict by default; Python's any-port rule only with
+// MODEL_URL_ALLOWLIST_PORTLESS_ANY=true.
 func TestAllowlistPortRule(t *testing.T) {
-	al := []string{"http://localhost", "http://127.0.0.1", "https://router.example:8443"}
+	al := `["http://localhost","http://127.0.0.1","https://router.example:8443"]`
+	strict, _ := settings.Load(map[string]string{"MODEL_URL_ALLOWLIST": al})
+	parity, _ := settings.Load(map[string]string{"MODEL_URL_ALLOWLIST": al, "MODEL_URL_ALLOWLIST_PORTLESS_ANY": "true"})
 	for _, c := range []struct {
 		url           string
 		parity, strct bool
@@ -328,12 +331,14 @@ func TestAllowlistPortRule(t *testing.T) {
 		{"https://router.example/v1", false, false},
 		{"http://localhost.evil.com", false, false},
 	} {
-		if URLAllowed(c.url, al, PortlessMatchesAnyPort) != c.parity || URLAllowed(c.url, al, PortlessMatchesDefaultPort) != c.strct {
-			t.Errorf("%s: parity %v strict %v", c.url, URLAllowed(c.url, al, PortlessMatchesAnyPort), URLAllowed(c.url, al, PortlessMatchesDefaultPort))
+		if parity.ModelURLAllowed(c.url) != c.parity || strict.ModelURLAllowed(c.url) != c.strct {
+			t.Errorf("%s: parity %v strict %v", c.url, parity.ModelURLAllowed(c.url), strict.ModelURLAllowed(c.url))
 		}
-	}
-	if DefaultPortRule != PortlessMatchesAnyPort {
-		t.Log("DefaultPortRule is the strict rule")
+		models := regFor(t, c.url, "vllm")
+		_, _, err := ForRequest(models, strict, "x", nil, Env{Logger: quietLog()})
+		if (err == nil) != c.strct {
+			t.Errorf("%s: ForRequest under the default rule: %v", c.url, err)
+		}
 	}
 }
 
@@ -351,7 +356,7 @@ func TestRegistryURLCheckedBeforeAnyCall(t *testing.T) {
 	}
 	_, _, err = ForRequest(models, st, "evil", nil, Env{Logger: quietLog()})
 	var re *RequestError
-	if !errors.As(err, &re) || re.Status != 400 || !strings.Contains(re.Detail, "is not permitted by model_url_allowlist (configured prefixes: ['http://allowed.example'])") {
+	if !errors.As(err, &re) || re.Status != 400 || re.Detail != "model 'evil': its endpoint is not permitted by model_url_allowlist" {
 		t.Fatalf("%v", err)
 	}
 	if _, _, err := ForRequest(models, st, "none", nil, Env{}); !errors.As(err, &re) || re.Status != 500 {

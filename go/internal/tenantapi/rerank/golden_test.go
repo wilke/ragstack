@@ -318,12 +318,16 @@ func TestGoldenBreakerTrace(t *testing.T) {
 	}
 }
 
-// TestGoldenAllowlist: URLAllowed with the parity rule equals Python's
-// url_allowed on every (allowlist, url) pair of the table.
+// TestGoldenAllowlist: the one gate (settings.URLAllowed) in Python's
+// port rule never allows a pair Python's url_allowed refuses, and the
+// strict default allows a subset of that. Go refuses more on purpose
+// (userinfo, malformed entries, ...; see
+// internal/settings/urlgate_test.go TestAllowlistDifferential, which holds
+// it to a few thousand pairs).
 func TestGoldenAllowlist(t *testing.T) {
 	for set, path := range goldenSets(t) {
 		g := readGolden(t, path)
-		settingsDiff := 0
+		stricter := 0
 		for _, row := range g.Allowlist {
 			var al []string
 			for _, x := range row["allowlist"].([]any) {
@@ -331,17 +335,19 @@ func TestGoldenAllowlist(t *testing.T) {
 			}
 			u := row["url"].(string)
 			want := row["allowed"].(bool)
-			if got := URLAllowed(u, al, PortlessMatchesAnyPort); got != want {
-				t.Errorf("%s: URLAllowed(%q, %q) = %v, Python %v", set, u, al, got, want)
+			anyOK := settings.URLAllowed(u, al, settings.PortlessAnyPort)
+			strict := settings.URLAllowed(u, al, settings.PortStrict)
+			if anyOK && !want {
+				t.Errorf("%s: URLAllowed(%q, %q) allows what Python refuses", set, u, al)
 			}
-			if settings.URLAllowed(u, al) != want {
-				settingsDiff++
-				t.Logf("NOTE: settings.URLAllowed(%q, %q) = %v, Python %v", u, al, !want, want)
+			if strict && !anyOK {
+				t.Errorf("%s: strict allows %q %q", set, u, al)
+			}
+			if want && !anyOK {
+				stricter++
 			}
 		}
-		if settingsDiff > 0 {
-			t.Logf("NOTE: settings.URLAllowed (RERANKER_BASE_URL at load) differs from Python on %d rows", settingsDiff)
-		}
+		t.Logf("%s: Go refuses %d rows Python allows", set, stricter)
 	}
 }
 

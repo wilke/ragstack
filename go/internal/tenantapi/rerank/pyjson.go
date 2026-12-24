@@ -118,12 +118,3 @@ func pyRepr(s string) string {
 	b.WriteByte(q)
 	return b.String()
 }
-
-// pyListRepr is repr() of a list of str.
-func pyListRepr(xs []string) string {
-	parts := make([]string, len(xs))
-	for i, x := range xs {
-		parts[i] = pyRepr(x)
-	}
-	return "[" + strings.Join(parts, ", ") + "]"
-}

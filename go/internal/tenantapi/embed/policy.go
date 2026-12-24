@@ -192,7 +192,39 @@ func ResolvePolicy(st *settings.Settings, e *registry.Entry) (Policy, error) {
 	if err := specRefusals(e); err != nil {
 		return Policy{}, err
 	}
+	if e != nil {
+		if err := gateRegistryEndpoints(st, e.ID, p.Endpoints); err != nil {
+			return Policy{}, err
+		}
+	}
 	return p, nil
+}
+
+// gateRegistryEndpoints holds every endpoint a collection's registry entry
+// supplies to MODEL_URL_ALLOWLIST (settings.ModelURLAllowed: the one gate,
+// strict port rule by default) before any client is built or the key is
+// sent. An endpoint that is one of the tenant's own (EMBEDDING_ENDPOINTS,
+// EMBEDDING_SIDECAR_URL) is trusted as a setting, as is the
+// EMBEDDING_SIDECAR_URL fallback of an entry that names none. Python holds
+// a collection's embedding endpoints to no allowlist at all; Go refuses an
+// endpoint a registry row could otherwise point anywhere (with the key).
+// The refusal names neither the URL nor the allowlist; Error.Endpoint has
+// the URL without userinfo or query, for the server's log.
+func gateRegistryEndpoints(st *settings.Settings, id string, endpoints []string) error {
+	own := map[string]bool{strings.TrimRight(st.EmbeddingSidecarURL, "/"): true}
+	for _, u := range st.EmbeddingEndpoints {
+		own[strings.TrimRight(u, "/")] = true
+	}
+	for _, u := range endpoints {
+		if own[strings.TrimRight(u, "/")] {
+			continue
+		}
+		if !st.ModelURLAllowed(u) {
+			return &Error{Kind: KindConfig, Endpoint: redactURL(u), msg: fmt.Sprintf(
+				"collection %s: its embedding endpoint is not permitted by model_url_allowlist", pyRepr(id))}
+		}
+	}
+	return nil
 }
 
 // specRefusals are CollectionSpec's model validators.
@@ -220,6 +252,44 @@ func specRefusals(e *registry.Entry) error {
 				if _, ok := f.body["dimensions"]; ok {
 					return configErr(fmt.Sprintf("collection %s: embedding_output_dim and %s.dimensions are exclusive (the API slices; the backend must return full-size vectors)", pyRepr(e.ID), f.name))
 				}
+			}
+		}
+	}
+	return nil
+}
+
+// Format prints the policy with its endpoints redacted (no userinfo, query
+// or fragment), for every verb (%v, %+v, %#v, %s).
+func (p Policy) Format(f fmt.State, _ rune) {
+	eps := make([]string, len(p.Endpoints))
+	for i, u := range p.Endpoints {
+		eps[i] = redactURL(u)
+	}
+	fmt.Fprintf(f, "embed.Policy{api:%q model:%q endpoints:%q vector_dim:%d output_dim:%d}", p.API, p.Model, eps, p.VectorDim, p.OutputDim)
+}
+
+// String is Format's %v.
+func (p Policy) String() string { return fmt.Sprint(p) }
+
+// reservedBodyKeys are the keys an extra body may not set because the
+// client sets them itself (embed_input.RESERVED_BODY_KEYS). Python refuses
+// them when the setting or spec is validated; a hand-built Policy is
+// refused when the request is built, never sent as a duplicate JSON key.
+var reservedBodyKeys = []string{"model", "input"}
+
+// checkBody refuses the reserved keys in the fields a call sends, and an
+// "encoding_format" other than "float" (the client decodes float lists
+// only; "base64" would turn every answer into a decode error).
+func checkBody(fields []orderedField) error {
+	for _, f := range fields {
+		for _, k := range reservedBodyKeys {
+			if f.key == k {
+				return configErr(fmt.Sprintf("embedding extra body may not set %s: the embedding client sets `model` and `input` itself", pyRepr(k)))
+			}
+		}
+		if f.key == "encoding_format" {
+			if v, ok := f.val.(string); !ok || v != "float" {
+				return configErr("embedding extra body may set encoding_format only to \"float\" (the client decodes float lists)")
 			}
 		}
 	}

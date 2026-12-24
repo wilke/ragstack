@@ -73,6 +73,9 @@ func run(args, environ []string, stderr io.Writer) int {
 		}
 		return 1
 	}
+	for _, w := range s.Warnings() {
+		fmt.Fprintf(stderr, "ragstack-api: warning: %s\n", w)
+	}
 
 	a := app.Build(app.Config{
 		Settings: s,
