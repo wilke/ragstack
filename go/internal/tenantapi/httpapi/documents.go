@@ -134,15 +134,17 @@ func (h *listingHandlers) documents(w http.ResponseWriter, r *http.Request) {
 		h.o.Touch(col.ID)
 	}
 
-	// The store filtered by the scope; a document whose metadata does not
-	// match it is dropped here as well, so what leaves this handler never
-	// depends on the store alone. The cursor is the store's, unchanged.
+	// The store filtered by the scope. A document whose metadata does not
+	// match it means the store did not honour the filter: nothing of that
+	// page is trusted, neither its documents nor its cursor (which names the
+	// last document the store returned) nor its size. The request fails.
 	out := make(wire.DocumentList, 0, len(page.Documents))
-	dropped := 0
 	for _, doc := range page.Documents {
 		if !scoped.Matches(doc.Metadata) {
-			dropped++
-			continue
+			h.rh.log.ErrorContext(ctx, "the text index returned documents outside the request's scope; request failed",
+				slog.String(loggerKey, "ragstack.api"), slog.String("coll", col.ID))
+			Fail(w, http.StatusInternalServerError, DetailInternal)
+			return
 		}
 		meta := make(map[string]any, len(doc.Metadata)+1)
 		for k, v := range doc.Metadata {
@@ -150,10 +152,6 @@ func (h *listingHandlers) documents(w http.ResponseWriter, r *http.Request) {
 		}
 		meta["chunk_count"] = doc.ChunkCount
 		out = append(out, wire.DocumentInfo{DocID: doc.DocID, Source: doc.Source, Metadata: meta})
-	}
-	if dropped > 0 {
-		h.rh.log.ErrorContext(ctx, "the text index returned documents outside the request's scope; dropped",
-			slog.String(loggerKey, "ragstack.api"), slog.String("coll", col.ID), slog.Int("dropped", dropped))
 	}
 	if page.NextCursor != "" {
 		w.Header().Set(HeaderNextCursor, page.NextCursor)

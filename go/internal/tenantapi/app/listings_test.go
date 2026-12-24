@@ -250,16 +250,23 @@ func TestDocumentPagesReapplyTheScope(t *testing.T) {
 	}
 }
 
-// Documents a store returns outside the scope are dropped.
-func TestDocumentsOutsideTheScopeAreDropped(t *testing.T) {
+// A store that returns documents outside the scope fails the request: no
+// document, no cursor and no page size from that reply reaches the caller.
+func TestDocumentsOutsideTheScopeFailTheRequest(t *testing.T) {
 	a := newListApp(t, nil)
 	a.w.leaky = true
-	p := a.documents(t, "alice", "?limit=500")
-	if got := tenantsOf(p.docs); !reflect.DeepEqual(got, []string{"alice", "public"}) {
-		t.Errorf("tenants %v", got)
+	rec := a.get("/v1/documents?limit=500", "alice")
+	if rec.Code != 500 {
+		t.Fatalf("status %d %s", rec.Code, rec.Body.String())
+	}
+	if c := rec.Header().Get(httpapi.HeaderNextCursor); c != "" {
+		t.Errorf("cursor %q sent with a failed listing", c)
+	}
+	if strings.Contains(rec.Body.String(), "bob") || strings.Contains(rec.Body.String(), "doc") {
+		t.Errorf("body %s", rec.Body.String())
 	}
 	if !strings.Contains(a.logs.String(), "outside the request's scope") {
-		t.Errorf("no ERROR for the dropped documents:\n%s", a.logs.String())
+		t.Errorf("no ERROR logged:\n%s", a.logs.String())
 	}
 }
 
@@ -289,7 +296,7 @@ func TestDocumentListFailures(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			a := newListApp(t, nil)
 			a.w.listErr = c.err
-			rec := a.get("/v1/documents?limit=2", "alice")
+			rec := a.get("/v1/documents?limit=500", "alice")
 			if rec.Code != c.status || rec.Body.String() != c.body || rec.Header().Get(httpapi.HeaderNextCursor) != "" {
 				t.Errorf("%d %q %s", rec.Code, rec.Header().Get(httpapi.HeaderNextCursor), rec.Body.String())
 			}
