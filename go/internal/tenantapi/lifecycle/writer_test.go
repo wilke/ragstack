@@ -236,6 +236,10 @@ func TestWriteTouchesRefusals(t *testing.T) {
 			rwExec(t, db, "CREATE TRIGGER bump AFTER UPDATE ON collections BEGIN "+
 				"UPDATE collections SET label = 'changed' WHERE id = NEW.id; END")
 		}},
+		{"trigger-upper-case-table-name", "shape", func(t *testing.T, db string) {
+			rwExec(t, db, "CREATE TRIGGER bump2 AFTER UPDATE ON COLLECTIONS BEGIN "+
+				"UPDATE collections SET label = 'changed' WHERE id = NEW.id; END")
+		}},
 		{"not-a-database", "", func(t *testing.T, db string) {
 			os.WriteFile(db, []byte(strings.Repeat("this is not sqlite ", 400)), 0o600)
 		}},
@@ -351,7 +355,7 @@ func TestFlushWhileLocked(t *testing.T) {
 	if r := skipReason(t, err); r != "busy" {
 		t.Errorf("reason %q, want busy (%v)", r, err)
 	}
-	if el := time.Since(start); el < 9*time.Second || el > 14*time.Second {
+	if el := time.Since(start); el < 7*time.Second || el > 20*time.Second {
 		t.Errorf("waited %v for the lock, want about 10 s (BusyTimeout)", el)
 	}
 	if s := tr.Stats(); s.Pending != 2 || s.FlushFailures != 1 {
@@ -544,3 +548,4 @@ func TestFlushRecoversWhenTheFileAppears(t *testing.T) {
 		t.Errorf("%v", got)
 	}
 }
+

@@ -664,6 +664,28 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
    **Corrected by step P11 (`tenantapi/lifecycle`).** What was built differs
    from the text above and from 4.3.10 in these points:
 
+   **Before any tenant serves reads from Go (review of #1100).** Eviction
+   archives the least recently used collections and only sees reads the Python
+   API recorded, so a collection read only through Go looks idle. All of the
+   following must hold first:
+
+   1. `GO_REGISTRY_TOUCH_ENABLED=true`, set in the process environment (never
+      in an env file Python reads: Python refuses an unknown key there), with
+      the SQLite registry backend; or eviction is off for that tenant.
+   2. A short Go flush interval (about one flush per second cost Python at
+      most 36 ms per write in the review; back-to-back flushes starved it), or
+      a way for Python's eviction to flush Go's touches first.
+   3. The lifecycle gate runs on every Go read route, after authorization.
+   4. Flush failures are exported as a metric and alerted on.
+   5. Shutdown drain is at least the busy timeout (10 s) plus one flush.
+   6. Reads of dormant collections are routed to Python: Go cannot restore.
+
+   Known limit of the write guard: it compares stamps as text and only trusts
+   values in Python's `isoformat()` shape. A hand-edited value in another shape
+   can be overwritten by an older instant, and a malformed value that still
+   matches the shape is never updated. The Python API itself writes only the
+   expected shape.
+
    - The access flush is OFF by default. It runs only with the Go-only
      setting `GO_REGISTRY_TOUCH_ENABLED=true` and
      `COLLECTION_STORE_BACKEND=sqlite`; otherwise touches are counted in memory

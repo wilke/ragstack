@@ -195,8 +195,7 @@ func (w *SQLiteWriter) WriteTouches(ctx context.Context, batch []Touch) (int, er
 		return 0, w.skip("write", err)
 	}
 	var triggers int
-	if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' "+
-		"AND tbl_name = 'collections'").Scan(&triggers); err != nil {
+	if err := tx.QueryRowContext(ctx, triggerProbeSQL()).Scan(&triggers); err != nil {
 		return 0, w.skip("write", err)
 	}
 	if triggers != 0 {
@@ -237,4 +236,12 @@ func busyOr(other string, err error) string {
 		}
 	}
 	return other
+}
+
+// triggerProbeSQL counts the triggers on the collections table. NOCASE:
+// sqlite_master.tbl_name keeps the spelling of the CREATE TRIGGER statement
+// while SQLite resolves table names case-insensitively.
+func triggerProbeSQL() string {
+	return "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' " +
+		"AND tbl_name = 'collections' COLLATE NOCASE"
 }
