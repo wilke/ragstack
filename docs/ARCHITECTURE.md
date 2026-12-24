@@ -413,6 +413,9 @@ the Go tenant API takes its place operation by operation ([§4.0](#40-serving-pl
 Step-level diagrams of ingest, indexing and retrieval, with the planned document
 and chunk registry ([ADR-0012](adr/0012-document-chunk-registry.md)), are in
 [diagrams/system-components.md](diagrams/system-components.md).
+The workflow-engine box's offline embed plane (`embed-bulk.cwl` on GoWe, then
+`load-embeddings.cwl`) is drawn in
+[diagrams/gowe-embedding-workflow.md](diagrams/gowe-embedding-workflow.md).
 
 **Planned data-plane changes.** Three further records are **Proposed**, not decided, and
 nothing above assumes them:
