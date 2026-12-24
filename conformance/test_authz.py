@@ -282,14 +282,6 @@ async def test_ingest_server_path_not_forbidden_for_admin(
 # --------------------------------------------------------------------------- #
 # Admin surface: 401 (no key) / 403 (non-admin) / 200 (admin) on GET /v1/config
 # --------------------------------------------------------------------------- #
-@pytest.fixture(autouse=True)
-def _admin_python_only(impl: str, request: pytest.FixtureRequest) -> None:
-    # The RBAC admin router is python-first (the Go scaffold registers no admin
-    # route → 404). Gate only the admin tests, not the shared core-op tests.
-    if request.function.__name__.startswith("test_admin_") and impl != "python":
-        pytest.skip("admin surface is python-only in phase 1")
-
-
 async def test_admin_config_requires_key_when_configured(anon_client: httpx.AsyncClient) -> None:
     if not _key("RAGSTACK_API_KEY"):
         skip_no_credential("server is keyless (no RAGSTACK_API_KEY); nothing to enforce")

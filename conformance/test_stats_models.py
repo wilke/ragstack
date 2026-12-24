@@ -17,12 +17,6 @@ from conftest import skip_no_credential
 pytestmark = pytest.mark.asyncio
 
 
-@pytest.fixture(autouse=True)
-def _python_only(impl: str) -> None:
-    if impl != "python":
-        pytest.skip("/v1/stats/models is python-only in phase 1")
-
-
 def _validate(data, schema_name: str, schemas: dict[str, dict]) -> None:
     store = {s.get("$id", n): s for n, s in schemas.items()}
     resolver = jsonschema.RefResolver.from_schema({}, store=store)
