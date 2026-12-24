@@ -270,7 +270,8 @@ other tenants are using. The run is all-or-nothing.
 
 **Which legs does a tenant have?** `ragstack-ctl tenant show <t>` prints the
 ownership of each. On coconut today: `dev` has qdrant + elasticsearch,
-`hackathon` has qdrant + elasticsearch + postgres, `lucid-next` has
+`hackathon` had qdrant + elasticsearch + postgres (until its decommission on
+2026-12-23), `lucid-next` has
 elasticsearch only, and `demo` and `asm-next` run entirely on shared stores
 (there is nothing to confirm for those two, and nothing to hand over either).
 
@@ -328,9 +329,9 @@ The row is **handover-ready** when `doctor --op handover` is green apart from
 the root items, and nothing has changed for a user except that the UI is now a
 static build.
 
-One more preparation step applies to a tenant with its own postgres —
-hackathon today, and any tenant `new-tenant.sh` provisioned with
-`--postgres local`:
+One more preparation step applies to a tenant with its own postgres — any
+tenant `new-tenant.sh` provisioned with `--postgres local` (as `hackathon` was,
+until its decommission on 2026-12-23):
 
 ```bash
 ragstack-ctl env pg-password <t> --dry-run
@@ -775,8 +776,8 @@ created outside the tenant's own, stays in the pre-handover cluster — the copy
 `--commit` then invites you to delete. Move or drop it first, or pass
 `--accept-extra-databases`, which hands the tenant over without it and writes down
 what was left behind in `handover.postgres_data.extra_databases` /
-`.extra_roles`. `hackathon` holds exactly `hackathon` + `postgres` + the
-templates and one login role `hackathon`, so it passes as it stands.
+`.extra_roles`. `hackathon` held exactly `hackathon` + `postgres` + the
+templates and one login role `hackathon`, so it passed as it stood.
 
 It refuses, with everything else that can refuse and before anything is stopped,
 unless the image can run `pg_dump`, `pg_restore` and `initdb` and the filesystem
@@ -787,7 +788,7 @@ the cluster aside. The refusal prints all three numbers, and says why you are
 being asked now — "after the release this tenant is DOWN and the take is the only
 way back up".
 
-`hackathon` today — postgres on 24085, data dir
+`hackathon`, before its decommission on 2026-12-23, had postgres on 24085, data dir
 `/rag/data/tenants/hackathon/postgres`, 47 MB of database, so ~47 MB + 64 MB.
 Seconds, at that size; a postgres grown to tens of gigabytes is a different
 conversation, so read the number before you release, not after.
@@ -959,8 +960,9 @@ The script says which of the two it is doing.
 
 ### Exact commands, per tenant
 
-**hackathon** — the mechanics: already on the mirror, static UI, clean env,
-dedicated qdrant + elasticsearch + postgres.
+**hackathon** (decommissioned 2026-12-23; kept as the worked record) — the
+mechanics were: already on the mirror, static UI, clean env, dedicated qdrant +
+elasticsearch + postgres.
 
 ```bash
 # preparation (once)

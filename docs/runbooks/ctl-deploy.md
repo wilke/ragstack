@@ -1397,7 +1397,7 @@ A tenant row's `supervisor` is `systemd`, `instance` or `manual`. Under
 | leg | systemd | instance |
 |---|---|---|
 | qdrant / elasticsearch / postgres | `apptainer run` from a unit's `ExecStart` | `apptainer instance run --no-home … <name>` |
-| instance name | n/a | `<kind>-<manifest_name>` — `qdrant-dev`, `elasticsearch-hackathon` |
+| instance name | n/a | `<kind>-<manifest_name>` — `qdrant-dev`, `elasticsearch-<tenant>` |
 | api | a unit, `EnvironmentFile=` tenant.env + secrets.env | a detached uvicorn, pidfile `<data_dir>/api-<name>.pid`, log `<data_dir>/logs/api-<name>.log` |
 | stop | `systemctl --user stop` | `apptainer instance stop` / SIGTERM → port free → SIGKILL |
 | "is it running" | `systemctl is-active` | `apptainer instance list --json` / pidfile + `/proc` + the port's owner |

@@ -184,9 +184,10 @@ ln -sfn ragstack-tools-<version>-b<N>.sif /scout/containers/ragstack-worker.sif
 ```
 
 Because the name is bare, `--image-dir` is also the **only** way to give one
-worker group a different image, and the deployment now does that: the
-`ragstack-hackathon` group resolves `/scout/containers/ragstack-hackathon/`,
-whose image carries the `postgres` extra that tenant's collection registry needs
+worker group a different image, and the deployment did that: the
+`ragstack-hackathon` group (set up for the `hackathon` tenant, decommissioned
+2026-12-23) resolved `/scout/containers/ragstack-hackathon/`,
+whose image carried the `postgres` extra that tenant's collection registry needs
 (#563), while the `ragstack` group resolves `/scout/containers/`. Refreshing one
 does nothing for the other, and the divergence is silent — `ps -eo args | grep
 gowe-worker` lists every group's `--image-dir`. See

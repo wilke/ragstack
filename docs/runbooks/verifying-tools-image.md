@@ -69,8 +69,8 @@ Fix the store (copy the image AND its receipt from the build), or check out the 
 ## By hand: `ragstack-ctl gowe render <tenant>`
 
 ```bash
-ragstack-ctl gowe render hackathon            # text
-ragstack-ctl gowe render hackathon --json     # the records
+ragstack-ctl gowe render dev                  # text
+ragstack-ctl gowe render dev --json           # the records
 ```
 
 Prints, for the tenant's checkout, each registered workflow's **text sha256**
