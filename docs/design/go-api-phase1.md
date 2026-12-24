@@ -857,6 +857,16 @@ PROPOSAL, three stages:
   confirmed with `subtle.ConstantTimeCompare` on the digests. The process holds
   no plaintext after startup, logs only fingerprints, and tenant.env is
   untouched. Non-ASCII keys → 401 as in Python. Rollback: nothing to roll back.
+
+  **Corrected by step P9:** the table stores HMAC-SHA-256 of each key under a
+  random per-process key, not the unsalted SHA-256 (which becomes meaningful
+  only in stage B, when digests are written to the env), and compares the
+  presented key's digest with every entry in constant time. "Holds no
+  plaintext" is true of the table and of the buffers `authn` allocates (a
+  heap-dump test asserts it), NOT of the process: `settings.Hidden`, the Go
+  runtime's copy of the environment and the kernel's environment block keep
+  `API_KEYS` until stage C. A configured key with a non-ASCII character is
+  refused at startup (Python answers 500 to every keyed request with one).
 - Stage B (after phase 1, additive). New env keys `API_KEY_DIGESTS` (JSON list of
   `sha256:<64 hex>`), `API_KEY_DIGEST_TENANTS`, `API_KEY_DIGEST_ROLES` (maps keyed
   by digest). Go loads the union of digest entries and hashed plaintext entries;
@@ -875,6 +885,14 @@ tokens; it is not adequate for human-chosen keys. Whether any tenant carries a
 hand-written key was not checked and must not be checked by printing key lines
 (Q10). Service-account keys follow the same table; the disabled check keeps its
 fail-open semantics and TTL cache.
+
+**Narrowed by step P9:** it fails open only where Python's reason holds: a
+configured key has verified and the ACL database could not be reached. With no
+`API_KEYS` configured (no credential verified), when the database answered a
+shape or value the Go reader refuses (`aclstore` Schema/Decode/Integrity
+errors), or when the request was abandoned during the read, Go answers 503 and
+caches nothing. `go/internal/tenantapi/authn/decisions_test.go` replays 4,860
+decisions generated from `security.py` and names every row that differs.
 
 ## 6. Verification
 

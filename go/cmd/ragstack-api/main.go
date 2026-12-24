@@ -77,13 +77,18 @@ func run(args, environ []string, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "ragstack-api: warning: %s\n", w)
 	}
 
-	a := app.Build(app.Config{
+	a, err := app.Build(app.Config{
 		Settings: s,
 		Getenv:   func(k string) string { return procEnv[k] },
 		Started:  started,
 		Log:      stderr,
 		Drain:    *drain,
 	})
+	if err != nil {
+		fmt.Fprintf(stderr, "ragstack-api: refusing to start: %v\n", err)
+		return 1
+	}
+	defer func() { _ = a.Close() }()
 	ln, err := net.Listen("tcp", net.JoinHostPort(*host, strconv.Itoa(*port)))
 	if err != nil {
 		fmt.Fprintf(stderr, "ragstack-api: %v\n", err)

@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ragstack/ragstack/internal/settings"
+	"github.com/ragstack/ragstack/internal/tenantapi/aclstore"
 	"github.com/ragstack/ragstack/internal/tenantapi/authn"
 	"github.com/ragstack/ragstack/internal/tenantapi/obs"
 	"github.com/ragstack/ragstack/internal/tenantapi/quota"
@@ -313,7 +315,7 @@ func TestBodyLimit(t *testing.T) {
 // --- not implemented, health, version, auth seam --------------------------
 
 func TestUnimplementedOperationsAre501(t *testing.T) {
-	h, _ := newServer(t, Options{Authenticator: authn.Interim{KeysConfigured: true}})
+	h, _ := newServer(t, Options{Authenticator: keyed(t)})
 	implemented := map[string]bool{"GET /health": true, "GET /v1/version": true}
 	n := 0
 	for _, op := range Operations {
@@ -338,7 +340,7 @@ func TestHealth(t *testing.T) {
 }
 
 func TestVersion(t *testing.T) {
-	h, _ := newServer(t, Options{Authenticator: authn.Interim{}})
+	h, _ := newServer(t, Options{Authenticator: keyless(t)})
 	rec := do(h, "GET", "/v1/version", nil, nil)
 	if rec.Code != 200 {
 		t.Fatal(rec.Code)
@@ -353,19 +355,39 @@ func TestVersion(t *testing.T) {
 	}
 }
 
-// With authentication configured, the interim seam never answers a /v1
-// route: 401 without a credential (Python's text), 503 with one.
-func TestInterimAuthRefuses(t *testing.T) {
-	h, _ := newServer(t, Options{Authenticator: authn.Interim{KeysConfigured: true, DefaultRole: "user"}})
-	rec := do(h, "GET", "/v1/version", nil, nil)
-	wantBody(t, rec, 401, `{"detail":"missing or invalid API key"}`)
-	rec = do(h, "GET", "/v1/version", nil, map[string]string{"X-API-Key": "k"})
-	wantBody(t, rec, 503, `{"detail":"`+authn.NotAvailable+`"}`)
-	// /health stays open
+// The seam with the real authenticator: Python's 401 without a usable key,
+// the route's answer with one, and /health open either way.
+func TestAuthSeam(t *testing.T) {
+	h, _ := newServer(t, Options{Authenticator: keyed(t)})
+	for _, hdr := range []map[string]string{nil, {"X-API-Key": "nope"}, {"X-API-Key": "k\xe9"}, {"Authorization": "Bearer " + testKey}} {
+		rec := do(h, "GET", "/v1/version", nil, hdr)
+		wantBody(t, rec, 401, `{"detail":"missing or invalid API key"}`)
+		validError(t, rec.Body.Bytes())
+	}
+	if rec := do(h, "GET", "/v1/version", nil, map[string]string{"X-API-Key": testKey}); rec.Code != 200 {
+		t.Fatal(rec.Code, rec.Body.String())
+	}
 	if rec := do(h, "GET", "/health", nil, nil); rec.Code != 200 {
 		t.Fatal(rec.Code)
 	}
 }
+
+const testKey = "rk-httpapi-test-key"
+
+func newAuth(t *testing.T, keys []string) *authn.Service {
+	t.Helper()
+	a, err := authn.New(authn.Config{
+		APIKeys: settings.NewHidden(keys), DefaultRole: "user", IdentityProvider: "none",
+		Store: aclstore.NewMemory(aclstore.MemoryData{}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+func keyless(t *testing.T) *authn.Service { return newAuth(t, nil) }
+func keyed(t *testing.T) *authn.Service   { return newAuth(t, []string{testKey}) }
 
 func TestRootPath(t *testing.T) {
 	h, _ := newServer(t, Options{RootPath: "/ragstack/t/api/"})
