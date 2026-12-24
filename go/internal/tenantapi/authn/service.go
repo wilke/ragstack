@@ -45,8 +45,13 @@ type Config struct {
 	APIKeys       settings.Hidden[[]string]          // API_KEYS
 	APIKeyTenants settings.Hidden[map[string]string] // API_KEY_TENANTS
 	APIKeyRoles   settings.Hidden[map[string]string] // API_KEY_ROLES
-	DefaultRole   string                             // DEFAULT_ROLE
-	AdminSubjects []string                           // ADMIN_SUBJECTS
+	// The digest form of the same three (plan 5.4 stage B): a key may be
+	// configured in either form or both; see NewKeyTableWithDigests.
+	APIKeyDigests       settings.Hidden[[]string]          // API_KEY_DIGESTS
+	APIKeyDigestTenants settings.Hidden[map[string]string] // API_KEY_DIGEST_TENANTS
+	APIKeyDigestRoles   settings.Hidden[map[string]string] // API_KEY_DIGEST_ROLES
+	DefaultRole         string                             // DEFAULT_ROLE
+	AdminSubjects       []string                           // ADMIN_SUBJECTS
 
 	IdentityProvider string        // IDENTITY_PROVIDER, as configured
 	IssuerAllowlist  []string      // IDENTITY_ISSUER_ALLOWLIST
@@ -78,18 +83,21 @@ type Config struct {
 func ConfigFromSettings(s *settings.Settings) Config {
 	secs := func(n int) time.Duration { return time.Duration(n) * time.Second }
 	return Config{
-		APIKeys:          s.APIKeys,
-		APIKeyTenants:    s.APIKeyTenants,
-		APIKeyRoles:      s.APIKeyRoles,
-		DefaultRole:      s.DefaultRole,
-		AdminSubjects:    s.AdminSubjects,
-		IdentityProvider: s.IdentityProvider,
-		IssuerAllowlist:  s.IdentityIssuerAllowlist,
-		IdentityCacheTTL: secs(s.IdentityCacheTTLSeconds),
-		KeyCacheTTL:      secs(s.IdentityKeyCacheTTLSeconds),
-		HTTPTimeout:      time.Duration(s.IdentityHTTPTimeoutSeconds * float64(time.Second)),
-		DisabledCacheTTL: secs(s.ServiceAccountDisabledCacheTTLSeconds),
-		RoleCacheTTL:     secs(s.AdminRoleCacheTTLSeconds),
+		APIKeys:             s.APIKeys,
+		APIKeyTenants:       s.APIKeyTenants,
+		APIKeyRoles:         s.APIKeyRoles,
+		APIKeyDigests:       s.APIKeyDigests,
+		APIKeyDigestTenants: s.APIKeyDigestTenants,
+		APIKeyDigestRoles:   s.APIKeyDigestRoles,
+		DefaultRole:         s.DefaultRole,
+		AdminSubjects:       s.AdminSubjects,
+		IdentityProvider:    s.IdentityProvider,
+		IssuerAllowlist:     s.IdentityIssuerAllowlist,
+		IdentityCacheTTL:    secs(s.IdentityCacheTTLSeconds),
+		KeyCacheTTL:         secs(s.IdentityKeyCacheTTLSeconds),
+		HTTPTimeout:         time.Duration(s.IdentityHTTPTimeoutSeconds * float64(time.Second)),
+		DisabledCacheTTL:    secs(s.ServiceAccountDisabledCacheTTLSeconds),
+		RoleCacheTTL:        secs(s.AdminRoleCacheTTLSeconds),
 	}
 }
 
@@ -145,6 +153,11 @@ func New(cfg Config) (*Service, error) {
 		now = time.Now
 	}
 	tenants, roles := cfg.APIKeyTenants.Reveal(), cfg.APIKeyRoles.Reveal()
+	digests := DigestKeys{
+		List:    cfg.APIKeyDigests.Reveal(),
+		Tenants: cfg.APIKeyDigestTenants.Reveal(),
+		Roles:   cfg.APIKeyDigestRoles.Reveal(),
+	}
 
 	// validate_identity_settings
 	provider := strings.ToLower(pyStrip(cfg.IdentityProvider))
@@ -194,19 +207,32 @@ func New(cfg Config) (*Service, error) {
 		}
 		alias = alias || role == roleResearcher
 	}
+	// The digest form's roles and tenants are held to the same rules.
+	digestAlias := false
+	for _, role := range sortedValues(digests.Roles) {
+		if err := checkRole(role, "api_key_digest_roles"); err != nil {
+			return nil, err
+		}
+		digestAlias = digestAlias || role == roleResearcher
+	}
 	// Python compares the RAW setting here (security.py validate_role_settings).
 	bearerOn := cfg.IdentityProvider != "" && cfg.IdentityProvider != ProviderNone
-	for _, tenant := range sortedValues(tenants) {
-		if tenant == "" || tenant != pyStrip(tenant) {
-			return nil, fmt.Errorf("api_key_tenants maps a key to tenant %q, which is blank or has "+
-				"leading/trailing whitespace; the tenant string is the authorization subject and every "+
-				"admin surface names it stripped, so this one could never be shared with, added to a "+
-				"group, or revoked", tenant)
-		}
-		if bearerOn && strings.Contains(tenant, ":") {
-			return nil, fmt.Errorf("api_key_tenants maps a key to tenant %q, whose ':' collides with a "+
-				"bearer subject 'issuer:sub' while an identity provider is enabled; use a colon-free "+
-				"tenant name", tenant)
+	for _, m := range []struct {
+		where   string
+		tenants map[string]string
+	}{{"api_key_tenants", tenants}, {"api_key_digest_tenants", digests.Tenants}} {
+		for _, tenant := range sortedValues(m.tenants) {
+			if tenant == "" || tenant != pyStrip(tenant) {
+				return nil, fmt.Errorf("%s maps a key to tenant %q, which is blank or has "+
+					"leading/trailing whitespace; the tenant string is the authorization subject and every "+
+					"admin surface names it stripped, so this one could never be shared with, added to a "+
+					"group, or revoked", m.where, tenant)
+			}
+			if bearerOn && strings.Contains(tenant, ":") {
+				return nil, fmt.Errorf("%s maps a key to tenant %q, whose ':' collides with a "+
+					"bearer subject 'issuer:sub' while an identity provider is enabled; use a colon-free "+
+					"tenant name", m.where, tenant)
+			}
 		}
 	}
 
@@ -229,7 +255,7 @@ func New(cfg Config) (*Service, error) {
 			"TTL is the revocation lag for disabled service accounts", int(cfg.DisabledCacheTTL/time.Second))
 	}
 
-	keys, err := NewKeyTable(cfg.APIKeys.Reveal(), tenants, roles, cfg.DefaultRole)
+	keys, err := NewKeyTableWithDigests(cfg.APIKeys.Reveal(), tenants, roles, cfg.DefaultRole, digests)
 	if err != nil {
 		return nil, err
 	}
@@ -276,11 +302,21 @@ func New(cfg Config) (*Service, error) {
 	if alias {
 		log.Warn("role 'researcher' is a deprecated alias for 'user' (ADR-0003); update DEFAULT_ROLE / API_KEY_ROLES")
 	}
+	if digestAlias {
+		log.Warn("role 'researcher' is a deprecated alias for 'user' (ADR-0003); update API_KEY_DIGEST_ROLES")
+	}
 	s.warnAdminSubjects(cfg, provider)
-	log.Info("authentication configured",
+	configured := []any{
 		slog.Int("api_keys", keys.Len()),
 		slog.Any("api_key_fingerprints", keys.Fingerprints()),
-		slog.String("identity_provider", provider))
+		slog.String("identity_provider", provider),
+	}
+	if n := keys.FromDigests(); n > 0 {
+		// Only when the digest form is in use: a tenant without it logs the
+		// line it always did.
+		configured = append(configured, slog.Int("api_keys_from_digests", n))
+	}
+	log.Info("authentication configured", configured...)
 	return s, nil
 }
 

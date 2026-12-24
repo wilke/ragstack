@@ -442,4 +442,7 @@ var configWithheld = map[string]string{
 	"REGISTRY_RELOAD_SECONDS":                    withheldGoOnly,
 	"MODEL_URL_ALLOWLIST_PORTLESS_ANY":           withheldGoOnly,
 	"GO_REGISTRY_TOUCH_ENABLED":                  withheldGoOnly,
+	"API_KEY_DIGESTS":                            withheldSecret,
+	"API_KEY_DIGEST_TENANTS":                     withheldSecret,
+	"API_KEY_DIGEST_ROLES":                       withheldSecret,
 }

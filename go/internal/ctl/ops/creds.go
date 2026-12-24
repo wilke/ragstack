@@ -19,7 +19,8 @@ import (
 
 // The three env keys that are the tenant API's key ledger. They are edited
 // as ONE unit: a key present in API_KEYS but missing from API_KEY_ROLES is a
-// key with the default role, which is not what anybody asked for.
+// key with the default role, which is not what anybody asked for. The digest
+// form of the same ledger (keydigests.go) is edited in the same step.
 const (
 	keyAPIKeys   = "API_KEYS"
 	keyAPITenant = "API_KEY_TENANTS"
@@ -74,7 +75,7 @@ func planKeyMint(ctx context.Context, p *planner, args map[string]any) error {
 	p.addEnvEdit(ctx, envEdit{
 		Path: path, Op: "key-mint", Secret: true,
 		Title:   fmt.Sprintf("mint the %s key %q into the ledger", role, label),
-		Targets: []string{keyAPIKeys, keyAPITenant, keyAPIRoles},
+		Targets: append([]string(nil), ledgerEnvKeys...),
 		Mutate: func(f *envfile.File) (string, error) {
 			key, err := mintToken()
 			if err != nil {
@@ -103,11 +104,20 @@ func planKeyMint(ctx context.Context, p *planner, args map[string]any) error {
 			if err := setJSON(f, keyAPIRoles, rolesByKey); err != nil {
 				return "", err
 			}
+			// Both forms, in one write of the file: the plaintext triple above
+			// and the key's digest entry.
+			if err := addKeyDigests(f, ledgerEntry{Key: key, Tenant: tenant, Role: role}); err != nil {
+				return "", err
+			}
 			minted = key
 			return "minted " + label + " (" + fingerprint(key) + ")", nil
 		},
 	})
-	p.addKeyLedgerRow(label, role, tenant, &minted)
+	refFile := "secrets.env"
+	if legacy {
+		refFile = "tenant.env"
+	}
+	p.addKeyLedgerRow(label, role, tenant, refFile, &minted)
 	p.result["key_id"] = label
 	p.result["role"] = role
 	if err := p.addRestartOrPending(args, "the new key is configured; it is EFFECTIVE only after the API reloads "+
@@ -130,8 +140,11 @@ func planKeyMint(ctx context.Context, p *planner, args map[string]any) error {
 // The FINGERPRINT is recorded, never the value — that is the whole discipline
 // of this ledger — and it is computed at run time from the value the env step
 // minted, because a plan is hashed, logged and shown twice.
-func (p *planner) addKeyLedgerRow(label, role, tenantString string, minted *string) {
+func (p *planner) addKeyLedgerRow(label, role, tenantString, refFile string, minted *string) {
 	name := p.tenant
+	// The digest keys this step added to the row's secret_refs (names only),
+	// so the rollback takes out exactly those.
+	var addedRefs []string
 	p.add(step{
 		Kind: "registry", Title: fmt.Sprintf("record the key %q in the registry ledger (fingerprint only)", label),
 		Targets:    []string{name, label},
@@ -149,6 +162,9 @@ func (p *planner) addKeyLedgerRow(label, role, tenantString string, minted *stri
 					ID: label, Label: label, Role: role, TenantString: tenantString, Fingerprint: fp,
 					CreatedAt: p.stampRFC3339(sc), CreatedBy: sc.Job.Principal, Effective: true,
 				})
+				// The mint wrote the key's digest form too; the row names the
+				// three env keys it lives under, as it names API_KEYS.
+				addedRefs = addDigestSecretRefs(t, refFile)
 				return nil
 			})
 			if err != nil {
@@ -167,6 +183,7 @@ func (p *planner) addKeyLedgerRow(label, role, tenantString string, minted *stri
 					kept = append(kept, k)
 				}
 				t.Keys = kept
+				dropSecretRefs(t, addedRefs)
 				return nil
 			})
 			if err != nil {
@@ -280,7 +297,7 @@ func planKeyRevoke(ctx context.Context, p *planner, args map[string]any) error {
 	p.addEnvEdit(ctx, envEdit{
 		Path: path, Op: "key-revoke", Secret: true, Destructive: true,
 		Title:   fmt.Sprintf("revoke the key %q (%s) from the ledger", id, want),
-		Targets: []string{keyAPIKeys, keyAPITenant, keyAPIRoles},
+		Targets: append([]string(nil), ledgerEnvKeys...),
 		Mutate: func(f *envfile.File) (string, error) {
 			keys, err := jsonList(f, keyAPIKeys)
 			if err != nil {
@@ -308,7 +325,29 @@ func planKeyRevoke(ctx context.Context, p *planner, args map[string]any) error {
 				}
 				kept = append(kept, k)
 			}
-			if !found {
+			// The digest form goes in the same write: the Go API accepts a key
+			// that is present in EITHER form, so a revoke that left the digest
+			// entry would withdraw the key from one API and not the other. It
+			// is matched by fingerprint, which also finds an entry whose
+			// plaintext is not in the file.
+			//
+			// A digest form that does not parse does not stop the plaintext
+			// entries from being removed (the Python API reads only those); it
+			// is left as it is and reported, and the Go API will not start
+			// until it is repaired. When the plaintext form does not hold the
+			// key either, there is nothing this job can withdraw or confirm,
+			// and it refuses.
+			digests, unparsed, err := removeKeyDigests(f, want)
+			if err != nil {
+				return "", err
+			}
+			if !found && len(unparsed) > 0 {
+				return "", fmt.Errorf("%w: no key in %s's %s hashes to %s, and the digest form of the ledger cannot "+
+					"be parsed (%s: not valid JSON), so whether the key is configured by digest cannot be told; "+
+					"repair %s by hand, then revoke again", jobs.ErrRefused, filepath.Base(path), keyAPIKeys, want,
+					strings.Join(unparsed, ", "), strings.Join(digestLedgerKeys, " / "))
+			}
+			if !found && digests == 0 {
 				return "", fmt.Errorf("%w: no key in %s hashes to %s, so the registry ledger and the env file "+
 					"disagree; run `doctor` before revoking", jobs.ErrRefused, filepath.Base(path), want)
 			}
@@ -320,6 +359,11 @@ func planKeyRevoke(ctx context.Context, p *planner, args map[string]any) error {
 			}
 			if err := setJSON(f, keyAPIRoles, rolesByKey); err != nil {
 				return "", err
+			}
+			if len(unparsed) > 0 {
+				warning := unparsedDigestsWarning(unparsed, want)
+				p.result["warnings"] = []string{warning}
+				return "revoked " + id + " from the plaintext form only; WARNING: " + warning, nil
 			}
 			return "revoked " + id, nil
 		},
@@ -548,11 +592,49 @@ func (p *planner) addKeyProof(args map[string]any, pr keyProof) error {
 				if err := check("revoked", *pr.revoked, fp, 401); err != nil {
 					return "", err
 				}
+			} else if pr.revoked != nil {
+				// The revoke found the key in digest form only: the file never
+				// held a value, so there is none to present, and the 401 half
+				// of the proof is recorded as skipped rather than passed.
+				sc.Logf("the revoked key (%s) was configured in digest form only, so there is no value to present; "+
+					"the 401 half of the proof is recorded as skipped", revokedFP)
+				results["revoked"] = map[string]any{
+					"fingerprint": revokedFP,
+					"skipped":     revokedDigestOnlySkip,
+				}
 			}
-			return fmt.Sprintf("%d credential(s) answered as expected", len(results)), nil
+			return proofSummary(results), nil
 		},
 	})
 	return nil
+}
+
+// revokedDigestOnlySkip is the reason recorded for the revoked half of a
+// proof when the revoked key was held in digest form only.
+const revokedDigestOnlySkip = "the revoked key was configured in digest form only, so there is no value to present " +
+	"and its 401 was not checked"
+
+// proofSummary is the proof step's output line. Only the checks that
+// presented a credential and got the expected status are counted as
+// answered; a check recorded as skipped is named, with its reason, and is
+// not counted.
+func proofSummary(results map[string]any) string {
+	answered := 0
+	var skipped []string
+	for what, v := range results {
+		row, _ := v.(map[string]any)
+		if reason, ok := row["skipped"].(string); ok {
+			skipped = append(skipped, what+": "+reason)
+		} else if _, ok := row["status"]; ok {
+			answered++
+		}
+	}
+	out := fmt.Sprintf("%d credential(s) answered as expected", answered)
+	if len(skipped) > 0 {
+		sort.Strings(skipped)
+		out += fmt.Sprintf("; %d check(s) skipped (%s)", len(skipped), strings.Join(skipped, "; "))
+	}
+	return out
 }
 
 // effectiveKey is THE row for a ledger id: the one that is not revoked.

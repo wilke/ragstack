@@ -237,6 +237,15 @@ var fields = []Field{
 	// registry file unless an operator turns this on; with it off, touches
 	// are still counted in memory.
 	{Name: "GO_REGISTRY_TOUCH_ENABLED", Kind: Bool, Default: "false", Class: Public, Phase: 1, Source: "go", GoOnly: true},
+	// API keys in digest form (plan 5.4 stage B, step P26). API_KEY_DIGESTS
+	// is a JSON list of "sha256:" + the 64 lower-case hex characters of a
+	// key's SHA-256; the two maps are keyed by those entries and name each
+	// one's tenant and role. The Go API accepts a key that is configured in
+	// either form (tenantapi/authn.NewKeyTableWithDigests has the rules).
+	// Secret class: the three live beside API_KEYS in secrets.env.
+	{Name: "API_KEY_DIGESTS", Kind: JSONList, Default: "[]", Class: Secret, Phase: 1, Source: "go", GoOnly: true},
+	{Name: "API_KEY_DIGEST_TENANTS", Kind: JSONMap, Default: "{}", Class: Secret, Phase: 1, Source: "go", GoOnly: true},
+	{Name: "API_KEY_DIGEST_ROLES", Kind: JSONMap, Default: "{}", Class: Secret, Phase: 1, Source: "go", GoOnly: true},
 }
 
 // Fields returns a copy of the table, in table order.

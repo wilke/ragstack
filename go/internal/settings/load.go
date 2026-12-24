@@ -182,6 +182,9 @@ type Settings struct {
 	RegistryReloadSeconds                 float64                   `env:"REGISTRY_RELOAD_SECONDS"`
 	ModelURLAllowlistPortlessAny          bool                      `env:"MODEL_URL_ALLOWLIST_PORTLESS_ANY"`
 	GoRegistryTouchEnabled                bool                      `env:"GO_REGISTRY_TOUCH_ENABLED"`
+	APIKeyDigests                         Hidden[[]string]          `env:"API_KEY_DIGESTS"`
+	APIKeyDigestTenants                   Hidden[map[string]string] `env:"API_KEY_DIGEST_TENANTS"`
+	APIKeyDigestRoles                     Hidden[map[string]string] `env:"API_KEY_DIGEST_ROLES"`
 
 	// phase0Secrets are the set string values of the Secret-class fields
 	// this build does not read (GOWE_TOKEN): never used, only listed by

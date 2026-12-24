@@ -254,6 +254,13 @@ func BaseURLProblem(raw string) string {
 	return ""
 }
 
+// APIKeysConfigured reports whether the tenant configures any API key, in
+// either form: API_KEYS (plaintext) or API_KEY_DIGESTS (plan 5.4 stage B).
+// It is what makes the deployment keyed rather than keyless.
+func (s *Settings) APIKeysConfigured() bool {
+	return !s.APIKeys.IsEmpty() || !s.APIKeyDigests.IsEmpty()
+}
+
 // ModelURLPortRule is the rule the tenant's MODEL_URL_ALLOWLIST is applied
 // with: PortStrict unless MODEL_URL_ALLOWLIST_PORTLESS_ANY=true.
 func (s *Settings) ModelURLPortRule() PortRule {

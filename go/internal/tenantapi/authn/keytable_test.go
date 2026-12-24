@@ -55,16 +55,17 @@ func TestKeyTableLookup(t *testing.T) {
 	}
 }
 
-// The digest is HMAC-SHA-256 under a per-table random key: equal to
-// crypto/hmac's, and different between two tables for the same key.
+// An entry is HMAC-SHA-256 of the key's SHA-256 under a per-table random key:
+// equal to crypto/hmac's, and different between two tables for the same key.
 func TestKeyTableDigestIsKeyedHMAC(t *testing.T) {
 	a, _ := NewKeyTable([]string{keyA}, nil, nil, "user")
 	b, _ := NewKeyTable([]string{keyA}, nil, nil, "user")
 	for _, msg := range []string{"", "k", keyA, strings.Repeat("x", 63), strings.Repeat("x", 64), strings.Repeat("y", 1000)} {
+		sum := sha256.Sum256([]byte(msg))
 		m := hmac.New(sha256.New, a.mac[:sha256.Size])
-		m.Write([]byte(msg))
+		m.Write(sum[:])
 		if got := a.digest(msg); !bytes.Equal(got[:], m.Sum(nil)) {
-			t.Fatalf("digest(%d bytes) is not HMAC-SHA-256", len(msg))
+			t.Fatalf("digest(%d bytes) is not HMAC-SHA-256 of the SHA-256", len(msg))
 		}
 	}
 	if a.digest(keyA) == b.digest(keyA) || a.mac == b.mac {
@@ -208,7 +209,9 @@ func TestDigestScratchIsWiped(t *testing.T) {
 	}
 	tbl.Lookup(keyA)
 	tbl.Lookup("something else entirely")
-	if len(sizes) != 8 || sizes[0] != sha256.BlockSize+len(keyA) {
+	// Four digests (two keys built, two looked up), three buffers each: the
+	// key's copy, then the two HMAC blocks.
+	if len(sizes) != 12 || sizes[0] != len(keyA) || sizes[1] != sha256.BlockSize+sha256.Size {
 		t.Fatalf("scratch buffers seen: %v", sizes)
 	}
 }

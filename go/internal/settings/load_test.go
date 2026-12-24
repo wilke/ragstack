@@ -3,6 +3,7 @@ package settings
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os/exec"
 	"reflect"
 	"strings"
@@ -49,8 +50,14 @@ func TestLoadDefaults(t *testing.T) {
 		}
 	}
 	if want := []string{"REQUEST_DEADLINE_SECONDS", "QUERY_PARTIAL_LEGS", "TENANT_QUEUE_WAIT_SECONDS",
-		"REGISTRY_RELOAD_SECONDS", "MODEL_URL_ALLOWLIST_PORTLESS_ANY", "GO_REGISTRY_TOUCH_ENABLED"}; !reflect.DeepEqual(goOnly, want) {
+		"REGISTRY_RELOAD_SECONDS", "MODEL_URL_ALLOWLIST_PORTLESS_ANY", "GO_REGISTRY_TOUCH_ENABLED",
+		"API_KEY_DIGESTS", "API_KEY_DIGEST_TENANTS", "API_KEY_DIGEST_ROLES"}; !reflect.DeepEqual(goOnly, want) {
 		t.Errorf("Go-only fields %v, want %v", goOnly, want)
+	}
+	// The digest form of the API keys: absent means empty, and empty in both
+	// forms means no key is configured.
+	if !s.APIKeyDigests.IsEmpty() || !s.APIKeyDigestTenants.IsEmpty() || !s.APIKeyDigestRoles.IsEmpty() || s.APIKeysConfigured() {
+		t.Error("API key digest defaults are not empty")
 	}
 }
 
@@ -324,5 +331,63 @@ func TestQ4UnknownKeysInPython(t *testing.T) {
 	got := runPython(t, cases)
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Python verdicts %v, want %v (environment: ignore; .env file: extra_forbidden)", got, want)
+	}
+}
+
+// The digest form of the API keys is decoded like the plaintext form, is
+// Secret class (never printed), and either form makes the tenant keyed.
+func TestLoadAPIKeyDigests(t *testing.T) {
+	d := "sha256:" + strings.Repeat("ab", 32)
+	s, probs := Load(map[string]string{
+		"API_KEY_DIGESTS":        `["` + d + `"]`,
+		"API_KEY_DIGEST_TENANTS": `{"` + d + `":"svc-a"}`,
+		"API_KEY_DIGEST_ROLES":   `{"` + d + `":"user"}`,
+	})
+	if len(probs) != 0 {
+		t.Fatalf("problems: %v", probs)
+	}
+	if got := s.APIKeyDigests.Reveal(); len(got) != 1 || got[0] != d ||
+		s.APIKeyDigestTenants.Reveal()[d] != "svc-a" || s.APIKeyDigestRoles.Reveal()[d] != "user" {
+		t.Fatal("digest settings were not loaded")
+	}
+	if !s.APIKeysConfigured() || !s.APIKeys.IsEmpty() {
+		t.Error("digests alone must count as configured keys")
+	}
+	text := s.String() + fmt.Sprintf("%v %+v %#v", s, s.APIKeyDigests, s.APIKeyDigestTenants)
+	if b, err := json.Marshal(s); err != nil {
+		t.Fatal(err)
+	} else {
+		text += string(b)
+	}
+	if strings.Contains(text, strings.Repeat("ab", 8)) {
+		t.Error("a digest is printed by a formatter")
+	}
+	found := false
+	for _, v := range s.CredentialValues() {
+		found = found || v == d
+	}
+	if !found {
+		t.Error("a configured digest is not among CredentialValues")
+	}
+	for _, f := range []string{"API_KEY_DIGESTS", "API_KEY_DIGEST_TENANTS", "API_KEY_DIGEST_ROLES"} {
+		if fd, ok := Lookup(f); !ok || fd.Class != Secret || !fd.GoOnly || fd.Phase != 1 {
+			t.Errorf("%s: %+v", f, fd)
+		}
+	}
+	for _, bad := range []map[string]string{
+		{"API_KEY_DIGESTS": d},
+		{"API_KEY_DIGESTS": `[1]`},
+		{"API_KEY_DIGEST_TENANTS": `["` + d + `"]`},
+		{"API_KEY_DIGEST_ROLES": `{"` + d + `":1}`},
+	} {
+		_, probs := Load(bad)
+		if len(probs) == 0 {
+			t.Errorf("%v was accepted", bad)
+		}
+		for _, p := range probs {
+			if strings.Contains(p.Error(), strings.Repeat("ab", 8)) {
+				t.Errorf("a problem prints a digest: %s", p.Error())
+			}
+		}
 	}
 }

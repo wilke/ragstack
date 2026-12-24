@@ -9,6 +9,8 @@ func TestClassify(t *testing.T) {
 	cases := map[string]Class{
 		// secrets: explicit
 		"API_KEYS": Secret, "API_KEY_TENANTS": Secret, "API_KEY_ROLES": Secret,
+		// the digest form of the key ledger (go-api-phase1 5.4, stage B)
+		"API_KEY_DIGESTS": Secret, "API_KEY_DIGEST_TENANTS": Secret, "API_KEY_DIGEST_ROLES": Secret,
 		// secrets: pattern
 		"QDRANT_API_KEY": Secret, "ELASTICSEARCH_API_KEY": Secret, "OPENAI_API_KEY": Secret,
 		"POSTGRES_DSN": Secret, "USER_STORE_DSN": Secret, "COLLECTION_STORE_DSN": Secret,
@@ -210,5 +212,37 @@ func TestRedactorPatterns(t *testing.T) {
 	}
 	if RedactText("QDRANT_API_KEY=x") != "QDRANT_API_KEY="+Redacted {
 		t.Errorf("RedactText")
+	}
+}
+
+// The digest form of the key ledger is secret by NAME, not only by the
+// pattern, and its values are redacted wherever a line assigns them.
+func TestKeyDigestSettingsAreSecret(t *testing.T) {
+	digest := "sha256:" + strings.Repeat("0123456789abcdef", 4)
+	for _, key := range []string{"API_KEY_DIGESTS", "API_KEY_DIGEST_TENANTS", "API_KEY_DIGEST_ROLES"} {
+		if !secretExplicit[key] || !IsSecret(key) || Classify(key) != Secret {
+			t.Errorf("%s is not secret-class by name", key)
+		}
+		if got := Redact(key, `["`+digest+`"]`); got != Redacted {
+			t.Errorf("Redact(%s) shows the value", key)
+		}
+		for _, line := range []string{
+			key + `='["` + digest + `"]'`,
+			"export " + key + `='{"` + digest + `":"dev"}'`,
+			"+" + key + "=" + digest,
+		} {
+			if out := RedactText(line); strings.Contains(out, digest[:20]) || !strings.Contains(out, key+"="+Redacted) {
+				t.Errorf("%s: an assignment keeps its value: %q", key, out)
+			}
+		}
+	}
+	// A seeded digest is struck out of free text; the key's fingerprint (the
+	// digest's first 23 characters) is not, because the ledger and the logs
+	// name keys by it.
+	r := NewRedactor(digest)
+	fp := digest[:len("sha256:")+16]
+	out := r.Redact("revoked " + fp + "; entry " + digest)
+	if strings.Contains(out, digest) || !strings.Contains(out, "revoked "+fp+";") {
+		t.Errorf("redaction of a digest beside its fingerprint: %q", out)
 	}
 }

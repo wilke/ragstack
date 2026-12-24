@@ -14,7 +14,11 @@
 //     "default" tenant with DEFAULT_ROLE, whatever it sent. Configured: a
 //     missing, non-ASCII or unknown key is 401 "missing or invalid API key";
 //     a known key maps to API_KEY_TENANTS[key] (else "default") and
-//     API_KEY_ROLES[key] (else DEFAULT_ROLE).
+//     API_KEY_ROLES[key] (else DEFAULT_ROLE). A key may also be configured
+//     by its SHA-256 (API_KEY_DIGESTS, API_KEY_DIGEST_TENANTS,
+//     API_KEY_DIGEST_ROLES; plan 5.4 stage B): such an entry counts as a
+//     configured key, is matched the same way, and takes its tenant and
+//     role from the two digest maps only.
 //  5. Key path, always: if the principal's tenant is a registered service
 //     account that is disabled, 401 "service account is disabled". Cached
 //     per subject for SERVICE_ACCOUNT_DISABLED_CACHE_TTL_SECONDS.
