@@ -1,0 +1,247 @@
+{
+ "cases": [
+  {
+   "bearer": false,
+   "detail": "",
+   "id": "active",
+   "python_wrote": false,
+   "retry_after": 0,
+   "state_after": "active",
+   "status": 0,
+   "stored_state": "active",
+   "touched": true
+  },
+  {
+   "bearer": true,
+   "detail": "",
+   "id": "active",
+   "python_wrote": false,
+   "retry_after": 0,
+   "state_after": "active",
+   "status": 0,
+   "stored_state": "active",
+   "touched": true
+  },
+  {
+   "bearer": false,
+   "detail": "",
+   "id": "archiving",
+   "python_wrote": false,
+   "retry_after": 0,
+   "state_after": "archiving",
+   "status": 0,
+   "stored_state": "archiving",
+   "touched": true
+  },
+  {
+   "bearer": true,
+   "detail": "",
+   "id": "archiving",
+   "python_wrote": false,
+   "retry_after": 0,
+   "state_after": "archiving",
+   "status": 0,
+   "stored_state": "archiving",
+   "touched": true
+  },
+  {
+   "bearer": false,
+   "detail": "collection 'dormant' is dormant: its stores were evicted and only its Workspace archive remains; a BV-BRC user (bearer) token is required to restore it — retry with one",
+   "id": "dormant",
+   "python_wrote": false,
+   "retry_after": 30,
+   "state_after": "dormant",
+   "status": 503,
+   "stored_state": "dormant",
+   "touched": false
+  },
+  {
+   "bearer": true,
+   "detail": "collection 'dormant' is dormant: its stores were evicted and this server has no restore workflow configured",
+   "id": "dormant",
+   "python_wrote": false,
+   "retry_after": 30,
+   "state_after": "dormant",
+   "status": 503,
+   "stored_state": "dormant",
+   "touched": false
+  },
+  {
+   "bearer": false,
+   "detail": "",
+   "id": "empty-state",
+   "python_wrote": false,
+   "retry_after": 0,
+   "state_after": "",
+   "status": 0,
+   "stored_state": "",
+   "touched": true
+  },
+  {
+   "bearer": true,
+   "detail": "",
+   "id": "empty-state",
+   "python_wrote": false,
+   "retry_after": 0,
+   "state_after": "",
+   "status": 0,
+   "stored_state": "",
+   "touched": true
+  },
+  {
+   "bearer": false,
+   "detail": "collection \"it's\" is dormant: its stores were evicted and only its Workspace archive remains; a BV-BRC user (bearer) token is required to restore it — retry with one",
+   "id": "it's",
+   "python_wrote": false,
+   "retry_after": 30,
+   "state_after": "dormant",
+   "status": 503,
+   "stored_state": "dormant",
+   "touched": false
+  },
+  {
+   "bearer": true,
+   "detail": "collection \"it's\" is dormant: its stores were evicted and this server has no restore workflow configured",
+   "id": "it's",
+   "python_wrote": false,
+   "retry_after": 30,
+   "state_after": "dormant",
+   "status": 503,
+   "stored_state": "dormant",
+   "touched": false
+  },
+  {
+   "bearer": false,
+   "detail": "collection 'lost-bare' is lost: its archive could not be restored; repair the Workspace archive and POST /v1/collections/lost-bare/restore",
+   "id": "lost-bare",
+   "python_wrote": false,
+   "retry_after": 0,
+   "state_after": "lost",
+   "status": 409,
+   "stored_state": "lost",
+   "touched": false
+  },
+  {
+   "bearer": true,
+   "detail": "collection 'lost-bare' is lost: its archive could not be restored; repair the Workspace archive and POST /v1/collections/lost-bare/restore",
+   "id": "lost-bare",
+   "python_wrote": false,
+   "retry_after": 0,
+   "state_after": "lost",
+   "status": 409,
+   "stored_state": "lost",
+   "touched": false
+  },
+  {
+   "bearer": false,
+   "detail": "collection 'lost-reason' is lost: its archive could not be restored (sha256 mismatch on versions/3); repair the Workspace archive and POST /v1/collections/lost-reason/restore",
+   "id": "lost-reason",
+   "python_wrote": false,
+   "retry_after": 0,
+   "state_after": "lost",
+   "status": 409,
+   "stored_state": "lost",
+   "touched": false
+  },
+  {
+   "bearer": true,
+   "detail": "collection 'lost-reason' is lost: its archive could not be restored (sha256 mismatch on versions/3); repair the Workspace archive and POST /v1/collections/lost-reason/restore",
+   "id": "lost-reason",
+   "python_wrote": false,
+   "retry_after": 0,
+   "state_after": "lost",
+   "status": 409,
+   "stored_state": "lost",
+   "touched": false
+  },
+  {
+   "bearer": false,
+   "detail": "collection 'restoring' is restoring: a restore is in progress; retry shortly",
+   "id": "restoring",
+   "python_wrote": false,
+   "retry_after": 30,
+   "state_after": "restoring",
+   "status": 503,
+   "stored_state": "restoring",
+   "touched": false
+  },
+  {
+   "bearer": true,
+   "detail": "collection 'restoring' is restoring: a restore is in progress; retry shortly",
+   "id": "restoring",
+   "python_wrote": false,
+   "retry_after": 30,
+   "state_after": "restoring",
+   "status": 503,
+   "stored_state": "restoring",
+   "touched": false
+  },
+  {
+   "bearer": false,
+   "detail": "collection 'restoring-stale' is dormant: its stores were evicted and only its Workspace archive remains; a BV-BRC user (bearer) token is required to restore it — retry with one",
+   "id": "restoring-stale",
+   "python_wrote": true,
+   "retry_after": 30,
+   "state_after": "dormant",
+   "status": 503,
+   "stored_state": "restoring",
+   "touched": false
+  },
+  {
+   "bearer": true,
+   "detail": "collection 'restoring-stale' is dormant: its stores were evicted and this server has no restore workflow configured",
+   "id": "restoring-stale",
+   "python_wrote": true,
+   "retry_after": 30,
+   "state_after": "dormant",
+   "status": 503,
+   "stored_state": "restoring",
+   "touched": false
+  },
+  {
+   "bearer": false,
+   "detail": "",
+   "id": "unknown-state",
+   "python_wrote": false,
+   "retry_after": 0,
+   "state_after": "purging",
+   "status": 0,
+   "stored_state": "purging",
+   "touched": true
+  },
+  {
+   "bearer": true,
+   "detail": "",
+   "id": "unknown-state",
+   "python_wrote": false,
+   "retry_after": 0,
+   "state_after": "purging",
+   "status": 0,
+   "stored_state": "purging",
+   "touched": true
+  },
+  {
+   "bearer": false,
+   "detail": "",
+   "id": "missing",
+   "python_wrote": false,
+   "retry_after": 0,
+   "state_after": null,
+   "status": 0,
+   "stored_state": null,
+   "touched": false
+  },
+  {
+   "bearer": true,
+   "detail": "",
+   "id": "missing",
+   "python_wrote": false,
+   "retry_after": 0,
+   "state_after": null,
+   "status": 0,
+   "stored_state": null,
+   "touched": false
+  }
+ ],
+ "retry_after": 30
+}

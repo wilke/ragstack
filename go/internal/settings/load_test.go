@@ -38,7 +38,7 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	// Go-only settings (plan section 5, Q13/Q14 defaults).
 	if s.RequestDeadlineSeconds != 60 || s.QueryPartialLegs || s.TenantQueueWaitSeconds != 10 || s.RegistryReloadSeconds != 5 ||
-		s.ModelURLAllowlistPortlessAny || s.ModelURLPortRule() != PortStrict {
+		s.ModelURLAllowlistPortlessAny || s.ModelURLPortRule() != PortStrict || s.GoRegistryTouchEnabled {
 		t.Errorf("Go-only defaults: %v %v %v %v %v", s.RequestDeadlineSeconds, s.QueryPartialLegs, s.TenantQueueWaitSeconds,
 			s.RegistryReloadSeconds, s.ModelURLAllowlistPortlessAny)
 	}
@@ -49,7 +49,7 @@ func TestLoadDefaults(t *testing.T) {
 		}
 	}
 	if want := []string{"REQUEST_DEADLINE_SECONDS", "QUERY_PARTIAL_LEGS", "TENANT_QUEUE_WAIT_SECONDS",
-		"REGISTRY_RELOAD_SECONDS", "MODEL_URL_ALLOWLIST_PORTLESS_ANY"}; !reflect.DeepEqual(goOnly, want) {
+		"REGISTRY_RELOAD_SECONDS", "MODEL_URL_ALLOWLIST_PORTLESS_ANY", "GO_REGISTRY_TOUCH_ENABLED"}; !reflect.DeepEqual(goOnly, want) {
 		t.Errorf("Go-only fields %v, want %v", goOnly, want)
 	}
 }

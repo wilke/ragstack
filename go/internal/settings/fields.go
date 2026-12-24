@@ -231,6 +231,12 @@ var fields = []Field{
 	// aid only: the Go default is strict (urlgate.go, plan "Corrected by
 	// step P15").
 	{Name: "MODEL_URL_ALLOWLIST_PORTLESS_ANY", Kind: Bool, Default: "false", Class: Public, Phase: 1, Source: "go", GoOnly: true},
+	// GO_REGISTRY_TOUCH_ENABLED=true lets the Go API write `last_accessed_at`
+	// into the SQLite collection registry (tenantapi/lifecycle, step P11: the
+	// one Go write to that file). Default FALSE: the Go API writes no
+	// registry file unless an operator turns this on; with it off, touches
+	// are still counted in memory.
+	{Name: "GO_REGISTRY_TOUCH_ENABLED", Kind: Bool, Default: "false", Class: Public, Phase: 1, Source: "go", GoOnly: true},
 }
 
 // Fields returns a copy of the table, in table order.

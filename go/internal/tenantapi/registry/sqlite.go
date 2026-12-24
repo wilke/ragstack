@@ -74,19 +74,28 @@ func (s *sqliteSource) Load(ctx context.Context) ([]Entry, error) {
 	return entries, err
 }
 
+// CheckSQLiteShape is the reader's shape check, for any transaction on the
+// registry file: `collections` must be a real table (not a view) carrying
+// every column this package reads. where names the file in the error (a
+// *SchemaError). The lifecycle writer (step P11) runs it before its one
+// UPDATE, so Go never writes a table whose shape it does not know.
+func CheckSQLiteShape(ctx context.Context, tx *sql.Tx, where string) error {
+	shapes, err := sqliteread.TableShapes(ctx, tx, "collections")
+	if err != nil {
+		return err
+	}
+	sh := shapes["collections"]
+	if sh.Type != "" && sh.Type != "table" {
+		return &SchemaError{Where: where, NotTable: sh.Type}
+	}
+	return checkColumns(where, sh.Columns)
+}
+
 // readTx runs inside one read transaction: the shape check (a real table,
 // not a view, with every column read), then the one SELECT.
 func (s *sqliteSource) readTx(ctx context.Context, tx *sql.Tx) ([]Entry, error) {
 	path := s.file.Path()
-	shapes, err := sqliteread.TableShapes(ctx, tx, "collections")
-	if err != nil {
-		return nil, err
-	}
-	sh := shapes["collections"]
-	if sh.Type != "" && sh.Type != "table" {
-		return nil, &SchemaError{Where: path, NotTable: sh.Type}
-	}
-	if err := checkColumns(path, sh.Columns); err != nil {
+	if err := CheckSQLiteShape(ctx, tx, path); err != nil {
 		return nil, err
 	}
 	return scanEntries(ctx, path, func(ctx context.Context) (rowIter, error) {
