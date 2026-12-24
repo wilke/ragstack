@@ -263,7 +263,8 @@ source came from.
 
 `degraded` (#748, #751) is present **only when a stage fell back**: an array of
 `{ component, reason }` with `component` one of `rerank`, `generation`,
-`rewrite`, `embedding` (`graph` and `context` are reserved) and `reason` the exception class
+`rewrite`, `embedding` (`graph` and `context` are reserved; `vector` and `text` are
+the Go API's opt-in partial retrieval legs, below) and `reason` the exception class
 plus the first line of its message (≤ 200 chars, URL credentials removed). It
 is omitted — never an empty array — when nothing degraded, so an undegraded
 response is byte-identical to one from a server that predates the field. The
@@ -282,6 +283,26 @@ see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-le
 quality signal, not an error: an eval harness should not compare a degraded run
 against an undegraded one. No LLM configured is the server's normal, not a
 fallback, and is not reported here.
+
+**Partial retrieval legs (`vector`, `text`).** Two more `component` values exist
+in the contract since go-api-phase1 step P21. A server started with
+`QUERY_PARTIAL_LEGS=true` — a Go API setting, default `false`; the Python API has
+no such mode and never emits either value — answers a `hybrid` request that lost
+exactly one of its two legs (`vector`: the query embedding or the vector-store
+search; `text`: the BM25 search) with `200`, the `sources` built from the
+surviving leg alone, and `degraded: [{component: "vector" | "text", reason}]`
+where `reason` is exactly `timeout`, `unreachable` or `error`. One entry per
+component at most; both can appear when different collections lost different
+legs. With the setting off, when both legs fail, or when `retrieval_mode` is
+`vector` or `bm25`, a failed leg is the store-unavailable `503` as before.
+
+**Capacity `503` (tenant concurrency limit).** `POST /v1/query`,
+`POST /v1/retrieve` and `GET /v1/chunks` share a per-tenant concurrency limit
+(`TENANT_MAX_CONCURRENCY`). A server that also bounds the wait for a slot
+(`TENANT_QUEUE_WAIT_SECONDS`, Go API) refuses a request that waited that long
+with `503`, body `{"detail": "tenant concurrency limit reached; retry later"}`
+(no `reason`, no `request_id`) and `Retry-After` of at least 1 second. The
+Python API queues without bound and never answers it.
 
 `reranker_model` names the model that actually reranked the response — see
 [Which reranker answered](#which-reranker-answered-reranker_model-rerank_required).

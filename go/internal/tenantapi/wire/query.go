@@ -126,7 +126,15 @@ func (s Source) MarshalJSON() ([]byte, error) {
 	return Marshal(plain(s))
 }
 
-// Degraded components.
+// Degraded components: the contract's DegradedEntry.component enum
+// (contracts/schemas/degraded_entry.json), in its order.
+//
+// ComponentVector and ComponentText are a partial retrieval leg (plan 5.2,
+// step P21): on a hybrid request the named leg was unavailable or late and
+// the sources were built from the other leg. They are emitted only with
+// QUERY_PARTIAL_LEGS=true, and their Reason is one of PartialLegReasons
+// (ReasonTimeout, ReasonUnreachable, ReasonError), never an exception
+// text. Python never emits them.
 const (
 	ComponentRerank     = "rerank"
 	ComponentGeneration = "generation"
@@ -134,7 +142,20 @@ const (
 	ComponentGraph      = "graph"
 	ComponentContext    = "context"
 	ComponentEmbedding  = "embedding"
+	ComponentVector     = "vector"
+	ComponentText       = "text"
 )
+
+// DegradedComponents is the enum in contract order (a test pins it against
+// both copies of the contract).
+var DegradedComponents = []string{
+	ComponentRerank, ComponentGeneration, ComponentRewrite, ComponentGraph,
+	ComponentContext, ComponentEmbedding, ComponentVector, ComponentText,
+}
+
+// PartialLegReasons are the only reasons a ComponentVector or ComponentText
+// entry carries.
+var PartialLegReasons = []string{ReasonTimeout, ReasonUnreachable, ReasonError}
 
 // DegradedEntry records a stage that fell back (reason is at most 200 chars).
 type DegradedEntry struct {

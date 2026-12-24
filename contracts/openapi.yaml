@@ -129,7 +129,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "503":
           description: >-
-            FIVE distinct causes answer with this status; the body's `reason`
+            SIX distinct causes answer with this status; the body's `reason`
             field (see the `Error` schema) is what tells them apart.
 
 
@@ -151,7 +151,13 @@ paths:
             `reason: unreachable` means the store was never reached, so a retry
             probably will not help; `reason: error` means it answered
             unhappily. `detail` names the collection, the instance, the error
-            type, the applied timeout and the setting that governs it.
+            type, the applied timeout and the setting that governs it. One
+            exception: a server run with partial retrieval legs enabled
+            (QUERY_PARTIAL_LEGS=true; default false) answers a `hybrid` request
+            that lost exactly one of its two legs with 200 and a `degraded`
+            entry of component `vector` or `text` instead of this 503 — see
+            `DegradedEntry`. With the setting off (the default, and always on
+            the Python implementation) any failed leg is this 503.
 
 
             **The authorization store is unavailable** — refused, fail closed.
@@ -172,6 +178,27 @@ paths:
             be evicted to make room — so the restore is NOT submitted, the row
             stays `dormant`, and the message names the reason; retry after
             `Retry-After`.
+
+
+            **The tenant's concurrency limit is reached** (a different thing from
+            the at-capacity case above, which is about a tenant's collections): a
+            server may bound how many query, retrieve and chunks requests one
+            tenant runs at the same time (TENANT_MAX_CONCURRENCY; the three
+            operations share the tenant's slots, and admins are not exempt) and
+            how long a request waits for a free slot
+            (TENANT_QUEUE_WAIT_SECONDS). A request that waited that long, or
+            until its own deadline, without getting a slot is refused: nothing
+            was embedded, retrieved or generated for it. The body is `detail`
+            only, a string that starts with `tenant concurrency limit reached` —
+            no `reason`, no `request_id`. `Retry-After` is always present and at
+            least 1: a slot frees as soon as one of the tenant's requests in
+            flight finishes, so a retry after that delay is the intended
+            reaction, and repeated refusals mean the caller should lower its own
+            concurrency. Whether this can happen is a property of the server: an
+            implementation that waits without bound never answers it (the Python
+            implementation: its limit is off by default and, when set, queues
+            without a time limit), and TENANT_MAX_CONCURRENCY=0 turns the limit
+            off on any implementation.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/XRequestId"
@@ -179,8 +206,9 @@ paths:
               description: >-
                 Seconds to wait before retrying. A fixed 5 for the
                 store-unavailable case; the configured lifecycle delay for the
-                dormant / restoring / at-capacity case; absent for the
-                authorization-store and rerank_unavailable cases.
+                dormant / restoring / at-capacity case; at least 1 for the
+                concurrency-limit case; absent for the authorization-store and
+                rerank_unavailable cases.
               required: false
               schema:
                 type: integer
@@ -278,7 +306,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "503":
           description: >-
-            FIVE distinct causes answer with this status; the body's `reason`
+            SIX distinct causes answer with this status; the body's `reason`
             field (see the `Error` schema) is what tells them apart.
 
 
@@ -300,7 +328,13 @@ paths:
             `reason: unreachable` means the store was never reached, so a retry
             probably will not help; `reason: error` means it answered
             unhappily. `detail` names the collection, the instance, the error
-            type, the applied timeout and the setting that governs it.
+            type, the applied timeout and the setting that governs it. One
+            exception: a server run with partial retrieval legs enabled
+            (QUERY_PARTIAL_LEGS=true; default false) answers a `hybrid` request
+            that lost exactly one of its two legs with 200 and a `degraded`
+            entry of component `vector` or `text` instead of this 503 — see
+            `DegradedEntry`. With the setting off (the default, and always on
+            the Python implementation) any failed leg is this 503.
 
 
             **The authorization store is unavailable** — refused, fail closed.
@@ -321,6 +355,27 @@ paths:
             be evicted to make room — so the restore is NOT submitted, the row
             stays `dormant`, and the message names the reason; retry after
             `Retry-After`.
+
+
+            **The tenant's concurrency limit is reached** (a different thing from
+            the at-capacity case above, which is about a tenant's collections): a
+            server may bound how many query, retrieve and chunks requests one
+            tenant runs at the same time (TENANT_MAX_CONCURRENCY; the three
+            operations share the tenant's slots, and admins are not exempt) and
+            how long a request waits for a free slot
+            (TENANT_QUEUE_WAIT_SECONDS). A request that waited that long, or
+            until its own deadline, without getting a slot is refused: nothing
+            was embedded, retrieved or generated for it. The body is `detail`
+            only, a string that starts with `tenant concurrency limit reached` —
+            no `reason`, no `request_id`. `Retry-After` is always present and at
+            least 1: a slot frees as soon as one of the tenant's requests in
+            flight finishes, so a retry after that delay is the intended
+            reaction, and repeated refusals mean the caller should lower its own
+            concurrency. Whether this can happen is a property of the server: an
+            implementation that waits without bound never answers it (the Python
+            implementation: its limit is off by default and, when set, queues
+            without a time limit), and TENANT_MAX_CONCURRENCY=0 turns the limit
+            off on any implementation.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/XRequestId"
@@ -328,8 +383,9 @@ paths:
               description: >-
                 Seconds to wait before retrying. A fixed 5 for the
                 store-unavailable case; the configured lifecycle delay for the
-                dormant / restoring / at-capacity case; absent for the
-                authorization-store and rerank_unavailable cases.
+                dormant / restoring / at-capacity case; at least 1 for the
+                concurrency-limit case; absent for the authorization-store and
+                rerank_unavailable cases.
               required: false
               schema:
                 type: integer
@@ -2809,12 +2865,22 @@ paths:
             (`max_collections`) is met and no active collection can be evicted
             to make room — so the restore is NOT submitted, the row stays
             `dormant`, and the message names the reason; retry after
-            `Retry-After`.
+            `Retry-After`. A third cause, unrelated to collections: the
+            tenant's concurrency limit is reached — the server bounds how many
+            query, retrieve and chunks requests one tenant runs at the same time
+            (TENANT_MAX_CONCURRENCY) and this request waited
+            TENANT_QUEUE_WAIT_SECONDS, or until its own deadline, without getting
+            a slot. Nothing was read. The body is `detail` only, a string that
+            starts with `tenant concurrency limit reached`; `Retry-After` is
+            always present and at least 1. Same rule as on POST /v1/query, where
+            it is described in full; an implementation that waits without bound
+            (the Python implementation) never answers it.
           headers:
             Retry-After:
               description: >-
                 Seconds to wait before retrying. Present for the lifecycle
-                (dormant / restoring / at capacity) case.
+                (dormant / restoring / at capacity) case and, at least 1, for
+                the concurrency-limit case.
               required: false
               schema:
                 type: integer
@@ -4270,11 +4336,37 @@ components:
         `context` are reserved for a graph-leg or context-expansion fallback;
         neither implementation emits them today. `reason` is the exception class and
         the first line of its message, at most 200 characters, with any URL
-        credentials removed.
+        credentials removed (`vector` and `text` entries are the exception,
+        see below).
+
+
+        `vector` and `text` — a partial retrieval leg. On a `hybrid` request
+        the named leg (`vector`: the query embedding call or the vector-store
+        search; `text`: the full-text BM25 search) was unavailable or did not
+        answer within the request deadline for at least one target collection
+        (or rewrite variant) while the other leg answered, so the `sources`
+        of that collection were built from the surviving leg alone: the
+        candidates, their order and their fused scores come from one ranked
+        list instead of two, and a document only the failed leg would have
+        found is missing. `reason` is then exactly one of `timeout`,
+        `unreachable` or `error`, with the meaning those values have on
+        `Error.reason`; it is not an exception text. A response carries at
+        most one entry per component; both `vector` and `text` can appear
+        when different collections or variants lost different legs. These
+        two values are emitted ONLY by a server whose operator enabled
+        partial retrieval legs (QUERY_PARTIAL_LEGS=true). The default is
+        false, and the Python implementation has no such mode and never emits
+        them. With the mode off, and in every other case with it on — both
+        legs of a collection failed, `retrieval_mode` is `vector` or `bm25`
+        (the request's only leg failed), or the failure is not one of
+        availability — the request is not degraded: it fails with the
+        store-unavailable 503 documented on the operation. A consumer that
+        switches on `component` must tolerate values it does not know: treat
+        any entry as "lower quality", as the `Degraded` description says.
       properties:
         component:
           type: string
-          enum: [rerank, generation, rewrite, graph, context, embedding]
+          enum: [rerank, generation, rewrite, graph, context, embedding, vector, text]
         reason:
           type: string
           maxLength: 200

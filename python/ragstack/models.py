@@ -291,7 +291,14 @@ class Source(BaseModel):
 #: The stages a query/retrieve request can fall back on — the ``component``
 #: enum of ``contracts/schemas/degraded_entry.json``. ``graph`` and ``context``
 #: are reserved: no fallback exists for them today and none is invented.
-DegradedComponent = Literal["rerank", "generation", "rewrite", "graph", "context", "embedding"]
+#: ``vector`` and ``text`` (a partial retrieval leg, go-api-phase1 step P21) are
+#: in the enum so this model accepts every value the contract allows; this
+#: implementation never emits them — a failed leg is a 503 here, and
+#: ``observability.fallbacks.FALLBACK_COMPONENTS`` (what ``_degrade`` may
+#: record) deliberately does not list them.
+DegradedComponent = Literal[
+    "rerank", "generation", "rewrite", "graph", "context", "embedding", "vector", "text"
+]
 
 
 class DegradedEntry(BaseModel):

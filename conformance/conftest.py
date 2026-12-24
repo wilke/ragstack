@@ -523,7 +523,26 @@ async def caller_without_default_access(
 # --------------------------------------------------------------------------- #
 # `degraded` on query/retrieve (#748, #751 PR-3)
 # --------------------------------------------------------------------------- #
-DEGRADED_COMPONENTS = {"rerank", "generation", "rewrite", "graph", "context"}
+#: The `component` enum of contracts/schemas/degraded_entry.json, spelled out
+#: (test_partial_legs.py asserts the two agree). `vector` and `text` are a
+#: partial retrieval leg (go-api-phase1 step P21): only a server started with
+#: QUERY_PARTIAL_LEGS=true emits them — see :func:`partial_legs_enabled`.
+DEGRADED_COMPONENTS = {
+    "rerank", "generation", "rewrite", "graph", "context", "embedding", "vector", "text",
+}
+PARTIAL_LEG_COMPONENTS = {"vector", "text"}
+#: The only reasons a `vector` / `text` entry may carry (error.json's store classes).
+PARTIAL_LEG_REASONS = {"timeout", "unreachable", "error"}
+
+
+def partial_legs_enabled() -> bool:
+    """Whether the server under test was started with partial retrieval legs
+    on (``QUERY_PARTIAL_LEGS=true``, a Go-only setting, default false). The
+    runner that boots such a server says so with
+    ``RAGSTACK_CONFORMANCE_PARTIAL_LEGS=1``; unset means the documented
+    default, under which a `vector` / `text` degraded entry is a contract
+    break."""
+    return os.environ.get("RAGSTACK_CONFORMANCE_PARTIAL_LEGS", "").lower() in {"1", "true", "yes"}
 
 
 def assert_degraded_valid(body: dict, schemas: dict[str, dict]) -> None:
@@ -541,6 +560,12 @@ def assert_degraded_valid(body: dict, schemas: dict[str, dict]) -> None:
     for entry in entries:
         jsonschema.validate(instance=entry, schema=schema)
         assert entry["component"] in DEGRADED_COMPONENTS, entry
+        if entry["component"] in PARTIAL_LEG_COMPONENTS:
+            assert partial_legs_enabled(), (
+                f"a {entry['component']!r} degraded entry from a server in the default "
+                "configuration: partial retrieval legs are opt-in (QUERY_PARTIAL_LEGS)"
+            )
+            assert entry["reason"] in PARTIAL_LEG_REASONS, entry
 
 
 def rerank_stub_url() -> str | None:

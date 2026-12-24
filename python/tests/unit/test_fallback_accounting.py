@@ -52,7 +52,11 @@ def test_components_mirror_the_contract_enum():
     schema = json.loads(
         (Path(__file__).resolve().parents[3] / "contracts/schemas/degraded_entry.json").read_text()
     )
-    assert tuple(schema["properties"]["component"]["enum"]) == FALLBACK_COMPONENTS
+    # The contract enum is what this implementation can record PLUS the two
+    # partial-retrieval-leg values (go-api-phase1 step P21), which only a
+    # server run with QUERY_PARTIAL_LEGS=true emits and Python never does —
+    # so they are deliberately not labels of this counter.
+    assert tuple(schema["properties"]["component"]["enum"]) == (*FALLBACK_COMPONENTS, "vector", "text")
     assert schema["properties"]["reason"]["maxLength"] == REASON_MAX_CHARS
 
 
