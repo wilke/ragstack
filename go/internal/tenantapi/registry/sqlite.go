@@ -21,8 +21,10 @@ func sqliteDSN(abs string) string { return sqliteread.DSN(abs) }
 // between refreshes: every Load opens the file the path names now, reads it
 // in one transaction and closes it. So a restore that renames another
 // database over the path is followed on the next refresh (Python opens per
-// operation too), and Go never keeps the old inode, its -wal or its -shm
-// open. A read-only close never checkpoints, so opening per refresh does not
+// operation too), and no SQLite connection of Go keeps the old inode, its
+// -wal or its -shm open. (The change token keeps two read-only descriptors,
+// on the -wal and the -shm the path names now: token.go, "What is opened".)
+// A read-only close never checkpoints, so opening per refresh does not
 // change the files either.
 //
 // A restore must remove (or replace together) the old -wal and -shm. SQLite
@@ -107,9 +109,6 @@ func (s *sqliteSource) Token(context.Context) (string, bool, error) {
 func (s *sqliteSource) Load(ctx context.Context) ([]Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// No connection of this reader is open here: the one moment it may close
-	// -shm descriptors (walProbe.reap).
-	s.probe.reap(false)
 	var entries []Entry
 	err := s.file.Read(ctx, func(ctx context.Context, tx *sql.Tx) error {
 		var err error
@@ -161,9 +160,9 @@ func (s *sqliteSource) readTx(ctx context.Context, tx *sql.Tx) ([]Entry, error) 
 
 func (s *sqliteSource) Close() error {
 	err := s.file.Close()
-	s.mu.Lock() // after any read in progress
-	s.probe.reap(true)
-	s.mu.Unlock()
+	// The probe's descriptors go to the descriptor gate, which closes them
+	// when no SQLite connection of this process is open on the registry.
+	s.probe.close()
 	return err
 }
 

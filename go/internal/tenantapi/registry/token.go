@@ -2,15 +2,14 @@ package registry
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
-	"io"
-	"os"
 	"strconv"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
+	"github.com/ragstack/ragstack/internal/tenantapi/sqliteread"
 	"golang.org/x/sys/unix"
 )
 
@@ -86,7 +85,7 @@ import (
 //   - -shm present, both header copies equal and initialised: as above.
 //   - IN FLUX, never settled, refreshed on every call: the two header copies
 //     differ (a writer is between its two memcpy), the header is not
-//     initialised, the -shm is shorter than the header (the first connection
+//     initialised or its checksum is wrong, the -shm is shorter than the header (the first connection
 //     truncates it before recovery), the -shm or -wal changed under the
 //     sample, or a non-empty -wal has no -shm (a writer in EXCLUSIVE locking
 //     mode keeps its wal-index in heap memory, where it cannot be seen; the
@@ -126,15 +125,27 @@ import (
 // SQLite itself). The periodic reload (REGISTRY_RELOAD_SECONDS) ignores the
 // token and is the backstop for all of these.
 //
-// What is opened. The -wal, read-only, for one 32-byte read. The -shm,
-// read-only, for one 96-byte pread per sample: never mapped, never locked,
-// never written. The database file is never opened here. The -shm
-// descriptor is KEPT between samples and closed only when the path no longer
-// names its inode, and then not while this reader has its SQLite connection
-// open (walProbe.reap): closing any descriptor of a file drops all POSIX
-// locks this process holds on it, and SQLite's are on the database file and
-// the -shm. Nothing is used to decide whether to open the database (the rule
-// of step P6 stands: the open itself is the test).
+// What is opened. The -wal and the -shm, read-only, for one pread each per
+// sample (32 and 96 bytes): never mapped, never locked, never written. The
+// database file is never opened here. Both descriptors are KEPT between
+// samples, each for as long as its path names its inode, so an unchanged
+// check opens and closes nothing. Nothing is used to decide whether to open
+// the database (the rule of step P6 stands: the open itself is the test).
+//
+// What is closed: nothing, here. Closing any descriptor of a file drops
+// every POSIX lock this PROCESS holds on that file, and SQLite's (the
+// registry reader's read mark, the lifecycle writer's write lock) are on the
+// database file and the -shm. A descriptor this probe no longer wants is
+// handed to the descriptor gate (sqliteread, gate.go), which closes it only
+// while no SQLite connection of this process is open on the registry, and
+// never during a pread. While more than sqliteread.MaxRetired descriptors
+// wait there (a connection has been open without a break while the -wal or
+// -shm was replaced that often), the probe opens no new one and reports IN
+// FLUX ('f'): the registry is read on every call until the gate has drained.
+//
+// The wal-index header is used only if SQLite itself would use it: both
+// copies equal, isInit set, and aCksum correct (walIndexTryHdr). Anything
+// else is IN FLUX.
 
 // settleMargin is how much older than its sampling time every timestamp of a
 // token must be before the token is trusted. The kernel tick is at most
@@ -155,6 +166,8 @@ const (
 	shmHdrCopy = 48
 	shmHdrSize = 2 * shmHdrCopy
 	shmIsInit  = 12 // WalIndexHdr.isInit: 1 once the header is valid
+	// WalIndexHdr.aCksum: the checksum of the 40 bytes before it.
+	shmCksumOff = 40
 )
 
 // tokenBuilder accumulates one token.
@@ -193,20 +206,20 @@ func statNoIntr(path string, st *unix.Stat_t) error {
 }
 
 // stat records path: "-" when it does not exist, and also, with emptyIsAbsent,
-// when it is empty (then its timestamps are not recorded either).
-func (tb *tokenBuilder) stat(path string, emptyIsAbsent bool) (size int64, exists bool) {
-	var st unix.Stat_t
+// when it is empty (then its timestamps are not recorded either). present is
+// false in both cases and when the stat failed.
+func (tb *tokenBuilder) stat(path string, emptyIsAbsent bool) (st unix.Stat_t, present bool) {
 	if err := statNoIntr(path, &st); err != nil {
 		if errors.Is(err, unix.ENOENT) {
 			tb.b = append(tb.b, "-|"...)
-			return 0, false
+			return st, false
 		}
 		tb.fail(err)
-		return 0, false
+		return st, false
 	}
 	if emptyIsAbsent && st.Size == 0 {
 		tb.b = append(tb.b, "-|"...)
-		return 0, false
+		return st, false
 	}
 	tb.b = strconv.AppendUint(tb.b, st.Ino, 36)
 	tb.b = append(tb.b, ':')
@@ -216,7 +229,7 @@ func (tb *tokenBuilder) stat(path string, emptyIsAbsent bool) (size int64, exist
 	tb.b = append(tb.b, ':')
 	tb.stamp(st.Ctim)
 	tb.b = append(tb.b, '|')
-	return st.Size, true
+	return st, true
 }
 
 func (tb *tokenBuilder) hex(p []byte) {
@@ -224,34 +237,6 @@ func (tb *tokenBuilder) hex(p []byte) {
 	for _, c := range p {
 		tb.b = append(tb.b, digits[c>>4], digits[c&15])
 	}
-}
-
-// head records the first n bytes of path (n <= 64).
-func (tb *tokenBuilder) head(path string, n int) {
-	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
-	for errors.Is(err, unix.EINTR) {
-		fd, err = unix.Open(path, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
-	}
-	if err != nil {
-		if errors.Is(err, unix.ENOENT) {
-			tb.inFlux('w') // removed since the stat: a change in progress
-			return
-		}
-		tb.fail(err)
-		return
-	}
-	var buf [64]byte
-	got, err := unix.Pread(fd, buf[:n], 0)
-	for errors.Is(err, unix.EINTR) {
-		got, err = unix.Pread(fd, buf[:n], 0)
-	}
-	_ = unix.Close(fd)
-	if err != nil {
-		tb.fail(err)
-		return
-	}
-	tb.hex(buf[:got])
-	tb.b = append(tb.b, '|')
 }
 
 // inFlux marks a state no token may be trusted in (token.go, States).
@@ -284,39 +269,142 @@ func (tb *tokenBuilder) finish() (string, bool, error) {
 	return string(tb.b), settled, tb.err
 }
 
-// shmFile is the kept read-only descriptor of one -shm inode.
-type shmFile struct {
-	f        *os.File
-	dev, ino uint64
-}
-
-// walProbe samples the token of one SQLite database. It keeps the -shm
-// descriptor (see "What is opened" above).
+// walProbe samples the token of one SQLite database. It keeps one read-only
+// descriptor of the -wal and one of the -shm (see "What is opened" above),
+// each of the inode its path named when it was last looked at.
 type walProbe struct {
 	path string // the database file
-	cur  atomic.Pointer[shmFile]
+	fam  *sqliteread.Family
 
-	mu      sync.Mutex // guards replacing cur, and retired
-	retired []*os.File // descriptors of inodes the path no longer names
+	mu       sync.Mutex // serialises replacing a kept descriptor
+	wal, shm atomic.Pointer[sqliteread.Raw]
 }
 
-func newWALProbe(path string) *walProbe { return &walProbe{path: path} }
+func newWALProbe(path string) *walProbe {
+	return &walProbe{path: path, fam: sqliteread.FamilyOf(path)}
+}
 
 // token is the token of the database (token.go).
 func (p *walProbe) token() (string, bool, error) {
 	var tb tokenBuilder
 	tb.start()
 	tb.stat(p.path, false)
-	walSize, wal := tb.stat(p.path+"-wal", true)
-	if wal && walSize >= walHeaderSize {
-		tb.head(p.path+"-wal", walHeaderSize)
+	walPath := p.path + "-wal"
+	st, wal := tb.stat(walPath, true)
+	switch {
+	case !wal:
+		p.drop(&p.wal)
+	case st.Size >= walHeaderSize:
+		p.walHead(&tb, walPath, &st)
 	}
-	p.shm(&tb, wal)
+	p.shmHead(&tb, wal)
 	return tb.finish()
 }
 
-// shm records the wal-index header.
-func (p *walProbe) shm(tb *tokenBuilder, walHasContent bool) {
+// errChanged: the path names another inode than the stat of this sample saw.
+var errChanged = errors.New("replaced while it was sampled")
+
+// hold returns the kept descriptor of the inode st describes, which path
+// named a moment ago. It never makes a second descriptor of an inode it
+// already holds: the replacement runs under p.mu and looks again first. A
+// descriptor it replaces is retired, never closed here (sqliteread, gate.go).
+func (p *walProbe) hold(slot *atomic.Pointer[sqliteread.Raw], path string, st *unix.Stat_t) (*sqliteread.Raw, error) {
+	same := func(r *sqliteread.Raw, st *unix.Stat_t) bool {
+		return r != nil && r.Ino() == st.Ino && r.Dev() == uint64(st.Dev)
+	}
+	if r := slot.Load(); same(r, st) {
+		return r, nil
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	cur := slot.Load()
+	if same(cur, st) {
+		return cur, nil // another sample replaced it meanwhile
+	}
+	if cur != nil {
+		// Is it this sample's stat that is out of date? Then the kept
+		// descriptor is the right one and nothing is opened.
+		var now unix.Stat_t
+		if err := statNoIntr(path, &now); err != nil {
+			if errors.Is(err, unix.ENOENT) {
+				p.fam.Retire(slot.Swap(nil))
+			}
+			return nil, err
+		}
+		if same(cur, &now) {
+			return nil, errChanged
+		}
+	}
+	r, err := p.fam.OpenRaw(path)
+	if err != nil {
+		if errors.Is(err, unix.ENOENT) {
+			p.fam.Retire(slot.Swap(nil))
+		}
+		return nil, err
+	}
+	if same(cur, &unix.Stat_t{Ino: r.Ino(), Dev: r.Dev()}) {
+		// The path went back to the kept inode between the two looks.
+		p.fam.Retire(r)
+		return nil, errChanged
+	}
+	p.fam.Retire(slot.Swap(r))
+	if !same(r, st) {
+		return nil, errChanged
+	}
+	return r, nil
+}
+
+// drop gives up the kept descriptor of a file that is gone.
+func (p *walProbe) drop(slot *atomic.Pointer[sqliteread.Raw]) {
+	if slot.Load() == nil {
+		return
+	}
+	p.mu.Lock()
+	p.fam.Retire(slot.Swap(nil))
+	p.mu.Unlock()
+}
+
+// close gives up both descriptors. They are closed by the gate, at once or
+// when the last SQLite connection of this process on the database closes.
+func (p *walProbe) close() {
+	p.drop(&p.wal)
+	p.drop(&p.shm)
+}
+
+// headErr records why a header could not be read: "in flux" (refresh on
+// every call) for everything that is a change in progress, and for a full
+// retire list (why 'f': this state is the fallback of the descriptor bound).
+func (tb *tokenBuilder) headErr(err error, why byte) {
+	switch {
+	case errors.Is(err, unix.ENOENT), errors.Is(err, errChanged),
+		errors.Is(err, sqliteread.ErrRetired), errors.Is(err, sqliteread.ErrNotRegular):
+		tb.inFlux(why)
+	case errors.Is(err, sqliteread.ErrTooManyRetired):
+		tb.inFlux('f')
+	default:
+		tb.fail(err)
+	}
+}
+
+// walHead records the -wal header.
+func (p *walProbe) walHead(tb *tokenBuilder, path string, st *unix.Stat_t) {
+	r, err := p.hold(&p.wal, path, st)
+	if err != nil {
+		tb.headErr(err, 'w') // removed or replaced since the stat
+		return
+	}
+	var buf [walHeaderSize]byte
+	n, err := r.ReadAt(buf[:], 0)
+	if err != nil {
+		tb.headErr(err, 'w')
+		return
+	}
+	tb.hex(buf[:n])
+	tb.b = append(tb.b, '|')
+}
+
+// shmHead records the wal-index header.
+func (p *walProbe) shmHead(tb *tokenBuilder, walHasContent bool) {
 	path := p.path + "-shm"
 	var st unix.Stat_t
 	if err := statNoIntr(path, &st); err != nil {
@@ -324,7 +412,7 @@ func (p *walProbe) shm(tb *tokenBuilder, walHasContent bool) {
 			tb.fail(err)
 			return
 		}
-		p.retire(nil)
+		p.drop(&p.shm)
 		if walHasContent {
 			// Frames without a shared wal-index: it is in a writer's heap
 			// (EXCLUSIVE locking mode), or the last close is in progress.
@@ -334,30 +422,19 @@ func (p *walProbe) shm(tb *tokenBuilder, walHasContent bool) {
 		tb.b = append(tb.b, "-|"...)
 		return
 	}
-	sf := p.cur.Load()
-	if sf == nil || sf.ino != st.Ino || sf.dev != uint64(st.Dev) {
-		var err error
-		if sf, err = p.reopen(path); err != nil {
-			if errors.Is(err, unix.ENOENT) || errors.Is(err, errShmChanged) {
-				tb.inFlux('r') // replaced or removed since the stat
-				return
-			}
-			tb.fail(err)
-			return
-		}
+	r, err := p.hold(&p.shm, path, &st)
+	if err != nil {
+		tb.headErr(err, 'r') // replaced or removed since the stat
+		return
 	}
 	var buf [shmHdrSize]byte
-	n, err := sf.f.ReadAt(buf[:], 0)
+	n, err := r.ReadAt(buf[:], 0)
 	switch {
-	case n == shmHdrSize:
-	case errors.Is(err, os.ErrClosed):
-		tb.inFlux('r') // retired by a concurrent sample
+	case err != nil:
+		tb.headErr(err, 'r') // retired by a concurrent sample
 		return
-	case err == nil || errors.Is(err, io.EOF):
+	case n != shmHdrSize:
 		tb.inFlux('s') // shorter than a header: truncated for recovery
-		return
-	default:
-		tb.fail(err)
 		return
 	}
 	first, second := buf[:shmHdrCopy], buf[shmHdrCopy:]
@@ -369,74 +446,37 @@ func (p *walProbe) shm(tb *tokenBuilder, walHasContent bool) {
 		tb.inFlux('i') // not initialised (yet)
 		return
 	}
+	if !shmChecksumOK(first) {
+		tb.inFlux('c') // not a header SQLite would accept: it would recover
+		return
+	}
 	tb.b = strconv.AppendUint(tb.b, st.Ino, 36)
 	tb.b = append(tb.b, ':')
 	tb.hex(first)
 	tb.b = append(tb.b, '|')
 }
 
-var errShmChanged = errors.New("-shm is not a regular file or changed while it was opened")
-
-// reopen makes the kept descriptor one of the file path names now.
-func (p *walProbe) reopen(path string) (*shmFile, error) {
-	f, err := os.OpenFile(path, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
-	if err != nil {
-		var pe *os.PathError
-		if errors.As(err, &pe) {
-			return nil, pe.Err
-		}
-		return nil, err
+// shmChecksum is WalIndexHdr.aCksum as SQLite computes it (wal.c,
+// walIndexWriteHdr: walChecksumBytes(1, hdr, offsetof(aCksum), 0, ...)) over
+// the 40 bytes before it. The wal-index is not a portable format: the header
+// is the in-memory struct, and this checksum is always taken over NATIVE
+// 32-bit words. WalIndexHdr.bigEndCksum says which byte order the checksums
+// of the -wal FILE (its header and frames) use and plays no part here.
+func shmChecksum(hdr []byte) (s1, s2 uint32) {
+	for i := 0; i < shmCksumOff; i += 8 {
+		s1 += binary.NativeEndian.Uint32(hdr[i:]) + s2
+		s2 += binary.NativeEndian.Uint32(hdr[i+4:]) + s1
 	}
-	fi, err := f.Stat()
-	st, ok := (*syscall.Stat_t)(nil), false
-	if err == nil {
-		st, ok = fi.Sys().(*syscall.Stat_t)
-	}
-	if err != nil || !ok || !fi.Mode().IsRegular() {
-		p.mu.Lock()
-		p.retired = append(p.retired, f) // never closed here
-		p.mu.Unlock()
-		if err == nil {
-			err = errShmChanged
-		}
-		return nil, err
-	}
-	sf := &shmFile{f: f, dev: uint64(st.Dev), ino: st.Ino}
-	p.retire(sf)
-	return sf, nil
+	return s1, s2
 }
 
-// retire replaces the kept descriptor by sf (nil: none). The old one is not
-// closed here: see reap.
-func (p *walProbe) retire(sf *shmFile) {
-	if sf == nil && p.cur.Load() == nil {
-		return
-	}
-	p.mu.Lock()
-	if old := p.cur.Swap(sf); old != nil {
-		p.retired = append(p.retired, old.f)
-	}
-	p.mu.Unlock()
-}
-
-// reap closes the descriptors of -shm inodes the path no longer names; with
-// all, the kept one too. Closing a descriptor drops every POSIX lock this
-// process holds on that inode, SQLite's included, so the caller must not
-// have a SQLite connection to the database open: sqliteSource calls it
-// before it opens one, under the mutex that serialises its reads.
-func (p *walProbe) reap(all bool) {
-	p.mu.Lock()
-	if all {
-		if old := p.cur.Swap(nil); old != nil {
-			p.retired = append(p.retired, old.f)
-		}
-	}
-	old := p.retired
-	p.retired = nil
-	p.mu.Unlock()
-	for _, f := range old {
-		_ = f.Close()
-	}
+// shmChecksumOK is the test SQLite's walIndexTryHdr applies after comparing
+// the two copies and isInit: a header that fails it is not used by any
+// reader (it takes the write lock and recovers instead).
+func shmChecksumOK(hdr []byte) bool {
+	s1, s2 := shmChecksum(hdr)
+	return s1 == binary.NativeEndian.Uint32(hdr[shmCksumOff:]) &&
+		s2 == binary.NativeEndian.Uint32(hdr[shmCksumOff+4:])
 }
 
 // filesToken is the token of files that are replaced by rename on every

@@ -70,14 +70,16 @@ func openFilesUnder(t *testing.T, dir string) []string {
 	return out
 }
 
-// heldBesidesShm is openFilesUnder without the token's descriptor on the
-// -shm that path names now. A descriptor on a removed or replaced -shm
-// ("... (deleted)") is reported.
+// heldBesidesShm is openFilesUnder without the change token's two read-only
+// descriptors: on the -shm and on the -wal that path names now (the -wal is
+// held like the -shm since the descriptor rule: the token closes nothing
+// itself, sqliteread/gate.go). A descriptor on a removed or replaced file
+// ("... (deleted)") is reported, and so is any descriptor on the database.
 func heldBesidesShm(t *testing.T, dir, path string) []string {
 	t.Helper()
 	var out []string
 	for _, f := range openFilesUnder(t, dir) {
-		if f != path+"-shm" {
+		if f != path+"-shm" && f != path+"-wal" {
 			out = append(out, f)
 		}
 	}
@@ -198,11 +200,12 @@ func TestSQLiteReaderBesideLivePythonWriter(t *testing.T) {
 
 // TestSQLiteFollowsRenamedFile (finding 2): a restore renames another
 // database over the path. The next refresh serves the new content, and
-// between refreshes Go holds no descriptor on the database or its -wal (the
-// pinned connection held them, so a replaced file stayed open and its
-// sidecars stayed alive). The one descriptor it keeps is the read-only one
-// the change token reads the wal-index header through, and only on the -shm
-// the path names NOW, never on a removed one (token.go, "What is opened").
+// between refreshes Go holds no descriptor on the database (the pinned
+// connection held it and the sidecars, so a replaced file stayed open and
+// its sidecars stayed alive). The descriptors it keeps are the two read-only
+// ones the change token reads the -wal header and the wal-index header
+// through, and only on the files the path names NOW, never on a removed one
+// (token.go, "What is opened").
 func TestSQLiteFollowsRenamedFile(t *testing.T) {
 	ctx := context.Background()
 

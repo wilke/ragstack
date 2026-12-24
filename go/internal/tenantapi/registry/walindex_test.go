@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ragstack/ragstack/internal/tenantapi/sqliteread"
 	"golang.org/x/sys/unix"
 )
 
@@ -33,8 +34,8 @@ import (
 // --- the file states of an in-flight commit, without SQLite ---------------
 
 // walIndexHdr is one 48-byte WalIndexHdr (wal.c). Only the fields the test
-// moves are parameters; the checksum is not computed (the token does not
-// verify it: SQLite's readers do).
+// moves are parameters. The checksum is the one SQLite stores (native
+// words): the token refuses a header without it.
 func walIndexHdr(iChange, mxFrame uint32, isInit byte) []byte {
 	h := make([]byte, shmHdrCopy)
 	binary.LittleEndian.PutUint32(h[0:], 3007000) // iVersion
@@ -44,6 +45,9 @@ func walIndexHdr(iChange, mxFrame uint32, isInit byte) []byte {
 	binary.LittleEndian.PutUint32(h[16:], mxFrame)    // mxFrame
 	binary.LittleEndian.PutUint32(h[20:], 2)          // nPage
 	binary.LittleEndian.PutUint64(h[32:], 0x5a17c0de) // aSalt
+	s1, s2 := shmChecksum(h)
+	binary.NativeEndian.PutUint32(h[shmCksumOff:], s1)
+	binary.NativeEndian.PutUint32(h[shmCksumOff+4:], s2)
 	return h
 }
 
@@ -130,7 +134,7 @@ func mustToken(t *testing.T, p *walProbe) (string, bool) {
 func TestTokenSeesTheWalIndexHeader(t *testing.T) {
 	w := newWALState(t)
 	p := newWALProbe(w.path)
-	defer p.reap(true)
+	defer p.close()
 
 	// The writer wrote its frames and sits in fsync, for longer than the
 	// settle margin.
@@ -196,7 +200,8 @@ func TestTokenSeesTheWalIndexHeader(t *testing.T) {
 	}
 
 	// The -shm replaced by another file with the same header: a new token,
-	// and the old descriptor is given up (closed by reap, not here).
+	// and the old descriptor is given up: closed by the descriptor gate, at
+	// once here, where no SQLite connection is open.
 	b, _ := os.ReadFile(w.path + "-shm")
 	if err := os.WriteFile(w.path+"-shm.new", b, 0o644); err != nil {
 		t.Fatal(err)
@@ -207,13 +212,18 @@ func TestTokenSeesTheWalIndexHeader(t *testing.T) {
 	if got, _ := mustToken(t, p); got == recovered {
 		t.Error("a replaced -shm kept the token")
 	}
-	if len(p.retired) != 1 {
-		t.Errorf("%d retired descriptors, want 1", len(p.retired))
+	if st := p.fam.Stats(); st.Retired != 0 || st.Open != 2 || p.shm.Load() == nil || p.wal.Load() == nil {
+		t.Errorf("after a replaced -shm: %+v, want the two kept descriptors and nothing retired", st)
 	}
-	p.reap(false)
-	if len(p.retired) != 0 || p.cur.Load() == nil {
-		t.Error("reap must close the retired descriptors and keep the current one")
+
+	// A header whose checksum is wrong is one SQLite would not use (F3).
+	bad := walIndexHdr(0, 4, 1)
+	bad[shmCksumOff] ^= 1
+	w.header(bad, bad)
+	if got, s := mustToken(t, p); s || !strings.Contains(got, "~c") {
+		t.Errorf("a header with a wrong checksum: settled=%v token=%q", s, got)
 	}
+	w.header(walIndexHdr(0, 4, 1), walIndexHdr(0, 4, 1))
 
 	// Frames but no -shm: a wal-index nobody can see (EXCLUSIVE locking mode).
 	os.Remove(w.path + "-shm")
@@ -259,7 +269,7 @@ func (s *stateSource) Load(context.Context) ([]Entry, error) {
 	return append([]Entry(nil), *s.visible.Load()...), nil
 }
 func (s *stateSource) Describe() string { return "states" }
-func (s *stateSource) Close() error     { s.probe.reap(true); return nil }
+func (s *stateSource) Close() error     { s.probe.close(); return nil }
 
 // TestInFlightCommitIsNotMissed is the sequence of finding F1 through the
 // Store: the reader refreshes while the writer is in its fsync (and gets
@@ -322,7 +332,7 @@ func TestExclusiveWriterIsInFlux(t *testing.T) {
 		t.Skip("this SQLite build created a -shm for an EXCLUSIVE-mode connection: nothing to test")
 	}
 	p := newWALProbe(path)
-	defer p.reap(true)
+	defer p.close()
 	pastMargin()
 	tok, settled := mustToken(t, p)
 	if settled || !strings.Contains(tok, "~x") {
@@ -508,7 +518,8 @@ func TestTokenKeepsThisProcessLocks(t *testing.T) {
 	}
 	tmp := copyFixture(t, committedFixtures, "sqlite_current.db")
 	path := filepath.Join(tmp, "sqlite_current.db")
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_txlock=immediate")
+	// Through the gate, like every SQLite connection of the tenant API.
+	db, err := sqliteread.OpenDB(path, "file:"+path+"?_pragma=busy_timeout(5000)&_txlock=immediate")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,7 +2,6 @@ package lifecycle
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -162,11 +161,14 @@ func (w *SQLiteWriter) WriteTouches(ctx context.Context, batch []Touch) (int, er
 		return 0, w.skip("file", fmt.Errorf("directory not writable by this process "+
 			"(SQLite keeps the -wal and -shm there): %w", err))
 	}
-	db, err := sql.Open("sqlite", WriteDSN(w.path))
+	db, err := sqliteread.OpenDB(w.path, WriteDSN(w.path))
 	if err != nil {
 		return 0, w.skip("open", err)
 	}
-	// Closing may checkpoint the WAL into the database (package doc).
+	// Closing may checkpoint the WAL into the database (package doc). The
+	// connection is counted in the registry's descriptor gate until then
+	// (sqliteread.OpenDB): no raw descriptor of the registry, its -wal or its
+	// -shm is closed in this process while the write lock is held.
 	defer db.Close()
 	db.SetMaxOpenConns(1)
 	conn, err := db.Conn(ctx)

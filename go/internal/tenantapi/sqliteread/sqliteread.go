@@ -17,9 +17,12 @@
 //     registry's change token (tenantapi/registry, token.go) does stat the
 //     -wal and read its header, for another purpose: to decide whether a
 //     read is NEEDED, where a wrong "changed" costs one read and "unchanged"
-//     is only trusted under its settle rule. It never opens the database
-//     file or the -shm outside Read: SQLite holds POSIX locks on both, and
+//     is only trusted under its settle rule. It keeps read-only descriptors
+//     of the -wal and the -shm for that, and never closes one itself:
+//     SQLite holds POSIX locks on the database file and the -shm, and
 //     closing any descriptor of a file drops this process's locks on it.
+//     Every SQLite connection and every such descriptor goes through the
+//     descriptor gate of gate.go, which is the only code that closes one.
 //   - Never DDL, never a write, never create the database file.
 //
 // The table shape check (a real table carrying every column read) is offered
@@ -193,7 +196,7 @@ func (f *File) Read(ctx context.Context, fn func(ctx context.Context, tx *sql.Tx
 }
 
 func (f *File) readOnce(ctx context.Context, fn func(context.Context, *sql.Tx) error) (opening bool, err error) {
-	db, err := sql.Open("sqlite", DSN(f.path))
+	db, err := OpenDB(f.path, DSN(f.path))
 	if err != nil {
 		return true, err
 	}

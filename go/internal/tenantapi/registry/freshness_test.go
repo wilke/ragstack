@@ -378,7 +378,7 @@ func TestSameTickCommitsShareAToken(t *testing.T) {
 			const commits = 3000
 			equal, trusted := 0, 0
 			probe := newWALProbe(path)
-			defer probe.reap(true)
+			defer probe.close()
 			for i := 0; i < commits; i++ {
 				before, settled, _ := probe.token()
 				py.do("raw_label", "id", "a", "label", fmt.Sprintf("step %04d", i%10000))

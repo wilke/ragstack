@@ -761,15 +761,69 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
      opened.** That check stat-ed the sidecars to decide WHETHER TO OPEN, and
      raced with Python creating and deleting them. The token never decides
      that: a wrong "changed" costs one refresh and the open is still its own
-     test. The `-wal` is opened read-only for 32 bytes. The `-shm` is read
-     with one 96-byte `pread` through a read-only descriptor: never mapped,
-     never locked, never written. That descriptor is KEPT between samples and
-     closed only when the path no longer names its inode, and then only at
-     the start of a refresh, before this reader opens its SQLite connection:
-     closing any descriptor of a file drops every POSIX lock the process holds
-     on it, and SQLite's are on the database file and the `-shm` (tested: an
-     in-process writer's lock survives 4,000 token checks and 80 refreshes).
-     The database file is never opened for the token.
+     test. The `-wal` (32 bytes) and the `-shm` (96 bytes) are each read with
+     one `pread` through a read-only descriptor: never mapped, never locked,
+     never written. Both descriptors are KEPT between samples, each for as
+     long as its path names its inode, so an unchanged check is three `stat`
+     and one or two `pread` and opens and closes nothing. The database file is
+     never opened for the token. The wal-index header is used only if SQLite
+     itself would use it (`walIndexTryHdr`): both copies equal, `isInit` set,
+     and `aCksum` correct (computed over native 32-bit words: the wal-index is
+     the writer's in-memory struct; `bigEndCksum` describes the `-wal` file's
+     checksums, not this one). Anything else is "in flux".
+   - **The descriptor rule (second review, F1/F2).** POSIX record locks
+     belong to the PROCESS, per file: when a process closes ANY descriptor of
+     a file, the kernel drops every lock that process holds on that file,
+     whichever descriptor took it. SQLite (the Go driver too, even with
+     `mode=ro`) keeps such locks on the database file and on the `-shm` for as
+     long as a connection is open (measured from `/proc/locks` and strace: the
+     database and the `-shm`, never the `-wal`): the read mark that pins a
+     reader's snapshot, the write lock of the lifecycle writer's
+     `BEGIN IMMEDIATE`. The first version closed replaced `-shm` descriptors
+     at the start of a refresh, serialised only with the registry reader;
+     concurrent samplers had put duplicates of the LIVE inode on that list,
+     and closing them released the write lock of the touch writer in the same
+     process (a Python writer committed inside Go's transaction in 9 of 12
+     runs, Go's commit failed with `SQLITE_PROTOCOL`). The rule is now
+     process-wide and enforced in one place, `tenantapi/sqliteread/gate.go`:
+     **a raw descriptor of a file of a database's family (database, `-wal`,
+     `-shm`, `-journal`) is closed only while no SQLite connection of this
+     process is open on that database and no read on the descriptor is in
+     flight.**
+     - Every SQLite connection of the tenant API (registry reader, ACL
+       reader, job store reader, lifecycle touch writer) is opened with
+       `sqliteread.OpenDB`, which counts it in the database's `Family` (keyed
+       by path, directory symlinks resolved) from before `sql.Open` until
+       `Close` has returned. A test fails the build of any other `sql.Open`
+       in `internal/tenantapi` or `cmd/ragstack-api`.
+     - A raw descriptor exists only as a `sqliteread.Raw`, which has no
+       `Close`. `Family.Retire` closes it at once when the family's
+       connection count is zero; otherwise it waits in a list that the
+       release of the last connection closes. Nothing waits for a connection.
+     - The single `close(2)` runs under the family mutex (no connection can
+       start) and the exclusive side of the lock every `pread` holds shared,
+       on plain descriptor numbers (an `os.File` would postpone the real close
+       to the end of a read in flight, a moment nothing controls).
+     - The token sampler never makes a second descriptor of an inode it holds
+       (replacement under a mutex, with a second look), and hands over every
+       descriptor it no longer wants, those of replaced, unlinked inodes
+       included. Locks are per inode, so closing a descriptor of the old inode
+       cannot drop a lock on the new one (tested), but a connection of this
+       process may still have the old inode open: one rule, no cases. The
+       `-wal` is held the same way although the driver takes no lock on it.
+     - Bound: while 16 descriptors wait (`sqliteread.MaxRetired`: a
+       connection open without a break while the sidecars were replaced that
+       often) no new one is opened and the token is "in flux", i.e. the
+       registry is read on every call, until a connection-free moment drains
+       the list. One sampler holds at most 18 descriptors.
+     - Tested: the reviewer's reproduction with the real touch writer and
+       with a plain in-process writer (40 runs each, 0 intrusions; with the
+       gate disabled 24 of 24 runs intrude); a run of 200,000 snapshots by 64
+       goroutines with refreshers, a reader reopened in a loop, the touch
+       writer and a Python writer cycling connection-per-commit, `RESTART` and
+       `TRUNCATE` checkpoints, in which no raw close happened with a
+       connection counted, nor (read from `/proc/self/fd`) with any other
+       descriptor of a registry file open in the process.
    - **Failure (review finding F2).** A refresh that fails leaves the last
      good snapshot published. What is served from it:
      1. The check of this call found the registry **changed** (the token was

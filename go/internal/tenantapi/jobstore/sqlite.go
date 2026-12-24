@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ragstack/ragstack/internal/tenantapi/sqliteread"
 	"golang.org/x/sys/unix"
 	sqlite "modernc.org/sqlite"
 )
@@ -129,7 +130,7 @@ func (s *sqliteSource) view(ctx context.Context, fn func(reader) error) error {
 }
 
 func (s *sqliteSource) viewOnce(ctx context.Context, fn func(reader) error) (opening bool, err error) {
-	db, err := sql.Open("sqlite", sqliteDSN(s.path))
+	db, err := sqliteread.OpenDB(s.path, sqliteDSN(s.path))
 	if err != nil {
 		return true, err
 	}
