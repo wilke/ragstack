@@ -178,6 +178,7 @@ type Settings struct {
 	TenantQueueWaitSeconds                float64                   `env:"TENANT_QUEUE_WAIT_SECONDS"`
 	RegistryReloadSeconds                 float64                   `env:"REGISTRY_RELOAD_SECONDS"`
 	ModelURLAllowlistPortlessAny          bool                      `env:"MODEL_URL_ALLOWLIST_PORTLESS_ANY"`
+	GoRegistryTouchEnabled                bool                      `env:"GO_REGISTRY_TOUCH_ENABLED"`
 }
 
 // Environ turns os.Environ() into a map (the first "=" splits).

@@ -306,8 +306,10 @@ on query, retrieve and chunks (`api/routers/query.py:901,1171,1282,1385`).
 New settings proposed by this plan (section 5), all ignored by Python as process
 environment: `REQUEST_DEADLINE_SECONDS`, `QUERY_PARTIAL_LEGS`,
 `TENANT_QUEUE_WAIT_SECONDS`, `API_KEY_DIGESTS`, `API_KEY_DIGEST_TENANTS`,
-`API_KEY_DIGEST_ROLES`, `REGISTRY_RELOAD_SECONDS`, and (step P15)
-`MODEL_URL_ALLOWLIST_PORTLESS_ANY`. Whether pydantic's default
+`API_KEY_DIGEST_ROLES`, `REGISTRY_RELOAD_SECONDS`, (step P15)
+`MODEL_URL_ALLOWLIST_PORTLESS_ANY`, and (step P11) `GO_REGISTRY_TOUCH_ENABLED`
+(default `false`: the Go API writes no registry file until an operator sets it;
+see 4.4, "Corrected by step P11"). Whether pydantic's default
 `extra="forbid"` rejects them when they arrive through a `.env` file rather than
 the process environment was reasoned from the library's behaviour, not run (Q4).
 
@@ -658,6 +660,47 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
    `upsert_seen` must use the same INSERT-or-UPDATE statement Python uses so it
    never clobbers `role` or `disabled`; this statement is ported under the
    authorization review (step P9).
+
+   **Corrected by step P11 (`tenantapi/lifecycle`).** What was built differs
+   from the text above and from 4.3.10 in these points:
+
+   - The access flush is OFF by default. It runs only with the Go-only
+     setting `GO_REGISTRY_TOUCH_ENABLED=true` and
+     `COLLECTION_STORE_BACKEND=sqlite`; otherwise touches are counted in memory
+     and no file is written. An operator turns it on per tenant once Go serves
+     that tenant's reads; leaving it off there makes Go-served collections look
+     idle to Python's eviction.
+   - There is no held write handle. Each flush opens
+     `file:<path>?mode=rw&_txlock=immediate&_pragma=busy_timeout(10000)`, runs
+     one transaction and closes, so a restored file is followed. Closing a
+     read-write connection may checkpoint the WAL into the database, as every
+     Python store connection does; that is accepted for this writer only.
+   - The statement is not "last-writer-wins". Python's is
+     `UPDATE collections SET last_accessed_at = ? WHERE id IN (...)`
+     (`collection_store.py` `_touch_sync`), unconditional. Go's is, per id,
+     `UPDATE collections SET last_accessed_at = ? WHERE id = ? AND
+     COALESCE(state, '') NOT IN ('dormant', 'restoring', 'lost') AND NOT
+     (COALESCE(last_accessed_at, '') GLOB '<isoformat shape>' AND
+     last_accessed_at >= ?)`: it never lowers a stamp and never stamps a row
+     that has left the touchable states, so a Python write made between Go's
+     gate decision and Go's flush always wins. The value is the time of the
+     last request served, not the flush time.
+   - A flush is skipped (touches kept, bounded, one warning) when the file is
+     missing, foreign-owned, not writable, not in WAL mode, not the shape the
+     registry reader accepts, carries a trigger, or stays locked for the 10 s
+     busy timeout. The driver does not interrupt a busy wait on context
+     cancellation, so shutdown can take up to those 10 s.
+   - FACT found while porting: no Go code reads `last_accessed_at`
+     (`internal/ctl` does not mention it). The only readers are Python's
+     eviction policy (`ops/evict.py` `parse_stamp`, `lru_stamp`) and the
+     eviction API response. Python flushes its own tracker before it plans an
+     eviction (`api/eviction.py`); it cannot flush Go's, so in a split-front
+     tenant a collection Go served within the last flush interval can still be
+     chosen as the LRU victim. Shortening `COLLECTION_ACCESS_FLUSH_SECONDS` on
+     the Go side narrows that window; closing it needs an API between the two.
+   - The gate never writes: besides not starting a restore (R4), it does not
+     run Python's watchdog reset of an orphaned `restoring` row
+     (`api/lifecycle.py:220-231`) and keeps answering the `restoring` 503.
 4. Why concurrent access is safe. SQLite in WAL mode gives readers a consistent
    snapshot while one writer appends; writers serialise on the file lock and wait
    up to the busy timeout (5 s Python, 10 s Go). Go's read transactions are
