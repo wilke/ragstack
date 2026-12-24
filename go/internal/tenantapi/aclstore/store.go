@@ -31,6 +31,12 @@ type Reader interface {
 	// row. An id with none is ABSENT from the map (Python maps it to None).
 	// Duplicated ids collapse, as in dict.fromkeys. No ids: no read.
 	OwnersOf(ctx context.Context, collectionIDs []string) (map[string]string, error)
+	// OwnerRowOf is OwnerOf with the row's grantee type: what a caller that
+	// DECIDES ownership reads. OwnerOf and OwnersOf return the grantee id
+	// whatever its type (Python's owner_of); they are for display and parity.
+	OwnerRowOf(ctx context.Context, collectionID string) (row OwnerRow, found bool, err error)
+	// OwnerRowsOf is OwnersOf with each row's grantee type.
+	OwnerRowsOf(ctx context.Context, collectionIDs []string) (map[string]OwnerRow, error)
 	// SharesFor is shares_for: the rows of collectionID, active only unless
 	// includeRevoked, ordered by (granted_at, id).
 	SharesFor(ctx context.Context, collectionID string, includeRevoked bool) ([]Share, error)
@@ -164,6 +170,18 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// ownerIDs drops the grantee type: OwnersOf from OwnerRowsOf.
+func ownerIDs(rows map[string]OwnerRow, err error) (map[string]string, error) {
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for id, r := range rows {
+		out[id] = r.GranteeID
+	}
+	return out, nil
 }
 
 func dedupe(ids []string) []string {

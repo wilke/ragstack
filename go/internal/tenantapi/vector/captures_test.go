@@ -93,6 +93,11 @@ func loadCaptures(t *testing.T) captures {
 type tenantSet []string
 
 func (s tenantSet) ReadableTenants() []string { return s }
+func (s tenantSet) CollectionID() string      { return testEntry }
+
+// testEntry is the registry entry id of the tests' handles and scopes. It is
+// deliberately not a physical collection name used anywhere in the tests.
+const testEntry = "entry-1"
 
 // scopedFrom is the router's construction: Parse, optional exclusion, Scope
 // over (tenant, "public", extras...).
@@ -231,7 +236,7 @@ func TestCapturesSearch(t *testing.T) {
 	}
 	for _, row := range c.Search {
 		p := newTestPool(t, Config{URL: rec.srv.URL, APIKey: settings.NewHidden(c.APIKey), HNSWEF: row.HNSWEF})
-		coll, _ := p.Collection(row.Collection)
+		coll, _ := p.Collection(testEntry, row.Collection)
 		vec, ok := captureVectors[row.Vector]
 		if !ok {
 			t.Fatalf("unknown vector %q", row.Vector)
@@ -252,7 +257,7 @@ func TestCapturesRetrieve(t *testing.T) {
 	rec := newRecorder(t, "default")
 	p := newTestPool(t, Config{URL: rec.srv.URL, APIKey: settings.NewHidden(c.APIKey)})
 	for _, row := range c.Retrieve {
-		coll, _ := p.Collection(row.Collection)
+		coll, _ := p.Collection(testEntry, row.Collection)
 		if _, err := coll.GetChunks(context.Background(), scopedFrom(t, c, row.Filters, false), row.IDs); err != nil {
 			t.Fatal(err)
 		}
@@ -266,7 +271,7 @@ func TestCapturesCount(t *testing.T) {
 	rec.failExact = "count_fallback"
 	p := newTestPool(t, Config{URL: rec.srv.URL, APIKey: settings.NewHidden(c.APIKey)})
 	for _, row := range c.Count {
-		coll, _ := p.Collection(row.Collection)
+		coll, _ := p.Collection(testEntry, row.Collection)
 		n, err := coll.CountTenants(context.Background(), scopeOf(t, row.Tenants...))
 		if err != nil {
 			t.Fatal(err)
@@ -296,7 +301,7 @@ func TestCapturesRouted(t *testing.T) {
 		if p.BaseURL(row.Collection) != routed.srv.URL || p.BaseURL("other") != def.srv.URL {
 			t.Fatalf("routing: %s / %s", p.BaseURL(row.Collection), p.BaseURL("other"))
 		}
-		coll, _ := p.Collection(row.Collection)
+		coll, _ := p.Collection(testEntry, row.Collection)
 		ctx := context.Background()
 		if _, err := coll.Search(ctx, scopedFrom(t, c, `{"a": 1}`, true), Query{Vector: captureVectors["simple"], TopK: 5}); err != nil {
 			t.Fatal(err)

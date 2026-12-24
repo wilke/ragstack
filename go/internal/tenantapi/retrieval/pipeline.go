@@ -45,6 +45,12 @@ func (req *Request) check() error {
 			}
 			seen[c.ID] = true
 		}
+		// The scope must have been made for this collection: a scope built
+		// for another registry entry is refused here, before any I/O (the
+		// store handles check it again on every read).
+		if err := c.Scope.For(c.ID); err != nil {
+			return fmt.Errorf("%w: collection %q: %w", ErrInvalidRequest, c.ID, err)
+		}
 		if req.Mode != wire.ModeBM25 && (c.Vector == nil || c.Embedder == nil) {
 			return invalidf("collection %q has no vector store or embedder", c.ID)
 		}

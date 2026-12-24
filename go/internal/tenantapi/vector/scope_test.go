@@ -19,8 +19,8 @@ import (
 func TestUnscopedSendsNothing(t *testing.T) {
 	rec := newRecorder(t, "default")
 	p := newTestPool(t, Config{URL: rec.srv.URL})
-	pc, _ := p.Collection("c")
-	ec, _ := Empty{}.Collection("c")
+	pc, _ := p.Collection(testEntry, "c")
+	ec, _ := Empty{}.Collection(testEntry, "c")
 	ctx := context.Background()
 	var zero filters.Scoped
 	for name, coll := range map[string]Collection{"qdrant": pc, "empty": ec} {
@@ -42,7 +42,7 @@ func TestUnscopedSendsNothing(t *testing.T) {
 func TestInvalidArgumentsSendNothing(t *testing.T) {
 	rec := newRecorder(t, "default")
 	p := newTestPool(t, Config{URL: rec.srv.URL})
-	coll, _ := p.Collection("c")
+	coll, _ := p.Collection(testEntry, "c")
 	ctx := context.Background()
 	s := scopeOf(t, "acme")
 	for _, q := range []Query{{TopK: 1}, {Vector: []float64{1}}, {Vector: []float64{1}, TopK: -1}} {
@@ -59,7 +59,7 @@ func TestInvalidArgumentsSendNothing(t *testing.T) {
 			t.Errorf("threshold %v: %v", f, err)
 		}
 	}
-	if _, err := p.Collection(""); !errors.Is(err, ErrInvalidArgument) {
+	if _, err := p.Collection(testEntry, ""); !errors.Is(err, ErrInvalidArgument) {
 		t.Errorf("empty name: %v", err)
 	}
 	if n := len(rec.take()); n != 0 {
@@ -222,7 +222,7 @@ func TestNewPoolRefusesBadConfig(t *testing.T) {
 
 func TestEmptyBackend(t *testing.T) {
 	ctx := context.Background()
-	coll, err := Empty{}.Collection("c")
+	coll, err := Empty{}.Collection(testEntry, "c")
 	if err != nil {
 		t.Fatal(err)
 	}

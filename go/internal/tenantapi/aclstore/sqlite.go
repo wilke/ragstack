@@ -48,8 +48,8 @@ var (
 	shareSelect = "SELECT " + strings.Join(shareColumns, ", ") + " FROM shares"
 	shareOrder  = " ORDER BY granted_at, id" // acl_store.py:217 _SHARE_ORDER
 
-	// acl_store.py:756-759 (_owner_of_sync).
-	ownerOfSQL = "SELECT grantee_id FROM shares " +
+	// acl_store.py:756-759 (_owner_of_sync), plus the row's grantee_type.
+	ownerOfSQL = "SELECT grantee_type, grantee_id FROM shares " +
 		"WHERE collection_id = ? AND permission = 'owner' AND revoked_at = ''"
 
 	// group_store.py:766-777 (_group_grants_for_subject_sync).
@@ -68,9 +68,10 @@ var (
 	userSQL = "SELECT " + strings.Join(userColumns, ", ") + " FROM users WHERE subject = ?"
 )
 
-// ownersOfSQL is acl_store.py:767-773 (_owners_of_sync) for n ids.
+// ownersOfSQL is acl_store.py:767-773 (_owners_of_sync) for n ids, plus the
+// row's grantee_type.
 func ownersOfSQL(n int) string {
-	return "SELECT collection_id, grantee_id FROM shares " +
+	return "SELECT collection_id, grantee_type, grantee_id FROM shares " +
 		"WHERE collection_id IN (?" + strings.Repeat(", ?", n-1) + ") AND permission = 'owner' " +
 		"AND revoked_at = ''"
 }
@@ -174,7 +175,12 @@ func (s *SQLite) checkShape(ctx context.Context, tx *sql.Tx) error {
 }
 
 func (s *SQLite) OwnerOf(ctx context.Context, collectionID string) (string, bool, error) {
-	var owners []string
+	row, found, err := s.OwnerRowOf(ctx, collectionID)
+	return row.GranteeID, found, err
+}
+
+func (s *SQLite) OwnerRowOf(ctx context.Context, collectionID string) (OwnerRow, bool, error) {
+	var owners []OwnerRow
 	err := s.read(ctx, "owner_of", func(ctx context.Context, tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, ownerOfSQL, collectionID)
 		if err != nil {
@@ -182,32 +188,40 @@ func (s *SQLite) OwnerOf(ctx context.Context, collectionID string) (string, bool
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var v any
-			if err := rows.Scan(&v); err != nil {
+			var tv, gv any
+			if err := rows.Scan(&tv, &gv); err != nil {
 				return err
 			}
-			g, err := s.text(v, "shares", collectionID, "grantee_id")
+			typ, err := s.text(tv, "shares", collectionID, "grantee_type")
 			if err != nil {
 				return err
 			}
-			owners = append(owners, g)
+			g, err := s.text(gv, "shares", collectionID, "grantee_id")
+			if err != nil {
+				return err
+			}
+			owners = append(owners, OwnerRow{GranteeType: typ, GranteeID: g})
 		}
 		return rows.Err()
 	})
 	if err != nil {
-		return "", false, err
+		return OwnerRow{}, false, err
 	}
 	switch len(owners) {
 	case 0:
-		return "", false, nil
+		return OwnerRow{}, false, nil
 	case 1:
 		return owners[0], true, nil
 	}
-	return "", false, twoOwners(s.Describe(), collectionID, len(owners))
+	return OwnerRow{}, false, twoOwners(s.Describe(), collectionID, len(owners))
 }
 
 func (s *SQLite) OwnersOf(ctx context.Context, collectionIDs []string) (map[string]string, error) {
-	out := map[string]string{}
+	return ownerIDs(s.OwnerRowsOf(ctx, collectionIDs))
+}
+
+func (s *SQLite) OwnerRowsOf(ctx context.Context, collectionIDs []string) (map[string]OwnerRow, error) {
+	out := map[string]OwnerRow{}
 	ids := dedupe(collectionIDs)
 	if len(ids) == 0 {
 		return out, nil // Python returns before connecting
@@ -227,11 +241,15 @@ func (s *SQLite) OwnersOf(ctx context.Context, collectionIDs []string) (map[stri
 				}
 				defer rows.Close()
 				for rows.Next() {
-					var cv, gv any
-					if err := rows.Scan(&cv, &gv); err != nil {
+					var cv, tv, gv any
+					if err := rows.Scan(&cv, &tv, &gv); err != nil {
 						return err
 					}
 					cid, err := s.text(cv, "shares", "", "collection_id")
+					if err != nil {
+						return err
+					}
+					typ, err := s.text(tv, "shares", cid, "grantee_type")
 					if err != nil {
 						return err
 					}
@@ -239,7 +257,7 @@ func (s *SQLite) OwnersOf(ctx context.Context, collectionIDs []string) (map[stri
 					if err != nil {
 						return err
 					}
-					out[cid] = g
+					out[cid] = OwnerRow{GranteeType: typ, GranteeID: g}
 					count[cid]++
 				}
 				return rows.Err()

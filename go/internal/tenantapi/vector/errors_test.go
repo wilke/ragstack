@@ -24,7 +24,7 @@ func statusPool(t *testing.T, status int, body string) Collection {
 		return true
 	}
 	p := newTestPool(t, Config{URL: rec.srv.URL, APIKey: settings.NewHidden("sekrit-key")})
-	coll, _ := p.Collection("my_coll")
+	coll, _ := p.Collection(testEntry, "my_coll")
 	return coll
 }
 
@@ -89,7 +89,7 @@ func TestErrorTimeoutViaContext(t *testing.T) {
 	}))
 	t.Cleanup(func() { close(release); srv.Close() })
 	p := newTestPool(t, Config{URL: srv.URL, Timeout: 30 * time.Second})
-	coll, _ := p.Collection("c")
+	coll, _ := p.Collection(testEntry, "c")
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	start := time.Now()
@@ -117,7 +117,7 @@ func TestErrorTimeoutViaConfigBound(t *testing.T) {
 	t.Cleanup(func() { close(release); srv.Close() })
 	// QDRANT_TIMEOUT bounds one call even when the caller's context has none.
 	p := newTestPool(t, Config{URL: srv.URL, Timeout: 50 * time.Millisecond})
-	coll, _ := p.Collection("c")
+	coll, _ := p.Collection(testEntry, "c")
 	_, err := coll.Info(context.Background())
 	if !errors.Is(err, ErrTimeout) {
 		t.Fatalf("got %v", err)
@@ -134,7 +134,7 @@ func TestErrorCanceled(t *testing.T) {
 	}))
 	t.Cleanup(func() { close(release); srv.Close() })
 	p := newTestPool(t, Config{URL: srv.URL})
-	coll, _ := p.Collection("c")
+	coll, _ := p.Collection(testEntry, "c")
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(30*time.Millisecond, cancel)
 	_, err := coll.Search(ctx, scopeOf(t, "acme"), Query{Vector: []float64{1}, TopK: 1})
@@ -149,7 +149,7 @@ func TestErrorConnectionRefused(t *testing.T) {
 	u := srv.URL
 	srv.Close() // nothing listens there any more
 	p := newTestPool(t, Config{URL: u})
-	coll, _ := p.Collection("c")
+	coll, _ := p.Collection(testEntry, "c")
 	_, err := coll.Search(context.Background(), scopeOf(t, "acme"), Query{Vector: []float64{1}, TopK: 1})
 	var e *Error
 	if !asError(err, &e) || e.Kind != KindUnreachable || !errors.Is(err, ErrUnreachable) || e.Reason() != "unreachable" {
@@ -171,7 +171,7 @@ func TestErrorConnectionDropped(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	p := newTestPool(t, Config{URL: srv.URL})
-	coll, _ := p.Collection("c")
+	coll, _ := p.Collection(testEntry, "c")
 	_, err := coll.Search(context.Background(), scopeOf(t, "acme"), Query{Vector: []float64{1}, TopK: 1})
 	var e *Error
 	if !asError(err, &e) || e.Reason() != "error" || e.Kind == KindTimeout || e.Kind == KindUnreachable {
@@ -195,7 +195,7 @@ func TestCountFallsBackToEstimate(t *testing.T) {
 		return true
 	}
 	p := newTestPool(t, Config{URL: rec.srv.URL, Timeout: 30 * time.Second})
-	coll, _ := p.Collection("c")
+	coll, _ := p.Collection(testEntry, "c")
 	n, err := coll.CountTenants(context.Background(), scopeOf(t, "acme", "public"))
 	if err != nil || n != 3 {
 		t.Fatalf("%d %v", n, err)
@@ -214,7 +214,7 @@ func TestCountNoFallbackAfterCallerDeadline(t *testing.T) {
 		return true
 	}
 	p := newTestPool(t, Config{URL: rec.srv.URL})
-	coll, _ := p.Collection("c")
+	coll, _ := p.Collection(testEntry, "c")
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	if _, err := coll.CountTenants(ctx, scopeOf(t, "acme")); !errors.Is(err, ErrTimeout) {

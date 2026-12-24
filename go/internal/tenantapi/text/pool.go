@@ -1,10 +1,12 @@
 package text
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -129,24 +131,28 @@ func (p *Pool) URLFor(index string) string {
 	return p.endpointFor(index).String()
 }
 
-// Store returns the Store for a physical index name. The name must come
-// from a registry Entry (its ESIndex()), never from request data. Store
+// Store returns the Store of registry entry entryID for a physical index
+// name. Both must come from one registry Entry (its ID and its ESIndex()),
+// never from request data; an empty entryID is refused. Store
 // refuses, with an *IndexNameError, any name Elasticsearch would read as
 // more than one index or would refuse (see ValidateIndexName), so one Store
 // always addresses exactly one concrete index and the per-collection access
 // check cannot be bypassed by a pattern.
-func (p *Pool) Store(index string) (Store, error) {
+func (p *Pool) Store(entryID, index string) (Store, error) {
+	if strings.TrimSpace(entryID) == "" {
+		return nil, errors.New("text: a Store needs the registry entry id it is built for")
+	}
 	if err := ValidateIndexName(index); err != nil {
 		return nil, err
 	}
 	if p.memory {
-		return Memory(index), nil
+		return Memory(entryID, index), nil
 	}
 	cl, err := p.clientFor(p.endpointFor(index))
 	if err != nil {
 		return nil, err
 	}
-	return &esIndex{cl: cl, name: index, boost: p.boost}, nil
+	return &esIndex{cl: cl, id: entryID, name: index, boost: p.boost}, nil
 }
 
 func (p *Pool) clientFor(u Endpoint) (*client, error) {

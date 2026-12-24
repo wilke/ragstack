@@ -210,7 +210,7 @@ func buildCase(t *testing.T, g *goldenFile, c *fxCase) (*Retriever, Request, *ca
 			Vector:   newFakeVector(col, rq.Variants, cl),
 			Text:     newFakeText(col, cl),
 			Embedder: fakeEmbedder{rq.Variants},
-			Scope:    mustScope(t, c.Readable...),
+			Scope:    mustScope(t, col.ID, c.Readable...),
 		})
 	}
 	return r, req, cl

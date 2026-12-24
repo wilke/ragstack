@@ -23,7 +23,7 @@ func TestPoolRoutes(t *testing.T) {
 	ctx := context.Background()
 	s := scoped(t, "{}", false, tset{"acme"})
 	for _, ix := range []string{"ragstack", "ragstack_sfr_semantic_full", "other", "unlisted"} {
-		st, err := p.Store(ix)
+		st, err := p.Store(testEntry, ix)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -39,12 +39,12 @@ func TestPoolRoutes(t *testing.T) {
 		t.Fatalf("routed cluster got %+v", gb)
 	}
 	// One client per distinct base URL.
-	s1, _ := p.Store("ragstack_sfr_semantic_full")
-	s2, _ := p.Store("other")
+	s1, _ := p.Store(testEntry, "ragstack_sfr_semantic_full")
+	s2, _ := p.Store(testEntry, "other")
 	if s1.(*esIndex).cl != s2.(*esIndex).cl || len(p.clients) != 2 {
 		t.Fatal("clients not shared per URL")
 	}
-	if _, err := p.Store(""); err == nil {
+	if _, err := p.Store(testEntry, ""); err == nil {
 		t.Fatal("empty index name accepted")
 	}
 }
@@ -81,7 +81,7 @@ func TestMemoryBackend(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := p.Store("ragstack")
+	st, err := p.Store(testEntry, "ragstack")
 	if err != nil {
 		t.Fatal(err)
 	}

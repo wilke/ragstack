@@ -17,7 +17,12 @@
 // I/O. There is no exported function or method that takes a raw filter map,
 // a tenant list or a query body, so an unscoped search, count, listing or
 // lookup cannot be expressed through this package: the zero Scoped is
-// refused (filters.ErrUnscoped, wrapped) and nothing is sent. Python's
+// refused (filters.ErrUnscoped, wrapped) and nothing is sent. A Store is
+// built for one registry entry (Pool.Store(entryID, index)) and every read
+// first runs Scoped.For(entryID): a Scoped made for another entry is
+// filters.ErrWrongCollection (wrapped) and nothing is sent. Entry ids are
+// compared, never index names, so the check also holds between two entries
+// that share an index. Python's
 // listing and count take a tenant list and build the same single terms
 // clause; here that list is a Scoped of the empty filter, which yields the
 // same bytes.

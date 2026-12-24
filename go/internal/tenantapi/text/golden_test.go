@@ -94,6 +94,11 @@ func loadGolden(t *testing.T) pyGolden {
 type tset []string
 
 func (t tset) ReadableTenants() []string { return t }
+func (t tset) CollectionID() string      { return testEntry }
+
+// testEntry is the registry entry id of the tests' Stores and scopes. It is
+// deliberately not an index name used anywhere in the tests.
+const testEntry = "entry-1"
 
 // readableTenants is tenancy.readable_tenants.
 func readableTenants(tenant string, extra []string) tset {
@@ -196,7 +201,7 @@ func storeAt(t *testing.T, url, index string, boost float64, key bool) Store {
 		t.Fatal(err)
 	}
 	t.Cleanup(p.Close)
-	s, err := p.Store(index)
+	s, err := p.Store(testEntry, index)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +309,7 @@ func TestGoldenIndexNames(t *testing.T) {
 			// on an esIndex built directly, so the path quoting stays pinned
 			// to Python's as a second line of defence.
 			def := storeAt(t, rec.URL, "ragstack", 0, row.APIKey).(*esIndex)
-			st = &esIndex{cl: def.cl, name: row.Index}
+			st = &esIndex{cl: def.cl, id: testEntry, name: row.Index}
 		}
 		if _, err := st.Search(ctx, "x", 3, scoped(t, "{}", false, readableTenants("acme", nil))); err != nil {
 			t.Fatal(err)

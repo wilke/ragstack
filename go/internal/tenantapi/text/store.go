@@ -18,13 +18,18 @@ const DefaultTenant = "default"
 // RetrievalMethod is the label every search hit carries.
 const RetrievalMethod = "bm25"
 
-// Store is one text index: an Elasticsearch index reached through a Pool,
-// or the memory-empty backend. Every read takes a filters.Scoped, the only
-// value that carries a tenant clause; there is no method that reads without
-// one.
+// Store is one registry entry's text index: an Elasticsearch index reached
+// through a Pool, or the memory-empty backend. Every read takes a
+// filters.Scoped, the only value that carries a tenant clause; there is no
+// method that reads without one. Every read first checks that the Scoped
+// was made for this Store's entry (filters.Scoped.For): one made for
+// another entry is refused with filters.ErrWrongCollection and nothing is
+// sent, even when both entries share the index.
 type Store interface {
 	// Index is the physical index name.
 	Index() string
+	// EntryID is the registry entry id the Store was built for.
+	EntryID() string
 	// Search is ElasticsearchTextIndex.search: BM25 (plus the glossary
 	// boost when configured) under the scope's filters, top topK hits.
 	Search(ctx context.Context, query string, topK int, s filters.Scoped) (SearchResult, error)
@@ -97,17 +102,31 @@ var chunkLevelKeys = map[string]bool{
 // esIndex is an Elasticsearch-backed Store.
 type esIndex struct {
 	cl    *client
+	id    string // registry entry id
 	name  string
 	boost float64
 }
 
-func (ix *esIndex) Index() string { return ix.name }
+func (ix *esIndex) Index() string   { return ix.name }
+func (ix *esIndex) EntryID() string { return ix.id }
+
+// bound is the first statement of every read: the Scoped must have been
+// made for this Store's entry.
+func bound(s filters.Scoped, entryID string) error {
+	if err := s.For(entryID); err != nil {
+		return fmt.Errorf("text: %w", err)
+	}
+	return nil
+}
 
 func (ix *esIndex) path(endpoint string) string { return "/" + quotePath(ix.name) + endpoint }
 
 func (ix *esIndex) Search(ctx context.Context, query string, topK int, s filters.Scoped) (SearchResult, error) {
-	// Built before any I/O: a scope error is an internal error, never a
-	// "store unavailable".
+	// Checked and built before any I/O: a scope error is an internal error,
+	// never a "store unavailable".
+	if err := bound(s, ix.id); err != nil {
+		return SearchResult{}, err
+	}
 	body, err := searchBody(query, topK, ix.boost, s)
 	if err != nil {
 		return SearchResult{}, err
@@ -125,6 +144,9 @@ func (ix *esIndex) Search(ctx context.Context, query string, topK int, s filters
 }
 
 func (ix *esIndex) CountTenants(ctx context.Context, s filters.Scoped) (int64, error) {
+	if err := bound(s, ix.id); err != nil {
+		return 0, err
+	}
 	body, err := countBody(s)
 	if err != nil {
 		return 0, err
@@ -142,6 +164,9 @@ func (ix *esIndex) CountTenants(ctx context.Context, s filters.Scoped) (int64, e
 }
 
 func (ix *esIndex) ListDocuments(ctx context.Context, s filters.Scoped, limit int, cursor string) (DocumentPage, error) {
+	if err := bound(s, ix.id); err != nil {
+		return DocumentPage{}, err
+	}
 	if limit < 1 {
 		return DocumentPage{}, errors.New("text: list limit must be >= 1")
 	}
@@ -170,8 +195,8 @@ func (ix *esIndex) ListDocuments(ctx context.Context, s filters.Scoped, limit in
 }
 
 func (ix *esIndex) SymbolGlossaries(ctx context.Context, chunkIDs []string, s filters.Scoped, timeout time.Duration) (map[GlossaryKey]string, error) {
-	if _, err := s.Tenants(); err != nil {
-		return nil, fmt.Errorf("text: %w", err)
+	if err := bound(s, ix.id); err != nil {
+		return nil, err
 	}
 	ids := dedupe(chunkIDs)
 	if len(ids) == 0 {

@@ -81,35 +81,40 @@ func (m *Memory) check() error {
 
 // activeOwners returns the active owner rows of id (InMemoryAclStore.owner_of
 // iterates _active(collection_id) for permission == 'owner').
-func (m *Memory) activeOwners(id string) []string {
-	var out []string
+func (m *Memory) activeOwners(id string) []OwnerRow {
+	var out []OwnerRow
 	for _, r := range m.shares {
 		if r.CollectionID == id && r.Active() && r.Permission == PermOwner {
-			out = append(out, r.GranteeID)
+			out = append(out, OwnerRow{GranteeType: r.GranteeType, GranteeID: r.GranteeID})
 		}
 	}
 	return out
 }
 
-func (m *Memory) OwnerOf(_ context.Context, collectionID string) (string, bool, error) {
+func (m *Memory) OwnerRowOf(_ context.Context, collectionID string) (OwnerRow, bool, error) {
 	if err := m.check(); err != nil {
-		return "", false, err
+		return OwnerRow{}, false, err
 	}
 	owners := m.activeOwners(collectionID)
 	switch len(owners) {
 	case 0:
-		return "", false, nil
+		return OwnerRow{}, false, nil
 	case 1:
 		return owners[0], true, nil
 	}
-	return "", false, twoOwners("memory", collectionID, len(owners))
+	return OwnerRow{}, false, twoOwners("memory", collectionID, len(owners))
 }
 
-func (m *Memory) OwnersOf(_ context.Context, collectionIDs []string) (map[string]string, error) {
+func (m *Memory) OwnerOf(ctx context.Context, collectionID string) (string, bool, error) {
+	row, found, err := m.OwnerRowOf(ctx, collectionID)
+	return row.GranteeID, found, err
+}
+
+func (m *Memory) OwnerRowsOf(_ context.Context, collectionIDs []string) (map[string]OwnerRow, error) {
 	if err := m.check(); err != nil {
 		return nil, err
 	}
-	out := map[string]string{}
+	out := map[string]OwnerRow{}
 	for _, id := range dedupe(collectionIDs) {
 		owners := m.activeOwners(id)
 		if len(owners) > 1 {
@@ -120,6 +125,10 @@ func (m *Memory) OwnersOf(_ context.Context, collectionIDs []string) (map[string
 		}
 	}
 	return out, nil
+}
+
+func (m *Memory) OwnersOf(ctx context.Context, collectionIDs []string) (map[string]string, error) {
+	return ownerIDs(m.OwnerRowsOf(ctx, collectionIDs))
 }
 
 func (m *Memory) SharesFor(_ context.Context, collectionID string, includeRevoked bool) ([]Share, error) {

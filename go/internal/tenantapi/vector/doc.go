@@ -41,6 +41,13 @@
 // (whole-collection counters) reads no points and is for admin stats and
 // health only, never a reader's count (Python's count_tenants warning).
 //
+// A handle is built for one registry entry (Backend.Collection(entryID,
+// physical)) and a Scoped is made for one entry (filters.Readable's
+// CollectionID). Every point read first runs Scoped.For(entryID): a Scoped
+// made for another entry is filters.ErrWrongCollection and nothing is sent.
+// Entry ids are compared, never physical names, so the check also holds
+// between two entries that share a physical collection.
+//
 // # Routes and keys
 //
 // Pool holds one http.Client per distinct base URL: QDRANT_URL and every
