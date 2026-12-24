@@ -47,6 +47,7 @@ import pytest
 import pytest_asyncio
 
 from personas import P2_COLLECTION_PREFIX, PersonaFacts, assert_persona_preconditions
+from split_front import GO, side_for
 
 # --------------------------------------------------------------------------- #
 # Credential-gated skips
@@ -231,8 +232,64 @@ def base_url() -> str:
 
 @pytest.fixture(scope="session")
 def impl() -> str:
-    """Implementation identifier (e.g. 'python', 'go', 'rust')."""
+    """The implementation serving the Go phase-1 operations (``RAGSTACK_IMPL``:
+    'python', 'go', ...; 'unknown' when unset).
+
+    Against one server that is simply "the implementation". Behind the split
+    front (``run_split_front.sh``) it is the one answering the 16 operations of
+    :data:`split_front.GO_OPERATIONS`, i.e. Go, while :func:`write_impl` names
+    the one answering everything else. A test that branches on who serves a
+    route must ask about THAT route: :func:`served_by` does, and
+    :func:`write_impl` is the shorthand for a route outside the phase-1 set.
+    """
+    return _impl()
+
+
+def _impl() -> str:
     return os.environ.get("RAGSTACK_IMPL", "unknown")
+
+
+def _write_impl() -> str:
+    return os.environ.get("RAGSTACK_WRITE_IMPL") or _impl()
+
+
+def impl_serving(method: str, path: str) -> str:
+    """The implementation that answers ``method path`` in this run: the
+    ``RAGSTACK_IMPL`` one for a Go phase-1 operation, the
+    ``RAGSTACK_WRITE_IMPL`` one (default: the same) for any other route.
+
+    The table is :data:`split_front.GO_OPERATIONS`, the one the split front
+    routes by, so the suite and the front cannot disagree about a route."""
+    return _impl() if side_for(method, path) == GO else _write_impl()
+
+
+@pytest.fixture(scope="session")
+def write_impl() -> str:
+    """The implementation serving every route OUTSIDE the Go phase-1 set:
+    the writes (collection create/delete, shares, ingest, the admin write
+    surface) and the reads phase 1 does not port (graph, grading, model
+    registry, log level). ``RAGSTACK_WRITE_IMPL``; unset = ``RAGSTACK_IMPL``
+    (one server answers everything). The split-front run sets
+    ``RAGSTACK_IMPL=go RAGSTACK_WRITE_IMPL=python`` (plan 6.1)."""
+    return _write_impl()
+
+
+@pytest.fixture(scope="session")
+def served_by():
+    """``served_by(method, path)`` -> :func:`impl_serving`."""
+    return impl_serving
+
+
+def skip_unless_route_is_served(method: str, path: str) -> None:
+    """Skip a test of a route outside the Go phase-1 operations when the
+    server answering it is Go, which has no such route (Tier A: Go alone).
+    Behind the split front the same route reaches Python and the test runs."""
+    who = impl_serving(method, path)
+    if who == "go" and side_for(method, path) != GO:
+        pytest.skip(
+            f"{method} {path} is not a Go phase-1 operation (split_front.GO_OPERATIONS) "
+            f"and this run sends it to {who!r}; it runs behind the split front"
+        )
 
 
 @pytest.fixture(scope="session")
@@ -361,7 +418,7 @@ def _sync_call(
 
 
 @pytest.fixture(scope="session")
-def _p2_owns_a_collection(base_url: str, impl: str) -> Iterator[int | None]:
+def _p2_owns_a_collection(base_url: str, write_impl: str) -> Iterator[int | None]:
     """Session-scoped: make sure P2 owns exactly one collection, and clean up.
 
     **Session**-scoped on purpose. Per test, this created and purged a
@@ -377,7 +434,9 @@ def _p2_owns_a_collection(base_url: str, impl: str) -> Iterator[int | None]:
     distinguishable.
     """
     p2, admin = key("RAGSTACK_API_KEY_P2"), key("RAGSTACK_API_KEY_ADMIN")
-    if impl != "python" or not p2 or not admin:
+    # The create and the purge are write routes (POST/DELETE /v1/collections):
+    # whoever serves those decides whether this can run.
+    if write_impl != "python" or not p2 or not admin:
         yield None  # the persona fixture itself decides skip vs. fail
         return
     p2_headers = {"X-API-Key": p2}

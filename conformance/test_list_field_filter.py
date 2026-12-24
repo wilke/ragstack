@@ -40,8 +40,8 @@ PARAGRAPH = (
 
 
 @pytest.fixture(scope="module")
-def scratch(base_url: str, impl: str, auth_headers: dict[str, str]):
-    if impl != "python":
+def scratch(base_url: str, write_impl: str, auth_headers: dict[str, str]):
+    if write_impl != "python":
         pytest.skip("ingest and retrieval are Python-first; the Go handlers are stubs (ADR-0006)")
     root = os.environ.get("RAGSTACK_CONFORMANCE_INGEST_ROOT")
     if not root:

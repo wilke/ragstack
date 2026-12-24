@@ -119,8 +119,8 @@ class _Scratch:
 
 
 @pytest.fixture(scope="module")
-def scratch(base_url: str, impl: str, auth_headers: dict[str, str]) -> Iterator[_Scratch]:
-    if impl != "python":
+def scratch(base_url: str, write_impl: str, auth_headers: dict[str, str]) -> Iterator[_Scratch]:
+    if write_impl != "python":
         pytest.skip("ingest is Python-first; the Go handler is a stub that runs no job (ADR-0006)")
     root = os.environ.get("RAGSTACK_CONFORMANCE_INGEST_ROOT")
     if not root:

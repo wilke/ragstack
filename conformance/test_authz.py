@@ -47,7 +47,7 @@ import os
 import httpx
 import pytest
 
-from conftest import skip_no_credential
+from conftest import skip_no_credential, skip_unless_route_is_served
 
 pytestmark = pytest.mark.asyncio
 
@@ -165,17 +165,18 @@ EXTRA_TENANT_OPS = [
 ]
 
 
-def _skip_go_graph(label: str, impl: str) -> None:
-    if label.startswith("graph_") and impl != "python":
-        pytest.skip("graph surface is python-only in phase 1")
+def _skip_unserved(method: str, path: str) -> None:
+    # The graph reads are not Go phase-1 operations: skipped against Go alone,
+    # run behind the split front (Python answers them there).
+    skip_unless_route_is_served(method, path)
 
 
 @pytest.mark.parametrize("label,method,path,body", _op_params(EXTRA_TENANT_OPS, 'documents_delete'))
 async def test_extra_tenant_op_requires_key_when_configured(
-    anon_client: httpx.AsyncClient, impl: str, label: str, method: str, path: str, body: dict | None,
+    anon_client: httpx.AsyncClient, label: str, method: str, path: str, body: dict | None,
 ) -> None:
     """A key-protected server rejects an unauthenticated graph-read / delete with 401."""
-    _skip_go_graph(label, impl)
+    _skip_unserved(method, path)
     if not _key("RAGSTACK_API_KEY"):
         skip_no_credential("server is keyless (no RAGSTACK_API_KEY); nothing to enforce")
     resp = await _call(anon_client, method, path, body=body)
@@ -184,10 +185,10 @@ async def test_extra_tenant_op_requires_key_when_configured(
 
 @pytest.mark.parametrize("label,method,path,body", _op_params(EXTRA_TENANT_OPS, 'documents_delete'))
 async def test_extra_tenant_op_rejects_invalid_key(
-    anon_client: httpx.AsyncClient, impl: str, label: str, method: str, path: str, body: dict | None,
+    anon_client: httpx.AsyncClient, label: str, method: str, path: str, body: dict | None,
 ) -> None:
     """A syntactically-present but unknown key is rejected with 401 (not 200/500)."""
-    _skip_go_graph(label, impl)
+    _skip_unserved(method, path)
     if not _key("RAGSTACK_API_KEY"):
         skip_no_credential(
             "server is keyless (no RAGSTACK_API_KEY); an unknown key maps to the "
@@ -199,7 +200,7 @@ async def test_extra_tenant_op_rejects_invalid_key(
 
 @pytest.mark.parametrize("label,method,path,body", _op_params(EXTRA_TENANT_OPS, 'documents_delete'))
 async def test_extra_tenant_op_not_admin_gated(
-    anon_client: httpx.AsyncClient, impl: str, label: str, method: str, path: str, body: dict | None,
+    anon_client: httpx.AsyncClient, label: str, method: str, path: str, body: dict | None,
 ) -> None:
     """A valid non-admin key must reach these ops with a real success, never
     401/403 (nor a 500 masking a broken gate).
@@ -210,7 +211,7 @@ async def test_extra_tenant_op_not_admin_gated(
     (a scoped no-op on the synthetic id) returns 204. Asserting the exact set
     catches a gate that 500s or otherwise misbehaves, not just one that rejects.
     """
-    _skip_go_graph(label, impl)
+    _skip_unserved(method, path)
     key = _key("RAGSTACK_API_KEY_NONADMIN")
     if not key:
         skip_no_credential("needs a valid non-admin key (RAGSTACK_API_KEY_NONADMIN)")
@@ -224,8 +225,9 @@ async def test_extra_tenant_op_not_admin_gated(
 # --------------------------------------------------------------------------- #
 # A server-path ingest source takes the admin role (GHSA-62h2-c8fv-hj87)
 # --------------------------------------------------------------------------- #
-# Python-only: the Go phase-1 scaffold has no auth middleware (its ingest
-# handler is an unauthenticated stub), so a role assertion cannot hold there.
+# POST /v1/ingest is a write route, outside the Go phase-1 operations: these
+# run when the implementation answering writes (`write_impl`) is Python, which
+# includes the split front.
 # Under ``ingest_backend=gowe`` the rule does not apply — ``source`` is a
 # Workspace reference, not a host path — and a non-Workspace source is a 400
 # there; these tests skip on it.
@@ -241,11 +243,11 @@ def _skip_on_gowe_backend(resp: httpx.Response) -> None:
 
 @pytest.mark.needs_write
 async def test_ingest_server_path_forbidden_for_non_admin(
-    anon_client: httpx.AsyncClient, impl: str,
+    anon_client: httpx.AsyncClient, write_impl: str,
 ) -> None:
     """A valid non-admin key naming a server-side path is 403 — whatever the
     path, and before the server says anything else about it."""
-    if impl != "python":
+    if write_impl != "python":
         pytest.skip("authz is python-only in phase 1 (the Go ingest handler is a stub)")
     key = _key("RAGSTACK_API_KEY_NONADMIN")
     if not key:
@@ -264,12 +266,12 @@ async def test_ingest_server_path_forbidden_for_non_admin(
 
 @pytest.mark.needs_write
 async def test_ingest_server_path_not_forbidden_for_admin(
-    anon_client: httpx.AsyncClient, impl: str,
+    anon_client: httpx.AsyncClient, write_impl: str,
 ) -> None:
     """The same request from an admin is not a role failure: it is accepted
     (200; the probe path does not exist, so the job ingests nothing), or 503
     on a server with no INGEST_ROOT."""
-    if impl != "python":
+    if write_impl != "python":
         pytest.skip("authz is python-only in phase 1 (the Go ingest handler is a stub)")
     key = _key("RAGSTACK_API_KEY_ADMIN")
     if not key:

@@ -44,9 +44,11 @@ def _validate(data, schemas: dict[str, dict]) -> None:
 
 
 async def test_version_schema(
-    client: httpx.AsyncClient, schemas: dict[str, dict], impl: str
+    client: httpx.AsyncClient, schemas: dict[str, dict], served_by
 ) -> None:
-    """The suite's default principal gets a schema-valid body naming this impl."""
+    """The suite's default principal gets a schema-valid body naming this impl
+    (behind the split front: the one that answers /v1/version, i.e. Go)."""
+    impl = served_by("GET", "/v1/version")
     resp = await client.get("/v1/version")
     assert resp.status_code == 200, resp.text
     body = resp.json()

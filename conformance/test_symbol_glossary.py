@@ -70,13 +70,13 @@ async def test_default_puts_no_key_on_any_source(client: httpx.AsyncClient) -> N
 
 @pytest.mark.needs_write
 async def test_seeded_definition_comes_back_as_the_glossary(
-    client: httpx.AsyncClient, schemas: dict[str, dict], impl: str
+    client: httpx.AsyncClient, schemas: dict[str, dict], write_impl: str
 ) -> None:
     """Python-first: ingest a document that defines a symbol, retrieve with
     the flag, and the chunk that uses the symbol carries its definition —
     while the same request without the flag returns the same sources with no
     key. Seeds through /v1/ingest/upload and removes the document after."""
-    if impl != "python":
+    if write_impl != "python":
         pytest.skip("glossary hydration is python-first (Go's retrieve handler is a stub)")
     name = "conformance-symbol-glossary.txt"
     text = (
