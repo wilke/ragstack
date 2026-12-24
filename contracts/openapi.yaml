@@ -129,8 +129,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "503":
           description: >-
-            SIX distinct causes answer with this status; the body's `reason`
-            field (see the `Error` schema) is what tells them apart.
+            SIX distinct causes answer with this status. The body's `reason`
+            field (see the `Error` schema) tells the store and reranker causes
+            apart; the others, including the capacity refusal, are recognised
+            by the start of `detail` as described below.
 
 
             **The required reranker could not rank** (`rerank_required: true`
@@ -306,8 +308,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "503":
           description: >-
-            SIX distinct causes answer with this status; the body's `reason`
-            field (see the `Error` schema) is what tells them apart.
+            SIX distinct causes answer with this status. The body's `reason`
+            field (see the `Error` schema) tells the store and reranker causes
+            apart; the others, including the capacity refusal, are recognised
+            by the start of `detail` as described below.
 
 
             **The required reranker could not rank** (`rerank_required: true`
@@ -4351,7 +4355,8 @@ components:
         found is missing. `reason` is then exactly one of `timeout`,
         `unreachable` or `error`, with the meaning those values have on
         `Error.reason`; it is not an exception text. A response carries at
-        most one entry per component; both `vector` and `text` can appear
+        most one `vector` and at most one `text` entry (other components keep
+        their own rules); both `vector` and `text` can appear
         when different collections or variants lost different legs. These
         two values are emitted ONLY by a server whose operator enabled
         partial retrieval legs (QUERY_PARTIAL_LEGS=true). The default is
@@ -4359,8 +4364,8 @@ components:
         them. With the mode off, and in every other case with it on — both
         legs of a collection failed, `retrieval_mode` is `vector` or `bm25`
         (the request's only leg failed), or the failure is not one of
-        availability — the request is not degraded: it fails with the
-        store-unavailable 503 documented on the operation. A consumer that
+        availability — the request is not degraded: it fails exactly
+        as it would without the setting. A consumer that
         switches on `component` must tolerate values it does not know: treat
         any entry as "lower quality", as the `Degraded` description says.
       properties:
