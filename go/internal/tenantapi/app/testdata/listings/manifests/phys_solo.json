@@ -1,0 +1,1 @@
+{"collection": "phys_solo", "model": "golden-model", "dim": "4", "chunk_size": 200.0, "chunk_overlap": true, "chunk_count": "1_000", "source": "ingest", "unknown_key": [1, 2], "enrichment": {"doi": true}}

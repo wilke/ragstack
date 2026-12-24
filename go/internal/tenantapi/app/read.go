@@ -399,6 +399,16 @@ func buildRead(c Config, log *slog.Logger, acl aclstore.Store) (rs *readStack, h
 		return nil, nil, err
 	}
 
+	// --- P19: the listing routes (listings.go) ---
+	lh, err := buildListings(c, log, listingDeps{authz: az, gate: gate, vec: rs.vec, txt: txt, touch: rs.tracker.Touch})
+	if err != nil {
+		return nil, nil, err
+	}
+	for k, h := range lh {
+		hs[k] = h
+	}
+	// --- end P19 ---
+
 	ctx, cancel := context.WithCancel(context.Background())
 	rs.cancel = cancel
 	rs.wg.Add(2)

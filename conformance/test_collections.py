@@ -78,8 +78,6 @@ async def test_retrieve_accepts_collection(client: httpx.AsyncClient) -> None:
 
 
 async def test_unknown_collection_is_404(client: httpx.AsyncClient, impl: str) -> None:
-    if impl != "python":
-        pytest.skip("unknown-collection 404 is python-first behavior in phase 1")
     resp = await client.post(
         "/v1/query", json={"query": "x", "collection": "__no_such_collection__"}, headers=_headers()
     )

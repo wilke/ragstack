@@ -1,0 +1,19 @@
+{
+  "collection": "phys_pub",
+  "model": "golden-model",
+  "dim": 4,
+  "embedding_api": "sidecar",
+  "embedding_endpoints": [],
+  "chunk_method": "fixed",
+  "chunk_size": 200,
+  "chunk_overlap": 20,
+  "chunk_params": {
+    "a": 1
+  },
+  "spec_hash": "822eb8b9",
+  "corpus": "/corpus/pub",
+  "chunk_count": 42,
+  "ingested_at": "2026-12-24T05:26:45.991345+00:00",
+  "ragstack_version": "1.6.28",
+  "source": "ingest"
+}
