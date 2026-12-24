@@ -1,0 +1,1 @@
+{"models":[{"id":"nemotron-8b-rerank","task":"reranker","label":"Nemotron rerank 8B","model":"nvidia/nemotron-rerank-8b","provider":"router"},{"id":"gpt-oss","task":"llm","label":"gpt-oss-120b","model":"gpt-oss-120b","provider":"vllm"}]}

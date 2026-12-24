@@ -1,0 +1,1 @@
+{"tenants":["hackathon","public"],"vector":{"backend":"qdrant","available":true,"count":47612345},"text":{"backend":"elasticsearch","available":true,"count":47611002},"graph":{"backend":"disabled","available":false,"count":null}}
