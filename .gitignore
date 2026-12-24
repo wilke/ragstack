@@ -98,6 +98,7 @@ docs/plans/results/stage0/run/
 
 # ragstack-ctl job store (tests must use a temp dir; the daemon writes under /rag/data/ctl)
 jobs.db
+!go/internal/tenantapi/**/testdata/**/jobs.db
 jobs.db-shm
 jobs.db-wal
 docs/adr/*.html
