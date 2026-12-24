@@ -3,6 +3,7 @@ package filters
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -18,6 +19,7 @@ type golden struct {
 	Validate []struct {
 		In         string `json:"in"`
 		OK         bool   `json:"ok"`
+		Parse      bool   `json:"parse"` // json.loads raised; FastAPI's parse 400
 		Error      string `json:"error"`
 		Key        string `json:"key"`
 		ChunkError string `json:"chunk_error"`
@@ -53,21 +55,25 @@ func loadGolden(t *testing.T) golden {
 	return g
 }
 
-func readable(g golden) []string {
-	base := []string{g.Tenant, "public"}
+func readable(g golden) tset {
+	base := tset{g.Tenant, "public"}
 	return append(base, g.Extra...)
 }
 
 func TestGoldenValidate(t *testing.T) {
 	g := loadGolden(t)
 	for _, row := range g.Validate {
-		t.Run(row.In, func(t *testing.T) {
+		name := row.In
+		if len(name) > 80 {
+			name = fmt.Sprintf("%s...(%d bytes)", name[:60], len(name))
+		}
+		t.Run(name, func(t *testing.T) {
 			e, err := Parse(json.RawMessage(row.In))
 			if row.OK {
 				if err != nil {
 					t.Fatalf("Python accepts, Go refused: %v", err)
 				}
-				s, err := e.Scope([]string{g.Tenant, "public"})
+				s, err := e.Scope(tset{g.Tenant, "public"})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -91,15 +97,20 @@ func TestGoldenValidate(t *testing.T) {
 			if fe.Error() != row.Error {
 				t.Fatalf("message:\n got %q\nwant %q", fe.Error(), row.Error)
 			}
-			if fe.Key != row.Key || fe.Kind != InvalidValue || fe.Status() != 400 {
-				t.Fatalf("key %q kind %v status %d, want key %q", fe.Key, fe.Kind, fe.Status(), row.Key)
+			kind := InvalidValue
+			if row.Parse {
+				kind = Unparseable
+			}
+			if fe.Key != row.Key || fe.Kind != kind || fe.Status() != 400 {
+				t.Fatalf("key %q kind %v status %d, want key %q kind %v", fe.Key, fe.Kind, fe.Status(), row.Key, kind)
 			}
 		})
 	}
 }
 
 // FromMap sees what wire.QueryRequest holds: same verdict always, same text
-// whenever key order cannot matter.
+// whenever key order cannot matter. Rows encoding/json cannot decode (NaN and
+// Infinity, nesting past its 10,000 levels) never reach FromMap.
 func TestGoldenFromMap(t *testing.T) {
 	g := loadGolden(t)
 	for _, row := range g.Validate {
@@ -107,7 +118,10 @@ func TestGoldenFromMap(t *testing.T) {
 		d := json.NewDecoder(strings.NewReader(row.In))
 		d.UseNumber()
 		if err := d.Decode(&m); err != nil {
-			t.Fatal(err)
+			if !row.Parse && !strings.Contains(row.In, "NaN") && !strings.Contains(row.In, "Infinity") {
+				t.Fatalf("%s: %v", row.In, err)
+			}
+			continue
 		}
 		_, err := FromMap(m)
 		if (err == nil) != row.OK {
@@ -151,7 +165,7 @@ func TestGoldenScopeOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 		var got [][]any
-		for _, c := range s.Conds() {
+		for _, c := range s.conds {
 			got = append(got, []any{c.Key(), opName(c.Op()), condJSON(c)})
 		}
 		gb, _ := json.Marshal(got)
@@ -199,9 +213,18 @@ func TestGoldenCounts(t *testing.T) {
 			refused++
 		}
 	}
-	t.Logf("golden: %d validate rows (%d refused), %d scope rows, %d match rows",
-		len(g.Validate), refused, len(g.Scope), len(g.Matches))
-	if !reflect.DeepEqual(readable(g)[:2], []string{"acme", "public"}) {
+	var parse int
+	for _, r := range g.Validate {
+		if r.Parse {
+			parse++
+		}
+	}
+	t.Logf("golden: %d validate rows (%d refused, %d by json.loads), %d scope rows, %d match rows",
+		len(g.Validate), refused, parse, len(g.Scope), len(g.Matches))
+	if parse == 0 {
+		t.Fatal("no parse-400 rows")
+	}
+	if !reflect.DeepEqual([]string(readable(g)[:2]), []string{"acme", "public"}) {
 		t.Fatal("unexpected golden tenant")
 	}
 }

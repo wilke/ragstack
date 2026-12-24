@@ -12,6 +12,12 @@ so the Go tests replay the same bytes through filters.Parse. Three sections:
 * scope: key order and operator of the dict the stores receive, after
   _exclude_boilerplate (optional) and scope_filters;
 * matches: payload_matches(metadata, scope_filters(filters, tenant)).
+
+Rows json.loads itself refuses with an exception other than JSONDecodeError
+(an integer above sys.get_int_max_str_digits() digits, nesting deep enough
+for a RecursionError) are validate rows with "parse": true and FastAPI's
+400 detail for them (fastapi/routing.py), "There was an error parsing the
+body". A JSONDecodeError (FastAPI's 422) is the wire decoder's, not a row.
 """
 from __future__ import annotations
 
@@ -142,7 +148,34 @@ VALIDATE = r"""
 {"x": [1, true]}
 {"x": ["a", true]}
 {"x": [true, 1.5]}
+{"x": NaN}
+{"x": Infinity}
+{"x": -Infinity}
+{"x": [1, NaN]}
+{"x": [Infinity]}
+{"x": {"a": -Infinity, "b": NaN}}
+{"year": NaN}
+{"year": [NaN]}
 """
+
+# Built here rather than spelled out: json.loads's own limits. Python accepts
+# 4300 digits (sign excluded) and refuses 4301; its nesting limit is C-stack
+# bound (about 10,000), so the depth row is far past both it and Go's cap.
+_D = 4300
+PARSE = [
+    '{"x": %s}' % ("9" * _D),
+    '{"x": -%s}' % ("9" * _D),
+    '{"x": [1, %s]}' % ("9" * _D),
+    '{"x": %s}' % ("9" * (_D + 1)),
+    '{"x": -%s}' % ("9" * (_D + 1)),
+    '{"x": [1, %s]}' % ("9" * (_D + 1)),
+    '{"x": {"a": %s}}' % ("9" * (_D + 1)),
+    '{"y": 1.5, "x": %s}' % ("9" * (_D + 1)),
+    '{"year": %s}' % ("1" * (_D + 1)),
+    '{"x": %s.5}' % ("9" * (_D + 1)),
+    '{"x": %s%s}' % ("[" * 20000, "]" * 20000),
+]
+PARSE_DETAIL = "There was an error parsing the body"  # fastapi/routing.py"""
 
 # (filters, exclude_boilerplate)
 SCOPE = [
@@ -199,9 +232,17 @@ def _op(v):
 
 def main() -> None:
     validate = []
-    for raw in (line for line in VALIDATE.splitlines() if line.strip()):
-        f = json.loads(raw)
+    rows = [line for line in VALIDATE.splitlines() if line.strip()] + PARSE
+    for raw in rows:
         row = {"in": raw}
+        try:
+            f = json.loads(raw)
+        except json.JSONDecodeError:
+            raise
+        except Exception:  # what FastAPI answers 400 PARSE_DETAIL
+            row.update(ok=False, parse=True, error=PARSE_DETAIL, key="")
+            validate.append(row)
+            continue
         try:
             validate_filter_values(f)
             row["ok"] = True

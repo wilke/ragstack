@@ -94,7 +94,7 @@ func TestGrammar(t *testing.T) {
 				if err != nil {
 					t.Fatalf("refused: %v", err)
 				}
-				conds := e.Conds()
+				conds := e.callerConds()
 				if len(conds) != 1 || conds[0].Op() != c.op {
 					t.Fatalf("conds %+v", conds)
 				}
@@ -135,7 +135,7 @@ func TestValuesAreNotCoerced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := e.Conds()
+	c := e.callerConds()
 	if got := c[0].Value().JSON(); got != "2025" {
 		t.Errorf("a: %#v", got)
 	}
@@ -185,7 +185,7 @@ func TestFromMapWireShapes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := e.Conds(); c[0].Key() != "a" || c[1].Key() != "b" || c[2].Key() != "c" {
+	if c := e.callerConds(); c[0].Key() != "a" || c[1].Key() != "b" || c[2].Key() != "c" {
 		t.Errorf("FromMap keys are sorted: %v", c)
 	}
 	if _, err := FromMap(map[string]any{"year": float64(2025)}); err == nil {
