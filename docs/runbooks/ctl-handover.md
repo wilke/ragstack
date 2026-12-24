@@ -270,7 +270,8 @@ other tenants are using. The run is all-or-nothing.
 
 **Which legs does a tenant have?** `ragstack-ctl tenant show <t>` prints the
 ownership of each. On coconut today: `dev` has qdrant + elasticsearch,
-`hackathon` has qdrant + elasticsearch + postgres, `lucid-next` has
+`hackathon` had qdrant + elasticsearch + postgres (until its decommission on
+2026-12-23), `lucid-next` has
 elasticsearch only, and `demo` and `asm-next` run entirely on shared stores
 (there is nothing to confirm for those two, and nothing to hand over either).
 
@@ -329,7 +330,7 @@ the root items, and nothing has changed for a user except that the UI is now a
 static build.
 
 One more preparation step applies to a tenant with its own postgres —
-hackathon today, and any tenant `new-tenant.sh` provisioned with
+hackathon until its decommission on 2026-12-23, and any tenant `new-tenant.sh` provisioned with
 `--postgres local`:
 
 ```bash
@@ -787,7 +788,7 @@ the cluster aside. The refusal prints all three numbers, and says why you are
 being asked now — "after the release this tenant is DOWN and the take is the only
 way back up".
 
-`hackathon` today — postgres on 24085, data dir
+`hackathon`, before its decommission on 2026-12-23, had postgres on 24085, data dir
 `/rag/data/tenants/hackathon/postgres`, 47 MB of database, so ~47 MB + 64 MB.
 Seconds, at that size; a postgres grown to tens of gigabytes is a different
 conversation, so read the number before you release, not after.

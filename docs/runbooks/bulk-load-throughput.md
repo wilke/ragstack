@@ -27,7 +27,8 @@ an unrecognized-argument error, which in a 64-shard batch means 64 failed tasks.
 
    **There is now more than one image dir.** Because the CWL names the image
    bare, `--image-dir` is the only way to give one worker group a different
-   image, and the `ragstack-hackathon` group uses that: it resolves
+   image, and the `ragstack-hackathon` group (set up for the `hackathon` tenant,
+   decommissioned 2026-12-23) uses that: it resolves
    `/scout/containers/ragstack-hackathon/ragstack-worker.sif` (built with the
    `postgres` extra for that tenant's registry — see #563), while the `ragstack`
    group still resolves `/scout/containers/ragstack-worker.sif`. Installing a

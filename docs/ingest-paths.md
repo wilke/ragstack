@@ -39,7 +39,7 @@ Two things pick the path:
 | **Job tracking** | RAGStack `job_id` in `JobStore` (`python/ragstack/jobstore.py`), polled at `GET /v1/ingest/{job_id}` | The same RAGStack `job_id`. It is **not** a GoWe id ([below](#the-job_id-distinction-common-confusion)). Per-document status comes from the per-batch receipts | GoWe submission ids. `gowe_batch_ingest.py` keeps a resumable ledger. Receipts are merged by `merge_receipts.py` | `<input>.ckpt` frontier + `done_ranges` |
 | **Archive** | **None.** Only the provenance manifest is written | **Yes.** `versions/<n>/` in the owner's Workspace, recorded on the registry row once delivered. [Restore](#restore-replaying-an-archive-358) replays it | `pdf-ingest.cwl` emits an archive `Directory`, but nothing records it on the registry (only `_run_gowe_ingest` calls `append_version`). The other workflows write no archive | None |
 | **When to use** | Dev/test, a local demo, and the tenants that still run `local` ([table below](#which-path-each-tenant-uses)) | **The user path** on a GoWe tenant: browser upload, or a PDF already in your Workspace | Operator corpus builds that are too big for the API (e.g. the open-access harvest) | Only to re-run an existing build that depends on it. New builds use C |
-| **Status** | Works. ADR-0006 §2 (Proposed) calls it "dev/test only". `demo`, `asm` and `lucid` still run it | Works. Live on `dev` and `hackathon` | Works. ADR-0006 §1: "the reference shape for every future bulk job" | ADR-0006 §2 (Proposed) **retires** it: "deprecated now with a pointer to the CWL path, deleted after the next tagged release". **The code has no deprecation notice or warning.** Its docstring still calls it "the operator tool for the large extraction dumps" |
+| **Status** | Works. ADR-0006 §2 (Proposed) calls it "dev/test only". `demo`, `asm` and `lucid` still run it | Works. Live on `dev` (and on `hackathon` until its decommission on 2026-12-23) | Works. ADR-0006 §1: "the reference shape for every future bulk job" | ADR-0006 §2 (Proposed) **retires** it: "deprecated now with a pointer to the CWL path, deleted after the next tagged release". **The code has no deprecation notice or warning.** Its docstring still calls it "the operator tool for the large extraction dumps" |
 
 **A minor fifth writer.** `python/scripts/ingest_chunks.py` loads caller-supplied
 chunks (a JSON array of documents, each with its `chunks`) into **Qdrant only**. It
@@ -58,7 +58,7 @@ unset `INGEST_BACKEND` means the code default, `local`.
 | Tenant | `INGEST_BACKEND` | `GOWE_WORKER_GROUP` | `INGEST_WORKER_UNSUPPORTED_METHODS` | API path |
 |---|---|---|---|---|
 | `dev` | `gowe` | `ragstack-dev` | empty (semantic allowed) | **B**, `GOWE_WORKFLOW_CWL=/rag/repos/tenants/dev/cwl/pdf-ingest-scatter.cwl` |
-| `hackathon` | `gowe` | `ragstack-hackathon` | empty (semantic allowed) | **B**, `GOWE_WORKFLOW_CWL=/rag/repos/tenants/hackathon/cwl/pdf-ingest-scatter.cwl` |
+| `hackathon` (decommissioned 2026-12-23) | `gowe` | `ragstack-hackathon` | empty (semantic allowed) | **B**, `GOWE_WORKFLOW_CWL=/rag/repos/tenants/hackathon/cwl/pdf-ingest-scatter.cwl` |
 | `demo` | unset → `local` | — | — | **A** (also sets `CHUNK_METHOD=fixed_token`) |
 | `asm` | unset → `local` | — | — | **A** |
 | `lucid` | unset → `local` | — | — | **A**. Its `tenant.env` says to keep ingest frozen (a rollback copy of its index exists) |
@@ -70,7 +70,7 @@ tenant's registered collections with path C or D.
 
 ## Which do I use?
 
-- **I am a user on a GoWe tenant (dev, hackathon).** Upload in the UI, or call
+- **I am a user on a GoWe tenant (e.g. dev).** Upload in the UI, or call
   `POST /v1/ingest/upload` or `POST /v1/ingest` with a `ws://` source. That is path B.
   You need a BV-BRC bearer token and a collection you own. See
   [`UI-GUIDE.md`](UI-GUIDE.md), [`cookbook-users.md`](cookbook-users.md) and
@@ -176,7 +176,8 @@ What each step means:
   bridge for `semantic` / `semantic_pooled`, so path B can run them. Whether a tenant
   *admits* them depends on `INGEST_WORKER_UNSUPPORTED_METHODS`, because it depends on
   which image the tenant's worker group runs. The code default is
-  `semantic,semantic_pooled` (refused). `dev` and `hackathon` set it empty (allowed).
+  `semantic,semantic_pooled` (refused). `dev` sets it empty (allowed), as did `hackathon`
+  until its decommission on 2026-12-23.
   On a `gowe` tenant a listed method is refused with **422** in two places: at
   `POST /v1/collections` (`python/ragstack/api/routers/collections.py`, via `shard_refusal`) and at submit, for
   collections that already exist (`api/routers/documents.py` `_refuse_unrunnable_chunk_method`).
@@ -241,7 +242,7 @@ python scripts/ingest_shard.py shard.jsonl \
   manifest).
 - **The `registry` name selects which registry (ADR-0009, #563).** A GoWe worker
   serves many tenants. It learns which tenant's registry to use from the `registry`
-  workflow input (`--registry hackathon`), resolved against per-registry environment
+  workflow input (`--registry dev`), resolved against per-registry environment
   variables (`ingest_target.registry_settings`). It is a **name, never a DSN**,
   because `submitted_inputs` is an immutable plaintext snapshot. An unconfigured name
   is fatal: it never falls back to another tenant's registry. The API sends it when

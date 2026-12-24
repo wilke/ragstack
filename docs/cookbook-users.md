@@ -126,7 +126,7 @@ does not.
 once its worker image carries #828.** On a local backend, `.md` and `.txt` are
 read by the plain text loader and the file text survives byte for byte: markup,
 link targets, inline HTML and code. On a GoWe deployment (`INGEST_BACKEND=gowe`,
-which is what the hackathon tenant runs) the worker's extract step dispatches
+which is what the hackathon tenant ran until its decommission on 2026-12-23) the worker's extract step dispatches
 by suffix through the same loader map since #828, so it stores the same text.
 
 Worker images built before #828 (up to `ragstack-tools-v1.6.16-b1`) send every

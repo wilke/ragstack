@@ -262,7 +262,7 @@ the copy creates `/qdrant/shared/qdrant2` owned by that account.
    `rsync -aHX --numeric-ids /rag/data/qdrant2/ /qdrant/shared/qdrant2/`.
    This copy is inconsistent by design; only the delta pass makes it usable.
 3. **Announce** the outage to the tenants that use the store (qdrant2:
-   lucid / lucid-next; qdrant: asm-next, demo, hackathon's routed collections).
+   lucid / lucid-next; qdrant: asm-next, demo).
 4. Census before, full and `--stable`: `census-qdrant2-before{,.stable}.json`.
 5. **Stop the tenants that use it, then the store:** each tenant's API
    (`ctl-as-svc.sh tenant stop <t> --only api --yes-destructive <t>`, or the

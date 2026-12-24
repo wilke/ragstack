@@ -51,9 +51,9 @@ MERMAID_CDN = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"
 # The docs to publish, in nav order. `card`/`blurb` drive the index landing page.
 PAGES = [
     dict(
-        src="HACKATHON.md", out="hackathon.html", label="Start here",
-        card="Hackathon — start here",
-        blurb="The landing sheet for the hackathon deployment: the two URLs, signing in with a BV-BRC account, this tenant's real limits, and the rough edges worth knowing before you hit them.",
+        src="HACKATHON.md", out="hackathon.html", label="Archived",
+        card="Hackathon — archived 2026-12-23",
+        blurb="The kept landing sheet of the hackathon deployment, decommissioned 2026-12-23; current users should start at the user guide.",
     ),
     dict(
         src="UI-GUIDE.md", out="ui-guide.html", label="User guide",

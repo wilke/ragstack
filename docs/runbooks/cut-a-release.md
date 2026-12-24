@@ -36,7 +36,7 @@ release order is linear (ADR-0010 decision 6; [`apptainer/README.md`
 6. commit, merge, tag vS (wilke)     the server release
 7. server image        (wilke)       ragstack-server-vS-b1.sif + receipt, from vS's own commit   (§ 9)
 8. fleet image prepare (ctl account) admitted to /rag/data/ctl/images/server/                     (§ 9)
-9. tenant update-code  (ctl account) dev first, then hackathon after a soak                        (§ 9)
+9. tenant update-code  (ctl account) dev first, then the remaining tenants after a soak (D4)      (§ 9)
 ```
 
 Two rules hold at every step. **A tag never moves**: if something is wrong
@@ -58,7 +58,7 @@ on `T` cannot move.
 | build | `wilke`, in a fresh worktree | Rootless Apptainer. The script writes only to `--out`. It must run from a clean checkout of the tag. Never build from `/rag/repos/ragstack` (frozen) or from a peer's live checkout. |
 | create the store, copy into it | `wilke` | `/scout/containers` is `wilke:cels 755`, and every GoWe worker runs as `wilke`. ADR-0010 makes the store "the management session's, by hand". |
 | stamp, PR, merge | `wilke` (any dev session, in a worktree) | A normal code change. CI runs the pin test. |
-| `ragstack-ctl gowe render` | anyone who can read `registry.json`, the tenant's `tenant.env`, its checkout and the store | Read-only. The boot check runs as the tenant's API account (`svcbvbrc` for `dev`/`hackathon`), so the store must be readable by that account too. |
+| `ragstack-ctl gowe render` | anyone who can read `registry.json`, the tenant's `tenant.env`, its checkout and the store | Read-only. The boot check runs as the tenant's API account (`svcbvbrc` for `dev`), so the store must be readable by that account too. |
 
 ---
 
@@ -77,7 +77,7 @@ ls -ld /scout/containers/ragstack              # Expect: drwxr-sr-x wilke cels
 ```
 
 Both readers have to get in. GoWe workers run as `wilke` (owner). The API boot
-check for `dev` and `hackathon` runs as `svcbvbrc` (uid 10078, group `cels`).
+check for `dev` runs as `svcbvbrc` (uid 10078, group `cels`).
 Check the `svcbvbrc` side through the service wrapper, the same way
 `docs/runbooks/ctl-deploy.md` § 3a runs a shell as that account:
 
@@ -362,7 +362,7 @@ Before merging, also run the `verify --cwl …` command above against the dir th
 tenant's workers resolve (`--dirs <that group's --image-dir>`). That shows the
 text sha256 GoWe will content-hash and the verdict, without touching the
 tenant. `ragstack-ctl gowe render <tenant> --worktree <this worktree>` does
-NOT do this for `dev` or `hackathon`: their `GOWE_WORKFLOW_CWL` is an
+NOT do this for `dev`: its `GOWE_WORKFLOW_CWL` is an
 absolute path into the live checkout, which `--worktree` does not redirect
 (`internal/ctl/gowe/render.go`, `Resolve`), so the ingest row would render
 the old CWL. Use `render` only after the tenant's checkout is on the tag. See [`tenant-upgrade.md` § 4a](tenant-upgrade.md#4a-a-release-whose-cwl-is-stamped-the-tools-image-must-be-where-the-workers-look)
@@ -420,7 +420,7 @@ gowe-worker`, all as `wilke`):
 | Group | Used by | `--image-dir` | Today it holds |
 |---|---|---|---|
 | `ragstack-dev` | `dev` | `/scout/containers/ragstack-dev` | `ragstack-worker.sif -> ragstack-worker-v1.6.3-1-ga2be96f.sif` |
-| `ragstack-hackathon` | `hackathon` | `/scout/containers/ragstack-hackathon` | `ragstack-worker.sif -> ragstack-worker-v1.6.4.sif` |
+| `ragstack-hackathon` | `hackathon` (decommissioned 2026-12-23) | `/scout/containers/ragstack-hackathon` | `ragstack-worker.sif -> ragstack-worker-v1.6.4.sif` |
 | `ragstack` (`ragstack-oa-*`) | OA bulk loads | `/scout/containers` | `ragstack-worker.sif` (a file) |
 
 **No group resolves `/scout/containers/ragstack/`.** It is a *subdirectory* of
@@ -438,7 +438,7 @@ true for **its** group (`GOWE_WORKER_GROUP` in its `tenant.env`):
 2. **The group's own dir also has the release.** Put the image **and its
    receipt** into the group dir under the same names, as symlinks into the
    store:
-   `ln -s /scout/containers/ragstack/<name> /scout/containers/ragstack-hackathon/<name>`
+   `ln -s /scout/containers/ragstack/<name> /scout/containers/ragstack-dev/<name>`
    and the same for `<name>.receipt.json`. The receipt must be beside the path
    the check opens. `verify_named_image` reads `<path>.receipt.json` next to
    the symlink, not next to its target. The bare `ragstack-worker.sif` symlink
@@ -542,7 +542,8 @@ For a STATIC-UI tenant the upgrade also rebuilds the UI, from a prepared
 **artifact at the same commit** — prepare one if there is none:
 `ragstack-ctl --direct fleet artifact prepare --tag $S`.
 
-Then upgrade, dev first, hackathon after a soak (plan decision D4):
+Then upgrade, dev first, then the remaining tenants after a soak (plan decision D4;
+the second-stage tenant was `hackathon` until its decommission on 2026-12-23):
 
 ```bash
 ragstack-ctl tenant update-code dev --image ragstack-server-$S-b<N>.sif --artifact <id> --dry-run

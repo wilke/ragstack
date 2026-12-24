@@ -45,7 +45,8 @@ image prepare` is therefore a one-way door. In order:
    step 2 the first time. Until step 2, run the first selftest only.
 2. Only then build the server image ([`server-image.md`](server-image.md))
    and admit it: `ragstack-ctl --direct fleet image prepare --sif <path>`.
-3. Upgrade **dev** first, then hackathon after a soak (plan decision D4).
+3. Upgrade **dev** first, then the remaining tenants after a soak (plan decision D4;
+   the second-stage tenant was `hackathon` until its decommission on 2026-12-23).
 
 Rolling the ctl back after step 2 means removing the new fields from
 `registry.json` by hand. Do not plan on it.
@@ -250,9 +251,9 @@ sed -n '/map \$tenant \$tenant_ui/,/^}/p' /rag/config/proxy/conf.d/05-tenants.ge
 **Present in the map → dev UI.** **Absent → static UI**, and it will instead
 have an `alias <data_dir>/ui/dist/` block in
 `/rag/config/proxy/snippets/tenants-ui-static.generated.conf`. In the generated
-map in use today — rendered from registry generation 198, which is what its own
-header records — `hackathon` is the only absent one; it is static. `dev`,
-`demo`, `lucid-next` and `asm-next` are all in the map and are dev-UI. The
+map rendered from registry generation 198, which is what its own header
+recorded, `hackathon` (decommissioned 2026-12-23) was the only absent one; it was
+static. `dev`, `demo`, `lucid-next` and `asm-next` were all in the map and dev-UI. The
 registry says the same thing in `tenants.<name>.ui.mode`
 (`static|dev|external`, written by `adopt --ui-mode`,
 `go/cmd/ragstack-ctl/main.go:89-95`).
@@ -302,9 +303,9 @@ because afterwards the old sha is only recoverable from the reflog.
 
 A tenant whose `COLLECTION_STORE_BACKEND` / `USER_STORE_BACKEND` /
 `JOB_STORE_BACKEND` are `postgres` rather than `sqlite` keeps that state in its
-Postgres instance, not in `state/` — `hackathon` is such a tenant
-(`registry.json` → `tenants.hackathon.settings`), and its `state/*.db` files are
-leftovers from provisioning, last written 2026-09-14. **Copying `state/` is
+Postgres instance, not in `state/` — `hackathon` (decommissioned 2026-12-23) was
+such a tenant (`registry.json` → `tenants.hackathon.settings`), and its `state/*.db`
+files were leftovers from provisioning, last written 2026-09-14. **Copying `state/` is
 still correct and still cheap, but for a Postgres-backed tenant it is not the
 backup of record.** Use `ragstack-ctl tenant backup <t> --fence` for that where
 the tenant is eligible — see the caveat in §"What the ctl verbs do and do not
@@ -360,8 +361,8 @@ Three things that are easy to get wrong:
   make nginx work either way, so this is about matching the tree, not about
   whether the UI serves.
 
-The destination is the `alias` path nginx already serves:
-`alias /rag/data/tenants/hackathon/ui/dist/;` in
+The destination is the `alias` path nginx already serves — for `hackathon`
+(decommissioned 2026-12-23) it was `alias /rag/data/tenants/hackathon/ui/dist/;` in
 `snippets/tenants-ui-static.generated.conf`. No nginx reload is needed for a
 content-only swap.
 
@@ -458,7 +459,7 @@ management session that owns `/rag`
 
 ```bash
 grep '^GOWE_IMAGE_DIRS=' "$D/config/tenant.env"     # expect the group's --image-dir
-N=ragstack-tools-v1.6.5-b1.sif; G=/scout/containers/ragstack-hackathon
+N=ragstack-tools-v1.6.5-b1.sif; G=/scout/containers/ragstack-dev
 ls -lL "$G/$N" "$G/$N.receipt.json"
 ```
 
@@ -477,7 +478,7 @@ calls, so the two cannot disagree.
 ragstack-ctl gowe render "$T"                                    # after step 2's checkout
 ragstack-ctl gowe render "$T" --image-dirs "$G"                  # before tenant.env carries GOWE_IMAGE_DIRS
 # before step 2: --worktree redirects only the two defaulted CWL keys and a RELATIVE
-# GOWE_WORKFLOW_CWL. dev and hackathon set it ABSOLUTE (/rag/repos/tenants/$T/cwl/…), so
+# GOWE_WORKFLOW_CWL. dev sets it ABSOLUTE (/rag/repos/tenants/$T/cwl/…), so
 # the ingest row would still render the live, unstamped checkout. Check the tag's file directly:
 # <scratch> = a clean checkout of $TAG, e.g.: git -C "$W" worktree add --detach /tmp/$TAG-cwl $TAG
 PYTHONPATH=<scratch>/python /rag/envs/ragstack/bin/python -m ragstack.tool_image verify --dirs "$G" \
@@ -521,9 +522,9 @@ that check at startup for the three registered CWLs
 
 A refusal shows up in the API log and the API never binds its port. For a
 `manual` tenant, step 5's `/health` check fails. For a ctl-supervised one
-(`dev`, `hackathon`: `supervisor: instance`, run as `svcbvbrc`), it is
+(`dev`: `supervisor: instance`, run as `svcbvbrc`), it is
 `/rag/bin/ctl-as-svc.sh tenant restart <t> --yes --wait --direct` that fails.
-The boot check runs as the API's account, so for those two tenants
+The boot check runs as the API's account, so for such a tenant
 `svcbvbrc` must be able to read the image and its receipt. The rollback is
 the usual one: check out `worktree-sha` again.
 
