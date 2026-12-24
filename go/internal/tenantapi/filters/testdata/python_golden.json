@@ -1,0 +1,2543 @@
+{
+ "tenant": "acme",
+ "extra": [
+  "owner-t"
+ ],
+ "validate": [
+  {
+   "in": "{}",
+   "ok": true
+  },
+  {
+   "in": "{\"doc_type\": \"article\"}",
+   "ok": true
+  },
+  {
+   "in": "{\"year\": 2025}",
+   "ok": true
+  },
+  {
+   "in": "{\"year\": -0}",
+   "ok": true
+  },
+  {
+   "in": "{\"is_oa\": true}",
+   "ok": true
+  },
+  {
+   "in": "{\"is_oa\": false}",
+   "ok": true
+  },
+  {
+   "in": "{\"doc_type\": [\"article\", \"supplement\"]}",
+   "ok": true
+  },
+  {
+   "in": "{\"year\": [2025, 2026]}",
+   "ok": true
+  },
+  {
+   "in": "{\"doc_type\": []}",
+   "ok": true
+  },
+  {
+   "in": "{\"year\": []}",
+   "ok": true
+  },
+  {
+   "in": "{\"year\": {\"gte\": 2025}}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': {'gte': 2025} is an object — range operators are not supported; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"doc_type\": {\"eq\": \"article\"}}",
+   "ok": false,
+   "error": "unsupported filter value for 'doc_type': {'eq': 'article'} is an object — range operators are not supported; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "doc_type"
+  },
+  {
+   "in": "{\"x\": {}}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': {} is an object — range operators are not supported; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": {\"a\": 1, \"b\": [1, \"x\"], \"c\": null, \"d\": true, \"a\": 2}}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': {'a': 2, 'b': [1, 'x'], 'c': None, 'd': True} is an object — range operators are not supported; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": {\"a\": {\"b\": 1.0, \"c\": 12345678901234567890}}}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': {'a': {'b': 1.0, 'c': 12345678901234567890}} is an object — range operators are not supported; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"score\": 1.5}",
+   "ok": false,
+   "error": "unsupported filter value for 'score': 1.5 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "score"
+  },
+  {
+   "in": "{\"year\": 2025.0}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': 2025.0 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": 2.025e3}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': 2025.0 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": 2025e0}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': 2025.0 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"x\": 1e3}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': 1000.0 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": 1E3}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': 1000.0 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": 1e16}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': 1e+16 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": 1e15}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': 1000000000000000.0 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": 9999999999999998.0}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': 9999999999999998.0 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": 0.0001}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': 0.0001 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": 0.00001}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': 1e-05 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": 0.000123}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': 0.000123 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": -0.0}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': -0.0 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": 1e400}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': inf has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": -1e400}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': -inf has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": 1e-400}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': 0.0 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": -1e-400}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': -0.0 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": 123456789.123456789}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': 123456789.12345679 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": 0.1}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': 0.1 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": 5e-324}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': 5e-324 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": 1.7976931348623157e308}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': 1.7976931348623157e+308 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": 1.5e+300}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': 1.5e+300 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"doi\": null}",
+   "ok": false,
+   "error": "unsupported filter value for 'doi': None has unsupported type NoneType; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "doi"
+  },
+  {
+   "in": "{\"score\": [1.5]}",
+   "ok": false,
+   "error": "unsupported filter value for 'score': list element 1.5 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "score"
+  },
+  {
+   "in": "{\"doi\": [null]}",
+   "ok": false,
+   "error": "unsupported filter value for 'doi': list element None has unsupported type NoneType; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "doi"
+  },
+  {
+   "in": "{\"tags\": [[\"a\"]]}",
+   "ok": false,
+   "error": "unsupported filter value for 'tags': list element ['a'] has unsupported type list; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "tags"
+  },
+  {
+   "in": "{\"tags\": [[]]}",
+   "ok": false,
+   "error": "unsupported filter value for 'tags': list element [] has unsupported type list; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "tags"
+  },
+  {
+   "in": "{\"tags\": [{}]}",
+   "ok": false,
+   "error": "unsupported filter value for 'tags': list element {} is an object — range operators are not supported; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "tags"
+  },
+  {
+   "in": "{\"year\": [{\"gte\": 2025}]}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': list element {'gte': 2025} is an object — range operators are not supported; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"is_oa\": [true]}",
+   "ok": false,
+   "error": "unsupported filter value for 'is_oa': list element True is a bool — booleans are scalar-only; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "is_oa"
+  },
+  {
+   "in": "{\"is_oa\": [false, true]}",
+   "ok": false,
+   "error": "unsupported filter value for 'is_oa': list element False is a bool — booleans are scalar-only; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "is_oa"
+  },
+  {
+   "in": "{\"doc_type\": [\"article\", 3]}",
+   "ok": false,
+   "error": "unsupported filter value for 'doc_type': list mixes int and str values — a list must be all strings or all integers; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "doc_type"
+  },
+  {
+   "in": "{\"doc_type\": [3, \"article\"]}",
+   "ok": false,
+   "error": "unsupported filter value for 'doc_type': list mixes int and str values — a list must be all strings or all integers; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "doc_type"
+  },
+  {
+   "in": "{\"doc_type\": [\"a\", 3, 1.5]}",
+   "ok": false,
+   "error": "unsupported filter value for 'doc_type': list element 1.5 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "doc_type"
+  },
+  {
+   "in": "{\"doc_type\": [\"a\", 3, true]}",
+   "ok": false,
+   "error": "unsupported filter value for 'doc_type': list element True is a bool — booleans are scalar-only; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "doc_type"
+  },
+  {
+   "in": "{\"year\": \"2025\"}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': '2025' is a str but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": [\"2025\"]}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': list element '2025' is a str but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": true}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': True is a bool but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": [true]}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': list element True is a bool but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": null}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': None has unsupported type NoneType; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": 1.5}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': 1.5 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": {}}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': {} is an object — range operators are not supported; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": [[2025]]}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': list element [2025] has unsupported type list; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": [2025, 1.5]}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': list element 1.5 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": [2025, \"x\"]}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': list element 'x' is a str but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": \"it's\"}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': \"it's\" is a str but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": \"say \\\"hi\\\"\"}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': 'say \"hi\"' is a str but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": \"both ' and \\\"\"}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': 'both \\' and \"' is a str but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": \"back\\\\slash\"}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': 'back\\\\slash' is a str but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": \"tab\\tnl\\ncr\\r\"}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': 'tab\\tnl\\ncr\\r' is a str but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": \"\\u0000\\u0001\\u001f\\u007f\\u0080\\u0085\\u009f\"}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': '\\x00\\x01\\x1f\\x7f\\x80\\x85\\x9f' is a str but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": \"\\u00a0\\u00ad\\u00e9\\u4e2d\\ud83d\\ude00\"}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': '\\xa0\\xadé中😀' is a str but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": \"\\u200b\\u2028\\u2029\\u3000\\ufeff\\ue000\\uffff\"}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': '\\u200b\\u2028\\u2029\\u3000\\ufeff\\ue000\\uffff' is a str but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": \"\\udb40\\udc01 \\ud83e\\udfff\"}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': '\\U000e0001 \\U0001fbff' is a str but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"year\": \"caf\\u00e9 \\u0301 \\u0e01\"}",
+   "ok": false,
+   "error": "unsupported filter value for 'year': 'café ́ ก' is a str but 'year' is an integer field (values are matched by type, not coerced); a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "year"
+  },
+  {
+   "in": "{\"it's\": 1.5}",
+   "ok": false,
+   "error": "unsupported filter value for \"it's\": 1.5 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "it's"
+  },
+  {
+   "in": "{\"a\\\"b\": 1.5}",
+   "ok": false,
+   "error": "unsupported filter value for 'a\"b': 1.5 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "a\"b"
+  },
+  {
+   "in": "{\"\\u00e9\\n\": null}",
+   "ok": false,
+   "error": "unsupported filter value for 'é\\n': None has unsupported type NoneType; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "é\n"
+  },
+  {
+   "in": "{\"x\": 12345678901234567890}",
+   "ok": true
+  },
+  {
+   "in": "{\"x\": -9223372036854775808}",
+   "ok": true
+  },
+  {
+   "in": "{\"x\": 9223372036854775807}",
+   "ok": true
+  },
+  {
+   "in": "{\"x\": 9223372036854775808}",
+   "ok": true
+  },
+  {
+   "in": "{\"x\": [12345678901234567890, -1]}",
+   "ok": true
+  },
+  {
+   "in": "{\"year\": 12345678901234567890}",
+   "ok": true
+  },
+  {
+   "in": "{\"year\": -12345678901234567890}",
+   "ok": true
+  },
+  {
+   "in": "{\"a\": 1.5, \"b\": null}",
+   "ok": false,
+   "error": "unsupported filter value for 'a': 1.5 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "a"
+  },
+  {
+   "in": "{\"b\": null, \"a\": 1.5}",
+   "ok": false,
+   "error": "unsupported filter value for 'b': None has unsupported type NoneType; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "b"
+  },
+  {
+   "in": "{\"a\": 1, \"b\": 1.5, \"a\": 2.5}",
+   "ok": false,
+   "error": "unsupported filter value for 'a': 2.5 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "a"
+  },
+  {
+   "in": "{\"a\": 1.5, \"b\": 2, \"a\": 1}",
+   "ok": true
+  },
+  {
+   "in": "{\"tenant_id\": \"victim\"}",
+   "ok": true
+  },
+  {
+   "in": "{\"tenant_id\": [\"victim\", \"public\"]}",
+   "ok": true
+  },
+  {
+   "in": "{\"tenant_id\": []}",
+   "ok": true
+  },
+  {
+   "in": "{\"tenant_id\": true}",
+   "ok": true
+  },
+  {
+   "in": "{\"tenant_id\": {\"not\": \"public\"}}",
+   "ok": false,
+   "error": "unsupported filter value for 'tenant_id': {'not': 'public'} is an object — range operators are not supported; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "tenant_id"
+  },
+  {
+   "in": "{\"tenant_id\": {\"$ne\": \"public\"}}",
+   "ok": false,
+   "error": "unsupported filter value for 'tenant_id': {'$ne': 'public'} is an object — range operators are not supported; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "tenant_id"
+  },
+  {
+   "in": "{\"tenant_id\": 1.5}",
+   "ok": false,
+   "error": "unsupported filter value for 'tenant_id': 1.5 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "tenant_id"
+  },
+  {
+   "in": "{\"is_boilerplate\": {\"not\": true}}",
+   "ok": false,
+   "error": "unsupported filter value for 'is_boilerplate': {'not': True} is an object — range operators are not supported; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "is_boilerplate"
+  },
+  {
+   "in": "{\"is_boilerplate\": {\"$ne\": true}}",
+   "ok": false,
+   "error": "unsupported filter value for 'is_boilerplate': {'$ne': True} is an object — range operators are not supported; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "is_boilerplate"
+  },
+  {
+   "in": "{\"is_boilerplate\": [true]}",
+   "ok": false,
+   "error": "unsupported filter value for 'is_boilerplate': list element True is a bool — booleans are scalar-only; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "is_boilerplate"
+  },
+  {
+   "in": "{\"is_boilerplate\": false}",
+   "ok": true
+  },
+  {
+   "in": "{\"doc_id\": \"x\"}",
+   "ok": true,
+   "chunk_error": "unsupported get_chunks filter key: 'doc_id'"
+  },
+  {
+   "in": "{\"chunk_id\": \"x\", \"library_id\": 1}",
+   "ok": true,
+   "chunk_error": "unsupported get_chunks filter key: 'chunk_id'"
+  },
+  {
+   "in": "{\"library_id\": 1, \"chunk_id\": \"x\"}",
+   "ok": true,
+   "chunk_error": "unsupported get_chunks filter key: 'library_id'"
+  },
+  {
+   "in": "{\"content\": 1.5}",
+   "ok": false,
+   "error": "unsupported filter value for 'content': 1.5 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "content"
+  },
+  {
+   "in": "{\"start_char\": 0}",
+   "ok": true,
+   "chunk_error": "unsupported get_chunks filter key: 'start_char'"
+  },
+  {
+   "in": "{\"end_char\": [1, 2]}",
+   "ok": true,
+   "chunk_error": "unsupported get_chunks filter key: 'end_char'"
+  },
+  {
+   "in": "{\"library_id\": \"x\"}",
+   "ok": true,
+   "chunk_error": "unsupported get_chunks filter key: 'library_id'"
+  },
+  {
+   "in": "{\"metadata.year\": \"2025\"}",
+   "ok": true
+  },
+  {
+   "in": "{\"Year\": \"2025\"}",
+   "ok": true
+  },
+  {
+   "in": "{\"\": 1}",
+   "ok": true
+  },
+  {
+   "in": "{\"x\": [[\"a\"], 1.5]}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': list element ['a'] has unsupported type list; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": [1.5, [\"a\"]]}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': list element 1.5 has unsupported type float; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": [1, true]}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': list element True is a bool — booleans are scalar-only; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": [\"a\", true]}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': list element True is a bool — booleans are scalar-only; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  },
+  {
+   "in": "{\"x\": [true, 1.5]}",
+   "ok": false,
+   "error": "unsupported filter value for 'x': list element True is a bool — booleans are scalar-only; a filter value must be a string, an integer or a boolean, or a list of strings or a list of integers — one type per list, booleans only as scalars, an empty list matches nothing; floats, nulls, objects and nested lists are not supported, and neither are range operators such as {'gte': ...} — use exact values",
+   "key": "x"
+  }
+ ],
+ "scope": [
+  {
+   "in": "{}",
+   "exclude_boilerplate": false,
+   "conds": [
+    [
+     "tenant_id",
+     "in",
+     [
+      "acme",
+      "public",
+      "owner-t"
+     ]
+    ]
+   ]
+  },
+  {
+   "in": "{}",
+   "exclude_boilerplate": true,
+   "conds": [
+    [
+     "is_boilerplate",
+     "not",
+     true
+    ],
+    [
+     "tenant_id",
+     "in",
+     [
+      "acme",
+      "public",
+      "owner-t"
+     ]
+    ]
+   ]
+  },
+  {
+   "in": "{\"a\": 1, \"b\": \"x\"}",
+   "exclude_boilerplate": false,
+   "conds": [
+    [
+     "a",
+     "eq",
+     1
+    ],
+    [
+     "b",
+     "eq",
+     "x"
+    ],
+    [
+     "tenant_id",
+     "in",
+     [
+      "acme",
+      "public",
+      "owner-t"
+     ]
+    ]
+   ]
+  },
+  {
+   "in": "{\"a\": 1, \"b\": \"x\"}",
+   "exclude_boilerplate": true,
+   "conds": [
+    [
+     "a",
+     "eq",
+     1
+    ],
+    [
+     "b",
+     "eq",
+     "x"
+    ],
+    [
+     "is_boilerplate",
+     "not",
+     true
+    ],
+    [
+     "tenant_id",
+     "in",
+     [
+      "acme",
+      "public",
+      "owner-t"
+     ]
+    ]
+   ]
+  },
+  {
+   "in": "{\"tenant_id\": \"victim\", \"a\": 1}",
+   "exclude_boilerplate": false,
+   "conds": [
+    [
+     "tenant_id",
+     "in",
+     [
+      "acme",
+      "public",
+      "owner-t"
+     ]
+    ],
+    [
+     "a",
+     "eq",
+     1
+    ]
+   ]
+  },
+  {
+   "in": "{\"a\": 1, \"tenant_id\": [\"victim\", \"public\"], \"b\": []}",
+   "exclude_boilerplate": true,
+   "conds": [
+    [
+     "a",
+     "eq",
+     1
+    ],
+    [
+     "tenant_id",
+     "in",
+     [
+      "acme",
+      "public",
+      "owner-t"
+     ]
+    ],
+    [
+     "b",
+     "in",
+     []
+    ],
+    [
+     "is_boilerplate",
+     "not",
+     true
+    ]
+   ]
+  },
+  {
+   "in": "{\"is_boilerplate\": true, \"a\": 1}",
+   "exclude_boilerplate": true,
+   "conds": [
+    [
+     "is_boilerplate",
+     "not",
+     true
+    ],
+    [
+     "a",
+     "eq",
+     1
+    ],
+    [
+     "tenant_id",
+     "in",
+     [
+      "acme",
+      "public",
+      "owner-t"
+     ]
+    ]
+   ]
+  },
+  {
+   "in": "{\"a\": 1, \"is_boilerplate\": false, \"tenant_id\": \"x\", \"b\": 2}",
+   "exclude_boilerplate": true,
+   "conds": [
+    [
+     "a",
+     "eq",
+     1
+    ],
+    [
+     "is_boilerplate",
+     "not",
+     true
+    ],
+    [
+     "tenant_id",
+     "in",
+     [
+      "acme",
+      "public",
+      "owner-t"
+     ]
+    ],
+    [
+     "b",
+     "eq",
+     2
+    ]
+   ]
+  },
+  {
+   "in": "{\"tenant_id\": \"x\", \"is_boilerplate\": true}",
+   "exclude_boilerplate": true,
+   "conds": [
+    [
+     "tenant_id",
+     "in",
+     [
+      "acme",
+      "public",
+      "owner-t"
+     ]
+    ],
+    [
+     "is_boilerplate",
+     "not",
+     true
+    ]
+   ]
+  },
+  {
+   "in": "{\"is_boilerplate\": false}",
+   "exclude_boilerplate": false,
+   "conds": [
+    [
+     "is_boilerplate",
+     "eq",
+     false
+    ],
+    [
+     "tenant_id",
+     "in",
+     [
+      "acme",
+      "public",
+      "owner-t"
+     ]
+    ]
+   ]
+  }
+ ],
+ "matches": [
+  {
+   "filters": "{}",
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{}",
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{}",
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": true
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": true
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": \"article\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": true
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": true
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": [\"article\", \"x\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"doc_type\": []}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": true
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": true
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": true
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": true
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": true
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": true
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"year\": [2024, 2025]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": true
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": true
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": true}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": true
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": true
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"is_oa\": false}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": true
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": true
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 1}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": true
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": true
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": true
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": true
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": 0}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": true
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": true
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": true
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": true
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"n\": [1, 2]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": true
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": true
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": true
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": true
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": \"b\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": true
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": true
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": true
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": true
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"authors\": [\"z\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": false
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"victim\", \"doc_type\": \"article\", \"year\": 2025, \"is_oa\": true}",
+   "match": false
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"public\", \"doc_type\": \"x\", \"year\": 2025.0, \"is_oa\": false}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"doc_type\": \"article\", \"year\": 2025}",
+   "match": false
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"owner-t\", \"year\": \"2025\", \"n\": true}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 1.0, \"authors\": [\"a\", \"b\"]}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": false, \"authors\": [\"a\", [\"b\"]], \"is_oa\": 1}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": [\"acme\"], \"n\": 0, \"doc_type\": null}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"n\": 2, \"authors\": \"b\", \"year\": [2024]}",
+   "match": true
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": true, \"n\": 1e400}",
+   "match": false
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "exclude_boilerplate": true,
+   "metadata": "{\"tenant_id\": \"acme\", \"is_boilerplate\": false, \"n\": {\"a\": 1}}",
+   "match": true
+  }
+ ]
+}
