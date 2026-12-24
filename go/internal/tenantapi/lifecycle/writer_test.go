@@ -548,4 +548,3 @@ func TestFlushRecoversWhenTheFileAppears(t *testing.T) {
 		t.Errorf("%v", got)
 	}
 }
-
