@@ -314,6 +314,11 @@ func (p *previewer) build() (*registry.Tenant, error) {
 	t.ExternalRefs = p.externalRefs()
 	t.UnmanagedFiles = p.unmanagedFiles()
 	t.Stores = p.stores(&t.Drift)
+	// stores.bind is a recorded decision adoption never derives
+	// (GHSA-w4w3-v9g6-hx87): a re-adoption's preview keeps it, as commit does.
+	if p.opts.Existing != nil {
+		t.Stores.Bind = p.opts.Existing.Stores.Bind
+	}
 	if keepQdrantDataDir(t, p.opts.Existing) {
 		p.warn(doctor.QdrantDataDirDropped, fmt.Sprintf(
 			"the registry row moves this tenant's qdrant data to %s (stores.qdrant.data_dir), but the qdrant leg "+

@@ -96,6 +96,7 @@ start qdrant-ctltest "$IMG/qdrant.sif" \
     --bind "$TDIR/qdrant/snapshots:/qdrant/snapshots" \
     --env QDRANT__SERVICE__HTTP_PORT=41001 \
     --env QDRANT__SERVICE__GRPC_PORT=41002 \
+    --env QDRANT__SERVICE__HOST=127.0.0.1 \
     -- /bin/sh -c 'cd /qdrant && exec ./entrypoint.sh'
 
 # ES config must carry the image's files before first start (an empty bind
@@ -115,7 +116,8 @@ start elasticsearch-ctltest "$IMG/elasticsearch.sif" \
         -Ediscovery.type=single-node \
         -Expack.security.enabled=false \
         -Ehttp.port=41003 \
-        -Etransport.port=41004
+        -Etransport.port=41004 \
+        -Enetwork.host=_local_
 
 # Dedicated ACL/registry/job store. PGDATA is a SUBDIR of the data bind: the
 # postgres entrypoint refuses a bind-mount root that holds anything else

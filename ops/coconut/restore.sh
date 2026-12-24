@@ -494,7 +494,7 @@ moved_qdrant_up_sh_is_stale() {
 # would start an empty store, and a symlink is a store whose real location the
 # registry does not record. (The default layout keeps its old behaviour.)
 tenant_qdrant_up() {
-  local name=$1 data=$2 inst=$3 port=$4 sif opts=() kv qdir
+  local name=$1 data=$2 inst=$3 port=$4 sif opts=() kv qdir bind
   qdir=$(reg_get "$name" '.stores.qdrant.data_dir // empty')
   if [[ -n $qdir ]]; then
     if [[ ! $qdir =~ ^/[A-Za-z0-9._/-]+$ ]]; then
@@ -513,14 +513,17 @@ tenant_qdrant_up() {
     qdir=$data/qdrant
   fi
   sif=$(reg_get "$name" '.stores.qdrant.sif'); [[ -n $sif ]] || sif=$IMG/qdrant.sif
+  bind=$(tenant_store_bind "$name") || { say "  ✗ [$name] stores.bind is not loopback|all — $inst NOT started"; return 1; }
   # extra_env is what the running store's environment actually holds; the port
   # keys are overridden from the block, which is what every other reader of
   # this registry computes and therefore the one authority on a tenant's ports.
+  # The listen address comes from stores.bind, like render.StoreArgv's.
   while read -r kv; do
     [[ -n $kv ]] && opts+=(--env "$kv")
   done <<< "$(reg_env "$name" '($t.stores.qdrant.extra_env // {})
                 + {QDRANT__SERVICE__HTTP_PORT: ($t.ports.qdrant_http|tostring),
-                   QDRANT__SERVICE__GRPC_PORT: ($t.ports.qdrant_grpc|tostring)}')"
+                   QDRANT__SERVICE__GRPC_PORT: ($t.ports.qdrant_grpc|tostring),
+                   QDRANT__SERVICE__HOST: "'"${bind% *}"'"}')"
   start_instance "$inst" "$sif" \
     --bind "$qdir/storage:/qdrant/storage" \
     --bind "$qdir/snapshots:/qdrant/snapshots" \
@@ -534,8 +537,9 @@ tenant_qdrant_up() {
 # shell-sources its environment and mangles them. docker-entrypoint.sh is called
 # directly because /bin/tini parses `-E` as its own option.
 tenant_es_up() {
-  local name=$1 data=$2 inst=$3 port=$4 sif heap repo transport opts=() kv
+  local name=$1 data=$2 inst=$3 port=$4 sif heap repo transport opts=() kv bind
   sif=$(reg_get "$name" '.stores.elasticsearch.sif'); [[ -n $sif ]] || sif=$IMG/elasticsearch.sif
+  bind=$(tenant_store_bind "$name") || { say "  ✗ [$name] stores.bind is not loopback|all — $inst NOT started"; return 1; }
   heap=$(reg_get "$name" '.stores.elasticsearch.heap'); [[ -n $heap ]] || heap=1g
   transport=$(reg_get "$name" '.ports.es_transport')
   # The LIVE environment first (extra_env carries ES_JAVA_OPTS as the store is
@@ -560,7 +564,19 @@ tenant_es_up() {
     "${repo[@]}" "${opts[@]}" \
     -- /usr/local/bin/docker-entrypoint.sh eswrapper \
        -Ediscovery.type=single-node -Expack.security.enabled=false \
-       -Ehttp.port="$port" -Etransport.port="$transport"
+       -Ehttp.port="$port" -Etransport.port="$transport" -Enetwork.host="${bind#* }"
+}
+
+# tenant_store_bind NAME → "<qdrant service.host> <es network.host>" from the
+# row's stores.bind (GHSA-w4w3-v9g6-hx87): absent or `loopback` is
+# "127.0.0.1 _local_", `all` is "0.0.0.0 0.0.0.0". The same table as
+# render.StoreBindFor; anything else fails, and the store is not started.
+tenant_store_bind() {
+  case $(reg_get "$1" '.stores.bind') in
+    ''|loopback) echo "127.0.0.1 _local_" ;;
+    all)         echo "0.0.0.0 0.0.0.0" ;;
+    *)           return 1 ;;
+  esac
 }
 
 # tenant_stores_wait NAME — readiness for the legs tenant_stores_up started.

@@ -85,6 +85,8 @@ func minimalArgs(verb string) map[string]any {
 		return map[string]any{"mode": "static"}
 	case "set-bind":
 		return map[string]any{"bind": "127.0.0.1"}
+	case "set-store-bind":
+		return map[string]any{"bind": "all"}
 	}
 	return map[string]any{}
 }

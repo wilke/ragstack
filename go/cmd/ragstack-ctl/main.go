@@ -189,9 +189,13 @@ func usage() {
   tenant set-bind <name> 127.0.0.1|0.0.0.0  the address the API binds. Registry only
                                             (api.bind is where both launch paths read it);
                                             effective at the next restart.
-                                            Both are CLI-only: --direct is implied and
-                                            --server is refused. They are the ops run on a
-                                            tenant BEFORE its handover.
+  tenant set-store-bind <name> loopback|all where the tenant's OWN qdrant and elasticsearch
+                                            listen (stores.bind; absent = loopback).
+                                            Registry only; effective at each store's
+                                            next start.
+                                            All three are CLI-only: --direct is implied and
+                                            --server is refused. The first two are the ops
+                                            run on a tenant BEFORE its handover.
 
   key mint <tenant> <label> --role admin|user [--restart] [--credentials-file PATH]
                                             waits, and delivers the minted value ONCE (to
@@ -1351,6 +1355,7 @@ func cmdTenant(args []string, registryPath, ragRoot string, jsonOut bool) int {
 		fmt.Fprintln(stderr, "       ragstack-ctl tenant set-bind <name> 127.0.0.1|0.0.0.0")
 		fmt.Fprintln(stderr, "       ragstack-ctl tenant set-supervisor <name> manual|instance [--desired-boot enabled|disabled]")
 		fmt.Fprintln(stderr, "       ragstack-ctl tenant set-store-dir <name> --store qdrant (--dir ABS_PATH | --clear) [--direct] [--dry-run]")
+		fmt.Fprintln(stderr, "       ragstack-ctl tenant set-store-bind <name> loopback|all [--dry-run]")
 		fmt.Fprintln(stderr, "       ragstack-ctl tenant handover <name> --release|--take --token T|--commit|--abandon")
 		return exitUsage
 	}
@@ -1383,6 +1388,8 @@ func cmdTenant(args []string, registryPath, ragRoot string, jsonOut bool) int {
 		return cmdTenantSetSupervisor(args[1:], registryPath, ragRoot, jsonOut)
 	case "set-store-dir":
 		return cmdTenantSetStoreDir(args[1:], registryPath, ragRoot, jsonOut)
+	case "set-store-bind":
+		return cmdTenantSetStoreBind(args[1:], registryPath, ragRoot, jsonOut)
 	case "handover":
 		// A handover is the one verb whose phases run as two different
 		// accounts; the command is in handover.go with the protocol it drives.

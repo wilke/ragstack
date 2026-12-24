@@ -468,6 +468,40 @@ def test_a_supervised_tenants_dry_run_plans_the_rows_heap_not_up_shs(tmp_path):
     assert "25843" in text and "25844" in text, text
 
 
+def _with_store_bind(registry: Path, bind: str | None) -> Path:
+    reg = json.loads(registry.read_text())
+    if bind is not None:
+        reg["tenants"]["solo"]["stores"]["bind"] = bind
+    registry.write_text(json.dumps(reg))
+    return registry
+
+
+@requires_shell
+@pytest.mark.parametrize("bind, want", [(None, "_local_"), ("loopback", "_local_"), ("all", "0.0.0.0")])
+def test_a_supervised_tenants_es_listens_where_stores_bind_says(tmp_path, bind, want):
+    """GHSA-w4w3-v9g6-hx87: the hand-start path renders the same listen address
+    as render.StoreArgv — loopback unless the row says ``stores.bind: all``."""
+    registry = _with_store_bind(_heap_registry(tmp_path, owner="wilke"), bind)
+    text = _stores_dry_run(registry, tmp_path)
+    assert f"-Enetwork.host={want}" in text, text
+    assert text.count("-Enetwork.host=") == 1, text
+
+
+@requires_shell
+def test_an_unknown_stores_bind_starts_nothing(tmp_path):
+    registry = _with_store_bind(_heap_registry(tmp_path, owner="wilke"), "public")
+    text = _stores_dry_run(registry, tmp_path)
+    assert "stores.bind is not loopback|all" in text, text
+    assert "-Enetwork.host=" not in text, text
+
+
+@requires_shell
+def test_a_supervised_tenants_qdrant_listens_on_loopback(tmp_path):
+    out = _dry_run(tmp_path, "--tenant", "alpha", "--only", "stores")
+    text = out.stdout + out.stderr
+    assert "QDRANT__SERVICE__HOST=127.0.0.1" in text, text
+
+
 @requires_shell
 def test_a_handed_over_tenants_dry_run_plans_no_heap_at_all(tmp_path):
     """The same row, owned by the control plane: nothing of it is planned.

@@ -1141,9 +1141,11 @@ func TestOpsCoversTheContractEnum(t *testing.T) {
 		"env-set-surface", "env-unset-surface",
 		// PR3 of the per-qdrant data dir: repoint stores.qdrant.data_dir.
 		"set-store-dir",
+		// GHSA-w4w3-v9g6-hx87: record stores.bind.
+		"set-store-bind",
 	}
-	if len(contract) != 36 {
-		t.Fatalf("the op list has 36 entries, this copy has %d", len(contract))
+	if len(contract) != 37 {
+		t.Fatalf("the op list has 37 entries, this copy has %d", len(contract))
 	}
 	got := Ops()
 	if len(got) != len(contract) {

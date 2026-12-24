@@ -397,6 +397,19 @@ x-ctl-cli-op-args:
     properties:
       bind: { description: "The address the tenant API binds. It is the registry's `api.bind`, which is where BOTH launch paths read it from — `render.APIArgv`'s `--host` for a ctl-supervised start, and `ops/coconut/restore.sh`'s for a hand start — so this op writes the registry and nothing else.\n\nThere is deliberately no env key: the tenant API has never read one (nothing in `python/ragstack/` looks at `API_HOST` or any sibling), the bind reaches uvicorn only as an argv element, and a key written into `tenant.env` for symmetry would be configuration nothing reads. Effective at the tenant's next restart; the plan says so.", type: string, enum: ["127.0.0.1", "0.0.0.0"] }
     additionalProperties: false
+  # set-store-bind (GHSA-w4w3-v9g6-hx87) records the registry's `stores.bind`:
+  # where the tenant's OWN qdrant and elasticsearch listen. set-bind's shape for
+  # the stores — one registry field plus restart_pending, no process touched;
+  # every launch description (units, the instance supervisor, `render up-sh`,
+  # ops/coconut/restore.sh) reads the row, so it takes effect at each store's
+  # next start. Records no last_ops entry (older ctl binaries validate
+  # last_ops' keys). Setting the value already recorded is a no-op success.
+  set-store-bind:
+    type: object
+    required: [bind]
+    properties:
+      bind: { description: "`loopback` (the default; written as an ABSENT `stores.bind`): qdrant HTTP and gRPC on 127.0.0.1, elasticsearch HTTP and transport on `_local_` (127.0.0.1 and ::1). `all`: every interface (0.0.0.0), a deliberate operator choice. A local postgres binds 127.0.0.1 either way.", type: string, enum: [loopback, all] }
+    additionalProperties: false
   # env-pg-password derives the tenant's postgres role password into
   # `secrets.env` as `APPTAINERENV_POSTGRES_PASSWORD`, the ONLY name the
   # instance supervisor looks for when it starts `postgres-<manifest>`. A

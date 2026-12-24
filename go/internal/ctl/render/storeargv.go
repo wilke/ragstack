@@ -147,6 +147,40 @@ func (s Store) CommandLine() string {
 	return strings.Join(parts, " ")
 }
 
+// StoreBind is where a tenant's own qdrant and elasticsearch listen, as the
+// two images spell it (GHSA-w4w3-v9g6-hx87).
+//
+// It is resolved from the row's stores.bind by StoreBindFor and nowhere else:
+// StoreArgv (the unit's ExecStart and the instance supervisor's argv) and
+// UpSh (the shell form) both call it, so the launch descriptions cannot
+// disagree on the address.
+type StoreBind struct {
+	// QdrantHost is QDRANT__SERVICE__HOST: qdrant's `service.host`, the one
+	// address BOTH its HTTP and its gRPC listener bind (the image's own
+	// config sets 0.0.0.0, which the environment overrides).
+	QdrantHost string
+	// ESNetworkHost is `-Enetwork.host`: the default for both http.host and
+	// transport.host. The image's elasticsearch.yml (seeded into the tenant's
+	// config bind) sets network.host: 0.0.0.0; a command-line -E setting
+	// takes precedence over the file. `_local_` is 127.0.0.1 AND ::1, which
+	// matters because clients connect to the NAME localhost. It must be an
+	// -E argument: apptainer shell-sources --env, which mangles dotted keys.
+	ESNetworkHost string
+}
+
+// StoreBindFor resolves t's stores.bind. Absent is loopback; anything that is
+// not one of the two values is refused rather than rendered.
+func StoreBindFor(t *registry.Tenant) (StoreBind, error) {
+	switch t.Stores.EffectiveStoreBind() {
+	case registry.StoreBindLoopback:
+		return StoreBind{QdrantHost: "127.0.0.1", ESNetworkHost: "_local_"}, nil
+	case registry.StoreBindAll:
+		return StoreBind{QdrantHost: "0.0.0.0", ESNetworkHost: "0.0.0.0"}, nil
+	}
+	return StoreBind{}, fmt.Errorf("tenant %s: stores.bind is %q (want %s or %s)", t.Name, t.Stores.Bind,
+		registry.StoreBindLoopback, registry.StoreBindAll)
+}
+
 // prepared is the validation and the path derivation Units, StoreArgv and
 // APIArgv all need, done once.
 type prepared struct {
@@ -212,6 +246,10 @@ func StoreArgv(t *registry.Tenant, leg string, cfg UnitConfig) (Store, error) {
 		return Store{}, err
 	}
 	cfg, tp := p.cfg, p.tp
+	bind, err := StoreBindFor(t)
+	if err != nil {
+		return Store{}, err
+	}
 
 	switch leg {
 	case LegQdrant:
@@ -236,8 +274,9 @@ func StoreArgv(t *registry.Tenant, leg string, cfg UnitConfig) (Store, error) {
 			Env: map[string]string{
 				"QDRANT__SERVICE__HTTP_PORT": strconv.Itoa(t.Ports.QdrantHTTP),
 				"QDRANT__SERVICE__GRPC_PORT": strconv.Itoa(t.Ports.QdrantGRPC),
+				"QDRANT__SERVICE__HOST":      bind.QdrantHost,
 			},
-			EnvOrder: []string{"QDRANT__SERVICE__HTTP_PORT", "QDRANT__SERVICE__GRPC_PORT"},
+			EnvOrder: []string{"QDRANT__SERVICE__HTTP_PORT", "QDRANT__SERVICE__GRPC_PORT", "QDRANT__SERVICE__HOST"},
 			// The image's entrypoint.sh resolves its own paths relative to
 			// /qdrant, and apptainer starts a runscript in the caller's cwd.
 			Args:       []string{"/bin/sh", "-c", "cd /qdrant && exec ./entrypoint.sh"},
@@ -296,6 +335,7 @@ func StoreArgv(t *registry.Tenant, leg string, cfg UnitConfig) (Store, error) {
 				"-Expack.security.enabled=false",
 				"-Ehttp.port=" + strconv.Itoa(t.Ports.ESHTTP),
 				"-Etransport.port=" + strconv.Itoa(t.Ports.ESTransport),
+				"-Enetwork.host=" + bind.ESNetworkHost,
 				"-Epath.repo=" + repo,
 			},
 			ProcessEnv: apptainerProcessEnv(cfg),

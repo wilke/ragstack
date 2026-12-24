@@ -639,6 +639,65 @@ group- or world-writable; anything else that exists at that path, a malformed
 line, or a value that is not a plain absolute path stops the run (exit 2). An
 absent file means the defaults.
 
+### Where a tenant's own stores listen (`stores.bind`)
+
+Advisory: GHSA-w4w3-v9g6-hx87. The rules:
+
+- A tenant's **own** (exclusive) qdrant and elasticsearch listen on
+  **loopback** unless its row says otherwise. Every launch description renders
+  it the same way — the units, the instance supervisor, `render up-sh`,
+  `ops/coconut/restore.sh` and `apptainer/new-tenant.sh`:
+  qdrant gets `QDRANT__SERVICE__HOST=127.0.0.1` (its HTTP and gRPC listeners),
+  elasticsearch gets `-Enetwork.host=_local_` (its HTTP and transport listeners,
+  on 127.0.0.1 and ::1). A local postgres already binds 127.0.0.1.
+- `stores.bind` in the row is the choice: absent (the default, and how
+  every existing row reads) means `loopback`; `all` means every interface
+  (0.0.0.0). Change it with
+  `ragstack-ctl tenant set-store-bind <t> loopback|all` (CLI-only, registry
+  only, sets `restart_pending`). A row with `stores.bind` is refused by an
+  older ctl binary, so set `all` only once every ctl on the host knows the
+  field.
+- The SHARED stores (:6333, :6343, :9200) are not a tenant's and are not
+  changed by this.
+- Every client of a tenant store on this host connects to
+  `http://localhost:<port>` or `127.0.0.1` (the registry's store URLs are
+  loopback by contract), and all of those keep working on loopback. A client
+  on another host does not: find one before restarting (step 1 below).
+- **Installing the ctl restarts nothing.** A running store keeps its address
+  until it is next started: `tenant start|restart`, the zombie heal inside a
+  start step, `fleet start --all` at boot (it starts only what is not
+  running), or systemd's `Restart=on-failure` for a systemd-supervised unit.
+  After the next host reboot every tenant's own stores come back on loopback.
+- `ragstack-ctl doctor <t>` raises `store_listens_non_loopback` (warn, blocks
+  no op) for an own store whose listener is not loopback while the row says
+  `loopback`. It reads the kernel's socket table and does not contact the
+  store.
+
+Rolling one tenant (`<t>`; its ports are in `tenant show <t>`: qdrant http +1,
+grpc +2, es http +3, transport +4 of the block base):
+
+```bash
+# 0. which of its stores still listen on a non-loopback address
+ops/coconut/ctl-as-svc.sh doctor <t>        # store_listens_non_loopback rows
+ss -ltnH '( sport = :<qhttp> or sport = :<qgrpc> or sport = :<eshttp> or sport = :<estransport> )'
+
+# 1. no peer may come from another host (every peer address must be 127.0.0.1 / ::1)
+ss -tnH state established '( sport = :<qhttp> or sport = :<qgrpc> or sport = :<eshttp> )'
+
+# 2. restart the two store legs; the API answers 503 for the store while it is down
+ops/coconut/ctl-as-svc.sh tenant restart <t> --only qdrant,es --dry-run
+ops/coconut/ctl-as-svc.sh tenant restart <t> --only qdrant,es
+
+# 3. verify: 127.0.0.1:<port> (and [::1]:<port> for es) only — no 0.0.0.0, *, or [::]
+ss -ltnH '( sport = :<qhttp> or sport = :<qgrpc> or sport = :<eshttp> or sport = :<estransport> )'
+ops/coconut/ctl-as-svc.sh doctor <t>        # no store_listens_non_loopback
+curl -fsS http://localhost:<qhttp>/readyz && curl -fsS "http://localhost:<eshttp>/_cluster/health?wait_for_status=yellow&timeout=30s"
+```
+
+A tenant that is still hand-started (`supervisor: manual`) gets the bind at
+its next `restore.sh --tenant <t> --only stores` start of a stopped store.
+To go back for one tenant: `tenant set-store-bind <t> all`, then step 2.
+
 ---
 
 ## 6. Publish the first gateway generation
