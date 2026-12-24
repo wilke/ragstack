@@ -52,8 +52,8 @@
 // collection fails with an availability error (store or embedder
 // timeout/unreachable/5xx, or the deadline), the other leg is fused alone
 // and Result.Degraded gets one {component: "vector"|"text", reason:
-// timeout|unreachable|error} per component. These two component values are
-// not in the contract until step P21.
+// timeout|unreachable|error} per component (the contract's values since
+// step P21: wire.ComponentVector, wire.ComponentText).
 //
 // # Deliberate differences from Python
 //

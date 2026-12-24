@@ -86,6 +86,13 @@ func goldenCases() []goldenCase {
 		{"retrieve_glossary_degraded", "retrieve_response.json", "", wire.RetrieveResponse{Sources: []wire.Source{src3, src2},
 			RerankerModel: s("bge-reranker-v2-m3"),
 			Degraded:      []wire.DegradedEntry{{Component: "embedding", Reason: "embedding_input_too_long: chars=9100 limit=8000 collection=open-access"}}}},
+		// A partial retrieval leg (plan 5.2, P21): QUERY_PARTIAL_LEGS=true only.
+		{"retrieve_partial_leg", "retrieve_response.json", "", wire.RetrieveResponse{Sources: []wire.Source{src1},
+			Degraded: []wire.DegradedEntry{{Component: wire.ComponentVector, Reason: wire.ReasonTimeout}}}},
+		{"query_partial_legs", "query_response.json", "", wire.QueryResponse{Answer: "ACE2 binding is mediated by the receptor-binding domain.",
+			Sources: []wire.Source{src1, src2}, RewrittenQueries: []string{"spike receptor"},
+			Degraded: []wire.DegradedEntry{{Component: wire.ComponentVector, Reason: wire.ReasonUnreachable},
+				{Component: wire.ComponentText, Reason: wire.ReasonError}}}},
 		{"retrieve_empty", "retrieve_response.json", "", wire.RetrieveResponse{}},
 		{"collections", "collections_response.json", "", wire.CollectionsResponse{Default: "open-access", Collections: []wire.CollectionInfo{
 			{ID: "open-access", Label: "Open access (tok512)", Model: "nvidia/llama-nemotron-embed-8b", Dim: 4096,

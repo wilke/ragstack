@@ -8,22 +8,22 @@ import (
 	"github.com/ragstack/ragstack/internal/tenantapi/embed"
 	"github.com/ragstack/ragstack/internal/tenantapi/text"
 	"github.com/ragstack/ragstack/internal/tenantapi/vector"
+	"github.com/ragstack/ragstack/internal/tenantapi/wire"
 )
 
-// Leg names, as the error and the (future, P21) degraded component name
-// them. The embedding call is part of the vector leg (plan 5.2).
+// Leg names, as the error names them. The embedding call is part of the
+// vector leg (plan 5.2).
 const (
 	LegVector = "vector"
 	LegText   = "text"
 )
 
-// Degraded components for a partial-legs answer (plan 5.2). They are NOT in
-// the contract's DegradedComponent enum until step P21; they are emitted
-// only with QUERY_PARTIAL_LEGS=true, which no comparison run or tenant uses
-// before P21 lands.
+// Degraded components for a partial-legs answer (plan 5.2): the contract's
+// DegradedEntry.component values since step P21, taken from wire so there is
+// one spelling. Emitted only with QUERY_PARTIAL_LEGS=true.
 const (
-	ComponentVector = "vector"
-	ComponentText   = "text"
+	ComponentVector = wire.ComponentVector
+	ComponentText   = wire.ComponentText
 )
 
 // LegError is a failed leg: which leg, which collection (registry id, ""
