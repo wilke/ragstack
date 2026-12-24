@@ -57,9 +57,6 @@ import (
 // returns more in places; see the step's report and the golden test's
 // difference list.
 
-// DetailInsufficientRole is security.py require_role's 403 detail.
-const DetailInsufficientRole = "insufficient role for this resource"
-
 // Bounds of the admin and statistics handlers.
 const (
 	// ProbeTimeout bounds one dependency or store liveness probe
