@@ -68,7 +68,7 @@ import from.
 |---|---|
 | `contracts/` | `openapi.yaml` + JSON schemas (`additionalProperties: false`) + fixtures. **Source of truth for the API surface.** |
 | `python/` | Python / FastAPI server — the API tenants run today, feature-frozen since 2026-12-23 (security fixes only, ADR-0016 decision 4) — and the Python programs run as CWL workflow steps in the tools image (loaders, tokenizers, chunkers, and for now the embed and load steps; ADR-0016 decision 2) |
-| `go/` | `cmd/ragstack-api` + `internal/tenantapi/`: the Go tenant API (ADR-0016), phase 1 (read path) in progress. `cmd/ragstack-ctl` + `internal/ctl/`: the control plane (ADR-0007). `cmd/api` + `internal/{api,auth,config,grading}`: the old frozen scaffold, still in the tree, which ADR-0016 deletes (plan step P23) |
+| `go/` | `cmd/ragstack-api` + `internal/tenantapi/`: the Go tenant API (ADR-0016), phase 1 (read path) in progress. `cmd/ragstack-ctl` + `internal/ctl/`: the control plane (ADR-0007). `cmd/api` + `internal/{api,auth,config,grading}`: the old frozen scaffold, still in the tree, which ADR-0016 deletes (plan step P23). `cmd/ragstack-compare`, `cmd/ragstack-load`: the comparison and load tools (plan P24, P25); `internal/settings`: the one Go settings definition shared by the tenant API and the ctl (P2); `cmd/mcp`: a standalone MCP server over the HTTP API |
 | `conformance/` | pytest + httpx, over HTTP, against a running server; selected by env var, no imports from the implementation |
 | `sidecars/` | Independent FastAPI model services (embedding, cross-encoder, legacy FAISS) |
 | `cwl/` | CWL tool + workflow definitions for the workflow-engine ingest path |
@@ -163,7 +163,7 @@ it created yesterday as an outage is wrong; that is the restore path working.
 ### 4.0 Serving plane (ADR-0016)
 
 [ADR-0016](adr/0016-go-serving-plane.md) (Accepted 2026-12-23; supersedes in part
-ADR-0006 decisions 3 and 4) decides:
+ADR-0006 decisions 3 and 4 with amendments 4a and 4b) decides:
 
 - **The tenant API is Go, written fresh:** `go/cmd/ragstack-api` and
   `go/internal/tenantapi/`, per the phase-1 plan
@@ -183,17 +183,21 @@ Phases (ADR-0016 decision 4), and where `main` stands at `dcd2e63`:
 
 | Phase | Scope | At `main` |
 |---|---|---|
-| 1 | Read path: the 16 read operations | Code implemented in #1084–#1108 (plan steps P2–P21, P24, P25; #1084 is the plan, #1085 the ADR). Every one of the 16 has a Go handler; `GET /v1/ingest/{job_id}` and `GET /v1/jobs` are not served when `JOB_STORE_BACKEND=memory` (`go/internal/tenantapi/app/listings.go`). Not yet merged: P22 (split front and CI), P23 (delete the scaffold), P26 (key digests, stage B) |
+| 1 | Read path: the 16 read operations and what they depend on | Handlers implemented in #1086–#1108 (plan steps P2–P21, P24, P25; #1084 is the plan, #1085 the ADR). Every one of the 16 has a Go handler; `GET /v1/ingest/{job_id}` and `GET /v1/jobs` are not served when `JOB_STORE_BACKEND=memory` (`go/internal/tenantapi/app/listings.go`). Not yet merged: P22 (split front and CI), P23 (delete the scaffold), P26 (key digests, stage B) |
 | 2 | Ingest through Shock and GoWe, and collection writes | Not started |
 | 3 | Sharing and admin operations | Not started |
 | not ported for now | graph (4 operations), grading (11 operations) | Python-served; "the Python API cannot be removed while a tenant uses them" |
 
-Every contract operation without a Go handler answers **501** from `ragstack-api`
-(`go/internal/tenantapi/httpapi/router.go` `notImplemented`). Until the write routes
+A phase-1 operation this build does not serve (today: the two job routes under
+`JOB_STORE_BACKEND=memory`) answers **501** from `ragstack-api`
+(`go/internal/tenantapi/httpapi/router.go` `notImplemented`), never 404, so a gateway path
+split cannot fall through silently. Operations outside phase 1 are not routed at all: 404
+(405 when the path exists under another method). Until the write routes
 exist, serving reads from Go means a per-path split at the gateway or a comparison-only
 deployment, and "no tenant is pointed wholly at Go before then" (decision 5). The Go API
 performs no DDL, backfill or boot-time repair on shared files, and a tenant must be
-switchable between the two servers on the same stores with no migration step.
+switchable between the two servers, both ways, on the same stores, registry files, ACL
+and job stores, with no migration step.
 `go/cmd/ragstack-compare` and `go/cmd/ragstack-load` compare two implementations query by
 query and measure latency and throughput.
 

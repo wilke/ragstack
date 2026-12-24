@@ -14,16 +14,17 @@ parallelizable**, whether it distinguishes **single vs bulk** operation, and a
 > **Serving plane (ADR-0016, Accepted 2026-12-23).** The tenant API moves to Go, written
 > fresh (`go/cmd/ragstack-api`, `go/internal/tenantapi/`); Python "remains only where it
 > is used as a program, not a server": the loaders, tokenizers, chunkers and, for now, the
-> embed and load steps, run as CWL workflow steps inside the tools image. Phase 1 (the 16
-> read operations) is implemented in #1084–#1108 (plan steps P2–P21, P24, P25 of
-> [design/go-api-phase1.md](design/go-api-phase1.md)); phase 2 (ingest and collection
+> embed and load steps, run as CWL workflow steps inside the tools image. The phase-1
+> handlers (the 16 read operations) are implemented in #1086–#1108 (#1084 is the plan,
+> [design/go-api-phase1.md](design/go-api-phase1.md), #1085 the ADR; plan steps P22, P23
+> and P26 are open); phase 2 (ingest and collection
 > writes) and phase 3 (sharing and admin) have not started, graph and grading are not
 > ported, and the old scaffold (`go/cmd/api`, `go/internal/{api,auth,config,grading}`) is
 > still in the tree until plan step P23 deletes it. The `python/ragstack/api/` request
 > handling cited below is therefore the **Python serving path tenants run today**,
 > feature-frozen since 2026-12-23 ("it receives security fixes only. New API features are
-> built in Go"); the per-path split or comparison-only interim and the 501 for unported
-> operations are in [ARCHITECTURE.md §4.0](ARCHITECTURE.md#40-serving-plane-adr-0016).
+> built in Go"); the per-path split or comparison-only interim and the 501 for unserved
+> phase-1 operations are in [ARCHITECTURE.md §4.0](ARCHITECTURE.md#40-serving-plane-adr-0016).
 >
 > **Verified against `main` @ `22b44be` on 2026-09-23; updated against `f3fb936` on
 > 2026-10-04 for #642–#654 (ADR-0010 tool-image binding, the `chunk_method` enum,
@@ -2324,7 +2325,8 @@ before. The old Go scaffold accepts the field and ignores it
 (`go/internal/api/request.go` `RetrieveRequest.RewriteStrategies`): it has no
 rewriters. The ADR-0016 Go tenant API ports them
 (`go/internal/tenantapi/generate/rewrite.go`) and caps the list at
-`wire.MaxRewriteStrategies = 8` (`go/internal/tenantapi/wire/decode.go`).
+`wire.MaxRewriteStrategies = 8` (`go/internal/tenantapi/wire/query.go`, enforced in
+`wire/decode.go`).
 
 **Algorithm / workflow:**
 1. `_expand_query(query, rewrite_strategies, rewriters)` (stage `rewrite`)
@@ -3139,7 +3141,7 @@ flowchart TD
 
 **The control plane, `ragstack-ctl`** (`go/cmd/ragstack-ctl`, `go/internal/ctl/**`, contract `contracts/ctl/openapi.yaml`, conformance `conformance/ctl/`): ADR-0007 is *Proposed* but largely implemented. One Go static binary is both CLI and daemon (`serve`, bound to `127.0.0.1:23990`, a non-loopback bind refused without an explicit flag). It owns: tenant create / start / stop / restart / backup / restore-as-fresh / handover / decommission-as-quarantine, credentials (`key mint|revoke`, `admin add|remove` editing a tenant's `ADMIN_SUBJECTS`, `sa create|disable|enable`), gateway render / apply / reload / rollback, boot persistence (`systemd --user` units under the `svcbvbrc` service account), `doctor`, `fleet`. `registry.json` (`contracts/ctl/schemas/registry.json`, `additionalProperties: false`; ports, stores with `ownership: exclusive|shared|unknown`, artifacts, tombstones, key fingerprints, `admin_subjects_count`) is the source of truth; `manifest.tsv`, units and nginx maps are projections. Its own authz is a deny-by-default 27-row operation × role matrix over two roles, `viewer` and `operator` (`go/internal/ctl/authz/matrix_gen.go`); a valid but unenrolled credential is 403; a browser session is read-only and every mutation re-presents an operator ctl key; both credentials together → 400.
 
-**What the ctl does NOT own: collection contents.** *"The ctl manages; it does not query"* is enforced as a fixed name→route table, `go/internal/ctl/drivers/tenantapi.go::routes` (L59-93): `GET /health`, `GET /v1/version`, `GET /v1/health/deep`, `GET /v1/collections` (`counts=false` for inventory; one `counts=true` call), `POST /v1/admin/service-accounts`, `POST …/{subject}/disable|enable`, `GET /v1/jobs` (a handover refuses over a running ingest), and — for the sandbox `selftest` only, origin restricted to the sandbox port block (`sandboxOrigin`) — `POST /v1/ingest` + `GET /v1/ingest/{id}`. A path not in the table cannot be reached; `%s` substitutions are validated against a narrow regex and `PathEscape`d; credentials go only to the tenant's registered loopback origin, no redirects. There is no search, retrieve or query route, so the ctl cannot become the federation gateway ADR-0005 deferred. On the tenant side, the only route added for it is `GET /v1/version` (`routers/version.py`; any credential, no role; Python-only in v1, and now also served by the ADR-0016 Go tenant API, `go/internal/tenantapi/httpapi/router.go`).
+**What the ctl does NOT own: collection contents.** *"The ctl manages; it does not query"* is enforced as a fixed name→route table, `go/internal/ctl/drivers/tenantapi.go::routes` (L59-93): `GET /health`, `GET /v1/version`, `GET /v1/health/deep`, `GET /v1/collections` (`counts=false` for inventory; one `counts=true` call), `POST /v1/admin/service-accounts`, `POST …/{subject}/disable|enable`, `GET /v1/jobs` (a handover refuses over a running ingest), and — for the sandbox `selftest` only, origin restricted to the sandbox port block (`sandboxOrigin`) — `POST /v1/ingest` + `GET /v1/ingest/{id}`. A path not in the table cannot be reached; `%s` substitutions are validated against a narrow regex and `PathEscape`d; credentials go only to the tenant's registered loopback origin, no redirects. There is no search, retrieve or query route, so the ctl cannot become the federation gateway ADR-0005 deferred. On the tenant side, the only route added for it is `GET /v1/version` (`routers/version.py`; any credential, no role; Python-only in v1, and now also served by the ADR-0016 Go tenant API, `go/internal/tenantapi/httpapi/health.go` `versionHandler`).
 
 **Diagram:**
 ```mermaid
