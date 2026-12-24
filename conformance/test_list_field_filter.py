@@ -85,6 +85,7 @@ def _retrieve(base_url: str, headers: dict[str, str], cid: str, filters: dict) -
 
 
 @pytest.mark.needs_write
+@pytest.mark.needs_shared_stores
 def test_a_scalar_filter_matches_one_element_of_a_list_field(
     scratch: str, base_url: str, auth_headers: dict[str, str]
 ) -> None:
@@ -98,6 +99,7 @@ def test_a_scalar_filter_matches_one_element_of_a_list_field(
 
 
 @pytest.mark.needs_write
+@pytest.mark.needs_shared_stores
 def test_a_list_filter_matches_by_membership_and_a_miss_is_empty(
     scratch: str, base_url: str, auth_headers: dict[str, str]
 ) -> None:

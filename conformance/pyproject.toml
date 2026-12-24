@@ -24,5 +24,6 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = ["."]
 markers = [
     "needs_write: the test issues a write (POST/PUT/PATCH/DELETE other than the read-only POST /v1/query and /v1/retrieve) or uses a fixture that does; a read-only implementation runs the suite with -m 'not needs_write'",
+    "needs_shared_stores: the test seeds documents through the write side (ingest) and reads them back through a phase-1 read route; skipped only in the reduced split-front run (SPLIT_FRONT_STORES=memory: each process has its own in-memory stores), runs against one server and in the full split run",
     "grading: the grading resources (docs/plans/grading-ui.md); select alone with -k grading or -m grading",
 ]

@@ -164,6 +164,34 @@ def pytest_report_collectionfinish(config: pytest.Config) -> list[str]:
     return [_CTL_IGNORED_NOTE] if config.stash.get(_ctl_ignored, False) else []
 
 
+def reduced_split_stores() -> bool:
+    """True in the REDUCED split-front run: the write side and the phase-1
+    read side are two processes (``RAGSTACK_IMPL`` != ``RAGSTACK_WRITE_IMPL``)
+    and each has its own in-memory vector and text store
+    (``SPLIT_FRONT_STORES=memory``, run_split_front.sh). What one ingests the
+    other cannot see. False for one server and for the full split run, whose
+    processes share a Qdrant and an Elasticsearch."""
+    return os.environ.get("SPLIT_FRONT_STORES") == "memory" and _impl() != _write_impl()
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """``needs_shared_stores``: skip, before any fixture seeds, in the reduced
+    split-front run only. Everywhere else (one server, the full split run on
+    shared Qdrant + Elasticsearch) the test runs."""
+    if not reduced_split_stores():
+        return
+    skip = pytest.mark.skip(reason=(
+        "needs_shared_stores: seeds documents through the write side "
+        f"({_write_impl()!r}) and reads them back through {_impl()!r}; with "
+        "SPLIT_FRONT_STORES=memory each process has its own vector/text store, so "
+        "the read cannot see the seed. Runs in the full split run (shared Qdrant + "
+        "Elasticsearch) and against one server."
+    ))
+    for item in items:
+        if item.get_closest_marker("needs_shared_stores"):
+            item.add_marker(skip)
+
+
 def skip_no_credential(reason: str) -> NoReturn:
     """Skip because the principal this assertion needs is absent or too weak.
 

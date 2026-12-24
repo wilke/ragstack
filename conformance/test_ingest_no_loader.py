@@ -157,6 +157,7 @@ def test_the_same_bytes_as_txt_complete(scratch: _Scratch) -> None:
 
 
 @pytest.mark.needs_write
+@pytest.mark.needs_shared_stores
 def test_a_jats_xml_article_completes(scratch: _Scratch) -> None:
     pmcid = f"PMC{secrets.token_hex(4)}"
     body = scratch.ingest(f"{pmcid}.xml", JATS_ARTICLE.format(pmcid=pmcid, prose=PARAGRAPH * 10))

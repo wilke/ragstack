@@ -64,13 +64,24 @@ REPO="$(cd "$HERE/.." && pwd)"
 PYTHON="${PYTHON:-python}"
 GO_API="${RAGSTACK_GO_API:-$REPO/go/bin/ragstack-api}"
 
+# The triple is picked now, but +1 and +2 are bound only after the main suite,
+# by which time thousands of outbound connections (front -> APIs, APIs -> stub)
+# have taken ephemeral local ports; a pick inside the ephemeral range can be
+# gone by then (EADDRINUSE on the gowe-guard boot, once in three runs). So pick
+# BELOW that range: 30001 up to its low end.
 free_port() {
   "$PYTHON" - <<'PY'
 import random
 import socket
 
+try:
+    with open("/proc/sys/net/ipv4/ip_local_port_range") as f:
+        eph_lo = int(f.read().split()[0])
+except (OSError, ValueError, IndexError):
+    eph_lo = 32768
+hi = max(eph_lo - 3, 30100)
 for _ in range(200):
-    p = random.randint(30001, 60000)
+    p = random.randint(30001, hi)
     ok = True
     for q in (p, p + 1, p + 2):
         s = socket.socket()
@@ -127,6 +138,13 @@ if [[ "${1:-}" == "--serve" ]]; then
   # (it warns at boot). MODEL_URL_ALLOWLIST_PORTLESS_ANY is the Go setting a
   # switching tenant with portless entries sets; without it the two halves
   # run different policies and the comparison is about configuration.
+  # Checked 2026-12-24 (after D3, one unbuildable entry no longer 503s the
+  # listing): the suite is green WITHOUT it too, because no test reads a
+  # collection on a localhost:<port> model through Go; they only create, list
+  # and delete one. A vector/hybrid read of such a collection is where the two
+  # policies differ (Go strict: 503 "collection configuration unavailable",
+  # Python: calls the endpoint). Kept so a test that adds such a read compares
+  # the implementations, not two allowlist policies. =false shows the strict rule.
   export MODEL_URL_ALLOWLIST_PORTLESS_ANY="${MODEL_URL_ALLOWLIST_PORTLESS_ANY:-true}"
   export COLLECTION_STORE_BACKEND=sqlite COLLECTION_STORE_PATH="$STATE/registry.db"
   export USER_STORE_BACKEND=sqlite USER_STORE_PATH="$STATE/acl.db"
