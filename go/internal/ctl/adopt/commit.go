@@ -359,6 +359,9 @@ func carryOver(next, prev *registry.Tenant, over Overrides) {
 		next.Stores.Qdrant.Capabilities = prev.Stores.Qdrant.Capabilities
 	}
 	keepQdrantDataDir(next, prev)
+	// stores.bind is a recorded decision, not a probe (GHSA-w4w3-v9g6-hx87);
+	// adoption never derives it, so a re-adoption keeps it.
+	next.Stores.Bind = prev.Stores.Bind
 	if !over.confirmed("elasticsearch") {
 		next.Stores.Elasticsearch.Capabilities = prev.Stores.Elasticsearch.Capabilities
 	}

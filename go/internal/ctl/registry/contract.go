@@ -83,6 +83,7 @@ func ServerImageNamePattern() *regexp.Regexp { return reServerImageName }
 // Enums, byte-identical to the schema's.
 var (
 	enumOwnership     = []string{"exclusive", "shared", "unknown"}
+	enumStoreBind     = []string{StoreBindLoopback, StoreBindAll}
 	enumPGKind        = []string{PostgresKindSQLite, PostgresKindLocal, PostgresKindExternal}
 	enumPGOwnership   = []string{OwnershipExclusive, OwnershipExternal}
 	enumUIMode        = []string{UIModeStatic, UIModeDev, UIModeExternal}
@@ -478,6 +479,10 @@ func (c *contractCheck) tenant(ptr, key string, t *Tenant) {
 	}
 
 	c.postgres(ptr+"/stores/postgres", t.Stores.Postgres)
+	// stores.bind is optional: absent is the loopback default.
+	if t.Stores.Bind != "" {
+		c.enum(ptr+"/stores/bind", t.Stores.Bind, enumStoreBind)
+	}
 
 	c.enum(ptr+"/ui/mode", t.UI.Mode, enumUIMode)
 	c.nullPort(ptr+"/ui/port", t.UI.Port)

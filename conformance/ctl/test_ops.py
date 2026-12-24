@@ -1746,7 +1746,7 @@ async def test_create_refuses_a_name_that_is_taken(
     [
         "artifact-prepare", "create-sandbox", "set-ui-mode", "set-bind",
         "set-supervisor", "env-pg-password", "image-prepare",
-        "env-set-surface", "env-unset-surface", "set-store-dir",
+        "env-set-surface", "env-unset-surface", "set-store-dir", "set-store-bind",
     ],
 )
 async def test_a_cli_only_op_has_no_http_route(

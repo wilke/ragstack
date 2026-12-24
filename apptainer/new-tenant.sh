@@ -684,6 +684,7 @@ start qdrant-$NAME "\$IMG/qdrant.sif" \\
     --bind "\$TDIR/qdrant/snapshots:/qdrant/snapshots" \\
     --env QDRANT__SERVICE__HTTP_PORT=$PORT_QDRANT_HTTP \\
     --env QDRANT__SERVICE__GRPC_PORT=$PORT_QDRANT_GRPC \\
+    --env QDRANT__SERVICE__HOST=127.0.0.1 \\
     -- /bin/sh -c 'cd /qdrant && exec ./entrypoint.sh'
 
 # ES config must carry the image's files before first start (an empty bind
@@ -703,7 +704,8 @@ start elasticsearch-$NAME "\$IMG/elasticsearch.sif" \\
         -Ediscovery.type=single-node \\
         -Expack.security.enabled=false \\
         -Ehttp.port=$PORT_ES_HTTP \\
-        -Etransport.port=$PORT_ES_TRANSPORT
+        -Etransport.port=$PORT_ES_TRANSPORT \\
+        -Enetwork.host=_local_
 EOF
     if [[ "$STORE_KIND" == postgres-local ]]; then
         cat <<EOF

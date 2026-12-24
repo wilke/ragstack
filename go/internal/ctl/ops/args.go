@@ -466,6 +466,12 @@ var argSchemas = map[string]argSpec{
 	"set-bind": {Verb: "set-bind", Fields: []argField{
 		{Name: "bind", Kind: argString, Required: true, Enum: apiBinds},
 	}},
+	// set-store-bind records stores.bind (ops/storebind.go): set-bind's shape
+	// for the tenant's own qdrant and elasticsearch. CLI-only: widening a
+	// store's listen address is a trusted-operator decision.
+	"set-store-bind": {Verb: "set-store-bind", Fields: []argField{
+		{Name: "bind", Kind: argString, Required: true, Enum: storeBinds},
+	}},
 	// set-supervisor corrects the ROW and touches no process. CLI-only for
 	// the reason the contract gives: it is the repair for a row that
 	// disagrees with the host, and the account that can see which of the two
@@ -536,7 +542,8 @@ var ContractVerbs = []string{
 // route: the contract lists them under `x-ctl-cli-op-args` and the ops router
 // (api/jobs.go's opVerbs) does not know them, so POST …/ops/<verb> is 422.
 var CLIVerbs = []string{"artifact-prepare", "create-sandbox", "set-ui-mode", "set-bind", "set-supervisor",
-	"env-pg-password", "image-prepare", "env-set-surface", "env-unset-surface", "set-store-dir"}
+	"env-pg-password", "image-prepare", "env-set-surface", "env-unset-surface", "set-store-dir",
+	"set-store-bind"}
 
 // ---------------------------------------------------------------- helpers
 
