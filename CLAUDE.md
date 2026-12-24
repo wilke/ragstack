@@ -27,7 +27,7 @@ RAGStack is a **polyglot monorepo** with two parallel implementations of the sam
 - `sidecars/` — three Python microservices (`embedding/`, `crossencoder/`, `faiss/`) that both implementations call as model backends.
 - `deploy/` — Docker Compose split into layered files: `docker-compose.infra.yml` (Qdrant/ES/Neo4j/Postgres/Redis), `docker-compose.sidecars.yml`, and `docker-compose.{python,go}.yml` for the API. They are **stacked with multiple `-f` flags**, not used standalone.
 
-When changing the API: update `contracts/openapi.yaml` + the relevant schema in `contracts/schemas/` first, then implement in both `python/` and `go/`, then verify with conformance against each.
+When changing the API: update `contracts/openapi.yaml` + the relevant schema in `contracts/schemas/` first, then implement per [ADR-0016](docs/adr/0016-go-serving-plane.md): new API features are frozen on Python (security fixes only); the Go API is being built per `docs/design/go-api-phase1.md`. Verify with conformance.
 
 ## Common commands
 

@@ -153,7 +153,7 @@ Each unit: multi-agent build (map→implement→adversarial verify→fix) + an i
 
 ## What works today (end-to-end)
 
-- **Monorepo scaffold**: Python (FastAPI, port `8000`) + Go (Chi, port `8080`) implementations of a shared OpenAPI 3.1 contract under `contracts/`.
+- **Monorepo scaffold**: Python (FastAPI, port `8000`) implementation of a shared OpenAPI 3.1 contract under `contracts/`; the Go API is not a peer — it is being rebuilt per [ADR-0016](docs/adr/0016-go-serving-plane.md) and `docs/design/go-api-phase1.md`, and no tenant runs it.
 - **Conformance suite**: HTTP black-box tests in `conformance/` runnable against either implementation via `RAGSTACK_BASE_URL`/`RAGSTACK_IMPL`.
 - **Two deployment paths**:
   - Docker Compose (`make up-python` / `make up-go` / `make infra-up`).
