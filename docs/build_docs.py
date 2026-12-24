@@ -101,6 +101,11 @@ PAGES = [
         blurb="Three component diagrams one level below the architecture map: a document to indexed chunks, where the chunks land, and a question to chunks.",
     ),
     dict(
+        src="diagrams/gowe-embedding-workflow.md", out="diagrams/gowe-embedding-workflow.html", label="Overview",
+        card="GoWe embedding workflow — embed, then load",
+        blurb="The offline embed plane: embed-bulk.cwl scattered over document shards on GoWe writes embedding files, and a separate load-embeddings.cwl stage loads them into Qdrant and Elasticsearch.",
+    ),
+    dict(
         src="GLOSSARY.md", out="glossary.html", label="Glossary",
         card="Glossary",
         blurb="Tenant, collection, store: the words the access-control model rests on, and the failure each one exists to name.",
@@ -123,7 +128,7 @@ PAGES = [
     dict(
         src="adr/README.md", out="adr/index.html", label="Decisions",
         card="Architecture Decision Records",
-        blurb="Why the system is shaped the way it is: execution topology, collection identity, access control, users and shares, tenant anatomy, the control plane, prompt templates.",
+        blurb="Why the system is shaped the way it is: execution topology, collection identity, access control, users and shares, tenant anatomy, the control plane, prompt templates, registry selection for bulk workers, tool-image binding and provenance, a document and chunk registry, and the proposed per-collection stores, backups and loads; the Go serving plane.",
     ),
     dict(
         src="adr/0001-execution-topology.md", out="adr/0001-execution-topology.html", label="ADR 0001 · Superseded by 0006",
