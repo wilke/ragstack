@@ -100,6 +100,8 @@ type Settings struct {
 	UploadContentTypes                    []string                  `env:"UPLOAD_CONTENT_TYPES"`
 	IngestConcurrency                     int                       `env:"INGEST_CONCURRENCY"`
 	IngestShardSize                       int                       `env:"INGEST_SHARD_SIZE"`
+	IngestBackend                         string                    `env:"INGEST_BACKEND"`
+	GoweURL                               string                    `env:"GOWE_URL"`
 	TenantMaxConcurrency                  int                       `env:"TENANT_MAX_CONCURRENCY"`
 	MaxTopK                               int                       `env:"MAX_TOP_K"`
 	MaxChunkIds                           int                       `env:"MAX_CHUNK_IDS"`

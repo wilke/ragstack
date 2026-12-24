@@ -408,6 +408,14 @@ func buildRead(c Config, log *slog.Logger, acl aclstore.Store) (rs *readStack, h
 		hs[k] = h
 	}
 	// --- end P19 ---
+	// Admin and statistics routes (step P20).
+	adm, err := adminHandlers(adminDeps{st: s, log: log, az: az, vec: rs.vec, txt: txt, rerankers: rr, derived: derived})
+	if err != nil {
+		return nil, nil, err
+	}
+	for k, h := range adm {
+		hs[k] = h
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	rs.cancel = cancel
