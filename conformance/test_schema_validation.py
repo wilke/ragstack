@@ -10,6 +10,8 @@ import httpx
 import jsonschema
 import pytest
 
+from conftest import skip_unless_path_ingest_is_open
+
 
 pytestmark = pytest.mark.asyncio
 
@@ -73,10 +75,10 @@ async def test_ingest_schema(
 ) -> None:
     """POST /v1/ingest response conforms to ingest_response schema."""
     resp = await client.post("/v1/ingest", json={"source": "/tmp/test.txt"})
-    if resp.status_code == 503:
-        # No INGEST_ROOT on the target server → ingest is disabled by design, so
-        # there is no ingest_response body to validate.
-        pytest.skip("target server has no INGEST_ROOT; /v1/ingest disabled (503)")
+    # No INGEST_ROOT on the target server (ingest disabled by design), or a
+    # default principal that is not an admin (a server-path source takes the
+    # admin role) → there is no ingest_response body to validate.
+    skip_unless_path_ingest_is_open(resp)
     assert resp.status_code == 200
     _validate(resp.json(), schemas["ingest_response"], schemas)
 

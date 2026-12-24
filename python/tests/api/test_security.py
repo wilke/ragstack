@@ -153,6 +153,7 @@ def test_boot_is_quiet_about_doi_enrichment_when_fully_configured(monkeypatch, c
 # --- ingest_root: request-time gate + boot-time shape check ------------------ #
 
 
+@pytest.mark.usefixtures("path_ingest_admin")
 @pytest.mark.asyncio
 async def test_ingest_disabled_without_ingest_root(client, monkeypatch):
     """The real exposure: with no ingest_root, POST /v1/ingest must not run.
@@ -173,9 +174,10 @@ async def test_ingest_disabled_without_ingest_root(client, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_ingest_disabled_for_authenticated_caller_too(client, monkeypatch):
-    # Same gate with auth on: a valid key does not buy an unconfined read.
+    # Same gate with auth on: a valid admin key does not buy an unconfined read.
     monkeypatch.setattr(deps.settings, "ingest_root", "")
     monkeypatch.setattr(security.settings, "api_keys", ["s3cret"])
+    monkeypatch.setattr(security.settings, "api_key_roles", {"s3cret": "admin"})
 
     resp = await client.post(
         "/v1/ingest", json={"source": "/etc"}, headers={"X-API-Key": "s3cret"}
@@ -183,6 +185,7 @@ async def test_ingest_disabled_for_authenticated_caller_too(client, monkeypatch)
     assert resp.status_code == 503
 
 
+@pytest.mark.usefixtures("path_ingest_admin")
 @pytest.mark.asyncio
 async def test_ingest_accepted_when_ingest_root_set(client, monkeypatch, tmp_path):
     # The gate is exactly the empty root — a configured one still ingests.

@@ -1,10 +1,12 @@
 """End-to-end tenant isolation: cross-tenant reads/deletes are blocked, public
 is shared."""
 import asyncio
+from pathlib import Path
 
 import pytest
 
 from ragstack.api import security
+from tests.api.conftest import upload_text
 
 KEYS = {"alice": "ka", "bob": "kb", "public": "kp"}
 
@@ -31,8 +33,10 @@ def _h(tenant: str) -> dict:
 
 
 async def _ingest(client, tenant: str, path: str):
-    r = await client.post("/v1/ingest", json={"source": path}, headers=_h(tenant))
-    assert r.status_code == 200, r.text
+    # By upload: these tenants are `user`s, and a server-path source takes admin.
+    p = Path(path)
+    r = await upload_text(client, p.read_text(encoding="utf-8"), name=p.name, headers=_h(tenant))
+    assert r.status_code == 202, r.text
     job_id = r.json()["job_id"]
     for _ in range(100):
         s = (await client.get(f"/v1/ingest/{job_id}", headers=_h(tenant))).json()
@@ -77,12 +81,21 @@ async def test_unauthenticated_blocked(client):
 async def test_delete_is_tenant_scoped(client, tmp_path):
     f = tmp_path / "shared.txt"
     f.write_text("SHARED name document", encoding="utf-8")
-    # Both tenants ingest the same path → same doc_id, isolated by tenant.
-    await _ingest(client, "alice", str(f))
-    await _ingest(client, "bob", str(f))
+    # Both tenants hold the same path → same doc_id, isolated by tenant. Seeded
+    # through the app's ingestor: an upload is staged per job, so two uploads
+    # never share a doc id, and a by-path API ingest is admin-only.
+    from ragstack.api.main import app
+    from ragstack.ingestion.loaders import deterministic_doc_id
+    from ragstack.ingestion.manifest import build_manifest
+
+    for tenant in ("alice", "bob"):
+        job = await app.state.job_store.create(source=str(f), tenant_id=tenant)
+        results = await app.state.ingestor.ingest_manifest(
+            build_manifest(str(f)), job_id=job.job_id, tenant_id=tenant
+        )
+        assert [r.status for r in results] == ["completed"], results
 
     # doc_id is the loader's deterministic id for the resolved path.
-    from ragstack.ingestion.loaders import deterministic_doc_id
 
     doc_id = deterministic_doc_id(str(f.resolve()))
 

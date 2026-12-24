@@ -52,8 +52,10 @@ identity that an admin source names reaches every admin route (see
 
 - **Reads** (`/v1/query`, `/v1/retrieve`, `/v1/documents`, graph) return the
   caller's own tenant **plus** the shared world-readable **`public`** tenant.
-- **Writes/deletes** (`/v1/ingest`, `DELETE /v1/documents/...`) affect only the
-  caller's own tenant.
+- **Writes/deletes** (`/v1/ingest/upload`, `/v1/ingest`, `DELETE /v1/documents/...`)
+  affect only the caller's own tenant. Naming a server-side path on
+  `/v1/ingest` additionally takes the `admin` role — see
+  [POST /v1/ingest](#post-v1ingest).
 
 **Collection ownership** (ADR-0003 §2, ADR-0004). On top of the per-chunk tenant
 filter above, every collection carries an owner and is gated at resolution by the
@@ -178,8 +180,8 @@ admin](#operations--admin).
 | PUT | [`/v1/grading/tasks/{id}/verdict`](#grading) | reader (admin non-reader 403, else 404); batch `open` | Save/overwrite the caller's own verdict |
 | GET | [`/v1/grading/tasks/{id}/verdicts/{reader}`](#grading) | own row; any row for an admin once not `open`; else 404 | One reader's verdict row |
 | PUT | [`/v1/grading/tasks/{id}/adjudication`](#grading) | **admin** (reader 403, else 404); batch `adjudicating` | Save/overwrite the joint-read verdict |
-| POST | [`/v1/ingest`](#post-v1ingest) | authenticated; owner-or-admin on a named collection; **bearer** under `INGEST_BACKEND=gowe` | Ingest a path or Workspace reference (async job) |
-| POST | [`/v1/ingest/upload`](#post-v1ingestupload) | same as `/v1/ingest` | Upload files for ingestion (multipart, async job) |
+| POST | [`/v1/ingest`](#post-v1ingest) | **admin** for a server-side path (`INGEST_BACKEND=local`); under `INGEST_BACKEND=gowe` a **bearer**, owner-or-admin on the named collection | Ingest a path or Workspace reference (async job) |
+| POST | [`/v1/ingest/upload`](#post-v1ingestupload) | authenticated; owner-or-admin on a named collection; **bearer** under `INGEST_BACKEND=gowe` | Upload files for ingestion (multipart, async job) |
 | GET | [`/v1/ingest/{job_id}`](#get-v1ingestjob_id) | authenticated | Poll ingest job status |
 | GET | [`/v1/documents`](#get-v1documents--delete-v1documentsdoc_id) | authenticated | List indexed documents (paginated) |
 | DELETE | [`/v1/documents/{doc_id}`](#get-v1documents--delete-v1documentsdoc_id) | `write` on the resolved collection — `read` on the legacy shared surface | Delete a document + its chunks |
@@ -1612,6 +1614,7 @@ with a `job_id`. What a `source` *is*, and which gates run, depend on
 |---|---|---|
 | `source` | a file or directory path, resolved within `INGEST_ROOT` | a **Workspace reference** — `ws:///<user>/home/…` or `/<user>/home/…`; anything else is **400** |
 | Credential | API key or bearer | **bearer BV-BRC identity required** — the job is submitted to the engine *as the caller*; an API-key or keyless principal is **401** |
+| Role | **`admin` required** — anyone else is **403** | none (owner-or-admin on the target collection, as for uploads) |
 | `INGEST_ROOT` | **must be configured** — unset, every request is `503` | **never consulted**; nothing is read on the API host, the engine pre-stages the `ws://` source with the caller's token |
 | Where the work runs | in-process background task | the GoWe workflow engine |
 
@@ -1621,6 +1624,26 @@ whose text is retrievable back through `/v1/retrieve`. It is checked at request
 time (so it closes keyless deployments too, and cannot brick a running
 deployment that never ingests) and **only on the local path** — under `gowe`
 control never reaches it.
+
+**A server-side path is an admin's source** (GHSA-62h2-c8fv-hj87). The files
+under `INGEST_ROOT` are not scoped to any caller, so on the local backend
+`POST /v1/ingest` takes the `admin` role: any other principal gets **403**
+before anything else about the request is evaluated — the same body whatever
+`source` and `collection` name, with or without an `INGEST_ROOT` — and no job is
+created. Write access to a collection decides where documents may land, never
+which host files may be read. Everyone else ingests their own files with
+[`POST /v1/ingest/upload`](#post-v1ingestupload), which is unchanged. A keyless
+deployment's caller has `DEFAULT_ROLE` (default `user`), so path ingest there
+needs `DEFAULT_ROLE=admin`; a bearer principal never inherits `DEFAULT_ROLE`.
+Under `gowe` the `source` is a Workspace reference the engine fetches with the
+caller's own token — nothing on the API host is read — so no role is required
+there.
+
+For an admin too, **the upload staging area (`{INGEST_ROOT}/uploads`) is never
+part of a path ingest**: a `source` that resolves inside it fails the job
+(`UploadStagingError`, nothing ingested), and a directory walk — of
+`INGEST_ROOT` itself, say — skips everything under it. Symlinks are resolved
+before the check, on both sides.
 
 On the local backend a directory is ingested recursively
 (`.pdf`/`.txt`/`.md`/`.jsonl`), one document per item. Re-ingesting the same
@@ -1648,6 +1671,7 @@ own `GET /v1/collections`, so echoing it discloses nothing.
 **Poll `GET /v1/ingest/{job_id}`** with the returned `job_id` for progress; any principal of the submitter's tenant (and an admin) can read it — a foreign or unknown id answers **200** with `status: "unknown"`.
 
 ```bash
+# local backend: the key must carry the admin role (a server-side path source)
 curl -s "$BASE"/v1/ingest \
   -H 'X-API-Key: kp' -H 'Content-Type: application/json' \
   -d '{"source": "papers/2024_review.pdf", "collection": "my-papers"}'
@@ -1677,6 +1701,9 @@ of naming a server-side path. Each file is staged under a per-tenant, per-job
 directory below `INGEST_ROOT` with a sanitized, traversal-confined filename, then
 the same background ingest path runs over it — **202** with a `job_id`, polled at
 [`GET /v1/ingest/{job_id}`](#get-v1ingestjob_id) exactly as a path ingest is.
+The staged files are removed when the job reaches a terminal status (completed
+or failed), as they already were on a rejected upload; no path ingest can read
+them in between.
 Under `INGEST_BACKEND=gowe` the files go to the caller's Workspace and
 `INGEST_ROOT` is not used.
 
@@ -2334,7 +2361,7 @@ request produced, and the `Reference:` a user reads off an error screen; see
 | `204` | deleted: a document, a share, a group, a group member, a service-account state change, an unregistered collection, a grading batch |
 | `400` | a `filters` value outside the [supported grammar](#value-grammar-471) on `POST /v1/query` / `POST /v1/retrieve` (an object such as `{"gte": 2025}`, a float, `null`, a nested list, a boolean inside a list, a list mixing strings and integers, or a string for the integer field `year`); a malformed `?cursor=` on `GET /v1/documents` (generic on purpose — the supplied value is never reflected back); a `filters` key `GET /v1/chunks` refuses while `context_window > 0`; an invalid chunk config or a non-embedding model on `POST /v1/collections`; a `permission: owner` share; a group form (`@public`, `@group:`) as an ownership-transfer `subject`; a colon-free subject on `PATCH …/role`; both an API key and an `Authorization` credential in one request; a non-Workspace `source` under `INGEST_BACKEND=gowe`; a restore without a bearer credential |
 | `401` | missing, unknown or invalid credential; a disabled service account's key; or `POST /v1/collections/{id}/graph` reached with an API-key or keyless principal — the submission is made *as the user*, so there is no identity to submit with. Note the deliberate asymmetry with `POST /v1/collections/{id}/restore`, which answers **400** in that same situation: the credential there is valid and authenticated, it merely carries no Workspace token |
-| `403` | authenticated but not permitted — an admin-only route or build-spec override without the role; writing or deleting a collection you don't own (only when you *can* read it; otherwise `404`); or, on an ingest that **omitted `collection`**, `no collection accepts your uploads: name a collection you own explicitly in 'collection', or create your own (POST /v1/collections)` — which names no id |
+| `403` | authenticated but not permitted — an admin-only route or build-spec override without the role; `POST /v1/ingest` with a server-side path `source` without the admin role (`INGEST_BACKEND=local`); writing or deleting a collection you don't own (only when you *can* read it; otherwise `404`); or, on an ingest that **omitted `collection`**, `no collection accepts your uploads: name a collection you own explicitly in 'collection', or create your own (POST /v1/collections)` — which names no id |
 | `404` | collection not found **or** not readable by the caller (the two are deliberately indistinguishable, so access can't be probed); an unknown share/group/job/model id; or, on any implicit-target route, `no collection is accessible to this caller` — which also names no id, and is the same state as `default: ""` from `GET /v1/collections` |
 | `409` | one of the busiest codes here, and always a **state** conflict, never a permission one: a duplicate active share grant, or one to the current owner; an ownership transfer replayed (it is not idempotent) or one with no active owner row; a `lost` collection; a colliding collection spec, the reserved id `default`, or residual ACL state under the id; the owner quota (`MAX_COLLECTIONS_PER_OWNER`) — the one **object** `detail`; a service-account subject that already exists as a **human** account; revoking the last stored admin of a deployment with no other admin source; deleting the built-in `public` group or revoking an active owner row; the graph/purge/unregister lifecycle guards; a grading batch's status refusing a write (a verdict after adjudication, an adjudication or export while `open`, a replayed adjudicate) |
 | `413` | the JSON body exceeds `max_json_body_bytes` (default 1 MB) on `POST /v1/ingest`, `POST /v1/collections` or `POST /v1/collections/{id}/shares`; or `POST /v1/ingest/upload` breaks a bound — a file over `max_document_bytes`, more than `max_upload_files` files, or files totalling more than `max_upload_bytes_per_request` (#202) |

@@ -5,6 +5,8 @@ from __future__ import annotations
 import httpx
 import pytest
 
+from conftest import skip_unless_path_ingest_is_open
+
 
 pytestmark = pytest.mark.asyncio
 
@@ -12,11 +14,11 @@ pytestmark = pytest.mark.asyncio
 async def test_ingest_returns_accepted(client: httpx.AsyncClient) -> None:
     """POST /v1/ingest returns 200 with status 'accepted' and a job_id."""
     resp = await client.post("/v1/ingest", json={"source": "/tmp/test.txt"})
-    if resp.status_code == 503:
-        # Conformant: a server with no INGEST_ROOT disables ingest, because an
-        # unconfined `source` would be an arbitrary server-side file read. Not a
-        # failure — there is simply no accepted-job contract to assert.
-        pytest.skip("target server has no INGEST_ROOT; /v1/ingest disabled (503)")
+    # Conformant refusals, not failures: a server with no INGEST_ROOT disables
+    # ingest (an unconfined `source` would be an arbitrary server-side file
+    # read), and a server-path source takes the admin role. Either way there
+    # is no accepted-job contract to assert.
+    skip_unless_path_ingest_is_open(resp)
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "accepted"
@@ -50,8 +52,7 @@ async def test_ingest_accepts_duplicate_policy_allow(client: httpx.AsyncClient) 
     resp = await client.post(
         "/v1/ingest", json={"source": "/tmp/test.txt", "duplicate_policy": "allow"}
     )
-    if resp.status_code == 503:
-        pytest.skip("target server has no INGEST_ROOT; /v1/ingest disabled (503)")
+    skip_unless_path_ingest_is_open(resp)
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["status"] == "accepted"
@@ -67,8 +68,7 @@ async def test_ingest_accepts_a_source_whose_suffix_has_no_loader(
     *item* with `no loader for .rst`, which `test_ingest_no_loader.py` pins
     against a server that actually runs the job."""
     resp = await client.post("/v1/ingest", json={"source": "/tmp/test.rst"})
-    if resp.status_code == 503:
-        pytest.skip("target server has no INGEST_ROOT; /v1/ingest disabled (503)")
+    skip_unless_path_ingest_is_open(resp)
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["status"] == "accepted"

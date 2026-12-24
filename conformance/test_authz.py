@@ -17,6 +17,12 @@ The contract these assert (see ``api/main.py`` router wiring):
   get **403** (guards against accidental over-restriction / admin-gating a data op).
 * **Admin ops** (``GET /v1/config``) are gated by ``require_role("admin")`` —
   **401** without a key, **403** for a valid non-admin key, **200** for admin.
+* **A server-path ingest source** is the one role rule on a core op
+  (GHSA-62h2-c8fv-hj87): ``POST /v1/ingest`` stays reachable by any
+  authenticated caller (the route is not admin-gated — an invalid body is a
+  422 for everyone), but a request whose ``source`` is a server-side path is
+  **403** unless the caller is an admin. Non-admins ingest their own files with
+  ``POST /v1/ingest/upload``.
 
 Every assertion **skips** when the credential it needs is not configured, so a
 keyless dev server (or the Go phase-1 scaffold, for the admin checks) does not
@@ -204,6 +210,62 @@ async def test_extra_tenant_op_not_admin_gated(
         f"{label}: a valid non-admin key expected a 200/204 success, got "
         f"{resp.status_code} (these ops require auth but not a role): {resp.text}"
     )
+
+
+# --------------------------------------------------------------------------- #
+# A server-path ingest source takes the admin role (GHSA-62h2-c8fv-hj87)
+# --------------------------------------------------------------------------- #
+# Python-only: the Go phase-1 scaffold has no auth middleware (its ingest
+# handler is an unauthenticated stub), so a role assertion cannot hold there.
+# Under ``ingest_backend=gowe`` the rule does not apply — ``source`` is a
+# Workspace reference, not a host path — and a non-Workspace source is a 400
+# there; these tests skip on it.
+_PATH_SOURCE = {"source": "___conformance_authz_probe___.txt"}
+
+
+def _skip_on_gowe_backend(resp: httpx.Response) -> None:
+    if resp.status_code == 401 and "BV-BRC" in resp.text:
+        pytest.skip("ingest_backend=gowe: an API-key principal cannot submit there")
+    if resp.status_code == 400 and "Workspace reference" in resp.text:
+        pytest.skip("ingest_backend=gowe: source is a Workspace reference, not a host path")
+
+
+async def test_ingest_server_path_forbidden_for_non_admin(
+    anon_client: httpx.AsyncClient, impl: str,
+) -> None:
+    """A valid non-admin key naming a server-side path is 403 — whatever the
+    path, and before the server says anything else about it."""
+    if impl != "python":
+        pytest.skip("authz is python-only in phase 1 (the Go ingest handler is a stub)")
+    key = _key("RAGSTACK_API_KEY_NONADMIN")
+    if not key:
+        skip_no_credential("needs a valid non-admin key (RAGSTACK_API_KEY_NONADMIN)")
+    resp = await _call(anon_client, "POST", "/v1/ingest", key=key, body=_PATH_SOURCE)
+    _skip_on_gowe_backend(resp)
+    assert resp.status_code == 403, resp.text
+    # The refusal does not depend on the collection named either.
+    other = await _call(
+        anon_client, "POST", "/v1/ingest", key=key,
+        body={**_PATH_SOURCE, "collection": "___conformance_authz_no_such_collection___"},
+    )
+    assert other.status_code == 403, other.text
+    assert other.json() == resp.json()
+
+
+async def test_ingest_server_path_not_forbidden_for_admin(
+    anon_client: httpx.AsyncClient, impl: str,
+) -> None:
+    """The same request from an admin is not a role failure: it is accepted
+    (200; the probe path does not exist, so the job ingests nothing), or 503
+    on a server with no INGEST_ROOT."""
+    if impl != "python":
+        pytest.skip("authz is python-only in phase 1 (the Go ingest handler is a stub)")
+    key = _key("RAGSTACK_API_KEY_ADMIN")
+    if not key:
+        skip_no_credential("needs an admin key (RAGSTACK_API_KEY_ADMIN)")
+    resp = await _call(anon_client, "POST", "/v1/ingest", key=key, body=_PATH_SOURCE)
+    _skip_on_gowe_backend(resp)
+    assert resp.status_code in (200, 503), resp.text
 
 
 # --------------------------------------------------------------------------- #

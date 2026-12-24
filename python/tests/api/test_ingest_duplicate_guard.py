@@ -32,7 +32,7 @@ from tests.api.test_ingest_gowe_path import (  # noqa: F401 — the `gowe` fixtu
     gowe,
 )
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures("path_ingest_admin")]
 
 DOI = "10.1073/pnas.2018995118"
 BODY = " ".join(f"Indoor airborne transmission passage {i}." for i in range(40))
@@ -325,12 +325,13 @@ async def test_shared_collection_scope_finds_the_owners_copy(
     from tests.api.test_chunk_cap_status import _h, _install
 
     await _install("lib", owner="owner")
-    src = tmp_path / "a" / "PMC8092463.md"
-    src.parent.mkdir()
-    src.write_text(EPMC, encoding="utf-8")
-    r = await client.post("/v1/ingest", json={"source": str(src), "collection": "lib"},
-                          headers=_h("owner"))
-    assert r.status_code == 200, r.text
+    # The owner is a `user`: their copy arrives by upload (a server-path source
+    # takes the admin role).
+    r = await client.post(
+        "/v1/ingest/upload", data={"collection": "lib"}, headers=_h("owner"),
+        files=[("files", ("PMC8092463.md", EPMC.encode(), "text/markdown"))],
+    )
+    assert r.status_code == 202, r.text
     assert (await _poll(client, r.json()["job_id"], _h("owner")))["status"] == "completed"
     owners = {c.doc_id for c in app.state.text_index._chunks
               if c.metadata.get("tenant_id") == "owner"}

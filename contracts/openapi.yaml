@@ -376,6 +376,20 @@ paths:
         /v1/retrieve.
 
 
+        **A server-side path `source` requires the `admin` role** (403
+        otherwise, before anything else about the request is evaluated, and no
+        job is created): the files under INGEST_ROOT are not scoped to any
+        caller, so write access to the target collection does not decide which
+        of them may be read. Other callers ingest their own files with
+        POST /v1/ingest/upload. The upload staging area under INGEST_ROOT is
+        never part of a path ingest, for an admin either: a `source` that
+        resolves inside it fails the job, and a directory walk skips it (links
+        are resolved first). On a deployment whose ingest backend takes a
+        Workspace reference instead of a server-side path, `source` is fetched
+        with the caller's own credential and this role requirement does not
+        apply.
+
+
         Omitting `collection` targets the caller's **writable** default: the id
         `GET /v1/collections` advertises as `default` when the caller can write
         it (or it is the legacy shared surface), otherwise the first collection
@@ -404,6 +418,11 @@ paths:
                 $ref: "#/components/schemas/IngestResponse"
         "403":
           description: >-
+            `source` is a server-side path and the caller is not an admin (see
+            the description); the body is the same whatever `source` and
+            `collection` name. Otherwise:
+
+
             The caller named a collection they can read but do not own — ingest
             there is owner-or-admin (ADR-0003; write shares deferred). Ingest
             into the legacy shared surface needs read access only (writes there
@@ -491,7 +510,8 @@ paths:
         the caller uploads one or more files. Each file is staged under a
         per-tenant, per-job directory below INGEST_ROOT with a sanitized,
         traversal-confined filename, then the same background ingest path runs
-        over it. Returns 202 with a job_id and status "accepted"; poll
+        over it; the staged files are removed when the job reaches a terminal
+        status. Returns 202 with a job_id and status "accepted"; poll
         GET /v1/ingest/{job_id} for progress exactly as for a path ingest.
 
 

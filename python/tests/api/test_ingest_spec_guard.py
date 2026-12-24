@@ -28,6 +28,9 @@ from ragstack.ingestion.chunkers import RecursiveCharacterChunker
 from ragstack.provenance import make_ingest_manifest, read_manifest, write_manifest
 from tests.api.conftest import SHARED_ID
 
+# These tests ingest by server path as a means; that takes the admin role.
+pytestmark = pytest.mark.usefixtures("path_ingest_admin")
+
 
 def _entry(**over) -> CollectionEntry:
     base: dict = {

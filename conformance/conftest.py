@@ -172,6 +172,23 @@ def skip_no_credential(reason: str) -> NoReturn:
     pytest.skip(f"{CREDENTIAL_SKIP} {reason}")
 
 
+def skip_unless_path_ingest_is_open(resp: httpx.Response) -> None:
+    """Skip when ``POST /v1/ingest`` with a server-side path cannot be accepted
+    from this principal on this server, so there is no accepted-job contract to
+    assert: 503 — the server has no INGEST_ROOT; 403 — a server-path source
+    takes the ``admin`` role (GHSA-62h2-c8fv-hj87) and the default principal
+    (``RAGSTACK_API_KEY``, or the keyless default role) is not an admin. The
+    403 is a credential skip: a run that provisioned its own admin key fails
+    on it instead of passing vacuously."""
+    if resp.status_code == 503:
+        pytest.skip("target server has no INGEST_ROOT; /v1/ingest disabled (503)")
+    if resp.status_code == 403:
+        skip_no_credential(
+            "a server-path ingest needs an admin principal (RAGSTACK_API_KEY is "
+            "not one, or the keyless default role is not admin)"
+        )
+
+
 def key(name: str) -> str | None:
     """One ``RAGSTACK_API_KEY*`` variable, treating empty as unset."""
     return os.environ.get(name) or None
