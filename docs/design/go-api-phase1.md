@@ -1212,6 +1212,36 @@ hand-written key was not checked and must not be checked by printing key lines
 (Q10). Service-account keys follow the same table; the disabled check keeps its
 fail-open semantics and TTL cache.
 
+**Implemented by step P26 (stage B):** the three settings exist (Go-only,
+secret class), and `authn.NewKeyTableWithDigests` builds the union. What the
+step fixed beyond the proposal above:
+
+- The table stores HMAC-SHA-256(k, SHA-256(key)) for every entry, so a
+  plaintext entry (hashed at start-up) and a digest entry are the same kind of
+  entry, compared in the same single constant-time pass.
+- The digest form is one unit and is held to one shape. Go refuses to start
+  on: an element of `API_KEY_DIGESTS` that is not exactly `sha256:` + 64
+  lower-case hex characters; an element listed twice; an element with no entry
+  in `API_KEY_DIGEST_TENANTS` or none in `API_KEY_DIGEST_ROLES` (a digest
+  entry never takes the default tenant or `DEFAULT_ROLE`, unlike a plaintext
+  one); a map entry whose name is not such a digest or is not in the list; a
+  key in both forms whose tenant or normalized role differ. Roles and tenants
+  of the digest maps pass the checks of `API_KEY_ROLES` / `API_KEY_TENANTS`.
+  Every message names a key by fingerprint or an element by position.
+- Either form makes the tenant keyed (`settings.APIKeysConfigured`): digests
+  without `API_KEYS` do not leave the Go API keyless. The Python API reads
+  the plaintext form only, so the plaintext entries stay on every tenant
+  Python may still be started on (stage C's condition).
+- ctl: `key mint` and `tenant create` (and so `restore`) write both forms in
+  the same file write; `key revoke` removes both, matching digest entries by
+  fingerprint, and also withdraws a key present in digest form only. A mint
+  does not add digests for keys that were already in the file. `adopt` gives a
+  digest-only key a ledger row and reports what Go would refuse. The three
+  names are secret class by name in `ctl/settings`; the redactor seeds the
+  digests and not the tenant names the maps point at.
+- Not done, by design: stage C; a backfill of digests for existing keys; any
+  change to Python.
+
 **Narrowed by step P9:** it fails open only where Python's reason holds: a
 configured key has verified and the ACL database could not be reached. With no
 `API_KEYS` configured (no credential verified), when the database answered a
@@ -1446,7 +1476,7 @@ dependencies can run in parallel, each in its own worktree.
 | P23 | Remove the stub (**done 2026-12-24**) | delete `cmd/api`, `internal/{api,auth,config,grading}`; retarget `Makefile:97` and `test-conformance-go`; fix `CLAUDE.md` counts | `go build ./...`, `go vet` | M | P22, and Q12 answered |
 | P24 | Comparison tool | `cmd/ragstack-compare` per 6.3 | unit tests for tie grouping and cutoff; run against two Python instances in CI as a self-check | O | P3 |
 | P25 | Load tool | `cmd/ragstack-load` per 6.4 | smoke run against the stub sidecar | M | P3 |
-| P26 | Key digests stage B | `authn` digest env keys; ctl mint and redaction (`ctl/ops/creds.go`, `ctl/settings`) | union and conflict cases; ctl writes both forms | S | P9, owner go |
+| P26 | Key digests stage B (**done 2026-12-24**) | `authn` digest env keys; ctl mint and redaction (`ctl/ops/creds.go`, `ctl/settings`) | union and conflict cases; ctl writes both forms | S | P9, owner go |
 
 Parallel groups: {P1, P2, P3, P5}; then {P4, P6, P7, P8, P12, P15, P24, P25};
 then {P9, P11, P13, P14}; then {P10, P16}; then P17; then {P18, P19, P20, P21};

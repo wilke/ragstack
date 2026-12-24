@@ -19,9 +19,15 @@ import (
 // the values too would put every tenant name into the redactor, and a tenant
 // whose name is at least minSeedLen long would then be struck out of its own
 // logs (the `lucid-next` case).
+//
+// The digest maps have the same shape (digest -> tenant name, digest ->
+// role) and are held to the same rule: their KEYS, the digests, are seeded,
+// their values are not.
 var keysOnlySeeds = map[string]bool{
-	"API_KEY_TENANTS": true,
-	"API_KEY_ROLES":   true,
+	"API_KEY_TENANTS":        true,
+	"API_KEY_ROLES":          true,
+	"API_KEY_DIGEST_TENANTS": true,
+	"API_KEY_DIGEST_ROLES":   true,
 }
 
 // historyGlobs are the leftovers a hand-run deployment accumulates beside its

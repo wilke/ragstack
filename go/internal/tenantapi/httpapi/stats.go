@@ -282,7 +282,7 @@ func (h *adminHandlers) statsTenants(w http.ResponseWriter, r *http.Request) {
 		Tenant:      p.Tenant,
 		Role:        p.Role,
 		Readable:    tenants,
-		AuthEnabled: !h.st.APIKeys.IsEmpty(),
+		AuthEnabled: h.st.APIKeysConfigured(),
 		Tenants:     rows,
 	}
 	if isRestricted {

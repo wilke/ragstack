@@ -493,6 +493,43 @@ func TestSeedRedactorMinesHistoryAndKeysOnly(t *testing.T) {
 	}
 }
 
+// The digest form of the key ledger is seeded like the plaintext form: the
+// digests (the list's elements and the two maps' KEYS) are seeds, the tenant
+// names and roles the maps point at are not.
+func TestSeedRedactorSeedsDigestsButNotTheirTenants(t *testing.T) {
+	dir := t.TempDir()
+	current := "sha256:" + strings.Repeat("0a1b2c3d", 8)
+	rotated := "sha256:" + strings.Repeat("4e5f6a7b", 8)
+	body := `API_KEY_DIGESTS='["` + current + `"]'` + "\n" +
+		`API_KEY_DIGEST_TENANTS='{"` + current + `":"lucid-next"}'` + "\n" +
+		`API_KEY_DIGEST_ROLES='{"` + current + `":"administrator-role"}'` + "\n"
+	for name, content := range map[string]string{
+		"secrets.env":              body,
+		"tenant.env":               "LOG_LEVEL=info\n",
+		"secrets.env.bak-key-mint": `API_KEY_DIGEST_TENANTS='{"` + rotated + `":"lucid-next"}'` + "\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := settings.NewRedactor()
+	if err := SeedRedactor(dir, r); err != nil {
+		t.Fatal(err)
+	}
+	fp := current[:len("sha256:")+16]
+	out := r.Redact("key " + fp + " = " + current + " was " + rotated + " for lucid-next as administrator-role")
+	for _, d := range []string{current, rotated} {
+		if strings.Contains(out, d) {
+			t.Errorf("a digest survived: %q", out)
+		}
+	}
+	for _, keep := range []string{"lucid-next", "administrator-role", "key " + fp + " ="} {
+		if !strings.Contains(out, keep) {
+			t.Errorf("%q must not be struck out: %q", keep, out)
+		}
+	}
+}
+
 // TestSeedRedactorFailsClosedOnALiveFile: a live env file that cannot be
 // mined at all is an error, so a caller that stamps `redacted: true` cannot
 // do it on an empty seed set. A historical copy that cannot be mined is not:

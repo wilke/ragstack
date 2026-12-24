@@ -532,6 +532,17 @@ python3 -c 'import secrets; print("svc-askclark-" + secrets.token_urlsafe(32))'
 # 6. restart  -> old key is now rejected
 ```
 
+On a tenant whose keys are managed by the control plane, use
+`ragstack-ctl key mint --tenant-string svc-askclark …` and `ragstack-ctl key
+revoke …` for steps 1–2 and 5 instead of editing the file: they write and
+remove the key in both of its forms. The second form is the digest ledger the
+Go API reads — `API_KEY_DIGESTS` (a JSON list of `sha256:<64 hex>`, the
+SHA-256 of each key), `API_KEY_DIGEST_TENANTS` and `API_KEY_DIGEST_ROLES`
+(maps keyed by those entries). The Python API ignores the three. **When a key
+is removed by hand, remove its entries from these three settings too**: the Go
+API accepts a key that is present in either form. The entry of a key starts
+with the fingerprint the ctl ledger shows for it (`sha256:` + 16 hex).
+
 #### 6. Emergency revoke (leaked key)
 
 ```bash
@@ -544,7 +555,9 @@ curl -sS -X POST "$API_BASE/v1/admin/service-accounts/svc-askclark/disable" \
 # authenticated as is refused (409), because it would 401 you out of /enable.
 #
 # Then make it authoritative: remove the leaked key from API_KEYS /
-# API_KEY_TENANTS / API_KEY_ROLES, restart, and re-enable the account once the
+# API_KEY_TENANTS / API_KEY_ROLES (and its entry from API_KEY_DIGESTS /
+# API_KEY_DIGEST_TENANTS / API_KEY_DIGEST_ROLES where the tenant carries
+# them; `ragstack-ctl key revoke` does both), restart, and re-enable the account once the
 # replacement key is in place. The re-enable records enabled_by/enabled_at and
 # KEEPS disabled_by/disabled_at, so the incident stays on the record.
 curl -sS -X POST "$API_BASE/v1/admin/service-accounts/svc-askclark/enable" \

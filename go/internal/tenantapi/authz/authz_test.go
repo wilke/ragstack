@@ -549,4 +549,9 @@ func TestConfigFromSettings(t *testing.T) {
 			t.Errorf("keys %v idp %q: %+v", c.keys, c.idp, cfg)
 		}
 	}
+	// Keys configured by digest only (plan 5.4 stage B) enforce too.
+	st := &settings.Settings{APIKeyDigests: settings.NewHidden([]string{"sha256:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"}), IdentityProvider: "none"}
+	if cfg := authz.ConfigFromSettings(st); cfg.Auth != authMode(true) {
+		t.Errorf("digest-only keys: %+v", cfg)
+	}
 }

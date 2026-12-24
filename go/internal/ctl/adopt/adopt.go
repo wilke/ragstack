@@ -966,41 +966,119 @@ func (p *previewer) identity() registry.Identity {
 // keys builds the key ledger from the API_KEYS / API_KEY_TENANTS /
 // API_KEY_ROLES triple: one row per key, addressed by fingerprint. The key
 // VALUES are hashed and dropped on the floor — they never reach a struct
-// field, a log line or the registry.
+// field, a log line or the registry. A key the file carries in digest form
+// only (API_KEY_DIGESTS, see digestKeys) gets a row too.
 func (p *previewer) keys() []registry.Key {
-	raw, ok := p.get("API_KEYS")
+	out := []registry.Key{}
+	// What the plaintext triple says per fingerprint, for digestKeys.
+	plain := map[string]plainKey{}
+	if raw, ok := p.get("API_KEYS"); ok {
+		var list []string
+		if err := json.Unmarshal([]byte(raw), &list); err != nil {
+			p.warn(doctor.UnsupportedEnvKey, "API_KEYS is not a JSON array; no key ledger was built")
+			return []registry.Key{}
+		}
+		roles := p.jsonMap("API_KEY_ROLES")
+		tenants := p.jsonMap("API_KEY_TENANTS")
+		for i, k := range list {
+			fp := fingerprint(k)
+			plain[fp] = plainKey{tenant: tenants[k], role: roles[k]}
+			role := roles[k]
+			switch role {
+			case "admin", "user":
+			case "":
+				role = orDefault(p.env["DEFAULT_ROLE"].Value, "user")
+				if role != "admin" && role != "user" {
+					role = "user"
+				}
+			default:
+				p.warn(doctor.APIKeyRoleUnknown, fmt.Sprintf("key %d has role %q, which is not admin|user; recorded as user", i+1, role))
+				role = "user"
+			}
+			out = append(out, registry.Key{
+				ID:           "k" + strings.TrimPrefix(fp, "sha256:")[:11],
+				Label:        fmt.Sprintf("adopted-%d", i+1),
+				Role:         role,
+				TenantString: orDefault(tenants[k], p.name),
+				Fingerprint:  fp,
+				CreatedAt:    p.stamp(), // when the ledger row was made; the key itself predates adoption
+				CreatedBy:    "adopt",
+				RevokedAt:    "",
+				Effective:    true,
+			})
+		}
+	}
+	return p.digestKeys(out, plain)
+}
+
+// plainKey is what the plaintext triple maps one key to ("" where a map has
+// no entry for it).
+type plainKey struct{ tenant, role string }
+
+// reKeyDigest is the one spelling of an API_KEY_DIGESTS entry: "sha256:" and
+// the 64 lower-case hex characters of the key's SHA-256. Its first 23
+// characters are the key's fingerprint.
+var reKeyDigest = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+
+// digestKeys reads the digest form of the ledger (API_KEY_DIGESTS /
+// API_KEY_DIGEST_TENANTS / API_KEY_DIGEST_ROLES). A digest whose key is also
+// in API_KEYS already has its row; one that is not gets a row of its own, so
+// `key revoke` can withdraw it by id. The findings name a key by fingerprint
+// and an entry by position — never a digest.
+func (p *previewer) digestKeys(out []registry.Key, plain map[string]plainKey) []registry.Key {
+	raw, ok := p.get("API_KEY_DIGESTS")
 	if !ok {
-		return []registry.Key{}
+		return out
 	}
 	var list []string
 	if err := json.Unmarshal([]byte(raw), &list); err != nil {
-		p.warn(doctor.UnsupportedEnvKey, "API_KEYS is not a JSON array; no key ledger was built")
-		return []registry.Key{}
+		p.warn(doctor.UnsupportedEnvKey, "API_KEY_DIGESTS is not a JSON array; its entries are not in the key ledger")
+		return out
 	}
-	roles := p.jsonMap("API_KEY_ROLES")
-	tenants := p.jsonMap("API_KEY_TENANTS")
-	out := make([]registry.Key, 0, len(list))
-	for i, k := range list {
-		fp := fingerprint(k)
-		role := roles[k]
+	roles := p.jsonMap("API_KEY_DIGEST_ROLES")
+	tenants := p.jsonMap("API_KEY_DIGEST_TENANTS")
+	seen := map[string]bool{}
+	for i, d := range list {
+		if !reKeyDigest.MatchString(d) {
+			p.warn(doctor.UnsupportedEnvKey, fmt.Sprintf("API_KEY_DIGESTS entry %d is not `sha256:` followed by 64 "+
+				"lower-case hex characters; the Go API does not start with it and it is not in the key ledger", i+1))
+			continue
+		}
+		fp := d[:len("sha256:")+16]
+		if seen[fp] {
+			continue
+		}
+		seen[fp] = true
+		role, hasRole := roles[d]
+		tenant, hasTenant := tenants[d]
+		if !hasRole || !hasTenant {
+			p.warn(doctor.UnsupportedEnvKey, fmt.Sprintf("the key %s is in API_KEY_DIGESTS without an entry in "+
+				"API_KEY_DIGEST_TENANTS and API_KEY_DIGEST_ROLES; the Go API does not start until it has both", fp))
+		}
+		if pk, both := plain[fp]; both {
+			if (hasTenant && pk.tenant != "" && pk.tenant != tenant) || (hasRole && pk.role != "" && pk.role != role) {
+				p.warn(doctor.UnsupportedEnvKey, fmt.Sprintf("the key %s has a different tenant or role in its "+
+					"plaintext entry (API_KEY_TENANTS / API_KEY_ROLES) and its digest entry (API_KEY_DIGEST_TENANTS / "+
+					"API_KEY_DIGEST_ROLES); the Go API does not start until the two agree", fp))
+			}
+			continue
+		}
 		switch role {
 		case "admin", "user":
-		case "":
-			role = orDefault(p.env["DEFAULT_ROLE"].Value, "user")
-			if role != "admin" && role != "user" {
-				role = "user"
-			}
 		default:
-			p.warn(doctor.APIKeyRoleUnknown, fmt.Sprintf("key %d has role %q, which is not admin|user; recorded as user", i+1, role))
+			if hasRole {
+				p.warn(doctor.APIKeyRoleUnknown, fmt.Sprintf("the key %s has role %q in API_KEY_DIGEST_ROLES, which is "+
+					"not admin|user; recorded as user", fp, role))
+			}
 			role = "user"
 		}
 		out = append(out, registry.Key{
 			ID:           "k" + strings.TrimPrefix(fp, "sha256:")[:11],
-			Label:        fmt.Sprintf("adopted-%d", i+1),
+			Label:        fmt.Sprintf("adopted-%d", len(out)+1),
 			Role:         role,
-			TenantString: orDefault(tenants[k], p.name),
+			TenantString: orDefault(tenant, p.name),
 			Fingerprint:  fp,
-			CreatedAt:    p.stamp(), // when the ledger row was made; the key itself predates adoption
+			CreatedAt:    p.stamp(),
 			CreatedBy:    "adopt",
 			RevokedAt:    "",
 			Effective:    true,

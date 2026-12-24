@@ -146,7 +146,7 @@ type Config struct {
 func ConfigFromSettings(st *settings.Settings) Config {
 	idp := strings.ToLower(strings.TrimSpace(st.IdentityProvider))
 	auth := AuthOpen
-	if !st.APIKeys.IsEmpty() || (idp != "" && idp != "none") {
+	if st.APIKeysConfigured() || (idp != "" && idp != "none") {
 		auth = AuthEnforced
 	}
 	return Config{
