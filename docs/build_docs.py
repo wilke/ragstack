@@ -96,6 +96,11 @@ PAGES = [
         blurb="A high-level map — capabilities, components, data-flow diagrams, and the full API + service-script surface.",
     ),
     dict(
+        src="diagrams/system-components.md", out="diagrams/system-components.html", label="Overview",
+        card="System components — ingest, index, retrieve",
+        blurb="Three component diagrams one level below the architecture map: a document to indexed chunks, where the chunks land, and a question to chunks.",
+    ),
+    dict(
         src="GLOSSARY.md", out="glossary.html", label="Glossary",
         card="Glossary",
         blurb="Tenant, collection, store: the words the access-control model rests on, and the failure each one exists to name.",
@@ -146,7 +151,7 @@ PAGES = [
         blurb="",
     ),
     dict(
-        src="adr/0006-execution-topology-revised.md", out="adr/0006-execution-topology-revised.html", label="ADR 0006 · Proposed",
+        src="adr/0006-execution-topology-revised.md", out="adr/0006-execution-topology-revised.html", label="ADR 0006 · Proposed · superseded in part by 0016",
         card="ADR 0006 — Execution topology, revised", index=False,
         blurb="",
     ),
@@ -182,6 +187,30 @@ PAGES = [
         src="adr/0012-document-chunk-registry.md",
         out="adr/0012-document-chunk-registry.html", label="ADR 0012 · Proposed",
         card="ADR 0012 — Document and chunk registry", index=False,
+        blurb="",
+    ),
+    dict(
+        src="adr/0013-collection-owns-its-data.md",
+        out="adr/0013-collection-owns-its-data.html", label="ADR 0013 · Proposed",
+        card="ADR 0013 — A collection owns its data", index=False,
+        blurb="",
+    ),
+    dict(
+        src="adr/0014-backups-and-eviction.md",
+        out="adr/0014-backups-and-eviction.html", label="ADR 0014 · Proposed",
+        card="ADR 0014 — Collection backups and eviction", index=False,
+        blurb="",
+    ),
+    dict(
+        src="adr/0015-loads-build-new-stores.md",
+        out="adr/0015-loads-build-new-stores.html", label="ADR 0015 · Proposed",
+        card="ADR 0015 — Loads build new stores, then switch", index=False,
+        blurb="",
+    ),
+    dict(
+        src="adr/0016-go-serving-plane.md",
+        out="adr/0016-go-serving-plane.html", label="ADR 0016 · Accepted",
+        card="ADR 0016 — The tenant API moves to Go", index=False,
         blurb="",
     ),
 ]
