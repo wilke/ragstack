@@ -162,6 +162,22 @@ func (g *Generators) current() (*Generator, Rewriters, error) {
 	return g.server, g.rws, g.refused
 }
 
+// ServerEndpoint is the base URL of the server's LLM (the persisted `llm`
+// assignment's entry, else LLM_ENDPOINT), as GET /v1/health/deep probes it
+// (health_deep._llm: the live generator's base URL). "" with a nil error =
+// no LLM configured; a non-nil error = a refused persisted assignment (an
+// *AssignmentError, whose text names the entry and is not for a body).
+func (g *Generators) ServerEndpoint() (string, error) {
+	server, _, refused := g.current()
+	switch {
+	case refused != nil:
+		return "", refused
+	case server == nil || server.llm == nil:
+		return "", nil
+	}
+	return server.llm.base, nil
+}
+
 // ForRequest is the per-request `llm` override: the server's generator for
 // id "", else a generator for the registered entry, or a
 // *modelreg.RequestError (404 unknown, 400 another task or an entry this

@@ -428,7 +428,7 @@ func buildRead(c Config, log *slog.Logger, acl aclstore.Store) (rs *readStack, h
 	}
 	// --- end P19 ---
 	// Admin and statistics routes (step P20).
-	adm, err := adminHandlers(adminDeps{st: s, log: log, az: az, vec: rs.vec, txt: txt, rerankers: rr, derived: derived})
+	adm, err := adminHandlers(adminDeps{st: s, log: log, az: az, vec: rs.vec, txt: txt, rerankers: rr, llm: gen.gens, derived: derived})
 	if err != nil {
 		return nil, nil, err
 	}

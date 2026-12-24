@@ -125,12 +125,22 @@ type AdminOptions struct {
 	Counts    CountStores
 	Probes    StoreProbes
 	Rerankers Rerankers
+	// LLM is the server's generator source (the generation step's
+	// generate.Generators); nil = LLM_ENDPOINT as configured.
+	LLM ServerLLM
 	// HTTP is the client of the model and dependency probes; nil = a
 	// client that never follows a redirect.
 	HTTP   *http.Client
 	Logger *slog.Logger
 	// Now is the verdict cache's clock (tests); nil = time.Now.
 	Now func() time.Time
+}
+
+// ServerLLM reports the base URL of the server's LLM: "" with a nil error
+// when none is configured, an error when the persisted `llm` assignment is
+// refused (its text is never placed in a body).
+type ServerLLM interface {
+	ServerEndpoint() (string, error)
 }
 
 type adminHandlers struct {

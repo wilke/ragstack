@@ -27,6 +27,7 @@ type adminDeps struct {
 	vec       vector.Backend
 	txt       TextBackend
 	rerankers httpapi.Rerankers
+	llm       httpapi.ServerLLM // the generation step's server LLM
 	derived   authz.Derived
 }
 
@@ -99,6 +100,7 @@ func adminHandlers(d adminDeps) (map[string]http.Handler, error) {
 		Counts:    counters{vec: d.vec, txt: d.txt},
 		Probes:    probes,
 		Rerankers: d.rerankers,
+		LLM:       d.llm,
 		Logger:    d.log,
 	})
 }
