@@ -1,6 +1,7 @@
 package generate
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -29,6 +30,19 @@ import (
 //     query, the passages or the prompt.
 //   - Redirects are never followed, so a permitted endpoint cannot hand the
 //     request (and its Authorization header) to another host.
+//
+// # A refused assignment fails closed
+//
+// When the persisted `llm` assignment names an entry this server refuses
+// (the gate, its params, its URL), the server's LLM is NOT replaced by
+// LLM_ENDPOINT, which would send the request to a host other than the one
+// configured: NewGenerators refuses to start, and when the file changes to
+// such an assignment while the server runs, every request that needs the
+// server's LLM (untemplated or templated generation without an `llm`
+// override, the multiquery and hyde rewriters) is refused with the status
+// and detail of the same entry named as an override, before anything is
+// sent. An assignment naming no entry keeps LLM_ENDPOINT, as an unknown
+// id is ignored at boot.
 type Generators struct {
 	st     *settings.Settings
 	models *modelreg.Reader
@@ -37,11 +51,27 @@ type Generators struct {
 
 	settingsLLM *Client // LLM_ENDPOINT, nil when unset
 
-	mu     sync.Mutex
-	cur    *modelreg.Registry
-	server *Generator
-	rws    Rewriters
+	mu      sync.Mutex
+	cur     *modelreg.Registry
+	server  *Generator
+	rws     Rewriters
+	refused error // an *AssignmentError while the assignment is refused
 }
+
+// AssignmentError is a request refused because the persisted `llm`
+// assignment names an entry this server may not call. Err is the refusal
+// the same entry gets as an override (a *modelreg.RequestError, or
+// modelreg.ErrNoBaseURL).
+type AssignmentError struct{ Err error }
+
+func (e *AssignmentError) Error() string { return e.Err.Error() }
+func (e *AssignmentError) Unwrap() error { return e.Err }
+
+// refusedRewriter stands for a rewriter of a refused server LLM: it sends
+// nothing and returns the refusal.
+type refusedRewriter struct{ err error }
+
+func (r refusedRewriter) Rewrite(context.Context, string) ([]string, error) { return nil, r.err }
 
 // GeneratorsConfig configures NewGenerators.
 type GeneratorsConfig struct {
@@ -69,6 +99,9 @@ func NewGenerators(c GeneratorsConfig) (*Generators, error) {
 		g.settingsLLM = cl
 	}
 	g.refresh(g.registry())
+	if g.refused != nil {
+		return nil, fmt.Errorf("MODELS_REGISTRY_FILE: the llm assignment cannot be used: %w", g.refused)
+	}
 	return g, nil
 }
 
@@ -84,12 +117,16 @@ func (g *Generators) registry() *modelreg.Registry {
 // Called with g.mu held or before g is shared.
 func (g *Generators) refresh(reg *modelreg.Registry) {
 	llm := g.settingsLLM
+	g.refused = nil
 	if id, ok := reg.Assignments[modelreg.TaskLLM]; ok {
 		if _, known := reg.Get(id); known {
 			cl, err := g.fromEntry(reg, id)
 			if err != nil {
-				g.log.Warn("failed to apply assignment; keeping the configured LLM",
-					slog.String("task", "llm"), slog.String("model", id), slog.String("error", err.Error()))
+				// Fail closed: no fallback to LLM_ENDPOINT.
+				g.refused = &AssignmentError{Err: err}
+				g.log.Error("the persisted llm assignment names a model this server may not call; "+
+					"refusing every request that needs the server's LLM",
+					slog.String("task", "llm"), slog.String("model", id))
 			} else {
 				llm = cl
 			}
@@ -97,6 +134,11 @@ func (g *Generators) refresh(reg *modelreg.Registry) {
 	}
 	g.cur = reg
 	g.server = nil
+	if g.refused != nil {
+		g.rws = Rewriters{StrategyPassthrough: Passthrough{},
+			StrategyMultiQuery: refusedRewriter{g.refused}, StrategyHyDE: refusedRewriter{g.refused}}
+		return
+	}
 	if llm != nil {
 		g.server = NewGenerator(llm, g.st.LLMMaxContextChars)
 	}
@@ -106,22 +148,32 @@ func (g *Generators) refresh(reg *modelreg.Registry) {
 // Current returns the server's generator (nil = no LLM configured) and the
 // rewriters.
 func (g *Generators) Current() (*Generator, Rewriters) {
+	server, rws, _ := g.current()
+	return server, rws
+}
+
+func (g *Generators) current() (*Generator, Rewriters, error) {
 	reg := g.registry()
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if reg != g.cur {
 		g.refresh(reg)
 	}
-	return g.server, g.rws
+	return g.server, g.rws, g.refused
 }
 
 // ForRequest is the per-request `llm` override: the server's generator for
 // id "", else a generator for the registered entry, or a
 // *modelreg.RequestError (404 unknown, 400 another task or an entry this
 // server may not call). The 404 detail already names the listing route.
+//
+// With a refused assignment, id "" is that refusal (an *AssignmentError).
 func (g *Generators) ForRequest(id string) (*Generator, error) {
-	server, _ := g.Current()
+	server, _, refused := g.current()
 	if id == "" {
+		if refused != nil {
+			return nil, refused
+		}
 		return server, nil
 	}
 	cl, err := g.fromEntry(g.registry(), id)

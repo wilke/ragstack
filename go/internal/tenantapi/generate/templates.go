@@ -750,3 +750,36 @@ func emit(nodes []node, values map[string]string, b *strings.Builder) {
 		}
 	}
 }
+
+// Writes reports whether rendering vars (with context) writes the value of
+// a slot in names: a variable node of such a slot with a non-empty value,
+// outside any section that is off. Render must have accepted vars.
+func (t *Template) Writes(vars map[string]string, context string, names map[string]bool) bool {
+	if len(names) == 0 {
+		return false
+	}
+	values := map[string]string{}
+	for k, v := range vars {
+		values[k] = v
+	}
+	values["context"] = context
+	values["columns"] = strings.Join(t.Columns, "\t")
+	values["label"] = t.Label
+	return writes(t.nodes, values, names)
+}
+
+func writes(nodes []node, values map[string]string, names map[string]bool) bool {
+	for _, n := range nodes {
+		switch n.kind {
+		case nodeVar:
+			if names[n.name] && values[n.name] != "" {
+				return true
+			}
+		case nodeSection:
+			if values[n.name] != "" && writes(n.body, values, names) {
+				return true
+			}
+		}
+	}
+	return false
+}

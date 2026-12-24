@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strconv"
 	"sync"
 	"testing"
@@ -125,10 +126,10 @@ func TestGoldenRerank(t *testing.T) {
 				checkRequests(t, c["requests"].([]any), rec.requests())
 				if we, ok := c["error"].(map[string]any); ok {
 					var ue *UnavailableError
-					if !errors.As(err, &ue) || we["class"] != "RerankUnavailable" || err.Error() != expand(we["message"], base) {
+					if !errors.As(err, &ue) || we["class"] != "RerankUnavailable" || err.Error() != ownText(expand(we["message"], base)) {
 						t.Fatalf("error %v\nPython %v", err, we["message"])
 					}
-					if DegradedReason(err) != expand(we["degraded_reason"], base) {
+					if DegradedReason(err) != ownText(expand(we["degraded_reason"], base)) {
 						t.Fatalf("reason %q\nPython %q", DegradedReason(err), we["degraded_reason"])
 					}
 				} else {
@@ -142,6 +143,11 @@ func TestGoldenRerank(t *testing.T) {
 					deg = append(deg, map[string]any{"component": d.Component, "reason": d.Reason})
 				}
 				want, _ := expand(c["degraded"], base).([]any)
+				for _, w := range want {
+					if m, ok := w.(map[string]any); ok {
+						m["reason"] = ownText(m["reason"])
+					}
+				}
 				if len(deg) != len(want) || (len(deg) > 0 && !reflect.DeepEqual(deg, want)) {
 					t.Fatalf("degraded %v\nPython %v", deg, want)
 				}
@@ -356,7 +362,7 @@ func TestGoldenStrictMessagesAndReasons(t *testing.T) {
 	for _, row := range g.StrictMessages {
 		rid, _ := row["request_id"].(string)
 		e := &UnavailableError{Reranker: row["name"].(string), Reason: row["reason"].(string), RequestID: rid, Waited: num(row["waited"])}
-		if e.Error() != row["message"] {
+		if ownText(e.Error()) != ownText(row["message"]) {
 			t.Errorf("%q, Python %q", e.Error(), row["message"])
 		}
 	}
@@ -365,15 +371,32 @@ func TestGoldenStrictMessagesAndReasons(t *testing.T) {
 		if row["class"] == "RerankerHTTPError" {
 			ra := 5
 			err = &HTTPError{Status: 503, ErrorType: "busy", RequestID: "rid", RetryAfter: &ra}
-			if err.Error() != row["message"] {
+			if err.Error() != ownText(row["message"]) {
 				t.Errorf("message %q, Python %q", err.Error(), row["message"])
 			}
 		}
-		if got := DegradedReason(err); got != row["reason"] {
+		if got := DegradedReason(err); got != ownText(row["reason"]) {
 			t.Errorf("reason %q, Python %q", got, row["reason"])
 		}
 	}
 }
+
+// ownText is the reference's message or reason as Go words it: Go returns
+// its own reason text, built from a closed set of its own strings, so it
+// has no URL (" for url '...'"), router error type (" (busy)") or request
+// id (" request_id=...", "; upstream request_id=...").
+func ownText(v any) string {
+	s, _ := v.(string)
+	s = ownURLRE.ReplaceAllString(s, "")
+	s = ownRIDRE.ReplaceAllString(s, "")
+	return ownTypeRE.ReplaceAllString(s, "$1")
+}
+
+var (
+	ownURLRE  = regexp.MustCompile(` for url '[^']*'`)
+	ownRIDRE  = regexp.MustCompile(`(;)? (upstream )?request_id=[^\s;]+`)
+	ownTypeRE = regexp.MustCompile(`(answered HTTP \d+) \([^)]*\)`)
+)
 
 type classErr struct{ class, msg string }
 

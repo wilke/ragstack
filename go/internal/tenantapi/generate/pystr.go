@@ -2,7 +2,6 @@ package generate
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -151,12 +150,11 @@ func floorDiv(a, b int) int {
 // reasonMaxChars is observability.fallbacks.REASON_MAX_CHARS.
 const reasonMaxChars = 200
 
-var userinfoRE = regexp.MustCompile(`(\w+://)[^/\s@]+@`)
-
-// DegradedReason is observability.fallbacks.degraded_reason for an error of
-// this package: "Class: first line of the message", URL userinfo replaced
-// by "***", control characters removed, at most 200 characters with an
-// ellipsis. An error that is not this package's is named by its kind only
+// DegradedReason is the degraded entry's reason for an error of this
+// package: "Class: first line of the message", control characters removed,
+// at most 200 characters with an ellipsis. Class and message come from the
+// closed set in sanitize.go, so no upstream text and no endpoint URL can
+// reach it. An error that is not this package's is named by its kind only
 // ("Error:"), never by its text.
 func DegradedReason(err error) string {
 	class, msg := "Error", ""
@@ -169,7 +167,7 @@ func DegradedReason(err error) string {
 			first = pyStrip(lines[0])
 		}
 	}
-	first = stripControl(userinfoRE.ReplaceAllString(first, "${1}***@"))
+	first = stripControl(first)
 	reason := class + ":"
 	if first != "" {
 		reason = class + ": " + first

@@ -52,8 +52,9 @@ import (
 // streaming response).
 //
 // Logs never carry the query, a prompt, an answer, a template value or a key;
-// a failed generation is logged with its degraded reason (an error class and
-// an HTTP status line).
+// a failed generation is logged with its degraded reason (one of the closed
+// set in generate/sanitize.go: an error class and Go's own text, never
+// upstream text or an endpoint URL).
 
 // Generators resolves the generator of a request (generate.Generators):
 // id "" is the server's (nil when none is configured); a refusal is a
@@ -278,7 +279,13 @@ func (h *queryHandlers) generate(ctx context.Context, gen *generate.Generator, t
 		answer, err = gen.Generate(ctx, req.Query, sources, h.q.MaxOutputTokens)
 	} else {
 		var system, user string
-		system, user, err = tmpl.Render(req.TemplateVars, gen.FormatContext(sources))
+		passages := gen.FormatContext(sources)
+		system, user, err = tmpl.Render(req.TemplateVars, passages)
+		if err == nil && tmpl.Writes(req.TemplateVars, passages, req.UnencodableTemplateVars) {
+			// A value that is not valid UTF-8 is never sent: the request
+			// gets the fallback answer and a generation entry.
+			err = generate.ErrUnencodableTemplateValue
+		}
 		if err == nil {
 			maxTokens := h.q.MaxOutputTokens
 			if tmpl.MaxOutputTokens != nil {

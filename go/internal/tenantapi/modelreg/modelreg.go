@@ -23,16 +23,18 @@
 // when the file is read: an entry with a URL the gate refuses, no URL, a URL
 // with a query or fragment, or (task llm) params this build will not send,
 // is Refused. A refused entry is not listed by Available and Resolve answers
-// 400 for it; the reason is logged once per read, with the URL redacted and
-// never the allowlist. The client builder checks the gate again before any
+// 400 for it; the reason is logged once per read, with the entry's name,
+// never its URL or the allowlist. The client builder checks the gate again before any
 // request is sent (tenantapi/generate).
 //
 // DELIBERATE DIFFERENCES FROM PYTHON: Python lists every llm/reranker entry
 // and calls whatever URL an entry names; Go lists and uses only entries the
 // gate passes. Python merges an llm entry's params into the chat body
 // as-is; Go refuses params that set `model`, `messages` or `stream` (the
-// client sets those) or carry a credential-like key at any depth (params are
-// served by the admin registry route and are not a place for a secret).
+// client sets those), stream_options, tools, tool_choice, functions,
+// function_call, n or user (in any letter case), or carry a credential-like
+// key at any depth (params are served by the admin registry route and are
+// not a place for a secret).
 package modelreg
 
 import (
@@ -42,7 +44,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net/url"
 	"os"
 	"sort"
 	"strings"
@@ -187,15 +188,27 @@ const (
 	refusedCredsFmt  = "its params may not carry credential-like keys %s"
 )
 
-// reservedParams are the chat body fields the client sets.
-var reservedParams = []string{"messages", "model", "stream"}
+// reservedParams are the chat body fields a registry entry may not set: the
+// ones the client sets (model, messages) and the ones that change what the
+// answer is or who it is attributed to (streaming, tool calling, several
+// choices, the end-user id). Sampling knobs (temperature, max_tokens, top_p,
+// chat_template_kwargs, ...) stay allowed. Matched case-insensitively,
+// surrounding space ignored.
+var reservedParams = map[string]bool{
+	"model": true, "messages": true, "stream": true, "stream_options": true,
+	"tools": true, "tool_choice": true, "functions": true, "function_call": true,
+	"n": true, "user": true,
+}
 
 // CheckParams is the rule an llm entry's params are held to before they are
-// merged into a chat body: "" when acceptable, else a refusal text.
+// merged into a chat body: "" when acceptable, else a refusal text. A
+// top-level key that is a reserved field in any letter case, or a
+// credential-like key at any depth (settings.CredentialLikePaths, which
+// ignores case too), refuses the entry.
 func CheckParams(params map[string]any) string {
 	var set []string
-	for _, k := range reservedParams {
-		if _, ok := params[k]; ok {
+	for k := range params {
+		if reservedParams[strings.ToLower(strings.TrimSpace(k))] {
 			set = append(set, k)
 		}
 	}
@@ -439,25 +452,10 @@ func (r *Reader) logRefused(reg *Registry) {
 		if e.Refused == "" || !hotSwappable(e.Task) {
 			continue
 		}
-		urls := make([]string, len(e.BaseURLs))
-		for i, u := range e.BaseURLs {
-			urls[i] = redactURL(u)
-		}
+		// The entry's name, never its URLs.
 		r.log.Warn("model registry entry is not usable by this server: "+e.Refused,
-			slog.String("model", e.ID), slog.String("task", e.Task), slog.Any("base_urls", urls))
+			slog.String("model", e.ID), slog.String("task", e.Task))
 	}
-}
-
-// redactURL removes userinfo, query and fragment for logs.
-func redactURL(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return "<unparseable url>"
-	}
-	u.User = nil
-	u.RawQuery = ""
-	u.Fragment = ""
-	return u.String()
 }
 
 func pyList(items []string) string {

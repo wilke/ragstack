@@ -2,6 +2,7 @@ package generate
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strconv"
 
@@ -83,7 +84,9 @@ func NewRewriters(llm *Client, multiqueryN int) Rewriters {
 // strategy's new, stripped, non-empty texts, de-duplicated) and one
 // degraded entry {rewrite, "<name>: <reason>"} per strategy that failed.
 // Repeated names run once; a name this server does not offer is skipped.
-// The error is non-nil only when ctx ended (the request is abandoned).
+// The error is non-nil only when ctx ended (the request is abandoned) or a
+// strategy needs a server LLM that is refused (an *AssignmentError: the
+// request is refused, nothing was sent).
 func Expand(ctx context.Context, query string, strategies []string, rws Rewriters, log *slog.Logger) ([]string, []wire.DegradedEntry, error) {
 	variants := []string{query}
 	seen := map[string]bool{query: true}
@@ -102,6 +105,10 @@ func Expand(ctx context.Context, query string, strategies []string, rws Rewriter
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, nil, ctx.Err()
+			}
+			var ae *AssignmentError
+			if errors.As(err, &ae) {
+				return nil, nil, err
 			}
 			if log != nil {
 				// The reason names the error class and status, never the

@@ -3,10 +3,9 @@ package embed
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"sort"
-	"strings"
-	"unicode"
 )
 
 // Kind classifies an *Error for the HTTP layer.
@@ -32,9 +31,10 @@ const (
 )
 
 // Error is every failure of the embedding client except *DimensionError and
-// *InputTooLongError. Its message names the endpoint (userinfo removed) and
-// the class of failure; it never contains a key, a header, the text that was
-// embedded or the response body.
+// *InputTooLongError. Its message names the class of failure in this
+// package's own words; it never contains a key, a header, the text that was
+// embedded, the response body, the status line's reason phrase or the
+// endpoint URL (Endpoint holds that, userinfo removed, and is not printed).
 type Error struct {
 	Kind     Kind
 	Status   int    // KindStatus only
@@ -135,21 +135,11 @@ func redactURL(raw string) string {
 
 func sortStrings(s []string) { sort.Strings(s) }
 
-// statusLine is "<code> <phrase>" as the server sent it (control
-// characters removed, at most 64 code points: it is upstream free text),
-// else the code.
-func statusLine(code int, status string) string {
-	s := strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || r == 0x2028 || r == 0x2029 {
-			return -1
-		}
-		return r
-	}, status)
-	if s = strings.TrimSpace(s); s != "" {
-		if r := []rune(s); len(r) > 64 {
-			s = string(r[:64])
-		}
-		return s
+// statusLine is "<code> <http.StatusText(code)>", or the code alone: the
+// status line the endpoint sent is upstream text and is not read.
+func statusLine(code int) string {
+	if t := http.StatusText(code); t != "" {
+		return fmt.Sprintf("%d %s", code, t)
 	}
 	return fmt.Sprintf("%d", code)
 }

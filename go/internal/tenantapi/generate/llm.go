@@ -47,8 +47,9 @@ const (
 
 // Error is a failed chat call. Class names the Python exception whose
 // degraded reason it reproduces ("HTTPStatusError", "ReadTimeout",
-// "ValueError", ...); Msg never holds a prompt, an answer, a header or a
-// key, and a URL in it carries no userinfo, query or fragment.
+// "ValueError", ...); Msg is built only from this package's own strings
+// (sanitize.go): never a prompt, an answer, a header, a key, upstream text
+// or any part of the endpoint URL.
 type Error struct {
 	Kind   string
 	Class  string
@@ -113,9 +114,9 @@ type Client struct {
 	client  *http.Client
 }
 
-// Format prints the client without its key or its URL's userinfo.
+// Format prints the client without its key or its endpoint URL.
 func (c *Client) Format(f fmt.State, _ rune) {
-	fmt.Fprintf(f, "generate.Client{base:%s model:%q key_set:%v}", redactURL(c.base), c.model, !c.key.IsEmpty())
+	fmt.Fprintf(f, "generate.Client{model:%q key_set:%v}", c.model, !c.key.IsEmpty())
 }
 
 // Connection bounds of the shared transport (the pattern of tenantapi/rerank
@@ -257,7 +258,7 @@ func (c *Client) CompleteResult(ctx context.Context, messages []Message, maxToke
 		return ChatResult{}, transportError(ctx, cctx, err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return ChatResult{}, statusError(resp, redactURL(target))
+		return ChatResult{}, statusError(resp.StatusCode)
 	}
 	if len(data) > MaxResponseBytes {
 		return ChatResult{}, &Error{Kind: KindInvalid, Class: "ValueError",
@@ -274,12 +275,8 @@ func (c *Client) CompleteDetailed(ctx context.Context, messages []Message, maxTo
 		return "", "", err
 	}
 	if res.Content == "" {
-		fr := res.FinishReason
-		if fr == "" {
-			fr = "unset"
-		}
 		return "", "", &Error{Kind: KindEmpty, Class: "ValueError",
-			Msg: "LLM returned an empty answer (finish_reason=" + fr + ")"}
+			Msg: "LLM returned an empty answer (finish_reason=" + finishReasonText(res.FinishReason) + ")"}
 	}
 	return res.Content, res.FinishReason, nil
 }
@@ -424,27 +421,24 @@ func jsonDecodeError(data []byte) error {
 	return &Error{Kind: KindInvalid, Class: "JSONDecodeError", Msg: msg}
 }
 
-// statusError is httpx.HTTPStatusError's first line:
-// "<kind> '<code> <phrase>' for url '<url>'".
-func statusError(resp *http.Response, target string) error {
+// statusError is httpx.HTTPStatusError's first line without its URL and
+// with Go's own text for the status: "<kind> '<code> <text>'". Neither the
+// reason phrase the upstream sent nor the endpoint is part of it (see
+// sanitize.go).
+func statusError(code int) error {
 	kind := "Error"
-	switch c := resp.StatusCode; {
-	case c >= 100 && c < 200:
+	switch {
+	case code >= 100 && code < 200:
 		kind = "Informational response"
-	case c >= 300 && c < 400:
+	case code >= 300 && code < 400:
 		kind = "Redirect response"
-	case c >= 400 && c < 500:
+	case code >= 400 && code < 500:
 		kind = "Client error"
-	case c >= 500 && c < 600:
+	case code >= 500 && code < 600:
 		kind = "Server error"
 	}
-	phrase := strings.TrimSpace(strings.TrimPrefix(resp.Status, strconv.Itoa(resp.StatusCode)))
-	if phrase == "" {
-		phrase = http.StatusText(resp.StatusCode)
-	}
-	phrase = stripControl(pyPrefix(phrase, 80))
-	return &Error{Kind: KindStatus, Class: "HTTPStatusError", Status: resp.StatusCode,
-		Msg: fmt.Sprintf("%s '%d %s' for url '%s'", kind, resp.StatusCode, phrase, target)}
+	return &Error{Kind: KindStatus, Class: "HTTPStatusError", Status: code,
+		Msg: fmt.Sprintf("%s '%s'", kind, statusPhrase(code))}
 }
 
 // transportError classifies a failed exchange without quoting Go's error
@@ -465,16 +459,4 @@ func transportError(parent, call context.Context, err error) error {
 		return &Error{Kind: KindTransport, Class: "ConnectError", Msg: "All connection attempts failed", cause: err}
 	}
 	return &Error{Kind: KindTransport, Class: "TransportError", Msg: "the LLM connection failed", cause: err}
-}
-
-// redactURL removes userinfo, query and fragment for messages and logs.
-func redactURL(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return "<unparseable url>"
-	}
-	u.User = nil
-	u.RawQuery = ""
-	u.Fragment = ""
-	return u.String()
 }

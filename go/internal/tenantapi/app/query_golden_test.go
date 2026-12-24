@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -343,7 +344,7 @@ var queryDifferences = func() map[string]string {
 	const (
 		gate     = "gate: Go refuses an endpoint MODEL_URL_ALLOWLIST does not permit (400), sending nothing; the reference answers 200"
 		creds    = "params: Go refuses params with a credential-like key (400), sending nothing; the reference answers 200"
-		reserved = "params: Go refuses params setting model/messages/stream (400), sending nothing; the reference answers 200"
+		reserved = "params: Go refuses params setting a reserved chat field (model, messages, stream, tools, n, user, ...; any case) (400), sending nothing; the reference answers 200"
 		listing  = "listing: Go omits the entries it would refuse (gate, no base_urls, params); the reference lists every entry"
 	)
 	m := map[string]string{
@@ -351,6 +352,9 @@ var queryDifferences = func() map[string]string {
 		"llm/override/llm-rewrite/llm-blocked": gate,
 		"llm/raw/garbage":                      diffValidationText,
 		"llm/validate/stream-str":              diffValidationText,
+	}
+	for _, name := range ownReasonCases {
+		m[name] = ownReason
 	}
 	for _, p := range []string{"llm", "nollm", "assigned"} {
 		m[p+"/override/llm/llm-blocked"] = gate
@@ -362,6 +366,63 @@ var queryDifferences = func() map[string]string {
 	}
 	return m
 }()
+
+// ownReason: a degraded reason (or a rerank_unavailable detail) is built
+// from Go's closed set of texts (generate/sanitize.go, rerank/errors.go),
+// which never names an endpoint URL. These cases must agree once the
+// reference's " for url '...'" part is removed from its body.
+const ownReason = "Go returns its own reason text"
+
+var ownReasonCases = []string{
+	"assigned/rewrite/s1/q1",
+	"assigned/rewrite/s2/q1",
+	"assigned/rewrite/s3/q1",
+	"assigned/rewrite/s4/q1",
+	"assigned/rewrite/s8/q1",
+	"assigned/template-req/llm-500",
+	"llm/fallback-repr/0",
+	"llm/fallback-repr/1",
+	"llm/fallback-repr/2",
+	"llm/fallback-repr/3",
+	"llm/fallback-repr/4",
+	"llm/fallback-repr/5",
+	"llm/fallback-repr/6",
+	"llm/fallback-repr/7",
+	"llm/llm-fail/401",
+	"llm/llm-fail/401/no-sources",
+	"llm/llm-fail/401/override",
+	"llm/llm-fail/500",
+	"llm/llm-fail/500/no-sources",
+	"llm/llm-fail/500/override",
+	"llm/llm-fail/503",
+	"llm/llm-fail/503/no-sources",
+	"llm/llm-fail/503/override",
+	"llm/rerank/fail",
+	"llm/rerank/fail-required",
+	"llm/rerank/override-fail",
+	"llm/retrieve-rewrite/s1/q1",
+	"llm/retrieve-rewrite/s2/q1",
+	"llm/retrieve-rewrite/s3/q1",
+	"llm/retrieve-rewrite/s4/q1",
+	"llm/retrieve-rewrite/s8/q1",
+	"llm/rewrite/s1/q1",
+	"llm/rewrite/s2/q1",
+	"llm/rewrite/s3/q1",
+	"llm/rewrite/s4/q1",
+	"llm/rewrite/s8/q1",
+	"llm/template-req/llm-500",
+	"nollm/rerank/override-fail",
+	"tight/llm-fail/401",
+	"tight/llm-fail/500",
+	"tight/llm-fail/503",
+	"tight/rewrite/s1/q1",
+	"tight/rewrite/s2/q1",
+	"tight/rewrite/s3/q1",
+	"tight/rewrite/s4/q1",
+	"tight/rewrite/s8/q1",
+}
+
+var forURLRE = regexp.MustCompile(` for url '[^']*'`)
 
 func TestQueryGolden(t *testing.T) {
 	g := loadQueryGolden(t)
@@ -421,8 +482,14 @@ func TestQueryGolden(t *testing.T) {
 		if c.Status >= 400 && rec.Code == 200 {
 			t.Errorf("%s: Python %d, Go 200", c.Name, c.Status)
 		}
-		_, known := queryDifferences[c.Name]
+		why, known := queryDifferences[c.Name]
 		seen[c.Name] = true
+		if known && why == ownReason {
+			// Only the URL may differ.
+			if d := same(normalise(t, forURLRE.ReplaceAll(c.Response, nil))); len(d) > 0 {
+				t.Errorf("%s: differs beyond the reason's URL %v\n   python %s\n   go     %s", c.Name, d, clip(want), clip(got))
+			}
+		}
 		switch {
 		case len(diffs) == 0 && known:
 			t.Errorf("%s: listed as a known difference and agrees", c.Name)

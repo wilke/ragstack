@@ -15,6 +15,7 @@ import (
 	"github.com/ragstack/ragstack/internal/tenantapi/embed"
 	"github.com/ragstack/ragstack/internal/tenantapi/filters"
 	"github.com/ragstack/ragstack/internal/tenantapi/lifecycle"
+	"github.com/ragstack/ragstack/internal/tenantapi/modelreg"
 	"github.com/ragstack/ragstack/internal/tenantapi/obs"
 	"github.com/ragstack/ragstack/internal/tenantapi/rerank"
 	"github.com/ragstack/ragstack/internal/tenantapi/retrieval"
@@ -572,6 +573,17 @@ func (h *readHandlers) expand(w http.ResponseWriter, r *http.Request, query stri
 	variants, degraded, err := h.o.Expander.Expand(ctx, query, strategies)
 	end()
 	if err != nil {
+		if ctx.Err() == nil {
+			// A strategy needs a server LLM this server refuses (the
+			// persisted assignment): the override's refusal, nothing sent.
+			var re *modelreg.RequestError
+			if errors.As(err, &re) {
+				Fail(w, re.Status, re.Detail)
+			} else {
+				h.internal(w, r, "rewrite", err)
+			}
+			return nil, nil, false
+		}
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			FailStore(w, r, wire.ReasonTimeout, DetailDeadline)
 		}

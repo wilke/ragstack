@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
@@ -18,8 +19,10 @@ import (
 type pyClass interface{ pyClass() string }
 
 // HTTPError is scorers.RerankerHTTPError: a vLLM / router reranker answered
-// with a status other than 200. The message holds the status, the router's
-// error type and request id only: never a header, never the body.
+// with a status other than 200. The message is the status code only: the
+// router's error type and request id are upstream text, kept on the value
+// for the code that inspects them but never put into the message, which
+// reaches callers (a degraded reason, a 503 detail) and logs.
 type HTTPError struct {
 	Status     int
 	ErrorType  string // the router's {"error": {"type": ...}}, "" when absent
@@ -27,16 +30,7 @@ type HTTPError struct {
 	RetryAfter *int   // whole seconds, nil when absent or unparseable
 }
 
-func (e *HTTPError) Error() string {
-	msg := fmt.Sprintf("reranker answered HTTP %d", e.Status)
-	if e.ErrorType != "" {
-		msg += " (" + e.ErrorType + ")"
-	}
-	if e.RequestID != "" {
-		msg += " request_id=" + e.RequestID
-	}
-	return msg
-}
+func (e *HTTPError) Error() string { return fmt.Sprintf("reranker answered HTTP %d", e.Status) }
 
 func (e *HTTPError) pyClass() string { return "RerankerHTTPError" }
 
@@ -54,12 +48,11 @@ func (e *HTTPError) ConfigError() bool {
 }
 
 // StatusError is httpx.HTTPStatusError as the crossencoder sidecar client
-// raises it (raise_for_status): its message names the status line and the
-// URL (userinfo removed), like httpx's first line.
+// raises it (raise_for_status): its message is httpx's first line without
+// the URL and with Go's own text for the status ("Server error '500
+// Internal Server Error'"); the status line the sidecar sent is not read.
 type StatusError struct {
 	Status int
-	Line   string // "500 Internal Server Error"
-	URL    string
 }
 
 func (e *StatusError) Error() string {
@@ -74,7 +67,11 @@ func (e *StatusError) Error() string {
 	case e.Status >= 500 && e.Status < 600:
 		kind = "Server error"
 	}
-	return fmt.Sprintf("%s '%s' for url '%s'", kind, e.Line, e.URL)
+	line := strconv.Itoa(e.Status)
+	if t := http.StatusText(e.Status); t != "" {
+		line += " " + t
+	}
+	return fmt.Sprintf("%s '%s'", kind, line)
 }
 
 func (e *StatusError) pyClass() string { return "HTTPStatusError" }
@@ -122,7 +119,8 @@ func (e *ArgumentError) Error() string   { return e.Msg }
 func (e *ArgumentError) pyClass() string { return "ValueError" }
 
 // UnavailableError is scorers.RerankUnavailable: a rerank_required request
-// the first-choice reranker could not rank. The API answers 503 with reason
+// the first-choice reranker could not rank. RequestID (the router's) is not
+// part of the message, which is the 503's detail. The API answers 503 with reason
 // rerank_unavailable (api/main.py:119-131); nothing is served from the
 // fused order.
 type UnavailableError struct {
@@ -137,9 +135,6 @@ func (e *UnavailableError) Error() string {
 	msg := fmt.Sprintf("reranker %s unavailable: %s", e.Reranker, e.Reason)
 	if e.Waited != 0 {
 		msg += fmt.Sprintf("; waited %ss through 429/503", pyG(e.Waited))
-	}
-	if e.RequestID != "" && !strings.Contains(e.Reason, "request_id="+e.RequestID) {
-		msg += "; upstream request_id=" + e.RequestID
 	}
 	return msg
 }

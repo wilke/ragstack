@@ -43,6 +43,13 @@ type QueryRequest struct {
 	TemplateVars       map[string]string `json:"template_vars"`
 	Reranker           *string           `json:"reranker"`
 	RerankRequired     bool              `json:"rerank_required"`
+
+	// UnencodableTemplateVars names the template_vars keys whose value, as
+	// sent, is not a valid UTF-8 string: an unpaired UTF-16 surrogate escape
+	// ("\ud800") or a byte sequence that is not UTF-8. The decoder holds such
+	// a value as U+FFFD; generation refuses to send a prompt carrying it
+	// (set by DecodeQueryRequest; nil when every value is valid).
+	UnencodableTemplateVars map[string]bool `json:"-"`
 }
 
 // NewQueryRequest returns a request carrying the model defaults.
