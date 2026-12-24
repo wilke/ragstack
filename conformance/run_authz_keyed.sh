@@ -39,12 +39,27 @@
 #   `make test-conformance-keyed` sets both to 1, which is why that target
 #   always runs all three boots.
 #   PYTHON                 interpreter (default `python`)
+#   RAGSTACK_API_CMD       command that starts the API under test, instead of
+#                          the Python uvicorn line. Word-split (no shell
+#                          quoting), run in the background with this script's
+#                          environment (keys, backend and sidecar settings) and
+#                          stopped by pid. `{host}` and `{port}` in it are
+#                          replaced by the address this boot must listen on;
+#                          both are also exported as RAGSTACK_API_HOST and
+#                          RAGSTACK_API_PORT. All boots (main, create gate, gowe
+#                          guard) use it, each on its own port. Default unset =
+#                          `$PYTHON -m uvicorn ragstack.api.main:app --host
+#                          {host} --port {port}`, i.e. today's behaviour.
+#   RAGSTACK_IMPL          implementation name the suite's `impl` fixture
+#                          reports (default `python`). Set it together with
+#                          RAGSTACK_API_CMD (`go` for the Go API).
 # Extra args are forwarded to pytest: `conformance/run_authz_keyed.sh -v -k admin`.
 set -euo pipefail
 
 PORT="${AUTHZ_CONF_PORT:-8137}"
 HOST=127.0.0.1
 PYTHON="${PYTHON:-python}"
+IMPL="${RAGSTACK_IMPL:-python}"
 SCOPE="${AUTHZ_CONF_SCOPE:-test_authz.py}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"   # the conformance/ dir
 WORK="$(mktemp -d -t authz-conf-XXXXXX)"
@@ -213,14 +228,38 @@ wait_for_health() {
   fi
 }
 
+# Launch the API under test in the background:
+#   start_api <port> <log> [env-args...]
+# leaves the pid in API_PID. The default is the Python app; RAGSTACK_API_CMD
+# replaces it (see the header). Any further arguments are `env` arguments
+# (NAME=value, -u NAME) applied to this one server only.
+start_api() {
+  local port="$1" log="$2"
+  shift 2
+  export RAGSTACK_API_HOST="$HOST" RAGSTACK_API_PORT="$port"
+  if [[ -z "${RAGSTACK_API_CMD:-}" ]]; then
+    env "$@" "$PYTHON" -m uvicorn ragstack.api.main:app --host "$HOST" --port "$port" \
+      >"$log" 2>&1 &
+  else
+    local -a cmd=() out=()
+    read -r -a cmd <<< "$RAGSTACK_API_CMD"
+    local w
+    for w in "${cmd[@]}"; do
+      w="${w//\{host\}/$HOST}"
+      out+=("${w//\{port\}/$port}")
+    done
+    env "$@" "${out[@]}" >"$log" 2>&1 &
+  fi
+  API_PID=$!
+}
+
 echo "[authz-conf] booting keyed in-memory API on $HOST:$PORT (4 principals) ..."
 # shellcheck disable=SC1090  # generated above, mode-600, read once
 set -a
 source "$KEYFILE"
 set +a
-"$PYTHON" -m uvicorn ragstack.api.main:app --host "$HOST" --port "$PORT" \
-  >"$LOG" 2>&1 &
-SERVER_PID=$!
+start_api "$PORT" "$LOG"
+SERVER_PID=$API_PID
 wait_for_health "$PORT" "$LOG" authz-conf "$SERVER_PID"
 
 # ---------------------------------------------------------------------------- #
@@ -242,7 +281,7 @@ echo "[authz-conf] server healthy; running conformance ($SCOPE) ..."
 cd "$HERE"
 status=0
 set +e
-RAGSTACK_BASE_URL="http://$HOST:$PORT" RAGSTACK_IMPL=python \
+RAGSTACK_BASE_URL="http://$HOST:$PORT" RAGSTACK_IMPL="$IMPL" \
 RAGSTACK_API_KEY="$ADMIN_KEY" \
 RAGSTACK_API_KEY_ADMIN="$ADMIN_KEY" \
 RAGSTACK_API_KEY_NONADMIN="$NONADMIN_KEY" \
@@ -282,13 +321,11 @@ if [[ "${AUTHZ_CONF_CREATE_GATE:-0}" == "1" ]]; then
   GATE_LOG="$WORK/gate.log"
   echo "[authz-conf] booting a second API on $HOST:$GATE_PORT with" \
        "ALLOW_USER_COLLECTION_CREATE=false (A3) ..."
-  ALLOW_USER_COLLECTION_CREATE=false \
-    "$PYTHON" -m uvicorn ragstack.api.main:app --host "$HOST" --port "$GATE_PORT" \
-    >"$GATE_LOG" 2>&1 &
-  GATE_PID=$!
+  start_api "$GATE_PORT" "$GATE_LOG" ALLOW_USER_COLLECTION_CREATE=false
+  GATE_PID=$API_PID
   wait_for_health "$GATE_PORT" "$GATE_LOG" authz-conf-gate "$GATE_PID"
   set +e
-  RAGSTACK_BASE_URL="http://$HOST:$GATE_PORT" RAGSTACK_IMPL=python \
+  RAGSTACK_BASE_URL="http://$HOST:$GATE_PORT" RAGSTACK_IMPL="$IMPL" \
   RAGSTACK_CONFORMANCE_CREATE_DISABLED=1 \
   RAGSTACK_API_KEY="$ADMIN_KEY" \
   RAGSTACK_API_KEY_ADMIN="$ADMIN_KEY" \
@@ -397,18 +434,15 @@ PY
        "INGEST_BACKEND=gowe (#609) ..."
   # GOWE_IMAGE_DIRS is unset on purpose: a caller's value must not change what
   # this boot checks, and an unstamped tree has nothing to check it against.
-  # shellcheck disable=SC2046  # word-split SETTING=path pairs into env args
-  env -u GOWE_IMAGE_DIRS $(echo "$UNSTAMPED_ENV") \
-  INGEST_BACKEND=gowe \
-  GOWE_URL="http://127.0.0.1:1" \
-    "$PYTHON" -m uvicorn ragstack.api.main:app --host "$HOST" --port "$GOWE_PORT" \
-    >"$GOWE_LOG" 2>&1 &
-  GOWE_PID=$!
+  # shellcheck disable=SC2046,SC2086  # word-split SETTING=path pairs into env args
+  start_api "$GOWE_PORT" "$GOWE_LOG" -u GOWE_IMAGE_DIRS $UNSTAMPED_ENV \
+    INGEST_BACKEND=gowe GOWE_URL="http://127.0.0.1:1"
+  GOWE_PID=$API_PID
   wait_for_health "$GOWE_PORT" "$GOWE_LOG" authz-conf-gowe "$GOWE_PID"
   # Show WHY it booted: one "unstamped tree, identity check skipped" per copy.
   grep "tool image check" "$GOWE_LOG" | redact || true
   set +e
-  RAGSTACK_BASE_URL="http://$HOST:$GOWE_PORT" RAGSTACK_IMPL=python \
+  RAGSTACK_BASE_URL="http://$HOST:$GOWE_PORT" RAGSTACK_IMPL="$IMPL" \
   RAGSTACK_CONFORMANCE_INGEST_BACKEND=gowe \
   RAGSTACK_API_KEY="$ADMIN_KEY" \
   RAGSTACK_API_KEY_ADMIN="$ADMIN_KEY" \

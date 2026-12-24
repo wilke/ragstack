@@ -66,6 +66,7 @@ async def _listed_ids(client: httpx.AsyncClient, headers: dict) -> dict[str, dic
     return {c["id"]: c for c in resp.json()["collections"]}
 
 
+@pytest.mark.needs_write
 async def test_admin_create_with_role_fields_is_reported_and_listed(
     client: httpx.AsyncClient, admin_headers: dict[str, str], impl: str,
     schemas: dict[str, dict],
@@ -94,6 +95,7 @@ async def test_admin_create_with_role_fields_is_reported_and_listed(
             await client.delete(f"/v1/collections/{_ADMIN_ID}?purge=true", headers=admin_headers)
 
 
+@pytest.mark.needs_write
 async def test_non_admin_setting_a_role_field_is_403(
     client: httpx.AsyncClient, admin_headers: dict[str, str],
     nonadmin_headers: dict[str, str], impl: str,
@@ -124,6 +126,7 @@ async def test_non_admin_setting_a_role_field_is_403(
     {"embedding_query_extra_body": {"model": "x"}},                     # reserved key
     {"embedding_query_extra_body": {"api_key": "x"}},                   # credential-like
 ])
+@pytest.mark.needs_write
 async def test_bad_role_value_is_422(
     client: httpx.AsyncClient, admin_headers: dict[str, str], impl: str, body: dict,
 ) -> None:
@@ -150,6 +153,7 @@ async def test_bad_role_value_is_422(
     ("embedding_output_dim", 0),
     ("embedding_query_prefix", "x" * 2001),
 ])
+@pytest.mark.needs_write
 async def test_wrong_type_or_bound_is_422(
     client: httpx.AsyncClient, field: str, value: object, auth_headers: dict[str, str],
 ) -> None:

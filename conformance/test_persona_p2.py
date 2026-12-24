@@ -40,6 +40,7 @@ pytestmark = pytest.mark.asyncio
 # B6a / F6 — the listing and the implicit query target agree, for a caller who
 # cannot read the pointer
 # --------------------------------------------------------------------------- #
+@pytest.mark.needs_write
 async def test_p2_advertised_default_is_readable_and_is_not_the_pointer(
     caller_without_default_access,
 ) -> None:
@@ -82,6 +83,7 @@ _PROBE_CHUNK_ID = "___conformance_p2_probe___"
 _NO_ACCESSIBLE = "no collection is accessible to this caller"
 
 
+@pytest.mark.needs_write
 async def test_p2_naming_the_pointer_target_is_a_404(
     caller_without_default_access,
 ) -> None:
@@ -104,6 +106,7 @@ async def test_p2_naming_the_pointer_target_is_a_404(
     )
 
 
+@pytest.mark.needs_write
 async def test_p2_omitted_collection_is_not_the_419_404(
     caller_without_default_access,
 ) -> None:
@@ -149,6 +152,7 @@ async def test_p2_omitted_collection_is_not_the_419_404(
 # --------------------------------------------------------------------------- #
 # F1 — a collection I cannot read is refused, leak-safely
 # --------------------------------------------------------------------------- #
+@pytest.mark.needs_write
 async def test_p2_query_naming_the_pointer_target_is_refused(
     caller_without_default_access,
 ) -> None:
@@ -170,6 +174,7 @@ async def test_p2_query_naming_the_pointer_target_is_refused(
     )
 
 
+@pytest.mark.needs_write
 async def test_p2_private_collection_is_invisible_to_another_non_admin(
     caller_without_default_access, nonadmin_headers: dict[str, str],
 ) -> None:
@@ -215,6 +220,7 @@ async def test_p2_private_collection_is_invisible_to_another_non_admin(
 # --------------------------------------------------------------------------- #
 # F6, the documents surface — the drift this persona found, now closed
 # --------------------------------------------------------------------------- #
+@pytest.mark.needs_write
 async def test_p2_can_list_documents(caller_without_default_access) -> None:
     """A caller with a readable collection can list its documents.
 
@@ -246,6 +252,7 @@ async def test_p2_can_list_documents(caller_without_default_access) -> None:
 # --------------------------------------------------------------------------- #
 # The stats surface, as P2
 # --------------------------------------------------------------------------- #
+@pytest.mark.needs_write
 async def test_p2_tenant_scope_is_its_own(caller_without_default_access) -> None:
     """``GET /v1/stats/tenants`` reports P2's own scope, unconfined.
 
@@ -267,6 +274,7 @@ async def test_p2_tenant_scope_is_its_own(caller_without_default_access) -> None
     assert body["auth_enabled"] is True, "the server must be key-protected"
 
 
+@pytest.mark.needs_write
 async def test_p2_is_refused_the_admin_surface(
     caller_without_default_access,
 ) -> None:
@@ -276,6 +284,7 @@ async def test_p2_is_refused_the_admin_surface(
     assert resp.status_code == 403, f"expected 403, got {resp.status_code}: {resp.text}"
 
 
+@pytest.mark.needs_write
 async def test_httpx_client_defaults_do_not_mask_the_persona(
     caller_without_default_access,
 ) -> None:

@@ -66,6 +66,7 @@ async def _listed_ids(client: httpx.AsyncClient, headers: dict) -> dict[str, dic
     return {c["id"]: c for c in resp.json()["collections"]}
 
 
+@pytest.mark.needs_write
 async def test_admin_create_with_policy_is_reported_and_listed(
     client: httpx.AsyncClient, admin_headers: dict[str, str], impl: str,
     schemas: dict[str, dict],
@@ -95,6 +96,7 @@ async def test_admin_create_with_policy_is_reported_and_listed(
             await client.delete(f"/v1/collections/{_ADMIN_ID}?purge=true", headers=admin_headers)
 
 
+@pytest.mark.needs_write
 async def test_non_admin_setting_policy_is_403(
     client: httpx.AsyncClient, admin_headers: dict[str, str],
     nonadmin_headers: dict[str, str], impl: str,
@@ -134,6 +136,7 @@ async def test_non_admin_setting_policy_is_403(
     ("embedding_input_overflow", "truncate"),
     ("embedding_input_overflow", "WARN"),          # no case folding
 ])
+@pytest.mark.needs_write
 async def test_bad_policy_value_is_422(
     client: httpx.AsyncClient, admin_headers: dict[str, str], impl: str,
     field: str, value: object,
@@ -159,6 +162,7 @@ async def test_bad_policy_value_is_422(
     ("embedding_max_input_chars", "many"),
     ("embedding_input_overflow", 5),
 ])
+@pytest.mark.needs_write
 async def test_wrong_json_type_is_422(
     client: httpx.AsyncClient, field: str, value: object, auth_headers: dict[str, str],
 ) -> None:

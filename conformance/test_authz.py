@@ -69,6 +69,15 @@ CORE_OPS = [
 ]
 
 
+def _op_params(ops: list, write_label: str) -> list:
+    """Parametrize ids are the op labels; the op that writes carries
+    ``needs_write`` so a read-only implementation can run the rest."""
+    return [
+        pytest.param(*op, id=op[0], marks=pytest.mark.needs_write if op[0] == write_label else ())
+        for op in ops
+    ]
+
+
 async def _call(
     anon_client: httpx.AsyncClient, method: str, path: str,
     *, key: str | None = None, body: dict | None = None,
@@ -82,7 +91,7 @@ async def _call(
 # --------------------------------------------------------------------------- #
 # Core ops: 401 (auth required) — the missing #88 coverage
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("label,method,path,body", CORE_OPS, ids=[op[0] for op in CORE_OPS])
+@pytest.mark.parametrize("label,method,path,body", _op_params(CORE_OPS, 'ingest'))
 async def test_core_op_requires_key_when_configured(
     anon_client: httpx.AsyncClient, label: str, method: str, path: str, body: dict | None,
 ) -> None:
@@ -93,7 +102,7 @@ async def test_core_op_requires_key_when_configured(
     assert resp.status_code == 401, f"{label}: expected 401 unauthenticated, got {resp.status_code}: {resp.text}"
 
 
-@pytest.mark.parametrize("label,method,path,body", CORE_OPS, ids=[op[0] for op in CORE_OPS])
+@pytest.mark.parametrize("label,method,path,body", _op_params(CORE_OPS, 'ingest'))
 async def test_core_op_rejects_invalid_key(
     anon_client: httpx.AsyncClient, label: str, method: str, path: str, body: dict | None,
 ) -> None:
@@ -107,7 +116,7 @@ async def test_core_op_rejects_invalid_key(
     assert resp.status_code == 401, f"{label}: expected 401 for invalid key, got {resp.status_code}: {resp.text}"
 
 
-@pytest.mark.parametrize("label,method,path,body", CORE_OPS, ids=[op[0] for op in CORE_OPS])
+@pytest.mark.parametrize("label,method,path,body", _op_params(CORE_OPS, 'ingest'))
 async def test_core_op_not_admin_gated(
     anon_client: httpx.AsyncClient, label: str, method: str, path: str, body: dict | None,
 ) -> None:
@@ -161,7 +170,7 @@ def _skip_go_graph(label: str, impl: str) -> None:
         pytest.skip("graph surface is python-only in phase 1")
 
 
-@pytest.mark.parametrize("label,method,path,body", EXTRA_TENANT_OPS, ids=[op[0] for op in EXTRA_TENANT_OPS])
+@pytest.mark.parametrize("label,method,path,body", _op_params(EXTRA_TENANT_OPS, 'documents_delete'))
 async def test_extra_tenant_op_requires_key_when_configured(
     anon_client: httpx.AsyncClient, impl: str, label: str, method: str, path: str, body: dict | None,
 ) -> None:
@@ -173,7 +182,7 @@ async def test_extra_tenant_op_requires_key_when_configured(
     assert resp.status_code == 401, f"{label}: expected 401 unauthenticated, got {resp.status_code}: {resp.text}"
 
 
-@pytest.mark.parametrize("label,method,path,body", EXTRA_TENANT_OPS, ids=[op[0] for op in EXTRA_TENANT_OPS])
+@pytest.mark.parametrize("label,method,path,body", _op_params(EXTRA_TENANT_OPS, 'documents_delete'))
 async def test_extra_tenant_op_rejects_invalid_key(
     anon_client: httpx.AsyncClient, impl: str, label: str, method: str, path: str, body: dict | None,
 ) -> None:
@@ -188,7 +197,7 @@ async def test_extra_tenant_op_rejects_invalid_key(
     assert resp.status_code == 401, f"{label}: expected 401 for invalid key, got {resp.status_code}: {resp.text}"
 
 
-@pytest.mark.parametrize("label,method,path,body", EXTRA_TENANT_OPS, ids=[op[0] for op in EXTRA_TENANT_OPS])
+@pytest.mark.parametrize("label,method,path,body", _op_params(EXTRA_TENANT_OPS, 'documents_delete'))
 async def test_extra_tenant_op_not_admin_gated(
     anon_client: httpx.AsyncClient, impl: str, label: str, method: str, path: str, body: dict | None,
 ) -> None:
@@ -230,6 +239,7 @@ def _skip_on_gowe_backend(resp: httpx.Response) -> None:
         pytest.skip("ingest_backend=gowe: source is a Workspace reference, not a host path")
 
 
+@pytest.mark.needs_write
 async def test_ingest_server_path_forbidden_for_non_admin(
     anon_client: httpx.AsyncClient, impl: str,
 ) -> None:
@@ -252,6 +262,7 @@ async def test_ingest_server_path_forbidden_for_non_admin(
     assert other.json() == resp.json()
 
 
+@pytest.mark.needs_write
 async def test_ingest_server_path_not_forbidden_for_admin(
     anon_client: httpx.AsyncClient, impl: str,
 ) -> None:

@@ -196,6 +196,7 @@ def _poll_until_terminal(
 # --------------------------------------------------------------------------- #
 # The submitter's tenant and an admin see the real status
 # --------------------------------------------------------------------------- #
+@pytest.mark.needs_write
 @pytest.mark.parametrize("who", ["p1", "admin"])
 def test_submitter_and_admin_read_the_real_status(
     who: str, job: SimpleNamespace, base_url: str, schemas: dict[str, dict]
@@ -224,6 +225,7 @@ def test_submitter_and_admin_read_the_real_status(
 # --------------------------------------------------------------------------- #
 # Everyone else gets exactly what a missing id gets
 # --------------------------------------------------------------------------- #
+@pytest.mark.needs_write
 @pytest.mark.parametrize("who", ["p2", "b"])
 def test_foreign_principal_sees_unknown_indistinguishable_from_missing(
     who: str, job: SimpleNamespace, base_url: str, schemas: dict[str, dict]

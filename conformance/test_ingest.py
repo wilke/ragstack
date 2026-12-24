@@ -11,6 +11,7 @@ from conftest import skip_unless_path_ingest_is_open
 pytestmark = pytest.mark.asyncio
 
 
+@pytest.mark.needs_write
 async def test_ingest_returns_accepted(client: httpx.AsyncClient) -> None:
     """POST /v1/ingest returns 200 with status 'accepted' and a job_id."""
     resp = await client.post("/v1/ingest", json={"source": "/tmp/test.txt"})
@@ -34,6 +35,7 @@ async def test_ingest_status_returns_response(client: httpx.AsyncClient) -> None
     assert "status" in body
 
 
+@pytest.mark.needs_write
 async def test_ingest_rejects_an_unknown_duplicate_policy(client: httpx.AsyncClient) -> None:
     """#747: `duplicate_policy` is an enum (refuse | allow | null); any other
     value is a 422 on both implementations — before INGEST_ROOT is consulted,
@@ -46,6 +48,7 @@ async def test_ingest_rejects_an_unknown_duplicate_policy(client: httpx.AsyncCli
     assert resp.status_code == 422, resp.text
 
 
+@pytest.mark.needs_write
 async def test_ingest_accepts_duplicate_policy_allow(client: httpx.AsyncClient) -> None:
     """#747: `duplicate_policy: "allow"` is part of IngestRequest — the same
     accepted-job contract as a request without it."""
@@ -59,6 +62,7 @@ async def test_ingest_accepts_duplicate_policy_allow(client: httpx.AsyncClient) 
     assert "job_id" in body
 
 
+@pytest.mark.needs_write
 async def test_ingest_accepts_a_source_whose_suffix_has_no_loader(
     client: httpx.AsyncClient,
 ) -> None:

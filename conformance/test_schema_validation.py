@@ -69,6 +69,7 @@ async def test_retrieve_schema(
     _validate(resp.json(), schemas["retrieve_response"], schemas)
 
 
+@pytest.mark.needs_write
 async def test_ingest_schema(
     client: httpx.AsyncClient,
     schemas: dict[str, dict],

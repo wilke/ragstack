@@ -54,6 +54,7 @@ async def _create(client: httpx.AsyncClient, body: dict, headers: dict) -> httpx
     return resp
 
 
+@pytest.mark.needs_write
 @pytest.mark.parametrize("datatype", ["float32", "float16"])
 async def test_accepted_value_is_reported_and_listed(
     client: httpx.AsyncClient, admin_headers: dict[str, str], auth_headers: dict[str, str],
@@ -75,6 +76,7 @@ async def test_accepted_value_is_reported_and_listed(
             await client.delete(f"/v1/collections/{cid}?purge=true", headers=headers)
 
 
+@pytest.mark.needs_write
 async def test_absent_reports_the_resolved_default(
     client: httpx.AsyncClient, admin_headers: dict[str, str], auth_headers: dict[str, str],
     impl: str, schemas: dict[str, dict],
@@ -108,6 +110,7 @@ async def test_absent_reports_the_resolved_default(
             await client.delete(f"/v1/collections/{cid}?purge=true", headers=headers)
 
 
+@pytest.mark.needs_write
 @pytest.mark.parametrize("value", ["uint8", "float64", "FLOAT16", " float16", ""])
 async def test_value_outside_the_enum_is_422(
     client: httpx.AsyncClient, admin_headers: dict[str, str], auth_headers: dict[str, str],
@@ -121,6 +124,7 @@ async def test_value_outside_the_enum_is_422(
         assert _BAD_ID not in await _listed(client, headers)
 
 
+@pytest.mark.needs_write
 @pytest.mark.parametrize("value", [5, True, ["float16"]])
 async def test_wrong_json_type_is_422(
     client: httpx.AsyncClient, admin_headers: dict[str, str], auth_headers: dict[str, str],
