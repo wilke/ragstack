@@ -23,6 +23,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	shared "github.com/ragstack/ragstack/internal/settings"
 )
 
 // Restart scopes: what has to happen before a new value is in effect.
@@ -63,13 +65,6 @@ func oneOfFold(allowed ...string) func(string) error {
 	return func(v string) error { return inner(strings.ToLower(v)) }
 }
 
-// decimalFloat is the DECIMAL float syntax Python's float() and pydantic
-// accept: an optional sign, digits with single underscores between them, an
-// optional fraction ("5.", ".5"), an optional exponent. strconv.ParseFloat
-// alone would also take hex floats ("0x1p4" = 16), which pydantic refuses.
-var decimalFloat = regexp.MustCompile(
-	`^[+-]?(\d(_?\d)*(\.(\d(_?\d)*)?)?|\.\d(_?\d)*)([eE][+-]?\d(_?\d)*)?$`)
-
 // nonNegativeFloat is a finite decimal float >= 0. NaN, infinities and
 // negatives parse in pydantic but are refused here deliberately: none is a
 // meaningful boost.
@@ -78,7 +73,7 @@ func nonNegativeFloat(v string) error {
 	case "nan", "inf", "infinity":
 		return fmt.Errorf("%q must be a finite number >= 0", v)
 	}
-	if !decimalFloat.MatchString(v) {
+	if !shared.IsDecimalFloat(v) {
 		return fmt.Errorf("%q is not a number (decimal notation)", v)
 	}
 	f, err := strconv.ParseFloat(strings.ReplaceAll(v, "_", ""), 64)
@@ -89,16 +84,6 @@ func nonNegativeFloat(v string) error {
 		return fmt.Errorf("%q must be a finite number >= 0", v)
 	}
 	return nil
-}
-
-// pydanticBool is the set of strings pydantic accepts for a bool field
-// (case-insensitive, as pydantic folds it; no surrounding whitespace).
-func pydanticBool(v string) error {
-	switch strings.ToLower(v) {
-	case "0", "off", "f", "false", "n", "no", "1", "on", "t", "true", "y", "yes":
-		return nil
-	}
-	return fmt.Errorf("%q is not a boolean (true|false|1|0|yes|no|on|off)", v)
 }
 
 // glossaryConfigKeys are the field names of GlossaryConfig
@@ -297,13 +282,9 @@ func glossaryExtraBody(s string) error {
 	return nil
 }
 
-// decimalInt is the DECIMAL int syntax pydantic accepts from a string: an
-// optional sign and digits with single underscores between them.
-var decimalInt = regexp.MustCompile(`^[+-]?\d(_?\d)*$`)
-
 // nonNegativeInt is a decimal int >= 0.
 func nonNegativeInt(v string) error {
-	if !decimalInt.MatchString(v) {
+	if !shared.IsDecimalInt(v) {
 		return fmt.Errorf("%q is not an integer", v)
 	}
 	n, err := strconv.ParseInt(strings.ReplaceAll(v, "_", ""), 10, 64)
@@ -341,7 +322,7 @@ func qdrantSearchHNSWEF(v string) error {
 	if v == "" {
 		return nil
 	}
-	if !decimalInt.MatchString(v) {
+	if !shared.IsDecimalInt(v) {
 		return fmt.Errorf("%q is not an integer", v)
 	}
 	n, err := strconv.ParseInt(strings.ReplaceAll(v, "_", ""), 10, 64)
@@ -597,7 +578,7 @@ var publicRules = map[string]PublicRule{
 			"without the field it is a no-op, so backfill first. Trial only with the reranker on." + glossaryNote,
 	},
 	"RERANK_INCLUDE_SYMBOL_GLOSSARY": {
-		Check: pydanticBool,
+		Check: shared.PydanticBool,
 		Scope: ScopeAPIRestart,
 		Help: "true|false (default true): the cross-encoder scores a chunk's content plus its " +
 			"`symbol_glossary` instead of content alone; a chunk without a glossary is scored exactly as " +
@@ -785,7 +766,7 @@ var publicRules = map[string]PublicRule{
 			"carry duplicate_of), or no lookup (#747). Applies to ingests after `tenant restart <t> --only api`.",
 	},
 	"DOI_ENRICHMENT_PUBMED_IDS": {
-		Check: pydanticBool,
+		Check: shared.PydanticBool,
 		Scope: ScopeNewIngests,
 		Help: "resolve pmid/pmcid from the NCBI ID Converter during DOI enrichment (#596). " +
 			"Applies to ingests after `tenant restart <t> --only api`.",
