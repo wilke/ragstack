@@ -413,7 +413,6 @@ func TestStaleness(t *testing.T) {
 			t.Fatalf("interval 0 went stale by age: %v", err)
 		}
 		writeAtomic(t, path, []byte(`[{"id": `))
-		s.missGap = 0
 		if _, ok, err := s.Lookup(context.Background(), "nope"); ok || !errors.Is(err, ErrStale) {
 			t.Fatalf("a failed on-demand refresh did not surface: ok=%v err=%v", ok, err)
 		}

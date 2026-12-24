@@ -11,9 +11,15 @@
 //     read transaction and closes. No connection is held between reads, so a
 //     restore that renames another database over the path is followed on the
 //     next read and Go never keeps an old inode, -wal or -shm open.
-//   - The -wal and -shm are never stat-ed beforehand (Python creates and
-//     deletes them on every connection, so a pre-check races); the open itself
-//     is the test, and its failure is explained.
+//   - The -wal and -shm are never examined to decide whether or how to open
+//     (Python creates and deletes them on every connection, so a pre-check
+//     races); the open itself is the test, and its failure is explained. The
+//     registry's change token (tenantapi/registry, token.go) does stat the
+//     -wal and read its header, for another purpose: to decide whether a
+//     read is NEEDED, where a wrong "changed" costs one read and "unchanged"
+//     is only trusted under its settle rule. It never opens the database
+//     file or the -shm outside Read: SQLite holds POSIX locks on both, and
+//     closing any descriptor of a file drops this process's locks on it.
 //   - Never DDL, never a write, never create the database file.
 //
 // The table shape check (a real table carrying every column read) is offered

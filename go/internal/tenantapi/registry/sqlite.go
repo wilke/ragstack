@@ -1,11 +1,13 @@
 package registry
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"sync"
 
 	"github.com/ragstack/ragstack/internal/tenantapi/sqliteread"
@@ -35,6 +37,48 @@ type sqliteSource struct {
 
 	mu   sync.Mutex // serialises loads
 	warn sync.Once
+	// rows are the raw column values of the last successful read and the
+	// entries decoded from them, by id: a row whose values are unchanged is
+	// not decoded again (decoding is half the cost of a refresh). Entries
+	// are read-only, so sharing one between snapshots is safe.
+	rows map[string]decodedRow
+}
+
+type decodedRow struct {
+	vals  []any
+	entry Entry
+}
+
+// sameValues compares two scanned rows value by value.
+func sameValues(a, b []any) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		switch x := a[i].(type) {
+		case nil:
+			if b[i] != nil {
+				return false
+			}
+		case string:
+			if y, ok := b[i].(string); !ok || x != y {
+				return false
+			}
+		case int64:
+			if y, ok := b[i].(int64); !ok || x != y {
+				return false
+			}
+		case []byte:
+			if y, ok := b[i].([]byte); !ok || !bytes.Equal(x, y) {
+				return false
+			}
+		default:
+			if !reflect.DeepEqual(a[i], b[i]) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 const registryWhat = "collection registry"
@@ -52,12 +96,13 @@ func openSQLite(_ context.Context, path string, allowOthers bool, log *slog.Logg
 
 func (s *sqliteSource) Describe() string { return "sqlite:" + s.file.Path() }
 
-// Token is "": there is no cheap change token without a long-lived
-// connection (PRAGMA data_version is per connection, and the file's
-// size/mtime miss same-size WAL rewrites), so the Store reads the whole
-// registry on each check and publishes only when it changed. The registry
-// is small and the read is one SELECT.
-func (s *sqliteSource) Token(context.Context) (string, error) { return "", nil }
+// Token is the file-metadata token of token.go: the database file and the
+// -wal (stat) plus the -wal header. PRAGMA data_version would need a held
+// connection, which this reader must not have.
+func (s *sqliteSource) Token(context.Context) (string, bool, error) {
+	tok, settled := sqliteToken(s.file.Path())
+	return tok, settled, nil
+}
 
 func (s *sqliteSource) Load(ctx context.Context) ([]Entry, error) {
 	s.mu.Lock()
@@ -98,13 +143,17 @@ func (s *sqliteSource) readTx(ctx context.Context, tx *sql.Tx) ([]Entry, error) 
 	if err := CheckSQLiteShape(ctx, tx, path); err != nil {
 		return nil, err
 	}
-	return scanEntries(ctx, path, func(ctx context.Context) (rowIter, error) {
+	entries, seen, err := scanEntries(ctx, path, func(ctx context.Context) (rowIter, error) {
 		r, err := tx.QueryContext(ctx, selectSQL)
 		if err != nil {
 			return nil, err
 		}
 		return sqlRows{r}, nil
-	}, s.log, &s.warn)
+	}, s.log, &s.warn, s.rows)
+	if err == nil {
+		s.rows = seen
+	}
+	return entries, err
 }
 
 func (s *sqliteSource) Close() error { return s.file.Close() }
@@ -135,35 +184,45 @@ func (r sqlRows) Values() ([]any, error) {
 func (r sqlRows) Close() { r.Rows.Close() }
 
 // scanEntries runs the one SELECT and decodes every row; a legacy `default`
-// row is dropped (warned once per source, like _live_rows).
+// row is dropped (warned once per source, like _live_rows). known holds the
+// rows of the previous read (nil = none): a row with the same values reuses
+// its entry. seen is the same for this read.
 func scanEntries(ctx context.Context, where string, query func(context.Context) (rowIter, error),
-	log *slog.Logger, warnOnce *sync.Once) ([]Entry, error) {
+	log *slog.Logger, warnOnce *sync.Once, known map[string]decodedRow) ([]Entry, map[string]decodedRow, error) {
 	rows, err := query(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
 	warn := func(msg string) { log.Warn(msg, "registry", where) }
 	var out []Entry
+	seen := make(map[string]decodedRow, len(known))
 	for rows.Next() {
 		vals, err := rows.Values()
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		if id, _ := sqlValue(vals[0]).(string); id == ReservedID {
+		id, _ := sqlValue(vals[0]).(string)
+		if id == ReservedID {
 			warnOnce.Do(func() { warnLegacyDefault(log, where) })
+			continue
+		}
+		if prev, ok := known[id]; ok && sameValues(prev.vals, vals) {
+			out = append(out, prev.entry)
+			seen[id] = prev
 			continue
 		}
 		e, err := entryFromSQL(vals, warn)
 		if err != nil {
-			return nil, fmt.Errorf("collection registry %s: %w", where, err)
+			return nil, nil, fmt.Errorf("collection registry %s: %w", where, err)
 		}
 		out = append(out, e)
+		seen[id] = decodedRow{vals: vals, entry: e}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return out, nil
+	return out, seen, nil
 }
 
 func warnLegacyDefault(log *slog.Logger, where string) {

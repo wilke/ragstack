@@ -13,11 +13,16 @@ Usage (from the repository root)::
 
     ... gen_fixtures.py writer --backend sqlite|json --path P --seconds S
     ... gen_fixtures.py hold --path P             # stdin: write | quit
+    ... gen_fixtures.py session --backend sqlite|json --path P   # stdin: JSON ops
+    ... gen_fixtures.py pace --path P --seconds S --rate R
 
 ``fixtures`` is run by hand to refresh the committed copy and by the Go test
 (into a temp dir) whenever Python is available. ``writer`` is the concurrent
 writer of the WAL test. ``hold`` keeps a SQLite registry open with commits
 pending in its -wal (a live Python process), for the byte-identity test.
+``session`` is a Python writer the freshness tests steer one committed
+operation at a time; ``pace`` commits at a fixed rate and reports its own
+write latency (the freshness load test).
 
 It never touches a deployed file: every path is an argument, and the Go test
 passes only paths under t.TempDir().
@@ -549,6 +554,170 @@ def hold(path: str) -> None:
     print("done", flush=True)
 
 
+def _spec(cid: str, label: str = "") -> CollectionSpec:
+    return CollectionSpec(id=cid, label=label or f"label of {cid}", collection=f"ragstack_{cid}",
+                          embedding_model_dim=384)
+
+
+def session(backend: str, path: str) -> None:
+    """One JSON op per stdin line; one JSON result per stdout line, printed
+    AFTER the operation committed (so the Go test's next read comes after the
+    commit). Store operations use the store class as the API does (SQLite: a
+    connection per operation). The raw ops exist to put the files into the
+    states the change token must survive."""
+    if backend == "sqlite":
+        store: Any = SqliteCollectionStore(path)
+    else:
+        store = JsonFileCollectionStore(SimpleNamespace(collections_file=path, collections_json=""))
+    holder: sqlite3.Connection | None = None
+    txn: sqlite3.Connection | None = None
+    print("ready", flush=True)
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        op = json.loads(line)
+        kind = op["op"]
+        res: Any = None
+        try:
+            if kind == "create":
+                res = str(run(store.create(_spec(op["id"], op.get("label", "")), limit=None)))
+            elif kind == "bulk":
+                for i in range(op["n"]):
+                    run(store.put(_spec(f"{op['prefix']}{i:05d}")))
+            elif kind == "delete":
+                res = run(store.delete(op["id"]))
+            elif kind == "put":
+                res = run(store.put(_spec(op["id"], op.get("label", ""))))
+            elif kind == "set_state":
+                res = run(store.set_state(op["id"], op["state"], reason=op.get("reason", "")))
+            elif kind == "raw_label":
+                # One committed UPDATE of unchanged size, as fast as sqlite3
+                # goes (the store's asyncio wrapper takes longer than a clock
+                # tick): on the held connection when there is one, else on a
+                # connection opened and closed for it, as the store does.
+                conn = holder or sqlite3.connect(path)
+                conn.execute("UPDATE collections SET label = ? WHERE id = ?", [op["label"], op["id"]])
+                conn.commit()
+                if conn is not holder:
+                    conn.close()
+            elif kind == "hold":
+                # A long-lived connection: no store connection is the last to
+                # close, so the -wal stays and is reused after a checkpoint.
+                holder = sqlite3.connect(path)
+                holder.execute("PRAGMA busy_timeout=5000")
+                holder.execute(f"PRAGMA wal_autocheckpoint={int(op.get('autocheckpoint', 0))}")
+                holder.execute("SELECT count(*) FROM collections").fetchall()
+            elif kind == "release":
+                assert holder is not None
+                holder.close()
+                holder = None
+            elif kind == "checkpoint":
+                conn = holder or sqlite3.connect(path)
+                res = list(conn.execute(f"PRAGMA wal_checkpoint({op['mode']})").fetchone())
+                if conn is not holder:
+                    conn.close()
+            elif kind == "begin_insert":
+                # An open write transaction holding an uncommitted row.
+                txn = sqlite3.connect(path, isolation_level=None)
+                txn.execute("PRAGMA busy_timeout=5000")
+                cols = [r[1] for r in txn.execute("PRAGMA table_info(collections)")]
+                exprs = ["?" if c in ("id", "collection") else c for c in cols]
+                txn.execute("BEGIN IMMEDIATE")
+                txn.execute(
+                    f"INSERT INTO collections ({', '.join(cols)}) SELECT {', '.join(exprs)} "
+                    "FROM collections WHERE id = ?",
+                    [op["id"], f"ragstack_{op['id']}", op["like"]],
+                )
+                if op.get("spill"):
+                    # Push uncommitted frames into the -wal before the commit.
+                    txn.execute("PRAGMA cache_size=1")
+                    txn.execute("CREATE TABLE IF NOT EXISTS filler (x)")
+                    txn.executemany("INSERT INTO filler VALUES (?)",
+                                    [("x" * 3000,) for _ in range(200)])
+            elif kind == "commit":
+                assert txn is not None
+                txn.execute("COMMIT")
+                txn.close()
+                txn = None
+            elif kind == "rollback":
+                assert txn is not None
+                txn.execute("ROLLBACK")
+                txn.close()
+                txn = None
+            elif kind == "replace":
+                # A restore: another database is built beside the registry and
+                # renamed into place, after the stale -wal/-shm are removed.
+                tmp = path + ".restore"
+                for suffix in ("", "-wal", "-shm"):
+                    if os.path.exists(tmp + suffix):
+                        os.remove(tmp + suffix)
+                fresh = SqliteCollectionStore(tmp)
+                for cid in op["ids"]:
+                    run(fresh.put(_spec(cid)))
+                for suffix in ("-wal", "-shm"):
+                    if os.path.exists(path + suffix):
+                        os.remove(path + suffix)
+                os.replace(tmp, path)
+            elif kind == "quit":
+                print(json.dumps({"ok": True, "result": None}), flush=True)
+                return
+            else:
+                raise ValueError(f"unknown op {kind!r}")
+            print(json.dumps({"ok": True, "result": res}), flush=True)
+        except Exception as e:  # noqa: BLE001 - reported to the Go test
+            print(json.dumps({"ok": False, "error": repr(e)}), flush=True)
+
+
+def pace(path: str, seconds: float, rate: float) -> None:
+    """Commit ``rate`` times a second for ``seconds`` (create, state change,
+    update, delete, in turn) and report this writer's own latency per
+    committed operation, its errors, and the ids left."""
+    store = SqliteCollectionStore(path)
+    lat: list[float] = []
+    errors = 0
+    last_error = ""
+    live: list[str] = []
+    n = 0
+    print("ready", flush=True)
+    start = time.monotonic()
+    k = 0
+    while True:
+        due = start + k / rate
+        now = time.monotonic()
+        if due - start >= seconds:
+            break
+        if due > now:
+            time.sleep(due - now)
+        k += 1
+        t0 = time.perf_counter()
+        try:
+            step = k % 4
+            if step == 1 or not live:
+                n += 1
+                cid = f"p{n:06d}"
+                run(store.create(_spec(cid), limit=None))
+                live.append(cid)
+            elif step == 2:
+                run(store.set_state(live[-1], cs.ARCHIVING, reason=f"r{k}"))
+            elif step == 3:
+                run(store.put(_spec(live[-1], f"updated {k}")))
+            else:
+                run(store.delete(live.pop(0)))
+        except Exception as e:  # noqa: BLE001 - the test asserts errors == 0
+            errors += 1
+            last_error = repr(e)
+        lat.append((time.perf_counter() - t0) * 1000.0)
+    lat.sort()
+
+    def pct(p: float) -> float:
+        return lat[min(len(lat) - 1, int(p * len(lat)))] if lat else 0.0
+
+    print(json.dumps({"ops": len(lat), "errors": errors, "last_error": last_error,
+                      "p50_ms": pct(0.50), "p99_ms": pct(0.99), "max_ms": lat[-1] if lat else 0.0,
+                      "live": live}), flush=True)
+
+
 def main(argv: list[str]) -> None:
     if len(argv) >= 2 and argv[0] == "fixtures":
         fixtures(argv[1])
@@ -561,6 +730,19 @@ def main(argv: list[str]) -> None:
         p.add_argument("--seconds", type=float, default=3.0)
         a = p.parse_args(argv[1:])
         writer(a.backend, a.path, a.seconds)
+    elif argv and argv[0] in ("session", "pace"):
+        import argparse
+
+        p = argparse.ArgumentParser()
+        p.add_argument("--backend", choices=("sqlite", "json"), default="sqlite")
+        p.add_argument("--path", required=True)
+        p.add_argument("--seconds", type=float, default=3.0)
+        p.add_argument("--rate", type=float, default=50.0)
+        a = p.parse_args(argv[1:])
+        if argv[0] == "session":
+            session(a.backend, a.path)
+        else:
+            pace(a.path, a.seconds, a.rate)
     elif len(argv) == 3 and argv[0] == "hold" and argv[1] == "--path":
         hold(argv[2])
     else:

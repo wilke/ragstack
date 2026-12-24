@@ -22,8 +22,10 @@ type GateConfig struct {
 	// Tracker receives a Touch for every request the gate lets through on a
 	// registry-tracked collection. nil = no tracking.
 	Tracker *Tracker
-	// CacheTTL is COLLECTION_STATE_CACHE_SECONDS (5 s). <= 0 disables the
-	// cache (every Check reads the registry), as in Python.
+	// CacheTTL memoises the lookup per id, as COLLECTION_STATE_CACHE_SECONDS
+	// does in Python. <= 0 disables the cache (every Check asks Lookup), as
+	// in Python. The Go API passes 0: registry.Store.Lookup is already
+	// current and cheap, and a TTL would serve a stale lifecycle state.
 	CacheTTL time.Duration
 	// RetryAfter is COLLECTION_RESTORE_RETRY_AFTER; values below 1 become 1
 	// (lifecycle.py:143).

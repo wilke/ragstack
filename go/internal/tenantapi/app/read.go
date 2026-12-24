@@ -52,7 +52,12 @@ import (
 // tenant does not permit, an index name the text client refuses) does not
 // stop the server: rows are written by the Python API while this one runs,
 // so one row must not decide whether the tenant restarts. It is logged at
-// ERROR here and every read of that collection answers 503.
+// ERROR here and every read of that collection answers 503. It affects
+// nothing else: it stays in GET /v1/collections for the callers who may see
+// it, described from its row as the Python API describes it (listings.go,
+// describer), with a null count for a store handle that cannot be built;
+// every other collection, and every caller who cannot read that one, is
+// served as if the row were not there.
 
 // TextBackend is the part of *text.Pool the read stack uses.
 type TextBackend interface {
@@ -64,6 +69,7 @@ type readStack struct {
 	tracker  *lifecycle.Tracker
 	vec      vector.Backend
 	txt      *text.Pool
+	stores   *stores
 
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -172,19 +178,39 @@ func derivedDefault(s *settings.Settings, policy embed.Policy) (authz.Derived, e
 // the settings). Handles are built per call (they hold no connection of
 // their own); embedders are shared per distinct policy, since a pooled
 // embedder keeps health and load state.
+//
+// What is cached, and how it stays fresh. The vector and text handles are
+// built on every call from the Collection the authorizer just decided on,
+// i.e. from the registry as of this request: nothing of them is kept, so a
+// purged and recreated id gets handles on its new stores at once. The one
+// thing kept per id is the embedder, with its fingerprint: the complete
+// embed.Policy it was built from (api, model, endpoints, dimensions, bodies,
+// prefixes: everything of the row and the settings that embed.New reads).
+// A row whose embedding settings changed, and an id that was purged and
+// created again with other settings, therefore get a new embedder on their
+// next request, and a change of any other column (state, label, last
+// access) keeps the embedder and its health and load state. Embedders of
+// ids the registry no longer holds are dropped when the registry content
+// changes.
 type stores struct {
-	st      *settings.Settings
-	vec     vector.Backend
-	txt     TextBackend
-	embCfg  embed.Config
-	newEmb  func(embed.Policy) (retrieval.QueryEmbedder, error)
+	st     *settings.Settings
+	vec    vector.Backend
+	txt    TextBackend
+	embCfg embed.Config
+	newEmb func(embed.Policy) (retrieval.QueryEmbedder, error)
+	// current is the registry snapshot of the request being served (no
+	// check of its own: the authorizer made it). nil = never prune.
+	current func() *registry.Snapshot
+
 	mu      sync.Mutex
 	embByID map[string]cachedEmbedder
+	pruned  *registry.Snapshot // the snapshot embByID was last pruned against
 }
 
 type cachedEmbedder struct {
-	key string
-	e   retrieval.QueryEmbedder
+	key     string // the fingerprint: the policy the embedder was built from
+	e       retrieval.QueryEmbedder
+	derived bool // the settings-derived collection: no registry row to outlive
 }
 
 // For implements httpapi.CollectionStores. c.ID, c.Physical and c.TextIndex
@@ -204,7 +230,7 @@ func (s *stores) For(ctx context.Context, c authz.Collection) (httpapi.Collectio
 	if err != nil {
 		return httpapi.CollectionHandles{}, fmt.Errorf("collection %q: text index: %w", c.ID, err)
 	}
-	emb, err := s.embedder(c.ID, policy)
+	emb, err := s.embedder(c.ID, policy, c.Entry == nil)
 	if err != nil {
 		return httpapi.CollectionHandles{}, fmt.Errorf("collection %q: embedder: %w", c.ID, err)
 	}
@@ -221,7 +247,7 @@ func (s *stores) Policy(_ context.Context, c authz.Collection) (*embed.Policy, e
 	return &policy, nil
 }
 
-func (s *stores) embedder(id string, p embed.Policy) (retrieval.QueryEmbedder, error) {
+func (s *stores) embedder(id string, p embed.Policy, derived bool) (retrieval.QueryEmbedder, error) {
 	// The key is the whole policy; it stays in this map and is never logged.
 	kb, err := json.Marshal(p)
 	if err != nil {
@@ -230,6 +256,7 @@ func (s *stores) embedder(id string, p embed.Policy) (retrieval.QueryEmbedder, e
 	key := string(kb)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.prune()
 	if c, ok := s.embByID[id]; ok && c.key == key {
 		return c.e, nil
 	}
@@ -237,8 +264,33 @@ func (s *stores) embedder(id string, p embed.Policy) (retrieval.QueryEmbedder, e
 	if err != nil {
 		return nil, err
 	}
-	s.embByID[id] = cachedEmbedder{key: key, e: e}
+	s.embByID[id] = cachedEmbedder{key: key, e: e, derived: derived}
 	return e, nil
+}
+
+// prune drops the embedders of ids the registry no longer holds, once per
+// registry content. Called with mu held.
+func (s *stores) prune() {
+	if s.current == nil {
+		return
+	}
+	snap := s.current()
+	if snap == nil || snap == s.pruned {
+		return
+	}
+	s.pruned = snap
+	for id, c := range s.embByID {
+		if _, ok := snap.Get(id); !ok && !c.derived {
+			delete(s.embByID, id)
+		}
+	}
+}
+
+// cached reports the number of embedders kept (tests).
+func (s *stores) cached() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.embByID)
 }
 
 // rerankers is httpapi.Rerankers: the server's reranker (the configured one,
@@ -326,7 +378,8 @@ func buildRead(c Config, log *slog.Logger, acl aclstore.Store) (rs *readStack, h
 		txt = rs.txt
 	}
 	st := &stores{st: s, vec: rs.vec, txt: txt, embCfg: embed.ConfigFromSettings(s),
-		newEmb: c.Embedders, embByID: map[string]cachedEmbedder{}}
+		newEmb: c.Embedders, embByID: map[string]cachedEmbedder{}, current: rs.registry.LastGood}
+	rs.stores = st
 	st.embCfg.Logger = log
 	if st.newEmb == nil {
 		st.newEmb = func(p embed.Policy) (retrieval.QueryEmbedder, error) { return embed.New(p, st.embCfg) }
@@ -371,9 +424,17 @@ func buildRead(c Config, log *slog.Logger, acl aclstore.Store) (rs *readStack, h
 	}
 	rs.tracker = lifecycle.NewTracker(lifecycle.TrackerConfig{Writer: writer,
 		Interval: Seconds(s.CollectionAccessFlushSeconds), Logger: log})
+	// The gate does NOT cache (CacheTTL 0), whatever
+	// COLLECTION_STATE_CACHE_SECONDS says. Python's gate caches because each
+	// of its lookups is a database read; Go's lookup is the registry
+	// snapshot behind a change-token check (registry.Store.Lookup), which is
+	// already the cheapest correct answer, so a cache keyed on that token
+	// would save nothing, and a cache keyed on time serves a collection the
+	// Python API marked dormant, restoring or lost (or refuses one it just
+	// restored) for up to the TTL.
 	gate := lifecycle.NewGate(lifecycle.GateConfig{
 		Lookup:     rs.registry.Lookup,
-		CacheTTL:   Seconds(s.CollectionStateCacheSeconds),
+		CacheTTL:   0,
 		RetryAfter: s.CollectionRestoreRetryAfter,
 	})
 

@@ -94,6 +94,36 @@ type Policy struct {
 // role prefix: a collection's prefix is always its own, never the tenant's,
 // so there is nothing the tenant could fail to supply.
 func ResolvePolicy(st *settings.Settings, e *registry.Entry) (Policy, error) {
+	p, err := resolvePolicy(st, e)
+	if err != nil {
+		return Policy{}, err
+	}
+	if e != nil {
+		if err := gateRegistryEndpoints(st, e.ID, p.Endpoints); err != nil {
+			return Policy{}, err
+		}
+	}
+	return p, nil
+}
+
+// ListingPolicy is the policy a collection LISTING reports: ResolvePolicy
+// without the endpoint gate, and without the endpoints. A registry entry
+// whose embedding endpoint this tenant does not permit cannot be read
+// (ResolvePolicy refuses it, every read of it answers 503), but it exists
+// and its owner must still see it listed, as the Python API lists it: the
+// listing reports the entry's input policy and reaches no embedder. The
+// result carries no endpoint, so no client can be built from it.
+func ListingPolicy(st *settings.Settings, e *registry.Entry) (Policy, error) {
+	p, err := resolvePolicy(st, e)
+	if err != nil {
+		return Policy{}, err
+	}
+	p.Endpoints = nil
+	return p, nil
+}
+
+// resolvePolicy is ResolvePolicy before the endpoint gate.
+func resolvePolicy(st *settings.Settings, e *registry.Entry) (Policy, error) {
 	p := Policy{}
 	inherit := true
 	if e == nil {
@@ -191,11 +221,6 @@ func ResolvePolicy(st *settings.Settings, e *registry.Entry) (Policy, error) {
 
 	if err := specRefusals(e); err != nil {
 		return Policy{}, err
-	}
-	if e != nil {
-		if err := gateRegistryEndpoints(st, e.ID, p.Endpoints); err != nil {
-			return Policy{}, err
-		}
 	}
 	return p, nil
 }

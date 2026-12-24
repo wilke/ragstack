@@ -577,7 +577,10 @@ when a cheap change token moves (SQLite `PRAGMA data_version`; Postgres
 `max(updated_at), count(*)`; JSON file mtime+size), checked at most every
 `REGISTRY_RELOAD_SECONDS` (default 5) and once immediately on an unknown id
 before answering 404. This is required for the split-front arrangement in 6.1,
-where Python creates and Go reads.
+where Python creates and Go reads. **Corrected by the registry freshness fix
+(4.4 point 2):** the token is checked on every use of the registry, not every
+`REGISTRY_RELOAD_SECONDS`, and it is file metadata under a settle rule, not
+`PRAGMA data_version`; the interval is now only the backstop re-read.
 
 ### 4.4 Persistence: schemas and concurrent access
 
@@ -644,6 +647,89 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
    With `mode=ro` the reader still sees WAL-pending rows and leaves the database
    and `-wal` byte-identical; it may create `-shm` (and an empty `-wal`). A
    restore must remove stale `-wal`/`-shm` files before placing a new database.
+
+   **Corrected by the registry freshness fix.** Found with reads on Go and
+   writes on Python over one state: the registry snapshot was up to
+   `REGISTRY_RELOAD_SECONDS` old (a collection just created was missing from
+   `GET /v1/collections`, a purged one still listed), and the refresh on an
+   unknown id was limited by a process-wide 1 s gap, so any unknown-id request
+   in the last second made a just-created collection answer 404. The rules
+   above stand unchanged (`mode=ro`, `query_only`, one open per refresh, no
+   held connection, nothing written); what is added is a change check in
+   front of every use of the registry (`tenantapi/registry`, `token.go`):
+
+   - **Guarantee.** Every `Store.Snapshot` and `Store.Lookup` observes every
+     registry write that committed before the call (read-your-writes across
+     the two processes), and reads nothing when nothing was written. Everything
+     derived from the registry goes through those two calls or is keyed on the
+     `*Snapshot` they return (a new pointer exactly when the content changed):
+     the authorization view and default-collection resolution, the per-entry
+     embedder cache (fingerprint: the whole `embed.Policy` the embedder was
+     built from; store handles are built per request and never kept), and the
+     lifecycle gate, which no longer caches (`COLLECTION_STATE_CACHE_SECONDS`
+     is not applied by Go: its lookup is the snapshot behind the token check, so
+     a time-based cache could only serve a collection Python just marked
+     dormant, restoring or lost, or refuse one it just restored).
+   - **The token** is file metadata sampled BEFORE the read it is published
+     with: presence, inode, size, mtime and ctime of the database file and of
+     the `-wal`, plus the 32-byte `-wal` header (salts, checkpoint sequence);
+     for the JSON backend the registry file and its lifecycle sidecar. An empty
+     `-wal` counts as absent (connections create and remove it without any
+     commit). `PRAGMA data_version` is not usable: it needs a held connection.
+   - **Metadata alone is not enough; the settle rule.** Timestamps advance
+     with the kernel tick (1 to 10 ms). Two commits inside one tick can leave
+     all of the above identical: measured on tmpfs with the Python store's
+     connection handling, 1,511 of 3,000 back-to-back commits (a connection per
+     commit) and 249 of 3,000 (a restarted `-wal` overwritten in place) left
+     inode, size, both timestamps and the WAL header exactly as they were. So a
+     token is trusted as proof of "unchanged" only when it is *settled*: every
+     timestamp in it is at least 100 ms older than the moment it was sampled
+     (2.5 s when the file system stores whole seconds). A write after the
+     sampling stamps its file with the current time, later than anything
+     recorded, whichever file it reaches: a commit moves the `-wal`'s mtime; a
+     `-wal` that was since checkpointed and removed or truncated means the
+     checkpoint wrote the database file; a restore renames in another inode. A
+     token that is not settled is never trusted, so for 100 ms after a write
+     every request refreshes (single flight: one refresh at a time, and a
+     caller never shares a refresh that was already running when it arrived),
+     and once more after that.
+   - **What it does not cover.** Timestamps must come from the clock this
+     process reads: a local file system. A network file system that caches
+     attributes voids the check (WAL mode does not work there either); a
+     backward clock step larger than the margin reduces it to "missed only if
+     the commit lands on the recorded nanosecond". The periodic reload stays
+     as the backstop: every `REGISTRY_RELOAD_SECONDS` the registry is read
+     whatever the token says.
+   - **Why this is not the pre-check that step P6 removed.** That check
+     stat-ed the sidecars to decide WHETHER TO OPEN, and raced with Python
+     creating and deleting them. The token never decides that: a wrong
+     "changed" costs one refresh, the open is still its own test, and the
+     settle rule exists so that it cannot say "unchanged" wrongly. Only the
+     `-wal` is opened (read-only, 32 bytes); the database file and the `-shm`
+     are never opened for the token, because SQLite keeps POSIX locks on both
+     and closing any descriptor of a file drops the process's locks on it.
+   - **Failure.** A refresh that fails leaves the last good snapshot
+     published; it is served until the staleness bound (30 s or six reload
+     intervals; at once when the periodic reload is off) and refused with 503
+     after it. An id that snapshot lacks is answered 503, never 404, while the
+     registry cannot be confirmed current. A failing registry is re-read at
+     most every 250 ms, and an unknown id costs no read while the token is
+     unchanged, so callers cannot make the process read.
+   - **One unservable row.** A registry row whose clients cannot be built
+     (its embedding endpoint is refused by `MODEL_URL_ALLOWLIST`) answers 503
+     on reads of that collection only. It stays in `GET /v1/collections` for
+     the callers who may see it, described from its row as the Python API
+     describes it (the listing reaches no embedder and reports no endpoint); a
+     store handle that cannot be built gives a null count, as a failed count
+     does. Start-up still refuses on tenant-wide misconfiguration.
+   - **Measured** (tmpfs, 1,000-entry registry, `registry` package tests and
+     benchmarks): an unchanged check is 2 `stat` calls, about 8 µs; a refresh
+     about 25 ms (rows whose values did not change are not decoded again); a
+     Python writer committing 50 times a second was not slowed by 32 Go
+     readers asking back to back and never failed.
+   - The ACL reader and the job reader hold no cache (one read-only open per
+     call), so a grant, a revocation or a job is seen by the next request;
+     tested with the Python stores as the writer.
 3. Who writes, in phase 1:
 
    | Table | Python | Go phase 1 |

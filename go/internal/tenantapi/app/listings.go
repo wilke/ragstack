@@ -109,10 +109,25 @@ type describer struct {
 	log *slog.Logger
 }
 
+// One registry entry never fails the listing. An entry this process cannot
+// SERVE (its embedding endpoint is refused by MODEL_URL_ALLOWLIST; reads of
+// it answer 503) is still an entry of the registry, and the Python API lists
+// it: the listing reports what the row says and reaches no embedder, so it
+// is described from embed.ListingPolicy, which applies no endpoint gate and
+// carries no endpoint. Should even that fail for a row (the registry reader
+// refuses every row it would fail on, so this is defence in depth), the
+// entry is listed with the row's own fields and the default input policy,
+// and the cause is logged. Only the settings-derived entry can fail, which
+// is a tenant-wide misconfiguration that startup already refuses.
 func (d *describer) Describe(c authz.Collection) (wire.CollectionInfo, error) {
-	policy, err := embed.ResolvePolicy(d.st, c.Entry)
+	policy, err := embed.ListingPolicy(d.st, c.Entry)
 	if err != nil {
-		return wire.CollectionInfo{}, fmt.Errorf("collection %q: embedding policy: %w", c.ID, err)
+		if c.Entry == nil {
+			return wire.CollectionInfo{}, fmt.Errorf("collection %q: embedding policy: %w", c.ID, err)
+		}
+		d.log.Error("a registered collection's embedding policy cannot be resolved; listing it with the default policy",
+			slog.String(obs.LoggerKey, logger), slog.String("coll", c.ID), slog.String("error", err.Error()))
+		policy = embed.Policy{ExtraBody: map[string]any{}, Overflow: embed.OverflowWarn}
 	}
 	var info wire.CollectionInfo
 	if e := c.Entry; e != nil {

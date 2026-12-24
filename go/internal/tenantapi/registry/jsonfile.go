@@ -6,9 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"strconv"
 	"sync"
-	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -39,26 +37,16 @@ func (s *jsonSource) Describe() string {
 	return "json:" + s.path
 }
 
-func statToken(path string) string {
-	st, err := os.Stat(path)
-	if err != nil {
-		return "-"
-	}
-	t := strconv.FormatInt(st.ModTime().UnixNano(), 10) + ":" + strconv.FormatInt(st.Size(), 10)
-	if sys, ok := st.Sys().(*syscall.Stat_t); ok {
-		t = strconv.FormatUint(uint64(sys.Ino), 10) + ":" + t
-	}
-	return t
-}
-
-// Token is inode, mtime and size of the registry file and of the sidecar
-// (Python writes both by temp file + os.replace, so every write moves the
-// inode). The inline registry never changes.
-func (s *jsonSource) Token(context.Context) (string, error) {
+// Token is inode, size, mtime and ctime of the registry file and of the
+// sidecar (Python writes both by temp file + os.replace, so every write is a
+// new file); see token.go for when it is trusted. The inline registry never
+// changes.
+func (s *jsonSource) Token(context.Context) (string, bool, error) {
 	if s.path == "" {
-		return "inline", nil
+		return "inline", true, nil
 	}
-	return statToken(s.path) + "|" + statToken(lifecyclePath(s.path)), nil
+	tok, settled := filesToken(s.path, lifecyclePath(s.path))
+	return tok, settled, nil
 }
 
 func lifecyclePath(path string) string { return path + ".lifecycle.json" }

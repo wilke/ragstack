@@ -3,6 +3,7 @@ package registry
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -130,25 +131,54 @@ func TestLookupRefreshesOnMiss(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registry.json")
 	writeAtomic(t, path, marshal(t, rows[:1]))
 	s := openJSON(t, path)
-	s.missGap = 0
 	if _, ok, _ := s.Lookup(context.Background(), "full"); ok {
 		t.Fatal("found before it exists")
 	}
 	writeAtomic(t, path, marshal(t, rows[:2])) // "Python created a collection"
 	if e, ok, _ := s.Lookup(context.Background(), "full"); !ok || e.ID != "full" {
-		t.Fatal("a miss did not refresh")
+		t.Fatal("a lookup did not see a registry written before it")
 	}
 	// The pointer name never triggers a read and never resolves.
 	if _, ok, _ := s.Lookup(context.Background(), ReservedID); ok {
 		t.Error("'default' resolved")
 	}
-	// The miss gap rate-limits miss-driven reads.
-	s.missGap = time.Hour
-	s.lastMiss = time.Now()
-	writeAtomic(t, path, marshal(t, rows[:3]))
-	if _, ok, _ := s.Lookup(context.Background(), "empties"); ok {
-		t.Error("the miss gap was not honoured")
+	// Unknown ids cost no read once the token is settled: a caller cannot
+	// make this process read the registry by asking for ids that do not
+	// exist.
+	settle(t, s)
+	before := s.Stats()
+	for i := 0; i < 1000; i++ {
+		if _, ok, err := s.Lookup(context.Background(), fmt.Sprintf("nope-%d", i)); ok || err != nil {
+			t.Fatalf("unknown id: ok=%v err=%v", ok, err)
+		}
 	}
+	after := s.Stats()
+	if after.Loads != before.Loads || after.Unchanged-before.Unchanged != 1000 {
+		t.Errorf("1000 unknown-id lookups: %d reads, %d answered by the token",
+			after.Loads-before.Loads, after.Unchanged-before.Unchanged)
+	}
+	// And the very next write is still seen at once.
+	writeAtomic(t, path, marshal(t, rows[:3]))
+	if _, ok, _ := s.Lookup(context.Background(), "empties"); !ok {
+		t.Error("a write after 1000 misses was not seen")
+	}
+}
+
+// settle waits until the store's token is settled (token.go): the files
+// have been quiet for the margin and one check has sampled them since.
+func settle(t *testing.T, s *Store) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		time.Sleep(settleMargin + 20*time.Millisecond)
+		if _, err := s.Snapshot(); err != nil {
+			t.Fatal(err)
+		}
+		if s.cur.Load().settled {
+			return
+		}
+	}
+	t.Fatal("the token never settled")
 }
 
 func TestRunReloadsOnInterval(t *testing.T) {
