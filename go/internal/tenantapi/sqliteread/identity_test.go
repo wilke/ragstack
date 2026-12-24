@@ -363,7 +363,6 @@ func TestConnectTakesNoLock(t *testing.T) {
 		"touch writer": "file:" + link + "?mode=rw&_txlock=immediate&_pragma=busy_timeout(10000)",
 	} {
 		t.Run(name, func(t *testing.T) {
-			before := procLocks(t)
 			db, err := OpenDB(link, dsn)
 			if err != nil {
 				t.Fatal(err)
@@ -374,14 +373,9 @@ func TestConnectTakesNoLock(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer conn.Close()
-			held := procLocks(t)
-			for ino, n := range before {
-				if held[ino] -= n; held[ino] <= 0 {
-					delete(held, ino)
-				}
-			}
-			if len(held) != 0 {
-				t.Errorf("POSIX locks after Connect, before any statement: %v", held)
+			// The kernel's answer, asked from a second process (F_GETLK).
+			if got := lockProbe(t, path, "0:0")[0]; got != "free" {
+				t.Errorf("a POSIX lock on the database after Connect, before any statement: %s", got)
 			}
 			if fds := openOn(t, path, "-wal", "-shm"); len(fds) != 0 {
 				t.Errorf("open after Connect, before any statement: %v", fds)

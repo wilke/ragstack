@@ -272,7 +272,7 @@ func TestRealWalIndexHeadersPassTheChecksum(t *testing.T) {
 	defer db.Close()
 	db.SetMaxOpenConns(1)
 	var r *sqliteread.Raw
-	defer func() { fam.Retire(r) }()
+	defer func() { sqliteread.Retire(r) }()
 	check := func(when string) {
 		t.Helper()
 		if r == nil {

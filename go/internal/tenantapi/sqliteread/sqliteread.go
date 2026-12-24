@@ -130,6 +130,45 @@ func CheckFile(what, path string, allowOthers bool) error {
 // RetryDelay is the pause before the one retry of a failed open.
 const RetryDelay = 50 * time.Millisecond
 
+// ReadTimeout bounds a read that runs detached from its caller (Detached),
+// as the registry's refreshTimeout bounds a refresh: SQLite's busy timeout
+// is 10 s and an open is retried once.
+const ReadTimeout = 30 * time.Second
+
+// Detached runs fn on a context that the caller's cancellation does not
+// reach, the registry's pattern (registry.Store.flight):
+// context.WithoutCancel(ctx) bounded by ReadTimeout, and by ctx's deadline
+// when it has one. A read on a context cancelled mid-statement is
+// interrupted and its connection discarded by database/sql without waiting
+// for the driver's close, which can leave the connection's files (and their
+// POSIX locks) open after the *sql.DB is closed. When ctx ends first,
+// Detached returns ctx.Err() at once and fn finishes in the background
+// within its bound: the caller may read what fn writes only when Detached
+// returned nil.
+func Detached(ctx context.Context, fn func(context.Context) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), ReadTimeout)
+	if dl, ok := ctx.Deadline(); ok {
+		var cancel2 context.CancelFunc
+		dctx, cancel2 = context.WithDeadline(dctx, dl)
+		c1 := cancel
+		cancel = func() { cancel2(); c1() }
+	}
+	done := make(chan error, 1)
+	go func() {
+		defer cancel()
+		done <- fn(dctx)
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 // File is one read-only SQLite file. It holds NO connection: every Read opens,
 // reads in one transaction and closes. Read is safe for concurrent use; each
 // call has its own connection.

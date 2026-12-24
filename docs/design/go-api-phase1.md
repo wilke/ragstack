@@ -777,8 +777,9 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
      a file, the kernel drops every lock that process holds on that file,
      whichever descriptor took it. SQLite (the Go driver too, even with
      `mode=ro`) keeps such locks on the database file and on the `-shm` for as
-     long as a connection is open (measured from `/proc/locks` and strace: the
-     database and the `-shm`, never the `-wal`): the read mark that pins a
+     long as a connection is open (measured by a second process asking the
+     kernel with `F_GETLK`, and with strace: the database and the `-shm`,
+     never the `-wal`): the read mark that pins a
      reader's snapshot, the write lock of the lifecycle writer's
      `BEGIN IMMEDIATE`. The first version closed replaced `-shm` descriptors
      at the start of a refresh, serialised only with the registry reader;
@@ -858,7 +859,11 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
          names whose database files are different inodes (a hard-linked
          sidecar; a directory renamed under an open connection AND the
          database replaced before the descriptor is opened). SQLite itself
-         does not survive those layouts.
+         does not survive those layouts. Nor a directory exchanged with a
+         symbolic link and back during SQLite's own open: under a deliberate
+         exchange loop a large share of connections were counted under a
+         different inode than the one they reached. Not expected in
+         operation.
      - A raw descriptor exists only as a `sqliteread.Raw`, which has no
        `Close`. `sqliteread.Retire` closes it at once when no connection is
        counted under its keys; otherwise it waits in a list that the release
@@ -874,11 +879,16 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
        cannot drop a lock on the new one (tested), but a connection of this
        process may still have the old inode open: one rule, no cases. The
        `-wal` is held the same way although the driver takes no lock on it.
-     - Bound: while 16 descriptors wait (`sqliteread.MaxRetired`: a
-       connection open without a break while the sidecars were replaced that
-       often) no new one is opened and the token is "in flux", i.e. the
+     - Bound: while 16 descriptors of a database wait (`sqliteread.MaxRetired`:
+       a connection open without a break while the sidecars were replaced
+       that often) no new one is opened and the token is "in flux", i.e. the
        registry is read on every call, until a connection-free moment drains
-       the list. One sampler holds at most 18 descriptors. That state is in
+       the list. A kept descriptor given up WITHOUT a replacement being opened
+       (its file is gone, the reader is closed) still joins the list, so the
+       list can pass 16 by the descriptors the samplers kept: a sampler keeps
+       at most two (the `-wal` and the `-shm`), so with one sampler at most 18
+       wait and at most 18 are open, waiting and kept together (a review run
+       saw 17 waiting). That state is in
        `registry.Store.Stats()` (`GateFull`, `GateFullSamples`, `GateConns`,
        `GateRetired`, `GateOpen`, `GateDeferred`) and is logged at WARN when
        it is entered (`change check degraded`, with the counts; at most once
@@ -900,8 +910,10 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
        (300 commits each, 0 missed by the next call, then 0 refreshes in
        10,000 calls; link re-pointed: the next call serves the new database);
        64 samplers under a Python connection-per-commit writer with a Go
-       `BEGIN IMMEDIATE` (40 runs, 0 intrusions, 0 locks lost per
-       `/proc/locks`); 100,000 reads in long read transactions against a
+       `BEGIN IMMEDIATE` (40 runs, 0 intrusions; and 400 runs under `-race`
+       in which a second process asking the kernel with `F_GETLK` found the
+       Go connection's write lock and DMS lock on the `-shm` held before and
+       after every time); 100,000 reads in long read transactions against a
        `TRUNCATE` checkpoint loop (0 torn or moved snapshots); 300 restores
        by rename (0 missed); hard-link, relative, `./` and link spellings of
        one database are one family (`sqliteread/identity_test.go`,
@@ -941,7 +953,7 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
      calls of the first version); a refresh about 23 ms (rows whose values did
      not change are not decoded again); a Python writer committing 50 times a
      second was not slowed by 32 Go readers asking back to back and never
-     failed. The slow-fsync attack, the Python writer under `strace` with
+     failed. The slow-fsync reproduction, the Python writer under `strace` with
      every fsync delayed (`TestSlowFsyncCommits`; `TestInFlightCommitIsNotMissed`
      is the same sequence as file states, without `strace`): delays of 85,
      115, 200 and 1,000 ms, 300 commits each, with a held writer connection,
@@ -951,7 +963,13 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
      concurrent lookups, in both WAL modes: 0 wrong.
    - The ACL reader and the job reader hold no cache (one read-only open per
      call), so a grant, a revocation or a job is seen by the next request;
-     tested with the Python stores as the writer.
+     tested with the Python stores as the writer. Their reads run detached
+     from the request, as a registry refresh does (`sqliteread.Detached`:
+     bounded by the request's deadline and 30 s): a cancelled request returns
+     at once and its read finishes in the background. On the request's own
+     context a read cancelled mid-statement could leave the connection's files,
+     and their locks, open after its close (2,000 such ACL reads left 321
+     descriptors open; detached, 0).
 3. Who writes, in phase 1:
 
    | Table | Python | Go phase 1 |

@@ -261,7 +261,10 @@ func (s *Store) GetJob(ctx context.Context, jobID string, scope Scope) (*Job, er
 		job, err = s.getJob(ctx, r, jobID, scope)
 		return err
 	})
-	return job, err
+	if err != nil {
+		return nil, err // fn may still be writing (sqliteSource.view)
+	}
+	return job, nil
 }
 
 // ItemCounts is JobStore.item_counts(job_id). Not scoped, like Python's;
@@ -273,7 +276,10 @@ func (s *Store) ItemCounts(ctx context.Context, jobID string) (ItemCounts, error
 		c, err = r.counts(ctx, jobID)
 		return err
 	})
-	return c, err
+	if err != nil {
+		return ItemCounts{}, err // fn may still be writing (sqliteSource.view)
+	}
+	return c, nil
 }
 
 // ListJobs is JobStore.list_jobs(limit): newest first (SQLite: ORDER BY
@@ -286,7 +292,10 @@ func (s *Store) ListJobs(ctx context.Context, limit int) ([]Job, error) {
 		out, _, err = s.list(ctx, r, limit, false)
 		return err
 	})
-	return out, err
+	if err != nil {
+		return nil, err // fn may still be writing (sqliteSource.view)
+	}
+	return out, nil
 }
 
 func (s *Store) list(ctx context.Context, r reader, limit int, counts bool) ([]Job, []ItemCounts, error) {

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -98,32 +99,60 @@ c.close()
 	return path
 }
 
-// procLocksOn counts the POSIX locks of this process on an inode, and the
-// write locks among them (/proc/locks).
-func procLocksOn(ino uint64) (n, write int) {
-	b, _ := os.ReadFile("/proc/locks")
-	pid, want := strconv.Itoa(os.Getpid()), strconv.FormatUint(ino, 10)
-	for _, l := range strings.Split(string(b), "\n") {
-		f := strings.Fields(l)
-		if len(f) < 8 || f[1] != "POSIX" || f[4] != pid {
-			continue
+// runLockProbe is the second process of lockProbe (TestMain,
+// REGISTRY_LOCK_PROBE): it prints, for each "start:len" range of path,
+// "free" or "read:<pid>"/"write:<pid>" of a conflicting POSIX lock ANOTHER
+// process holds there. F_GETLK asked from a different process is the
+// kernel's own answer; /proc/locks, read while other processes take and drop
+// locks, can miss a lock that is held. (Copied from sqliteread's gate_test.)
+func runLockProbe(path, ranges string) int {
+	fd, err := unix.Open(path, unix.O_RDONLY, 0)
+	if err != nil {
+		fmt.Println("error:", err)
+		return 2
+	}
+	defer unix.Close(fd)
+	var out []string
+	for _, r := range strings.Split(ranges, ",") {
+		a, b, _ := strings.Cut(r, ":")
+		start, err1 := strconv.ParseInt(a, 10, 64)
+		n, err2 := strconv.ParseInt(b, 10, 64)
+		if err1 != nil || err2 != nil {
+			fmt.Println("error: range", r)
+			return 2
 		}
-		if parts := strings.Split(f[5], ":"); parts[len(parts)-1] == want {
-			n++
-			if f[3] == "WRITE" {
-				write++
-			}
+		lk := unix.Flock_t{Type: unix.F_WRLCK, Whence: 0, Start: start, Len: n}
+		if err := unix.FcntlFlock(uintptr(fd), unix.F_GETLK, &lk); err != nil {
+			fmt.Println("error:", err)
+			return 2
+		}
+		switch lk.Type {
+		case unix.F_UNLCK:
+			out = append(out, "free")
+		case unix.F_RDLCK:
+			out = append(out, fmt.Sprintf("read:%d", lk.Pid))
+		default:
+			out = append(out, fmt.Sprintf("write:%d", lk.Pid))
 		}
 	}
-	return n, write
+	fmt.Println(strings.Join(out, " "))
+	return 0
 }
 
-func inoOf(path string) uint64 {
-	var st unix.Stat_t
-	if unix.Stat(path, &st) != nil {
-		return 0
+// lockProbe asks a second process (this test binary) which of the ranges
+// ("start:len") of path another process holds a lock on: one answer per
+// range (see runLockProbe).
+func lockProbe(t *testing.T, path string, ranges ...string) []string {
+	t.Helper()
+	cmd := exec.Command(os.Args[0])
+	cmd.Env = append(os.Environ(), "REGISTRY_LOCK_PROBE="+path,
+		"REGISTRY_LOCK_PROBE_RANGES="+strings.Join(ranges, ","))
+	out, err := cmd.CombinedOutput()
+	got := strings.Fields(string(out))
+	if err != nil || len(got) != len(ranges) {
+		t.Fatalf("lock probe: %v\n%s", err, out)
 	}
-	return st.Ino
+	return got
 }
 
 // linkedRegistry is two registries v1 and v2 (labels "v1", "v2") and a path
@@ -453,15 +482,17 @@ func TestRenamedDirectoryIsFollowed(t *testing.T) {
 // TestLocksSurviveConnectionChurn is the reviewer's lock reproduction: 64
 // samplers run without a break; a Python writer with a connection per commit
 // creates and removes the -wal and -shm (every sample sees new inodes); then
-// a Go connection holds BEGIN IMMEDIATE while the samplers go on. The kernel
-// must list this process's write lock on the -shm before and after, a Python
-// writer must stay out, and the commit must succeed.
+// a Go connection holds BEGIN IMMEDIATE while the samplers go on. A second
+// process asking the kernel (F_GETLK) must find this process's write lock on
+// the -shm before and after, a Python writer must stay out, and the commit
+// must succeed.
 func TestLocksSurviveConnectionChurn(t *testing.T) {
 	py := needPython(t)
 	runs := envInt("REGISTRY_CHURN_RUNS", 10)
 	for _, variant := range []string{"tokens", "snapshots"} {
 		t.Run(variant, func(t *testing.T) {
 			intrusions, commitErrs, lockLoss := 0, 0, 0
+			me := strconv.Itoa(os.Getpid())
 			var unsafe atomic.Int64
 			var deferred uint64
 			prev := sqliteread.ObserveRawCloses(func(ev sqliteread.RawClose) {
@@ -510,16 +541,21 @@ func TestLocksSurviveConnectionChurn(t *testing.T) {
 				if _, err := tx.Exec("UPDATE collections SET label='go' WHERE id='minimal'"); err != nil {
 					t.Fatal(err)
 				}
-				shm := inoOf(path + "-shm")
-				l0, w0 := procLocksOn(shm)
+				// The -shm's WAL_WRITE byte (120) and DMS byte (128): this
+				// connection holds them (write, read) for as long as it is
+				// open; any close of a descriptor of the -shm by this process
+				// would drop both. The samplers never take byte 120.
+				locks := func() []string { return lockProbe(t, path+"-shm", "120:1", "128:1") }
+				want := []string{"write:" + me, "read:" + me}
+				l0 := locks()
 				time.Sleep(150 * time.Millisecond) // the samplers go on
 				res := pyIntruder(t, py, path)
 				time.Sleep(50 * time.Millisecond)
 				res2 := pyIntruder(t, py, path)
-				l1, w1 := procLocksOn(shm)
-				if l1 < l0 || w1 < w0 || w0 == 0 {
+				l1 := locks()
+				if !reflect.DeepEqual(l0, want) || !reflect.DeepEqual(l1, want) {
 					lockLoss++
-					t.Logf("run %d: locks on the -shm: %d (%d write) before, %d (%d write) after", run, l0, w0, l1, w1)
+					t.Logf("run %d: -shm bytes 120, 128: %v before, %v after; want %v", run, l0, l1, want)
 				}
 				cerr := tx.Commit()
 				deferred += src.probe.family().Stats().Deferred - d0
@@ -534,7 +570,7 @@ func TestLocksSurviveConnectionChurn(t *testing.T) {
 				db.Close()
 				s.Close()
 			}
-			t.Logf("%s: %d runs, %d intrusions, %d failed Go commits, %d lock losses (/proc/locks), "+
+			t.Logf("%s: %d runs, %d intrusions, %d failed Go commits, %d lock losses (F_GETLK), "+
 				"%d closes deferred, %d closes with a connection open",
 				variant, runs, intrusions, commitErrs, lockLoss, deferred, unsafe.Load())
 			if intrusions+commitErrs+lockLoss != 0 || unsafe.Load() != 0 {

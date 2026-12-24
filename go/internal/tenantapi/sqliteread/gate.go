@@ -154,7 +154,13 @@ import (
 // connection has already rolled back). The count therefore does not follow
 // the *sql.DB: each driver connection is wrapped, and it is counted out
 // only after the driver's own Close of it has returned, whoever calls it
-// and whenever (TestCountFollowsTheDriverConnection).
+// and whenever (TestCountFollowsTheDriverConnection). That Close has
+// returned does not mean SQLite's files are closed: the driver's unix VFS
+// defers the close(2) of a descriptor while the process holds locks on the
+// inode (closing it would drop them) and closes it later. Reads abandoned
+// mid-statement by a cancelled context were seen to leave descriptors open
+// with no connection counted, so the ACL and job store readers run detached
+// from the request (Detached; TestCancelledReadsLeaveNoDescriptor).
 
 // MaxRetired is how many retired descriptors of one database wait for a
 // connection-free moment before OpenRaw refuses to make more.
@@ -526,9 +532,6 @@ func openExact(path string) (fd int, exact bool, err error) {
 func (r *Raw) Dev() uint64 { return r.dev }
 func (r *Raw) Ino() uint64 { return r.ino }
 
-// Family is the family the descriptor was opened through.
-func (r *Raw) Family() *Family { return r.fam }
-
 // OpenRaw opens path (a file of this family: its database, "-wal" or "-shm"
 // beside the canonical name) read-only, without following a final symbolic
 // link and without blocking. Errors are bare errnos (unix.ENOENT, ...),
@@ -616,9 +619,6 @@ func Retire(r *Raw) {
 	gate.mu.Unlock()
 }
 
-// Retire is the package's Retire (the descriptor knows its family).
-func (f *Family) Retire(r *Raw) { Retire(r) }
-
 func retireLocked(r *Raw) {
 	if !r.retired {
 		r.retired = true
@@ -631,13 +631,6 @@ func retireLocked(r *Raw) {
 		}
 	}
 	drainLocked()
-}
-
-// Drain closes the retired descriptors that may be closed now.
-func (f *Family) Drain() {
-	gate.mu.Lock()
-	drainLocked()
-	gate.mu.Unlock()
 }
 
 // drainLocked closes every retired descriptor whose family has no

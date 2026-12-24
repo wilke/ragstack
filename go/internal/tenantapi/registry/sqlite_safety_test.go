@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -84,6 +85,48 @@ func heldBesidesShm(t *testing.T, dir, path string) []string {
 		}
 	}
 	return out
+}
+
+// assertOnlyCurrentSidecars: of this process's descriptors on files in dir,
+// at most two remain, one on the inode path-wal names NOW and one on the
+// inode path-shm names now; none on a replaced or removed file (compared by
+// inode, not by name).
+func assertOnlyCurrentSidecars(t *testing.T, dir, path string) {
+	t.Helper()
+	cur := map[uint64]string{}
+	for _, suf := range []string{"-wal", "-shm"} {
+		if st, err := os.Stat(path + suf); err == nil {
+			cur[st.Sys().(*syscall.Stat_t).Ino] = suf
+		}
+	}
+	ents, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		t.Skipf("no /proc/self/fd: %v", err)
+	}
+	seen := map[uint64]int{}
+	n := 0
+	for _, e := range ents {
+		fd := filepath.Join("/proc/self/fd", e.Name())
+		target, err := os.Readlink(fd)
+		if err != nil || !strings.HasPrefix(target, dir+string(os.PathSeparator)) {
+			continue
+		}
+		st, err := os.Stat(fd)
+		if err != nil {
+			continue // closed meanwhile
+		}
+		n++
+		ino := st.Sys().(*syscall.Stat_t).Ino
+		if _, ok := cur[ino]; !ok {
+			t.Errorf("descriptor %s on %s (inode %d): not a file the path's -wal or -shm names now", e.Name(), target, ino)
+		}
+		if seen[ino]++; seen[ino] > 1 {
+			t.Errorf("a second descriptor on %s (inode %d)", target, ino)
+		}
+	}
+	if n > 2 {
+		t.Errorf("%d descriptors on files in %s, want at most 2", n, dir)
+	}
 }
 
 // TestSQLiteReaderNeverChangesFiles (finding 1): on the wal-pending image
@@ -205,7 +248,8 @@ func TestSQLiteReaderBesideLivePythonWriter(t *testing.T) {
 // its sidecars stayed alive). The descriptors it keeps are the two read-only
 // ones the change token reads the -wal header and the wal-index header
 // through, and only on the files the path names NOW, never on a removed one
-// (token.go, "What is opened").
+// (token.go, "What is opened"): after the next call at most those two remain,
+// checked by inode.
 func TestSQLiteFollowsRenamedFile(t *testing.T) {
 	ctx := context.Background()
 
@@ -235,6 +279,7 @@ func TestSQLiteFollowsRenamedFile(t *testing.T) {
 		if fds := heldBesidesShm(t, tmp, path); len(fds) != 0 {
 			t.Errorf("files held open after the refresh: %v", fds)
 		}
+		assertOnlyCurrentSidecars(t, tmp, path)
 	})
 
 	// Sidecars NOT removed: the old -wal (frames of the previous database)
@@ -258,6 +303,7 @@ func TestSQLiteFollowsRenamedFile(t *testing.T) {
 		if fds := heldBesidesShm(t, tmp, path); len(fds) != 0 {
 			t.Errorf("files held open after the refresh: %v", fds)
 		}
+		assertOnlyCurrentSidecars(t, tmp, path)
 		assertFilesUnchanged(t, path, before)
 	})
 }

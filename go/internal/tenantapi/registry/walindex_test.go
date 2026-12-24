@@ -372,7 +372,7 @@ func TestRollbackJournalCommits(t *testing.T) {
 	assertQuiet(t, s, 10000)
 }
 
-// backgroundCalls is the other traffic of the attack: one caller that takes
+// backgroundCalls is the other traffic of the reproduction: one caller that takes
 // a Snapshot every millisecond, so a refresh lands inside every slow commit.
 func backgroundCalls(s *Store) (stop func()) {
 	done, quit := make(chan struct{}), make(chan struct{})
@@ -644,7 +644,7 @@ func envInt(name string, def int) int {
 	return def
 }
 
-// --- the slow-fsync attack (needs strace) ----------------------------------
+// --- the slow-fsync reproduction (needs strace) -----------------------------
 
 // straceArgs returns the strace command line that delays every fsync and
 // fdatasync of the traced process tree by delay, or skips the test LOUDLY
@@ -691,7 +691,7 @@ func straceArgs(t *testing.T, delay time.Duration) []string {
 	return nil
 }
 
-// TestSlowFsyncCommits is the reviewer's attack on finding F1, kept as the
+// TestSlowFsyncCommits is the reviewer's reproduction of finding F1, kept as the
 // integration proof: the Python writer runs under strace with every fsync
 // delayed, other traffic refreshes the registry inside the delay, and after
 // EVERY commit the next Lookup (or 32 at once) must see it.

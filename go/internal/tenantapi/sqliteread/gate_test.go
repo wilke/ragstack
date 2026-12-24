@@ -1,7 +1,6 @@
 package sqliteread
 
 import (
-	"bufio"
 	"context"
 	"database/sql"
 	"errors"
@@ -59,38 +58,75 @@ func TestEverySQLiteOpenGoesThroughTheGate(t *testing.T) {
 // --- a second process that asks the kernel who holds a lock ----------------
 
 // TestMain: with GATE_LOCK_PROBE=<path> the test binary is the second
-// process: it prints "locked" or "free" for byte 0 of that file and exits.
+// process of lockProbe and exits.
 func TestMain(m *testing.M) {
 	if path := os.Getenv("GATE_LOCK_PROBE"); path != "" {
-		fd, err := unix.Open(path, unix.O_RDWR, 0)
-		if err != nil {
-			fmt.Println("error:", err)
-			os.Exit(2)
-		}
-		lk := unix.Flock_t{Type: unix.F_WRLCK, Whence: 0, Start: 0, Len: 1}
-		if err := unix.FcntlFlock(uintptr(fd), unix.F_GETLK, &lk); err != nil {
-			fmt.Println("error:", err)
-			os.Exit(2)
-		}
-		if lk.Type == unix.F_UNLCK {
-			fmt.Println("free")
-		} else {
-			fmt.Println("locked")
-		}
-		os.Exit(0)
+		os.Exit(runLockProbe(path, os.Getenv("GATE_LOCK_PROBE_RANGES")))
 	}
 	os.Exit(m.Run())
 }
 
-func lockState(t *testing.T, path string) string {
+// runLockProbe prints, for each "start:len" range (len 0: to the end of any
+// file), "free" or "read:<pid>"/"write:<pid>" of a conflicting POSIX lock
+// that ANOTHER process holds there. F_GETLK asked from a different process
+// is the kernel's own answer; /proc/locks, read while other processes take
+// and drop locks, can miss a lock that is held.
+func runLockProbe(path, ranges string) int {
+	fd, err := unix.Open(path, unix.O_RDONLY, 0)
+	if err != nil {
+		fmt.Println("error:", err)
+		return 2
+	}
+	defer unix.Close(fd)
+	var out []string
+	for _, r := range strings.Split(ranges, ",") {
+		a, b, _ := strings.Cut(r, ":")
+		start, err1 := strconv.ParseInt(a, 10, 64)
+		n, err2 := strconv.ParseInt(b, 10, 64)
+		if err1 != nil || err2 != nil {
+			fmt.Println("error: range", r)
+			return 2
+		}
+		lk := unix.Flock_t{Type: unix.F_WRLCK, Whence: 0, Start: start, Len: n}
+		if err := unix.FcntlFlock(uintptr(fd), unix.F_GETLK, &lk); err != nil {
+			fmt.Println("error:", err)
+			return 2
+		}
+		switch lk.Type {
+		case unix.F_UNLCK:
+			out = append(out, "free")
+		case unix.F_RDLCK:
+			out = append(out, fmt.Sprintf("read:%d", lk.Pid))
+		default:
+			out = append(out, fmt.Sprintf("write:%d", lk.Pid))
+		}
+	}
+	fmt.Println(strings.Join(out, " "))
+	return 0
+}
+
+// lockProbe asks a second process (this test binary) which of the ranges
+// ("start:len") of path another process holds a lock on: one answer per
+// range (see runLockProbe).
+func lockProbe(t *testing.T, path string, ranges ...string) []string {
 	t.Helper()
 	cmd := exec.Command(os.Args[0])
-	cmd.Env = append(os.Environ(), "GATE_LOCK_PROBE="+path)
+	cmd.Env = append(os.Environ(), "GATE_LOCK_PROBE="+path, "GATE_LOCK_PROBE_RANGES="+strings.Join(ranges, ","))
 	out, err := cmd.CombinedOutput()
-	if err != nil {
+	got := strings.Fields(string(out))
+	if err != nil || len(got) != len(ranges) {
 		t.Fatalf("lock probe: %v\n%s", err, out)
 	}
-	return strings.TrimSpace(string(out))
+	return got
+}
+
+// lockState is "free" or "locked" for byte 0 of path.
+func lockState(t *testing.T, path string) string {
+	t.Helper()
+	if got := lockProbe(t, path, "0:1")[0]; got != "free" {
+		return "locked"
+	}
+	return "free"
 }
 
 func setLock(t *testing.T, fd int) {
@@ -158,33 +194,6 @@ func TestCloseOfReplacedInodeKeepsLocksOnTheNewOne(t *testing.T) {
 
 // --- what the driver locks --------------------------------------------------
 
-// procLocks returns the POSIX locks this process holds, by inode number
-// (/proc/locks: "N: POSIX ADVISORY WRITE pid maj:min:inode start end").
-func procLocks(t *testing.T) map[uint64]int {
-	t.Helper()
-	f, err := os.Open("/proc/locks")
-	if err != nil {
-		t.Skipf("SKIPPED: /proc/locks: %v", err)
-	}
-	defer f.Close()
-	out := map[uint64]int{}
-	pid := strconv.Itoa(os.Getpid())
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		fl := strings.Fields(sc.Text())
-		if len(fl) < 8 || fl[1] != "POSIX" || fl[4] != pid {
-			continue
-		}
-		parts := strings.Split(fl[5], ":")
-		ino, err := strconv.ParseUint(parts[len(parts)-1], 10, 64)
-		if err != nil {
-			t.Fatalf("/proc/locks: %q", sc.Text())
-		}
-		out[ino]++
-	}
-	return out
-}
-
 func inode(t *testing.T, path string) uint64 {
 	t.Helper()
 	var st unix.Stat_t
@@ -215,18 +224,28 @@ func walDB(t *testing.T) string {
 
 // TestDriverLocksTheDatabaseAndTheShmNeverTheWal answers which files a
 // connection of this driver holds process-wide POSIX locks on, from the
-// kernel's own table: the database file and the -shm, in a write transaction
-// and in a read-only one; never the -wal. (The gate covers the -wal all the
-// same: one rule for the whole family.)
+// kernel itself (a second process asks with F_GETLK): the -shm (its lock
+// bytes 120-127 and the DMS byte 128), in a write transaction and in a
+// read-only one; never the -wal. (The gate covers the -wal all the same: one
+// rule for the whole family.) The database file is logged.
 func TestDriverLocksTheDatabaseAndTheShmNeverTheWal(t *testing.T) {
 	path := walDB(t)
 	ctx := context.Background()
+	me := strconv.Itoa(os.Getpid())
+	mine := func(states []string) (n int) {
+		for _, s := range states {
+			if strings.HasSuffix(s, ":"+me) {
+				n++
+			}
+		}
+		return n
+	}
+	shmBytes := []string{"120:1", "121:1", "122:1", "123:1", "124:1", "125:1", "126:1", "127:1", "128:1"}
 	for _, c := range []struct{ name, dsn, begin, stmt string }{
 		{"write transaction", "file:" + path + "?mode=rw&_txlock=immediate", "", "UPDATE t SET v = '1' WHERE id = 'a'"},
 		{"read-only transaction", DSN(path), "", "SELECT count(*) FROM t"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			before := procLocks(t)
 			db, err := OpenDB(path, c.dsn)
 			if err != nil {
 				t.Fatal(err)
@@ -244,23 +263,18 @@ func TestDriverLocksTheDatabaseAndTheShmNeverTheWal(t *testing.T) {
 			}
 			rows.Next()
 			rows.Close()
-			held := procLocks(t)
-			for ino := range before {
-				delete(held, ino)
-			}
-			dbIno, shmIno, walIno := inode(t, path), inode(t, path+"-shm"), inode(t, path+"-wal")
-			t.Logf("%s: POSIX locks of this process: database=%d -shm=%d -wal=%d",
-				c.name, held[dbIno], held[shmIno], held[walIno])
-			if held[shmIno] == 0 {
+			shm := lockProbe(t, path+"-shm", shmBytes...)
+			wal := lockProbe(t, path+"-wal", "0:0")
+			dbf := lockProbe(t, path, "0:0")
+			t.Logf("%s: -shm bytes 120..128: %v; -wal: %v; database: %v", c.name, shm, wal, dbf)
+			if mine(shm) == 0 {
 				t.Error("no POSIX lock on the -shm: the driver changed how it locks; review the gate")
 			}
-			if held[walIno] != 0 {
-				t.Error("the driver holds a POSIX lock on the -wal")
+			if c.name == "write transaction" && shm[0] != "write:"+me {
+				t.Errorf("the write transaction holds no write lock on the -shm's WAL_WRITE byte: %s", shm[0])
 			}
-			for ino := range held {
-				if ino != dbIno && ino != shmIno && ino != walIno {
-					t.Errorf("a POSIX lock on inode %d, which is none of the family's files", ino)
-				}
+			if wal[0] != "free" {
+				t.Errorf("a POSIX lock on the -wal: %s", wal[0])
 			}
 		})
 	}
@@ -295,8 +309,8 @@ func TestGateDefersACloseWhileAConnectionIsOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fam.Retire(r)
-	fam.Retire(r) // a second call is a no-op
+	Retire(r)
+	Retire(r) // a second call is a no-op
 	if st := fam.Stats(); closes != 1 || st.Open != 0 || st.Retired != 0 {
 		t.Fatalf("without a connection: closes=%d %+v", closes, st)
 	}
@@ -310,7 +324,7 @@ func TestGateDefersACloseWhileAConnectionIsOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, _ = fam.OpenRaw(path)
-	fam.Retire(r)
+	Retire(r)
 	if closes != 2 {
 		t.Fatalf("a connection on another database deferred the close (closes=%d)", closes)
 	}
@@ -340,7 +354,7 @@ func TestGateDefersACloseWhileAConnectionIsOpen(t *testing.T) {
 			t.Fatalf("descriptor %d: %v", i, err)
 		}
 		raws = append(raws, r)
-		fam.Retire(r)
+		Retire(r)
 	}
 	if st := fam.Stats(); closes != 2 || st.Retired != MaxRetired || st.Open != MaxRetired || st.Deferred != MaxRetired {
 		t.Fatalf("with connections open: closes=%d %+v", closes, st)
@@ -366,7 +380,7 @@ func TestGateDefersACloseWhileAConnectionIsOpen(t *testing.T) {
 	if r, err := fam.OpenRaw(path); err != nil {
 		t.Fatalf("after the drain: %v", err)
 	} else {
-		fam.Retire(r)
+		Retire(r)
 	}
 
 	// Not a regular file, and a missing one.
