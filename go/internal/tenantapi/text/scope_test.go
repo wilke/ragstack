@@ -18,7 +18,7 @@ func TestUnscopedRefusedBeforeIO(t *testing.T) {
 	ctx := context.Background()
 	for name, st := range map[string]Store{
 		"es":     storeAt(t, rec.URL, "ragstack", 1.5, true),
-		"memory": Memory("ragstack"),
+		"memory": Memory(testEntry, "ragstack"),
 	} {
 		var zero filters.Scoped
 		_, err1 := st.Search(ctx, "q", 5, zero)

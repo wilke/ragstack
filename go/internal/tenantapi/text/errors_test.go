@@ -126,7 +126,7 @@ func TestPerRequestTimeoutIsNotRetried(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, _ := p.Store("ragstack")
+	st, _ := p.Store(testEntry, "ragstack")
 	start := time.Now()
 	_, err = st.CountTenants(context.Background(), scoped(t, "{}", false, tset{"acme"}))
 	var e *Error
@@ -217,7 +217,7 @@ func TestCredentialsNeverInErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, _ := p.Store("ragstack")
+	st, _ := p.Store(testEntry, "ragstack")
 	_, err = st.CountTenants(context.Background(), scoped(t, "{}", false, tset{"acme"}))
 	if err == nil || strings.Contains(err.Error(), "pa55word") || strings.Contains(err.Error(), "user") {
 		t.Fatalf("%v", err)
@@ -228,7 +228,7 @@ func TestCredentialsNeverInErrors(t *testing.T) {
 	}
 	// An API key wins over userinfo, and is never printed.
 	p, _ = NewPool(Options{Backend: BackendElasticsearch, URL: NewEndpoint(u), APIKey: settings.NewHidden(fakeKey)})
-	st, _ = p.Store("ragstack")
+	st, _ = p.Store(testEntry, "ragstack")
 	_, err = st.CountTenants(context.Background(), scoped(t, "{}", false, tset{"acme"}))
 	assertClean(t, "api key", err)
 	got = rec.take(t)

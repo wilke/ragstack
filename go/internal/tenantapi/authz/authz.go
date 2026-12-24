@@ -3,6 +3,7 @@ package authz
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 
@@ -70,9 +71,12 @@ func (a Access) String() string {
 
 // ACL is the part of aclstore.Reader authorization reads. Every non-nil
 // error means "could not answer" and becomes a 503.
+//
+// Ownership is read as the owner ROW, with its grantee type: only a row
+// granted to a user confers ownership (see decide).
 type ACL interface {
-	OwnerOf(ctx context.Context, collectionID string) (owner string, found bool, err error)
-	OwnersOf(ctx context.Context, collectionIDs []string) (map[string]string, error)
+	OwnerRowOf(ctx context.Context, collectionID string) (row aclstore.OwnerRow, found bool, err error)
+	OwnerRowsOf(ctx context.Context, collectionIDs []string) (map[string]aclstore.OwnerRow, error)
 	// GrantsForSubject expands the subject's real groups and the built-in
 	// public group (group_store.py:764); this package does no expansion of
 	// its own.
@@ -86,14 +90,41 @@ type Registry interface {
 	Lookup(ctx context.Context, id string) (*registry.Entry, bool, error)
 }
 
-// Config is the tenant-level configuration of authorization.
+// AuthMode says whether the deployment authenticates callers. It has no
+// usable zero value: a Config that does not say is refused by New, so a
+// Config built by hand with the field forgotten can never open read and
+// write.
+type AuthMode int
+
+const (
+	// AuthUnset is the zero value: nobody said. New refuses it.
+	AuthUnset AuthMode = iota
+	// AuthEnforced: API keys are set or an identity provider is on
+	// (access.auth_configured, access.py:67-72). Every action is decided by
+	// the ACL rows.
+	AuthEnforced
+	// AuthOpen: keyless and no identity provider (dev/test, which
+	// REQUIRE_DURABLE_BACKENDS forbids). Read and write are open on every
+	// registered collection inside the allowlist, the owner action is still
+	// decided by the ACL rows, and scopes are never widened.
+	AuthOpen
+)
+
+func (m AuthMode) String() string {
+	switch m {
+	case AuthEnforced:
+		return "enforced"
+	case AuthOpen:
+		return "open"
+	}
+	return "unset"
+}
+
+// Config is the tenant-level configuration of authorization. The zero
+// Config is not usable: Auth must be set (ConfigFromSettings sets it).
 type Config struct {
-	// AuthConfigured is access.auth_configured (access.py:67-72): API keys
-	// are set or an identity provider is on. When false (keyless dev/test,
-	// which REQUIRE_DURABLE_BACKENDS forbids) read and write are open on
-	// every registered collection inside the allowlist, the owner action is
-	// still decided by the ACL rows, and scopes are never widened.
-	AuthConfigured bool
+	// Auth is required: AuthEnforced or AuthOpen.
+	Auth AuthMode
 	// TenantCollections is TENANT_COLLECTIONS: tenant -> the collection ids
 	// it is confined to. A tenant that is not a key is unrestricted.
 	TenantCollections map[string][]string
@@ -106,13 +137,19 @@ type Config struct {
 	Logger  *slog.Logger
 }
 
-// ConfigFromSettings fills what the settings decide. Derived is left nil:
-// its names come from registry.DerivedCollectionName / DerivedTextIndex,
-// which the caller (app wiring) computes.
+// ConfigFromSettings fills what the settings decide, and is the one place
+// that derives Auth: AuthEnforced when API keys are set or an identity
+// provider is on (access.auth_configured), else AuthOpen. Derived is left
+// nil: its names come from registry.DerivedCollectionName /
+// DerivedTextIndex, which the caller (app wiring) computes.
 func ConfigFromSettings(st *settings.Settings) Config {
 	idp := strings.ToLower(strings.TrimSpace(st.IdentityProvider))
+	auth := AuthOpen
+	if !st.APIKeys.IsEmpty() || (idp != "" && idp != "none") {
+		auth = AuthEnforced
+	}
 	return Config{
-		AuthConfigured:      !st.APIKeys.IsEmpty() || (idp != "" && idp != "none"),
+		Auth:                auth,
 		TenantCollections:   st.TenantCollections,
 		DefaultCollectionID: st.DefaultCollectionID,
 	}
@@ -127,11 +164,22 @@ type Authorizer struct {
 	log *slog.Logger
 }
 
-// New builds an Authorizer. DEFAULT_COLLECTION_ID="default" is refused, as
-// in Python (deps.py:1360-1370): the pointer cannot name itself.
+// New builds an Authorizer. It refuses:
+//
+//   - a Config whose Auth is not AuthEnforced or AuthOpen (the zero Config);
+//   - DEFAULT_COLLECTION_ID="default": the pointer cannot name itself
+//     (deps.py:1360-1370);
+//   - a DEFAULT_COLLECTION_ID that names no collection of the registry as it
+//     is now (deps.py:1371-1377). When the registry cannot be read at
+//     construction this check is not possible here; every request then makes
+//     it (see Visible).
 func New(cfg Config, acl ACL, reg Registry) (*Authorizer, error) {
 	if acl == nil || reg == nil {
 		return nil, errors.New("authz: an ACL store and a registry are required")
+	}
+	if cfg.Auth != AuthEnforced && cfg.Auth != AuthOpen {
+		return nil, fmt.Errorf("authz: Config.Auth is %s (%d): say AuthEnforced or AuthOpen, "+
+			"or build the Config with ConfigFromSettings", cfg.Auth, int(cfg.Auth))
 	}
 	if strings.TrimSpace(cfg.DefaultCollectionID) == registry.ReservedID {
 		return nil, errors.New(`authz: DEFAULT_COLLECTION_ID="default" is the pointer name, not a ` +
@@ -144,7 +192,11 @@ func New(cfg Config, acl ACL, reg Registry) (*Authorizer, error) {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Authorizer{cfg: cfg, acl: acl, reg: reg, log: log}, nil
+	a := &Authorizer{cfg: cfg, acl: acl, reg: reg, log: log}
+	if v, err := a.view(); err == nil && v.defaultMissing {
+		return nil, v.defaultErr()
+	}
+	return a, nil
 }
 
 // Decision is the outcome for one principal and one collection id. The zero
@@ -159,7 +211,7 @@ type Decision struct {
 	via     Via
 	reason  string
 	access  Access
-	owner   string
+	owner   string // the USER the collection belongs to
 	ownerOK bool
 	widen   bool
 }
@@ -220,8 +272,9 @@ func (d Decision) Collection() (Collection, bool) {
 	return d.col, true
 }
 
-// Owner is the collection's active owner (ACL owner_of), only when the
-// decision allows read. package tenancy reads it for the shared scope.
+// Owner is the user the collection's active owner row names, only when the
+// decision allows read. An owner row granted to anything but a user names
+// no owner. package tenancy reads it for the shared scope.
 func (d Decision) Owner() (string, bool) {
 	if !d.Allows(Read) || !d.ownerOK {
 		return "", false
@@ -234,9 +287,21 @@ func (d Decision) Owner() (string, bool) {
 // False unless the decision allows read.
 func (d Decision) WideningEligible() bool { return d.Allows(Read) && d.widen }
 
-// decide is the one place a Decision is made.
-func (a *Authorizer) decide(w who, v *view, id string, owner string, ownerOK bool, grants []aclstore.Share) Decision {
-	d := Decision{made: true, id: id, subject: w.subject, open: !a.cfg.AuthConfigured,
+// decide is the one place a Decision is made, and the one place ownership
+// is decided, for every entry point (single, batch, listing, default
+// collection, admin, and through Decision.Owner the scope): the collection
+// belongs to the subject of its active owner row when, and only when, that
+// row is granted to a USER (grantee_type "user", compared exactly). An
+// owner row granted to a group or to any other type confers nothing by
+// itself and names no owner: it does not make a same-named user the owner
+// and it never widens a scope. (It still reaches a real member of that
+// group as an ordinary grant through GrantsForSubject: read only.)
+func (a *Authorizer) decide(w who, v *view, id string, row aclstore.OwnerRow, found bool, grants []aclstore.Share) Decision {
+	owner, ownerOK := "", false
+	if found && row.IsUser() {
+		owner, ownerOK = row.GranteeID, true
+	}
+	d := Decision{made: true, id: id, subject: w.subject, open: a.cfg.Auth == AuthOpen,
 		reason: "no owner row and no active read grant"}
 	col, ok := v.get(id)
 	if !ok {
@@ -319,7 +384,7 @@ func (a *Authorizer) viewFor(ctx context.Context, id string) (*view, error) {
 // decision that allows nothing (use ResolveRead for an omitted collection).
 //
 // Reads, in this order and regardless of the outcome: the registry, then
-// OwnerOf, then (non-admin) GrantsForSubject. A missing id, an id outside
+// OwnerRowOf, then (non-admin) GrantsForSubject. A missing id, an id outside
 // the allowlist and an unreadable one cost the same ACL reads.
 func (a *Authorizer) ResolveAccess(ctx context.Context, p Principal, collectionID string) (Decision, error) {
 	w, err := identify(p)
@@ -330,7 +395,7 @@ func (a *Authorizer) ResolveAccess(ctx context.Context, p Principal, collectionI
 	if err != nil {
 		return Decision{}, err
 	}
-	owner, found, err := a.acl.OwnerOf(ctx, collectionID)
+	owner, found, err := a.acl.OwnerRowOf(ctx, collectionID)
 	if err != nil {
 		return Decision{}, errUnavailable(err)
 	}
@@ -358,10 +423,10 @@ func dedupe(ids []string) []string {
 	return out
 }
 
-// many decides ids with one OwnersOf and (non-admin) one GrantsForSubject.
+// many decides ids with one OwnerRowsOf and (non-admin) one GrantsForSubject.
 func (a *Authorizer) many(ctx context.Context, w who, v *view, ids []string) (map[string]Decision, error) {
 	ids = dedupe(ids)
-	owners, err := a.acl.OwnersOf(ctx, ids)
+	owners, err := a.acl.OwnerRowsOf(ctx, ids)
 	if err != nil {
 		return nil, errUnavailable(err)
 	}
@@ -376,14 +441,14 @@ func (a *Authorizer) many(ctx context.Context, w who, v *view, ids []string) (ma
 	}
 	out := make(map[string]Decision, len(ids))
 	for _, id := range ids {
-		owner, found := owners[id]
-		out[id] = a.decide(w, v, id, owner, found, grants)
+		row, found := owners[id]
+		out[id] = a.decide(w, v, id, row, found, grants)
 	}
 	return out, nil
 }
 
 // ResolveReadMany is the batch of ResolveAccess: one Decision per distinct
-// id, from one OwnersOf and one GrantsForSubject read. Ids the registry
+// id, from one OwnerRowsOf and one GrantsForSubject read. Ids the registry
 // lacks get decisions that allow nothing.
 func (a *Authorizer) ResolveReadMany(ctx context.Context, p Principal, ids []string) (map[string]Decision, error) {
 	w, err := identify(p)
@@ -431,6 +496,8 @@ type Listing struct {
 	Decisions []Decision
 	// Default is the id an omitted collection means for this caller: the
 	// pointer target when visible, else the first visible entry, else "".
+	// (A configured pointer whose target is not registered is never
+	// replaced by another entry: Visible fails instead.)
 	Default string
 }
 
@@ -474,6 +541,14 @@ func (a *Authorizer) listing(ctx context.Context, w who, v *view, ids []string) 
 // Visible is visible_entries (default_collection.py:108-123) with
 // pick_default: every registered collection inside the allowlist that the
 // caller may read, in registry order.
+//
+// When DEFAULT_COLLECTION_ID is set and names no collection of the current
+// registry (the registry changed after New accepted it, or could not be read
+// then), no caller has a default: Visible, and so ResolveRead for an omitted
+// collection or the pointer name, fail with a 503 that matches
+// ErrUnavailable. No other collection is served in its place. Decisions for
+// an explicit id (ResolveAccess, ResolveRead, ResolveReadMany,
+// FilterReadable) are not affected.
 func (a *Authorizer) Visible(ctx context.Context, p Principal) (Listing, error) {
 	w, err := identify(p)
 	if err != nil {
@@ -482,6 +557,9 @@ func (a *Authorizer) Visible(ctx context.Context, p Principal) (Listing, error) 
 	v, err := a.view()
 	if err != nil {
 		return Listing{}, err
+	}
+	if v.defaultMissing {
+		return Listing{}, errRegistry(v.defaultErr())
 	}
 	ids := make([]string, len(v.cols))
 	for i, c := range v.cols {
@@ -529,7 +607,8 @@ func (a *Authorizer) Collections() ([]Collection, error) {
 //
 //   - collection nil, or the pointer name "default": the caller's own
 //     default (Visible + pick_default); nothing visible is 404 "no
-//     collection is accessible to this caller", which names no id.
+//     collection is accessible to this caller", which names no id; a
+//     configured default that is not registered is a 503 (see Visible).
 //   - any other id: 404 "unknown collection ..." when it is outside the
 //     allowlist, not registered, or not readable; all three are the same
 //     error.

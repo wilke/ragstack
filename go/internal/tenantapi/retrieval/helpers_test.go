@@ -23,17 +23,22 @@ import (
 var quietLog = slog.New(slog.NewTextHandler(io.Discard, nil))
 
 // readable is a test Readable (production uses the tenancy package's type).
-type readable []string
+type readable struct {
+	id      string
+	tenants []string
+}
 
-func (r readable) ReadableTenants() []string { return r }
+func (r readable) ReadableTenants() []string { return r.tenants }
+func (r readable) CollectionID() string      { return r.id }
 
-func mustScope(t testing.TB, tenants ...string) filters.Scoped {
+// mustScope is a scope over the empty filter, made for collection id.
+func mustScope(t testing.TB, id string, tenants ...string) filters.Scoped {
 	t.Helper()
 	e, err := filters.Parse(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := e.Scope(readable(tenants))
+	s, err := e.Scope(readable{id, tenants})
 	if err != nil {
 		t.Fatal(err)
 	}

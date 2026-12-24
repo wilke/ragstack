@@ -3,6 +3,7 @@ package filters
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"math/big"
 	"strconv"
@@ -13,14 +14,21 @@ import (
 // readable_tenants (own tenant, "public", share-owner extras).
 //
 // It is an interface so that this package does not depend on the tenancy
-// package (plan §4.3.2, step P10), which does not exist yet. That package's
-// opaque scope type, built only by tenancy.For(principal, entry, extras), is
+// package (plan §4.3.2, step P10). That package's opaque scope type, built
+// only from an authorization decision that allows read (tenancy.For), is
 // meant to be the ONLY implementation in production code. A handler must
 // never implement Readable, or build a value of one, from request data: the
 // tenant set comes from the authenticated principal and the registry entry,
 // never from the body, the query string or a header. Tests may implement it.
+//
+// A Readable is made for ONE collection and says which: CollectionID is the
+// registry entry id (never a Qdrant collection or ES index name) the tenant
+// set was computed for. Scope carries it into the Scoped, and every store
+// handle compares it with the entry id it was built for (Scoped.For), so a
+// tenant set computed for one collection cannot filter a read of another.
 type Readable interface {
 	ReadableTenants() []string
+	CollectionID() string
 }
 
 // Scoped is an Expr bound to the tenants the caller may read: the only value
@@ -29,8 +37,9 @@ type Readable interface {
 // Scoped fails closed: Clauses, Tenants and CheckChunkKeys return
 // ErrUnscoped and Matches is false.
 type Scoped struct {
-	conds   []Cond
-	tenants []string
+	conds      []Cond
+	tenants    []string
+	collection string // the registry entry id the tenant set was made for
 }
 
 var (
@@ -46,6 +55,15 @@ var (
 	// exactly one tenant condition over its tenant list. A builder must
 	// answer it with an internal error, never send a query without a filter.
 	ErrUnscoped = errors.New("filters: filter is not tenant-scoped (a Scoped not made by Expr.Scope)")
+	// ErrNoCollection is returned by Scope for a Readable that names no
+	// collection (an empty or whitespace-only CollectionID): a tenant set
+	// that belongs to no collection cannot be checked against a store.
+	ErrNoCollection = errors.New("filters: a scoped filter needs the collection id it was made for")
+	// ErrWrongCollection is returned by Scoped.For, and so by every store
+	// read, when the Scoped was made for another collection than the one
+	// about to be read. A store must answer it with an internal error and
+	// send nothing.
+	ErrWrongCollection = errors.New("filters: the scoped filter was made for another collection")
 )
 
 // Scope binds e to r's tenants, Python's scope_filters: the tenant condition
@@ -66,6 +84,10 @@ func (e Expr) Scope(r Readable) (Scoped, error) {
 	if err != nil {
 		return Scoped{}, err
 	}
+	collection := r.CollectionID()
+	if strings.TrimSpace(collection) == "" {
+		return Scoped{}, ErrNoCollection
+	}
 	vals := make([]Scalar, len(tenants))
 	for i, t := range tenants {
 		vals[i] = StringScalar(t)
@@ -84,7 +106,7 @@ func (e Expr) Scope(r Readable) (Scoped, error) {
 	if !placed {
 		out = append(out, tc)
 	}
-	s := Scoped{conds: out, tenants: tenants}
+	s := Scoped{conds: out, tenants: tenants, collection: collection}
 	if err := s.check(); err != nil {
 		return Scoped{}, err
 	}
@@ -109,11 +131,12 @@ func normaliseTenants(names []string) ([]string, error) {
 	return out, nil
 }
 
-// check is the invariant every accessor asserts: a non-empty tenant list and
-// exactly one OwnerField condition, an In over exactly that list. A Scoped
+// check is the invariant every accessor asserts: a non-empty tenant list, a
+// collection id, and exactly one OwnerField condition, an In over exactly
+// that list. A Scoped
 // that fails it is used by no builder.
 func (s Scoped) check() error {
-	if len(s.tenants) == 0 {
+	if len(s.tenants) == 0 || s.collection == "" {
 		return ErrUnscoped
 	}
 	n := 0
@@ -136,6 +159,31 @@ func (s Scoped) check() error {
 	}
 	if n != 1 {
 		return ErrUnscoped
+	}
+	return nil
+}
+
+// CollectionID is the registry entry id the Scoped was made for;
+// ErrUnscoped for a Scoped not made by Scope.
+func (s Scoped) CollectionID() (string, error) {
+	if err := s.check(); err != nil {
+		return "", err
+	}
+	return s.collection, nil
+}
+
+// For is the check every store read runs first, before it builds or sends
+// anything: entryID is the registry entry id the store handle was built
+// for. It returns ErrUnscoped for a Scoped not made by Scope and
+// ErrWrongCollection (wrapped) when the Scoped was made for another entry
+// or entryID is empty. Ids are compared exactly; physical store names are
+// never compared, because two entries can share one.
+func (s Scoped) For(entryID string) error {
+	if err := s.check(); err != nil {
+		return err
+	}
+	if entryID == "" || s.collection != entryID {
+		return fmt.Errorf("%w: made for %q, used on %q", ErrWrongCollection, s.collection, entryID)
 	}
 	return nil
 }

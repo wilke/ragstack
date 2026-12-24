@@ -107,8 +107,10 @@ func ConfigFromSettings(s *settings.Settings) Config {
 
 // Backend is what the API wires: a Qdrant Pool or the Empty backend.
 type Backend interface {
-	// Collection is the handle for one PHYSICAL collection name.
-	Collection(physical string) (Collection, error)
+	// Collection is the handle for one registry entry: entryID is the
+	// entry's id and physical its Qdrant collection name. The handle reads
+	// only under a filters.Scoped made for entryID.
+	Collection(entryID, physical string) (Collection, error)
 	// Healthcheck is the liveness probe of the default instance
 	// (GET /collections; never creates anything).
 	Healthcheck(ctx context.Context) error
@@ -116,10 +118,16 @@ type Backend interface {
 	Close()
 }
 
-// Collection is one physical collection. Every point read takes a
-// filters.Scoped; see the package doc.
+// Collection is one registry entry's physical collection. Every point read
+// takes a filters.Scoped and first checks that it was made for this handle's
+// entry (filters.Scoped.For): a Scoped made for another entry is refused
+// with filters.ErrWrongCollection and nothing is sent, even when both
+// entries share the physical collection. See the package doc.
 type Collection interface {
+	// Name is the physical collection name.
 	Name() string
+	// EntryID is the registry entry id the handle was built for.
+	EntryID() string
 	// Search is QdrantVectorStore.search: nearest points to q.Vector under
 	// scope, best first.
 	Search(ctx context.Context, scope filters.Scoped, q Query) ([]ScoredChunk, error)
@@ -258,16 +266,29 @@ func (p *Pool) endpointFor(physical string) *endpoint {
 	return p.def
 }
 
-// Collection returns the handle; it sends nothing. physical must be the
-// physical name of a registry Entry, never a value taken from request data;
+// Collection returns the handle; it sends nothing. entryID and physical must
+// be the id and the physical name of one registry Entry, never values taken
+// from request data; an empty entryID is refused (ErrInvalidArgument);
 // as defence in depth, "", ".", "..", and any name holding a path separator
 // ('/' or '\\') or a control character are refused (ErrInvalidArgument),
 // so a name can never address another URL path on the store.
-func (p *Pool) Collection(physical string) (Collection, error) {
+func (p *Pool) Collection(entryID, physical string) (Collection, error) {
+	if err := checkEntryID(entryID); err != nil {
+		return nil, err
+	}
 	if err := checkCollectionName(physical); err != nil {
 		return nil, err
 	}
-	return &remote{ep: p.endpointFor(physical), name: physical, hnswEF: p.hnswEF, onDrop: p.onDrop}, nil
+	return &remote{ep: p.endpointFor(physical), id: entryID, name: physical, hnswEF: p.hnswEF, onDrop: p.onDrop}, nil
+}
+
+// checkEntryID refuses a handle that belongs to no registry entry: no
+// Scoped could ever be checked against it.
+func checkEntryID(entryID string) error {
+	if strings.TrimSpace(entryID) == "" {
+		return fmt.Errorf("%w: empty registry entry id", ErrInvalidArgument)
+	}
+	return nil
 }
 
 func checkCollectionName(physical string) error {
@@ -303,18 +324,23 @@ func (p *Pool) Close() {
 
 type remote struct {
 	ep     *endpoint
+	id     string // registry entry id
 	name   string
 	hnswEF *int
 	onDrop func(ScopeDrop)
 }
 
-func (r *remote) Name() string { return r.name }
+func (r *remote) Name() string    { return r.name }
+func (r *remote) EntryID() string { return r.id }
 
 func (r *remote) path(suffix string) string {
 	return "/collections/" + url.PathEscape(r.name) + suffix
 }
 
 func (r *remote) Search(ctx context.Context, scope filters.Scoped, q Query) ([]ScoredChunk, error) {
+	if err := scope.For(r.id); err != nil {
+		return nil, err
+	}
 	if len(q.Vector) == 0 || q.TopK < 1 {
 		return nil, fmt.Errorf("%w: search needs a vector and top_k >= 1", ErrInvalidArgument)
 	}
@@ -342,6 +368,9 @@ func (r *remote) Search(ctx context.Context, scope filters.Scoped, q Query) ([]S
 }
 
 func (r *remote) GetChunks(ctx context.Context, scope filters.Scoped, chunkIDs []string) ([]Chunk, error) {
+	if err := scope.For(r.id); err != nil {
+		return nil, err
+	}
 	// validate_filters runs first, before the ids / tenants early return.
 	if err := scope.CheckChunkKeys(); err != nil {
 		return nil, err
@@ -387,6 +416,9 @@ func (r *remote) GetChunks(ctx context.Context, scope filters.Scoped, chunkIDs [
 }
 
 func (r *remote) CountTenants(ctx context.Context, scope filters.Scoped) (int64, error) {
+	if err := scope.For(r.id); err != nil {
+		return 0, err
+	}
 	exact, err := countBody(scope, true)
 	if err != nil {
 		return 0, err

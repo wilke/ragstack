@@ -52,7 +52,7 @@ func TestRedirectsAreNotFollowed(t *testing.T) {
 		}))
 		t.Cleanup(store.Close)
 		p := newTestPool(t, Config{URL: store.URL, APIKey: settings.NewHidden("sekrit-key")})
-		coll, _ := p.Collection("c")
+		coll, _ := p.Collection(testEntry, "c")
 		for op, call := range allOps(p, coll, t) {
 			err := call()
 			var e *Error
@@ -102,7 +102,7 @@ func TestNoDeadlineStillBounded(t *testing.T) {
 	}))
 	t.Cleanup(func() { close(release); srv.Close() })
 	p := newTestPool(t, Config{URL: srv.URL}) // Timeout 0, Transport default
-	coll, _ := p.Collection("c")
+	coll, _ := p.Collection(testEntry, "c")
 	for op, call := range allOps(p, coll, t) {
 		done := make(chan error, 1)
 		go func() { done <- call() }()
@@ -128,7 +128,7 @@ func TestCallerDeadlineEarlierWins(t *testing.T) {
 	}))
 	t.Cleanup(func() { close(release); srv.Close() })
 	p := newTestPool(t, Config{URL: srv.URL, Timeout: time.Minute})
-	coll, _ := p.Collection("c")
+	coll, _ := p.Collection(testEntry, "c")
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	start := time.Now()
@@ -184,7 +184,7 @@ func TestReplySizeBounds(t *testing.T) {
 		body := &endless{}
 		p := newTestPool(t, Config{URL: "http://store.invalid", MaxReplyBytes: capBytes,
 			Transport: bodyTransport{status: tc.status, body: body, length: tc.length}})
-		coll, _ := p.Collection("c")
+		coll, _ := p.Collection(testEntry, "c")
 		_, err := coll.Search(context.Background(), scopeOf(t, "acme"), Query{Vector: []float64{1}, TopK: 1})
 		var e *Error
 		if !asError(err, &e) || e.Kind != tc.kind || e.Status != tc.status {
@@ -205,12 +205,12 @@ func TestReplyUnderCapDecodes(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, reply) }))
 	t.Cleanup(srv.Close)
 	p := newTestPool(t, Config{URL: srv.URL, MaxReplyBytes: int64(len(reply))})
-	coll, _ := p.Collection("c")
+	coll, _ := p.Collection(testEntry, "c")
 	if _, err := coll.Search(context.Background(), scopeOf(t, "acme"), Query{Vector: []float64{1}, TopK: 1}); err != nil {
 		t.Fatal(err)
 	}
 	p = newTestPool(t, Config{URL: srv.URL, MaxReplyBytes: int64(len(reply)) - 1})
-	coll, _ = p.Collection("c")
+	coll, _ = p.Collection(testEntry, "c")
 	if _, err := coll.Search(context.Background(), scopeOf(t, "acme"), Query{Vector: []float64{1}, TopK: 1}); !errors.Is(err, ErrReplyTooLarge) {
 		t.Fatalf("one byte over: %v", err)
 	}
@@ -223,12 +223,12 @@ func TestReplyUnderCapDecodes(t *testing.T) {
 func TestCollectionNameRefused(t *testing.T) {
 	p := newTestPool(t, Config{URL: "http://127.0.0.1:1"})
 	for _, name := range []string{"", ".", "..", "a/b", "/", "../x", `a\b`, "a\x00", "a\n", "\x7f", "a\u0085b", "a\xffb"} {
-		if _, err := p.Collection(name); !errors.Is(err, ErrInvalidArgument) {
+		if _, err := p.Collection(testEntry, name); !errors.Is(err, ErrInvalidArgument) {
 			t.Errorf("%q: %v", name, err)
 		}
 	}
 	for _, name := range []string{"ragstack_sfr_semantic_full", "open-access", "a.b", "...", "名前", "a b"} {
-		if _, err := p.Collection(name); err != nil {
+		if _, err := p.Collection(testEntry, name); err != nil {
 			t.Errorf("%q refused: %v", name, err)
 		}
 	}
@@ -313,11 +313,11 @@ func TestSearchDropsOutOfScopeTenants(t *testing.T) {
 	recA := newRecorder(t, "a")
 	serve(recA)
 	pa := newTestPool(t, Config{URL: recA.srv.URL, OnScopeDrop: func(d ScopeDrop) { drops = append(drops, d) }})
-	ca, _ := pa.Collection("c")
+	ca, _ := pa.Collection(testEntry, "c")
 	recB := newRecorder(t, "b")
 	serve(recB)
 	pb := newTestPool(t, Config{URL: recB.srv.URL})
-	cb, _ := pb.Collection("c")
+	cb, _ := pb.Collection(testEntry, "c")
 	s := scopeOf(t, "acme", "public")
 	q := Query{Vector: []float64{0.25, -1}, TopK: 8}
 	got, err := ca.Search(context.Background(), s, q)

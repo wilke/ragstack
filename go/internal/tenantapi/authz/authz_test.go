@@ -11,6 +11,7 @@ import (
 	"github.com/ragstack/ragstack/internal/tenantapi/authn"
 	"github.com/ragstack/ragstack/internal/tenantapi/authz"
 	"github.com/ragstack/ragstack/internal/tenantapi/registry"
+	"github.com/ragstack/ragstack/internal/tenantapi/tenancy"
 )
 
 var ctx = context.Background()
@@ -24,7 +25,7 @@ func str(s string) *string { return &s }
 func TestNotFoundIsIndistinguishable(t *testing.T) {
 	reg, mem := small(t)
 	spy := &spyACL{inner: mem}
-	a := mustNew(t, authz.Config{AuthConfigured: true,
+	a := mustNew(t, authz.Config{Auth: authz.AuthEnforced,
 		TenantCollections: map[string][]string{"bob": {"shared", "pub"}}}, spy, reg)
 
 	type obs struct {
@@ -97,7 +98,7 @@ func TestNotFoundIsIndistinguishable(t *testing.T) {
 			t.Errorf("%s: %+v\n differs from an unreadable collection: %+v", c.name, got, base)
 		}
 	}
-	if want := []string{"OwnerOf(id)", "GrantsForSubject(subject)"}; !reflect.DeepEqual(base.calls, want) {
+	if want := []string{"OwnerRowOf(id)", "GrantsForSubject(subject)"}; !reflect.DeepEqual(base.calls, want) {
 		t.Errorf("ACL reads %v, want %v", base.calls, want)
 	}
 	// ResolveRead: the same error for all of them.
@@ -117,7 +118,7 @@ func TestNotFoundIsIndistinguishable(t *testing.T) {
 func TestEnforceTable(t *testing.T) {
 	reg, mem := small(t)
 	for _, open := range []bool{false, true} {
-		a := mustNew(t, authz.Config{AuthConfigured: !open}, mem, reg)
+		a := mustNew(t, authz.Config{Auth: authMode(!open)}, mem, reg)
 		cases := []struct {
 			p      principal
 			id     string
@@ -171,7 +172,7 @@ func TestEnforceRefusesTheZeroDecisionAndUnknownActions(t *testing.T) {
 	}
 	allowsNothing(t, "zero", authz.Decision{})
 	reg, mem := small(t)
-	d, _ := mustNew(t, authz.Config{AuthConfigured: true}, mem, reg).ResolveAccess(ctx, alice, "mine")
+	d, _ := mustNew(t, authz.Config{Auth: authz.AuthEnforced}, mem, reg).ResolveAccess(ctx, alice, "mine")
 	for _, act := range []authz.Action{"", "READ", "delete", "admin"} {
 		if err := authz.Enforce(d, act); !errors.Is(err, authz.ErrInvalid) {
 			t.Errorf("action %q on an owner decision: %v", act, err)
@@ -182,29 +183,90 @@ func TestEnforceRefusesTheZeroDecisionAndUnknownActions(t *testing.T) {
 	}
 }
 
+// A missing or blank principal is "no authenticated caller": a 401 with
+// authentication's own detail from every entry point, never a decision and
+// never a panic. A principal whose subject and tenant differ is a
+// programming error (500). Neither class reads the ACL store.
 func TestPrincipalIsValidated(t *testing.T) {
 	reg, mem := small(t)
-	a := mustNew(t, authz.Config{AuthConfigured: true}, mem, reg)
-	bad := []authz.Principal{nil, principal{"", "admin", ""}, principal{"  ", "user", ""},
-		split{"alice", "bob"}, authz.FromAuthn(authn.Principal{})}
-	for _, p := range bad {
-		if d, err := a.ResolveAccess(ctx, p, "pub"); !errors.Is(err, authz.ErrInvalid) || d.Allows(authz.Read) {
-			t.Errorf("ResolveAccess(%v): %v", p, err)
-		}
-		if _, err := a.ResolveRead(ctx, p, nil); !errors.Is(err, authz.ErrInvalid) {
-			t.Errorf("ResolveRead(%v): %v", p, err)
-		}
-		if _, err := a.ResolveReadMany(ctx, p, []string{"pub"}); !errors.Is(err, authz.ErrInvalid) {
-			t.Errorf("ResolveReadMany(%v): %v", p, err)
-		}
-		if l, err := a.Visible(ctx, p); !errors.Is(err, authz.ErrInvalid) || len(l.Decisions) != 0 {
-			t.Errorf("Visible(%v): %v", p, err)
-		}
-		if _, err := a.FilterReadable(ctx, p, []authz.Collection{{ID: "pub"}}); !errors.Is(err, authz.ErrInvalid) {
-			t.Errorf("FilterReadable(%v): %v", p, err)
+	spy := &spyACL{inner: mem}
+	var nilPtr *ptrPrincipal
+	type bad struct {
+		name string
+		p    authz.Principal
+		kind error
+		code int
+	}
+	cases := []bad{
+		{"nil", nil, authz.ErrUnauthenticated, 401},
+		{"nil pointer behind the interface", nilPtr, authz.ErrUnauthenticated, 401},
+		{"empty subject, admin role", principal{"", "admin", ""}, authz.ErrUnauthenticated, 401},
+		{"whitespace subject", principal{"  ", "user", ""}, authz.ErrUnauthenticated, 401},
+		{"tab and newline subject", principal{"\t\n", "admin", "human"}, authz.ErrUnauthenticated, 401},
+		{"the zero authn principal", authz.FromAuthn(authn.Principal{}), authz.ErrUnauthenticated, 401},
+		{"authn principal with a bare subject only", authz.FromAuthn(authn.Principal{Subject: "alice", Issuer: "bvbrc", Role: "admin"}),
+			authz.ErrUnauthenticated, 401},
+		{"panicking accessors", panicky{}, authz.ErrUnauthenticated, 401},
+		{"subject and tenant differ", split{"alice", "bob"}, authz.ErrInvalid, 500},
+		{"blank tenant, real subject", split{"alice", ""}, authz.ErrInvalid, 500},
+	}
+	for _, open := range []bool{false, true} {
+		a := mustNew(t, authz.Config{Auth: authMode(!open), DefaultCollectionID: "pub"}, spy, reg)
+		for _, c := range cases {
+			check := func(what string, allowed bool, err error) {
+				t.Helper()
+				var e *authz.Error
+				if !errors.As(err, &e) || !errors.Is(err, c.kind) || e.Status != c.code || allowed {
+					t.Errorf("open=%v %s: %s: err = %v, allowed = %v; want %d", open, c.name, what, err, allowed, c.code)
+					return
+				}
+				if c.code == 401 && e.Detail != authn.MissingKey {
+					t.Errorf("%s: %s: 401 detail %q", c.name, what, e.Detail)
+				}
+				if errors.Is(err, authz.ErrNotFound) || errors.Is(err, authz.ErrForbidden) {
+					t.Errorf("%s: %s: the refusal also matches an access class", c.name, what)
+				}
+			}
+			d, err := a.ResolveAccess(ctx, c.p, "pub")
+			check("ResolveAccess", d.Allows(authz.Read) || d.Allows(authz.Write) || d.Allows(authz.Owner), err)
+			if _, serr := tenancy.For(c.p, d); serr == nil {
+				t.Errorf("%s: a scope was built", c.name)
+			}
+			d, err = a.ResolveRead(ctx, c.p, nil)
+			check("ResolveRead(omitted)", d.Allows(authz.Read), err)
+			d, err = a.ResolveRead(ctx, c.p, str("pub"))
+			check("ResolveRead(pub)", d.Allows(authz.Read), err)
+			ds, err := a.ResolveReadEach(ctx, c.p, []string{"pub"})
+			check("ResolveReadEach", len(ds) != 0, err)
+			m, err := a.ResolveReadMany(ctx, c.p, []string{"pub"})
+			check("ResolveReadMany", len(m) != 0, err)
+			l, err := a.Visible(ctx, c.p)
+			check("Visible", len(l.Decisions) != 0 || l.Default != "", err)
+			fr, err := a.FilterReadable(ctx, c.p, []authz.Collection{{ID: "pub"}})
+			check("FilterReadable", len(fr) != 0, err)
 		}
 	}
+	if calls := spy.take(); len(calls) != 0 {
+		t.Errorf("the ACL store was read for an unusable principal: %v", calls)
+	}
 }
+
+// ptrPrincipal dereferences its receiver, as a pointer implementation would.
+type ptrPrincipal struct{ tenant string }
+
+func (p *ptrPrincipal) Subject() string  { return p.tenant }
+func (p *ptrPrincipal) Tenant() string   { return p.tenant }
+func (p *ptrPrincipal) Role() string     { return "admin" }
+func (p *ptrPrincipal) Kind() string     { return "" }
+func (p *ptrPrincipal) Groups() []string { return nil }
+
+type panicky struct{}
+
+func (panicky) Subject() string  { panic("no subject") }
+func (panicky) Tenant() string   { return "alice" }
+func (panicky) Role() string     { return "admin" }
+func (panicky) Kind() string     { return "" }
+func (panicky) Groups() []string { return nil }
 
 type split struct{ subject, tenant string }
 
@@ -214,20 +276,72 @@ func (s split) Role() string     { return "user" }
 func (s split) Kind() string     { return "" }
 func (s split) Groups() []string { return nil }
 
-// TestFromAuthn: the ACL subject is authn.Principal.Tenant, never its bare
-// Subject field (access.py:109).
+// TestFromAuthn: authn.Principal.Tenant is the ACL subject and the data
+// tenant (access.py:109, scope.py:75); its Subject field, the bare subject
+// of a bearer identity, is never read. A bearer principal's Subject and
+// Tenant always differ, and it is authorized exactly as its Tenant.
 func TestFromAuthn(t *testing.T) {
-	reg, mem := small(t)
-	a := mustNew(t, authz.Config{AuthConfigured: true}, mem, reg)
-	p := authz.FromAuthn(authn.Principal{Tenant: "alice", Role: "user", Issuer: "bvbrc", Subject: "carol"})
-	if p.Subject() != "alice" || p.Tenant() != "alice" || p.Role() != "user" || p.Groups() != nil {
-		t.Fatalf("adapter: %+v", p)
+	reg := jsonRegistry(t, "full", "bare", "shared", "other")
+	mem := aclstore.NewMemory(aclstore.MemoryData{Shares: []aclstore.Share{
+		share("1", "full", "user", "bvbrc:alice", "owner"), // owned by the tenant string
+		share("2", "bare", "user", "alice", "owner"),       // owned by the bare subject
+		share("3", "shared", "user", "carol", "owner"),
+		share("4", "shared", "user", "bvbrc:alice", "read"), // granted to the tenant string
+		share("5", "other", "user", "carol", "owner"),
+		share("6", "other", "user", "alice", "read"),  // granted to the bare subject
+		share("7", "other", "user", "bvbrc", "write"), // granted to the issuer label
+	}})
+	a := mustNew(t, authz.Config{Auth: authz.AuthEnforced}, mem, reg)
+	bearer := authn.Principal{Tenant: "bvbrc:alice", Role: "user", Issuer: "bvbrc", Subject: "alice",
+		Credential: authn.CredentialBearer}
+	p := authz.FromAuthn(bearer)
+	if p.Subject() != "bvbrc:alice" || p.Tenant() != "bvbrc:alice" || p.Role() != "user" ||
+		p.Kind() != authn.KindHuman || p.Groups() != nil {
+		t.Fatalf("adapter: subject %q tenant %q role %q kind %q groups %v", p.Subject(), p.Tenant(), p.Role(), p.Kind(), p.Groups())
 	}
-	if d, err := a.ResolveAccess(ctx, p, "mine"); err != nil || d.Via() != authz.ViaOwner {
-		t.Errorf("alice on mine: %v %v", d.Via(), err)
+	for id, want := range map[string]authz.Via{"full": authz.ViaOwner, "shared": authz.ViaGrant,
+		"bare": authz.ViaNone, "other": authz.ViaNone} {
+		d, err := a.ResolveAccess(ctx, p, id)
+		if err != nil || d.Via() != want || d.Subject() != "bvbrc:alice" {
+			t.Errorf("%s: via %q (err %v), want %q", id, d.Via(), err, want)
+		}
+		if want == authz.ViaNone {
+			allowsNothing(t, "a row naming the bare subject or the issuer: "+id, d)
+			continue
+		}
+		s, err := tenancy.For(p, d)
+		wantTenants := []string{"bvbrc:alice", "public"}
+		if id == "shared" {
+			wantTenants = append(wantTenants, "carol")
+		}
+		if err != nil || !reflect.DeepEqual(s.ReadableTenants(), wantTenants) || s.CollectionID() != id {
+			t.Errorf("%s: scope %q for %q (err %v), want %q", id, s.ReadableTenants(), s.CollectionID(), err, wantTenants)
+		}
 	}
-	if d, err := a.ResolveAccess(ctx, p, "secret"); err != nil || d.Allows(authz.Read) {
-		t.Errorf("the bare subject 'carol' granted access to carol's collection: %v", err)
+	l, err := a.Visible(ctx, p)
+	if err != nil || len(l.Decisions) != 2 || l.Decisions[0].ID() != "full" || l.Decisions[1].ID() != "shared" {
+		t.Errorf("listing: %v %v", l.Decisions, err)
+	}
+	// The kinds authn reports, and that they decide nothing.
+	key := authn.Principal{Tenant: "bvbrc:alice", Role: "user", Credential: authn.CredentialAPIKey}
+	if k := authz.FromAuthn(key).Kind(); k != authn.KindService {
+		t.Errorf("api key kind %q", k)
+	}
+	if k := authz.FromAuthn(authn.Principal{Tenant: "default", Role: "user"}).Kind(); k != "" {
+		t.Errorf("keyless kind %q", k)
+	}
+	if d, _ := a.ResolveAccess(ctx, authz.FromAuthn(key), "full"); d.Via() != authz.ViaOwner {
+		t.Errorf("the same tenant through an API key: via %q", d.Via())
+	}
+	// A bare subject equal to another tenant's name gains nothing.
+	imp := authz.FromAuthn(authn.Principal{Tenant: "oidc:x", Role: "user", Issuer: "oidc", Subject: "carol",
+		Credential: authn.CredentialBearer})
+	for _, id := range []string{"full", "bare", "shared", "other"} {
+		d, err := a.ResolveAccess(ctx, imp, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		allowsNothing(t, "bare subject carol on "+id, d)
 	}
 }
 
@@ -245,7 +359,7 @@ func TestClaimedGroupsAndKindGrantNothing(t *testing.T) {
 		Members: []aclstore.Member{{ID: "m1", GroupID: "g1", Subject: "bob"},
 			{ID: "m2", GroupID: "g1", Subject: "gone", RemovedAt: "2026-01-02T00:00:00+00:00"}},
 	})
-	a := mustNew(t, authz.Config{AuthConfigured: true}, mem, reg)
+	a := mustNew(t, authz.Config{Auth: authz.AuthEnforced}, mem, reg)
 	if d, _ := a.ResolveAccess(ctx, bob, "team"); d.Via() != authz.ViaGrant {
 		t.Errorf("a real member: via %q", d.Via())
 	}
@@ -268,20 +382,19 @@ func TestDefaultCollection(t *testing.T) {
 		want       string
 		wantStatus int
 	}{
-		{"pointer visible", authz.Config{AuthConfigured: true, DefaultCollectionID: "pub"}, eve, "pub", 200},
-		{"pointer not visible: first visible", authz.Config{AuthConfigured: true, DefaultCollectionID: "secret"}, bob, "shared", 200},
-		{"no pointer: first visible", authz.Config{AuthConfigured: true}, alice, "mine", 200},
-		{"pointer names nothing", authz.Config{AuthConfigured: true, DefaultCollectionID: "deleted"}, eve, "pub", 200},
-		{"allowlist hides the pointer", authz.Config{AuthConfigured: true, DefaultCollectionID: "pub",
+		{"pointer visible", authz.Config{Auth: authz.AuthEnforced, DefaultCollectionID: "pub"}, eve, "pub", 200},
+		{"pointer not visible: first visible", authz.Config{Auth: authz.AuthEnforced, DefaultCollectionID: "secret"}, bob, "shared", 200},
+		{"no pointer: first visible", authz.Config{Auth: authz.AuthEnforced}, alice, "mine", 200},
+		{"allowlist hides the pointer", authz.Config{Auth: authz.AuthEnforced, DefaultCollectionID: "pub",
 			TenantCollections: map[string][]string{"bob": {"shared"}}}, bob, "shared", 200},
-		{"allowlist names the pointer", authz.Config{AuthConfigured: true, DefaultCollectionID: "pub",
+		{"allowlist names the pointer", authz.Config{Auth: authz.AuthEnforced, DefaultCollectionID: "pub",
 			TenantCollections: map[string][]string{"bob": {"default"}}}, bob, "pub", 200},
-		{"confined to nothing", authz.Config{AuthConfigured: true,
+		{"confined to nothing", authz.Config{Auth: authz.AuthEnforced,
 			TenantCollections: map[string][]string{"alice": {}}}, alice, "", 404},
-		{"nothing readable", authz.Config{AuthConfigured: true,
+		{"nothing readable", authz.Config{Auth: authz.AuthEnforced,
 			TenantCollections: map[string][]string{"eve": {"secret", "mine"}}}, eve, "", 404},
-		{"admin sees the pointer", authz.Config{AuthConfigured: true, DefaultCollectionID: "secret"}, root, "secret", 200},
-		{"derived surface is the pointer", authz.Config{AuthConfigured: false,
+		{"admin sees the pointer", authz.Config{Auth: authz.AuthEnforced, DefaultCollectionID: "secret"}, root, "secret", 200},
+		{"derived surface is the pointer", authz.Config{Auth: authz.AuthOpen,
 			Derived: &authz.Derived{Collection: "legacy"}}, eve, "legacy", 200},
 	}
 	for _, c := range cases {
@@ -305,7 +418,7 @@ func TestDefaultCollection(t *testing.T) {
 
 func TestResolveReadEach(t *testing.T) {
 	reg, mem := small(t)
-	a := mustNew(t, authz.Config{AuthConfigured: true, DefaultCollectionID: "pub"}, mem, reg)
+	a := mustNew(t, authz.Config{Auth: authz.AuthEnforced, DefaultCollectionID: "pub"}, mem, reg)
 	ds, err := a.ResolveReadEach(ctx, bob, []string{"shared", "pub"})
 	if err != nil || len(ds) != 2 || ds[0].ID() != "shared" || ds[1].ID() != "pub" {
 		t.Fatalf("two readable: %v %v", ds, err)
@@ -331,7 +444,7 @@ func TestResolveReadEach(t *testing.T) {
 
 func TestFilterReadableReadsOnlyIDs(t *testing.T) {
 	reg, mem := small(t)
-	a := mustNew(t, authz.Config{AuthConfigured: true}, mem, reg)
+	a := mustNew(t, authz.Config{Auth: authz.AuthEnforced}, mem, reg)
 	// A forged entry claiming to be the shared surface, a ghost and an
 	// unknown id: only real, readable collections come back, with the
 	// registry's own facts.
@@ -348,17 +461,21 @@ func TestFilterReadableReadsOnlyIDs(t *testing.T) {
 
 func TestNewRefusesBadConfig(t *testing.T) {
 	reg, mem := small(t)
-	for _, cfg := range []authz.Config{{DefaultCollectionID: "default"}, {DefaultCollectionID: " default "},
-		{Derived: &authz.Derived{}}} {
+	on := authz.AuthEnforced
+	for _, cfg := range []authz.Config{{Auth: on, DefaultCollectionID: "default"}, {Auth: on, DefaultCollectionID: " default "},
+		{Auth: on, Derived: &authz.Derived{}}} {
 		if _, err := authz.New(cfg, mem, reg); err == nil {
 			t.Errorf("config %+v accepted", cfg)
 		}
 	}
-	if _, err := authz.New(authz.Config{}, nil, reg); err == nil {
+	if _, err := authz.New(authz.Config{Auth: on}, nil, reg); err == nil {
 		t.Error("nil ACL accepted")
 	}
-	if _, err := authz.New(authz.Config{}, mem, nil); err == nil {
+	if _, err := authz.New(authz.Config{Auth: on}, mem, nil); err == nil {
 		t.Error("nil registry accepted")
+	}
+	if _, err := authz.New(authz.Config{Auth: on}, mem, reg); err != nil {
+		t.Errorf("the control config was refused: %v", err)
 	}
 }
 
@@ -428,7 +545,7 @@ func TestConfigFromSettings(t *testing.T) {
 		st := &settings.Settings{APIKeys: settings.NewHidden(c.keys), IdentityProvider: c.idp,
 			TenantCollections: map[string][]string{"a": {"b"}}, DefaultCollectionID: "x"}
 		cfg := authz.ConfigFromSettings(st)
-		if cfg.AuthConfigured != c.want || cfg.DefaultCollectionID != "x" || len(cfg.TenantCollections) != 1 || cfg.Derived != nil {
+		if cfg.Auth != authMode(c.want) || cfg.DefaultCollectionID != "x" || len(cfg.TenantCollections) != 1 || cfg.Derived != nil {
 			t.Errorf("keys %v idp %q: %+v", c.keys, c.idp, cfg)
 		}
 	}

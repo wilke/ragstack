@@ -142,7 +142,7 @@ func oneColl(t *testing.T, v *funcVector, x *funcText, e *funcEmbed) Collection 
 	if e == nil {
 		e = &funcEmbed{}
 	}
-	return Collection{ID: "c1", Vector: v, Text: x, Embedder: e, Scope: mustScope(t, "t1", "public")}
+	return Collection{ID: "c1", Vector: v, Text: x, Embedder: e, Scope: mustScope(t, "c1", "t1", "public")}
 }
 
 func ids(res Result) []string {
@@ -330,7 +330,7 @@ func TestCancellation(t *testing.T) {
 		go func() { time.Sleep(20 * time.Millisecond); cancel() }()
 		_, err := newR(t, func(c *Config) { c.PartialLegs = true }).Retrieve(ctx, Request{Query: "q", TopK: 3,
 			Mode: wire.ModeHybrid, Multi: true, Collections: []Collection{
-				oneColl(t, v, x, nil), {ID: "c2", Vector: v, Text: x, Embedder: &funcEmbed{}, Scope: mustScope(t, "t1")}}})
+				oneColl(t, v, x, nil), {ID: "c2", Vector: v, Text: x, Embedder: &funcEmbed{}, Scope: mustScope(t, "c2", "t1")}}})
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("err = %T %v", err, err)
 		}
@@ -366,8 +366,8 @@ func TestPanicInLegIsAnError(t *testing.T) {
 	noLeak(t, func() {
 		_, err := newR(t, nil).Retrieve(context.Background(), Request{Query: "q", TopK: 3, Mode: wire.ModeVector,
 			Multi: true, ContextWindow: 1, Collections: []Collection{
-				{ID: "c1", Vector: vp, Embedder: &funcEmbed{}, Scope: mustScope(t, "t1")},
-				{ID: "c2", Vector: vp, Embedder: &funcEmbed{}, Scope: mustScope(t, "t1")}}})
+				{ID: "c1", Vector: vp, Embedder: &funcEmbed{}, Scope: mustScope(t, "c1", "t1")},
+				{ID: "c2", Vector: vp, Embedder: &funcEmbed{}, Scope: mustScope(t, "c2", "t1")}}})
 		var pe *PanicError
 		if !errors.As(err, &pe) {
 			t.Fatalf("err = %T %v", err, err)
@@ -385,8 +385,8 @@ func TestPartialLegs(t *testing.T) {
 	run := func(partial bool, mode string, v *funcVector, x *funcText, colls int) (Result, error) {
 		var cs []Collection
 		for i := 0; i < colls; i++ {
-			cs = append(cs, Collection{ID: "c" + string(rune('1'+i)), Vector: v, Text: x, Embedder: &funcEmbed{},
-				Scope: mustScope(t, "t1")})
+			id := "c" + string(rune('1'+i))
+			cs = append(cs, Collection{ID: id, Vector: v, Text: x, Embedder: &funcEmbed{}, Scope: mustScope(t, id, "t1")})
 		}
 		return newR(t, func(c *Config) { c.PartialLegs = partial }).Retrieve(context.Background(), Request{
 			Query: "q", TopK: 3, Mode: mode, Multi: colls > 1, Collections: cs})
@@ -475,8 +475,8 @@ func TestScopePassedThroughUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s1, _ := expr.WithExcludeBoilerplate().Scope(readable{"t1", "public"})
-	s2, _ := expr.Scope(readable{"t1", "public", "owner9"})
+	s1, _ := expr.WithExcludeBoilerplate().Scope(readable{"c1", []string{"t1", "public"}})
+	s2, _ := expr.Scope(readable{"c2", []string{"t1", "public", "owner9"}})
 	mk := func() (*funcVector, *funcText) {
 		src := vhits("a")
 		src[0].Chunk.Metadata = map[string]any{"tenant_id": "t1", "year": 2020, "next_chunk_id": "n"}
@@ -549,7 +549,7 @@ func TestContextExpansionScope(t *testing.T) {
 		},
 	}
 	res, err := newR(t, nil).Retrieve(context.Background(), Request{Query: "q", TopK: 2, Mode: wire.ModeVector,
-		ContextWindow: 3, Collections: []Collection{{ID: "c1", Vector: v, Embedder: &funcEmbed{}, Scope: mustScope(t, "t1", "public")}}})
+		ContextWindow: 3, Collections: []Collection{{ID: "c1", Vector: v, Embedder: &funcEmbed{}, Scope: mustScope(t, "c1", "t1", "public")}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -623,6 +623,40 @@ func TestRerankPaths(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 	})
+}
+
+// A scope made for another collection (or for none) never reaches a store:
+// the request is refused before any I/O, single and multi, in every mode.
+func TestScopeOfAnotherCollectionIsRefused(t *testing.T) {
+	var calls atomic.Int32
+	v := &funcVector{search: func(context.Context) ([]vector.ScoredChunk, error) { calls.Add(1); return vhits("a"), nil },
+		get: func(context.Context, []string) ([]vector.Chunk, error) { calls.Add(1); return nil, nil }}
+	x := &funcText{search: func(context.Context) (text.SearchResult, error) { calls.Add(1); return thits("a"), nil }}
+	e := &funcEmbed{}
+	other := mustScope(t, "c2", "t1", "public", "owner-of-c2")
+	for _, mode := range []string{wire.ModeHybrid, wire.ModeVector, wire.ModeBM25} {
+		for name, req := range map[string]Request{
+			"single":               {Collections: []Collection{{ID: "c1", Vector: v, Text: x, Embedder: e, Scope: other}}},
+			"single without an id": {Collections: []Collection{{Vector: v, Text: x, Embedder: e, Scope: other}}},
+			"multi, second member": {Multi: true, Collections: []Collection{
+				{ID: "c2", Vector: v, Text: x, Embedder: e, Scope: other},
+				{ID: "c1", Vector: v, Text: x, Embedder: e, Scope: other}}},
+			"zero scope": {Collections: []Collection{{ID: "c1", Vector: v, Text: x, Embedder: e}}},
+		} {
+			req.Query, req.TopK, req.Mode, req.ContextWindow = "q", 3, mode, 1
+			_, err := newR(t, nil).Retrieve(context.Background(), req)
+			want := filters.ErrWrongCollection
+			if name == "zero scope" {
+				want = filters.ErrUnscoped
+			}
+			if !errors.Is(err, ErrInvalidRequest) || !errors.Is(err, want) {
+				t.Errorf("%s %s: err = %v", mode, name, err)
+			}
+		}
+	}
+	if n := calls.Load(); n != 0 {
+		t.Fatalf("%d store calls were made with a scope of another collection", n)
+	}
 }
 
 func TestRequestChecks(t *testing.T) {

@@ -15,6 +15,8 @@ import (
 	"github.com/ragstack/ragstack/internal/tenantapi/filters"
 	"github.com/ragstack/ragstack/internal/tenantapi/registry"
 	"github.com/ragstack/ragstack/internal/tenantapi/tenancy"
+	"github.com/ragstack/ragstack/internal/tenantapi/text"
+	"github.com/ragstack/ragstack/internal/tenantapi/vector"
 )
 
 var ctx = context.Background()
@@ -88,7 +90,7 @@ var (
 
 // TestSharedScopeRule pins the rule in the package doc.
 func TestSharedScopeRule(t *testing.T) {
-	a := fixture(t, authz.Config{AuthConfigured: true})
+	a := fixture(t, authz.Config{Auth: authz.AuthEnforced})
 	cases := []struct {
 		p    principal
 		id   string
@@ -121,7 +123,7 @@ func TestSharedScopeRule(t *testing.T) {
 		}
 	}
 	// Auth unconfigured: never widened (scope.py:64).
-	open := fixture(t, authz.Config{AuthConfigured: false})
+	open := fixture(t, authz.Config{Auth: authz.AuthOpen})
 	d := decide(t, open, eve, "secret")
 	if s, err := tenancy.For(eve, d); err != nil || !reflect.DeepEqual(s.ReadableTenants(), []string{"eve", "public"}) {
 		t.Errorf("open mode: %q %v", s.ReadableTenants(), err)
@@ -130,7 +132,7 @@ func TestSharedScopeRule(t *testing.T) {
 
 // TestOneScopePerCollection: a multi-collection read never merges tenants.
 func TestOneScopePerCollection(t *testing.T) {
-	a := fixture(t, authz.Config{AuthConfigured: true})
+	a := fixture(t, authz.Config{Auth: authz.AuthEnforced})
 	ds, err := a.ResolveReadEach(ctx, root, []string{"mine", "secret", "legacy"})
 	if err != nil {
 		t.Fatal(err)
@@ -175,7 +177,7 @@ func TestZeroScopeIsRefusedByFilters(t *testing.T) {
 		}
 	}
 	// A real scope is accepted, and the caller's tenant_id cannot widen it.
-	a := fixture(t, authz.Config{AuthConfigured: true})
+	a := fixture(t, authz.Config{Auth: authz.AuthEnforced})
 	s, err := tenancy.For(bob, decide(t, a, bob, "shared"))
 	if err != nil {
 		t.Fatal(err)
@@ -205,9 +207,9 @@ func TestNoScopeForNone(t *testing.T) {
 	targets := []string{"mine", "shared", "pub", "secret", "noowner", "legacy", "nope", "default", "", "MINE"}
 	denied, allowed := 0, 0
 	for _, cfg := range []authz.Config{
-		{AuthConfigured: true},
-		{AuthConfigured: false},
-		{AuthConfigured: true, TenantCollections: map[string][]string{"alice": {"pub"}, "root": {}, "bob": {"default"}}},
+		{Auth: authz.AuthEnforced},
+		{Auth: authz.AuthOpen},
+		{Auth: authz.AuthEnforced, TenantCollections: map[string][]string{"alice": {"pub"}, "root": {}, "bob": {"default"}}},
 	} {
 		a := fixture(t, cfg)
 		for _, p := range callers {
@@ -260,7 +262,7 @@ func TestNoScopeForNone(t *testing.T) {
 			t.Errorf("zero decision (Own): %v %v", s, err)
 		}
 	}
-	a := fixture(t, authz.Config{AuthConfigured: true})
+	a := fixture(t, authz.Config{Auth: authz.AuthEnforced})
 	if s, err := tenancy.For(nil, decide(t, a, alice, "mine")); !errors.Is(err, tenancy.ErrPrincipal) || !isZero(s) {
 		t.Errorf("nil principal: %v %v", s, err)
 	}
@@ -280,5 +282,103 @@ func TestScopeHasNoOtherConstructor(t *testing.T) {
 		if dt.Field(i).IsExported() {
 			t.Errorf("authz.Decision.%s is exported: a decision could be forged", dt.Field(i).Name)
 		}
+	}
+}
+
+// A scope is bound to the collection of its decision, end to end: the
+// filters.Scoped made from the scope of collection A is accepted by A's
+// store handles and refused by B's, in both store clients, although the
+// caller may read both collections (with a different tenant set each).
+func TestScopeOfOneCollectionIsRefusedByAnotherCollectionsStores(t *testing.T) {
+	a := fixture(t, authz.Config{Auth: authz.AuthEnforced})
+	dShared, dLegacy := decide(t, a, bob, "shared"), decide(t, a, bob, "legacy")
+	sShared, err := tenancy.For(bob, dShared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sLegacy, err := tenancy.For(bob, dLegacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The premise: A's scope is wider than B's (it holds A's owner).
+	if !reflect.DeepEqual(sShared.ReadableTenants(), []string{"bob", "public", "alice"}) ||
+		!reflect.DeepEqual(sLegacy.ReadableTenants(), []string{"bob", "public"}) {
+		t.Fatalf("premise: %q / %q", sShared.ReadableTenants(), sLegacy.ReadableTenants())
+	}
+	var readable filters.Readable = sShared // tenancy.Scope is a filters.Readable
+	scopedShared, err := filters.Expr{}.Scope(readable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, err := scopedShared.CollectionID(); err != nil || id != "shared" {
+		t.Fatalf("the Scoped is bound to %q (%v), want shared", id, err)
+	}
+	scopedLegacy, err := filters.Expr{}.Scope(sLegacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	textPool, err := text.NewPool(text.Options{Backend: "memory"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	type handles struct {
+		vec vector.Collection
+		txt text.Store
+	}
+	open := func(d authz.Decision) handles {
+		c, ok := d.Collection()
+		if !ok {
+			t.Fatal("no collection")
+		}
+		vec, err := vector.Empty{}.Collection(c.ID, c.Physical)
+		if err != nil {
+			t.Fatal(err)
+		}
+		txt, err := textPool.Store(c.ID, c.TextIndex)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return handles{vec, txt}
+	}
+	hShared, hLegacy := open(dShared), open(dLegacy)
+	q := vector.Query{Vector: []float64{1}, TopK: 1}
+	use := func(h handles, s filters.Scoped) []error {
+		_, e1 := h.vec.Search(ctx, s, q)
+		_, e2 := h.vec.GetChunks(ctx, s, []string{"c"})
+		_, e3 := h.vec.CountTenants(ctx, s)
+		_, e4 := h.txt.Search(ctx, "q", 1, s)
+		_, e5 := h.txt.CountTenants(ctx, s)
+		_, e6 := h.txt.ListDocuments(ctx, s, 10, "")
+		_, e7 := h.txt.SymbolGlossaries(ctx, []string{"c"}, s, 0)
+		return []error{e1, e2, e3, e4, e5, e6, e7}
+	}
+	for i, err := range use(hShared, scopedShared) {
+		if err != nil {
+			t.Errorf("own collection, call %d: %v", i, err)
+		}
+	}
+	for i, err := range use(hLegacy, scopedLegacy) {
+		if err != nil {
+			t.Errorf("own collection (legacy), call %d: %v", i, err)
+		}
+	}
+	for name, errs := range map[string][]error{
+		"scope of shared on legacy's stores": use(hLegacy, scopedShared),
+		"scope of legacy on shared's stores": use(hShared, scopedLegacy),
+	} {
+		for i, err := range errs {
+			if !errors.Is(err, filters.ErrWrongCollection) {
+				t.Errorf("%s, call %d: err = %v, want ErrWrongCollection", name, i, err)
+			}
+		}
+	}
+	// Own (the unwidened scope) is bound the same way.
+	own, err := tenancy.Own(bob, dShared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopedOwn, _ := filters.Expr{}.Scope(own)
+	if scopedOwn.For("shared") != nil || !errors.Is(scopedOwn.For("legacy"), filters.ErrWrongCollection) {
+		t.Error("Own's scope is not bound to its collection")
 	}
 }

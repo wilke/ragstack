@@ -17,7 +17,7 @@ func cannedPool(t *testing.T, reply string) (*recorder, Collection) {
 		return true
 	}
 	p := newTestPool(t, Config{URL: rec.srv.URL})
-	coll, _ := p.Collection("c")
+	coll, _ := p.Collection(testEntry, "c")
 	return rec, coll
 }
 

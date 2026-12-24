@@ -12,6 +12,68 @@ import (
 type tset []string
 
 func (t tset) ReadableTenants() []string { return t }
+func (t tset) CollectionID() string      { return testEntry }
+
+// testEntry is the registry entry id the tests' scopes are made for.
+const testEntry = "entry-1"
+
+// bound is a Readable for a chosen collection id.
+type bound struct {
+	tset
+	id string
+}
+
+func (b bound) CollectionID() string { return b.id }
+
+// A Scoped carries the collection id of its Readable; For accepts exactly
+// that id and nothing else, and the zero Scoped is refused before the id is
+// looked at.
+func TestScopedIsBoundToItsCollection(t *testing.T) {
+	for _, id := range []string{"", " ", "\t\n"} {
+		if s, err := (Expr{}).Scope(bound{mine, id}); !errors.Is(err, ErrNoCollection) || s.check() == nil {
+			t.Errorf("collection id %q: err = %v", id, err)
+		}
+	}
+	a, err := Expr{}.Scope(bound{mine, "A"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, err := a.CollectionID(); err != nil || id != "A" {
+		t.Fatalf("CollectionID = %q, %v", id, err)
+	}
+	if err := a.For("A"); err != nil {
+		t.Fatalf("For(own id): %v", err)
+	}
+	for _, other := range []string{"B", "a", "A ", " A", "", "A\x00"} {
+		if err := a.For(other); !errors.Is(err, ErrWrongCollection) {
+			t.Errorf("For(%q) = %v, want ErrWrongCollection", other, err)
+		}
+	}
+	// WithExcludeBoilerplate and a caller filter keep the binding.
+	e, _ := Parse([]byte(`{"year": 2020, "tenant_id": "x"}`))
+	s, _ := e.WithExcludeBoilerplate().Scope(bound{mine, "A"})
+	if s.For("A") != nil || !errors.Is(s.For("B"), ErrWrongCollection) {
+		t.Error("the binding did not survive a filter and an exclusion")
+	}
+	var zero Scoped
+	if err := zero.For("A"); !errors.Is(err, ErrUnscoped) {
+		t.Errorf("zero.For = %v", err)
+	}
+	if err := zero.For(""); !errors.Is(err, ErrUnscoped) {
+		t.Errorf("zero.For(\"\") = %v", err)
+	}
+	if id, err := zero.CollectionID(); id != "" || !errors.Is(err, ErrUnscoped) {
+		t.Errorf("zero.CollectionID = %q, %v", id, err)
+	}
+	// A Scoped with tenants and conditions but no collection is not usable.
+	forged := Scoped{conds: a.conds, tenants: a.tenants}
+	if _, _, err := forged.Clauses(); !errors.Is(err, ErrUnscoped) {
+		t.Errorf("a Scoped without a collection built clauses: %v", err)
+	}
+	if forged.Matches(map[string]any{"tenant_id": "default"}) {
+		t.Error("a Scoped without a collection matched")
+	}
+}
 
 var mine = tset{"default", "public"}
 

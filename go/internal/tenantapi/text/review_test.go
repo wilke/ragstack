@@ -35,7 +35,7 @@ func TestStoreRefusesMultiIndexNames(t *testing.T) {
 		"ragstack\xff", strings.Repeat("a", 256), "<logs-{now/d}>"}
 	for _, name := range bad {
 		for _, pool := range []*Pool{p, mem} {
-			st, err := pool.Store(name)
+			st, err := pool.Store(testEntry, name)
 			var ie *IndexNameError
 			if st != nil || !errors.As(err, &ie) || !errors.Is(err, ErrIndexName) {
 				t.Errorf("Store(%q) = %v, %v; want *IndexNameError", name, st, err)
@@ -47,7 +47,7 @@ func TestStoreRefusesMultiIndexNames(t *testing.T) {
 	}
 	for _, name := range []string{"ragstack", "ragstack_sfr_semantic_full", "a.b-c_d+e", ".hidden",
 		"café", strings.Repeat("a", 255), "x-2025.01"} {
-		if _, err := p.Store(name); err != nil {
+		if _, err := p.Store(testEntry, name); err != nil {
 			t.Errorf("Store(%q): %v", name, err)
 		}
 	}
@@ -89,7 +89,7 @@ func TestCredentialsRedactedEverywhere(t *testing.T) {
 	if got := p.URLFor("routed"); got != "http://r.example:9200" {
 		t.Fatalf("URLFor routed = %q", got)
 	}
-	st, _ := p.Store("ragstack")
+	st, _ := p.Store(testEntry, "ragstack")
 	_, callErr := st.CountTenants(context.Background(), scoped(t, "{}", false, tset{"acme"}))
 	if callErr == nil {
 		t.Fatal("want an error")
@@ -146,7 +146,7 @@ func TestHugeTimeoutStillWorks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, _ := p.Store("ragstack")
+	st, _ := p.Store(testEntry, "ragstack")
 	if _, err := st.CountTenants(context.Background(), scoped(t, "{}", false, tset{"acme"})); err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestOverallBoundCutsRetries(t *testing.T) {
 	}
 	v := 0.06 // per attempt; overall = 2 × 0.06 s with no caller deadline
 	p, _ := NewPool(Options{Backend: BackendElasticsearch, URL: NewEndpoint(rec.URL), Timeout: &v})
-	st, _ := p.Store("ragstack")
+	st, _ := p.Store(testEntry, "ragstack")
 	start := time.Now()
 	_, err := st.CountTenants(context.Background(), scoped(t, "{}", false, tset{"acme"}))
 	if err == nil {
@@ -178,7 +178,7 @@ func TestOverallBoundCutsRetries(t *testing.T) {
 	calls.Store(0)
 	p2, _ := NewPool(Options{Backend: BackendElasticsearch, URL: NewEndpoint(rec.URL), Timeout: &v,
 		TotalTimeout: 50 * time.Millisecond})
-	st2, _ := p2.Store("ragstack")
+	st2, _ := p2.Store(testEntry, "ragstack")
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	_, err = st2.CountTenants(ctx, scoped(t, "{}", false, tset{"acme"}))
@@ -326,7 +326,7 @@ func TestResponseBodyBounds(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		st, _ := p.Store("ragstack")
+		st, _ := p.Store(testEntry, "ragstack")
 		stubClock(t, st)
 		_, err = st.CountTenants(context.Background(), scoped(t, "{}", false, tset{"acme"}))
 		var e *Error

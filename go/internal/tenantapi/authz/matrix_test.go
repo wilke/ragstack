@@ -167,9 +167,9 @@ type memoACL struct {
 }
 
 type memoAnswer struct {
-	owner  string
+	owner  aclstore.OwnerRow
 	found  bool
-	owners map[string]string
+	owners map[string]aclstore.OwnerRow
 	shares []aclstore.Share
 	err    error
 }
@@ -183,17 +183,17 @@ func (m *memoACL) ask(key string, fn func() memoAnswer) memoAnswer {
 	return a
 }
 
-func (m *memoACL) OwnerOf(ctx context.Context, id string) (string, bool, error) {
+func (m *memoACL) OwnerRowOf(ctx context.Context, id string) (aclstore.OwnerRow, bool, error) {
 	a := m.ask("o\x00"+id, func() memoAnswer {
-		o, f, err := m.inner.OwnerOf(ctx, id)
+		o, f, err := m.inner.OwnerRowOf(ctx, id)
 		return memoAnswer{owner: o, found: f, err: err}
 	})
 	return a.owner, a.found, a.err
 }
 
-func (m *memoACL) OwnersOf(ctx context.Context, ids []string) (map[string]string, error) {
+func (m *memoACL) OwnerRowsOf(ctx context.Context, ids []string) (map[string]aclstore.OwnerRow, error) {
 	a := m.ask("m\x00"+strings.Join(ids, "\x00"), func() memoAnswer {
-		o, err := m.inner.OwnersOf(ctx, ids)
+		o, err := m.inner.OwnerRowsOf(ctx, ids)
 		return memoAnswer{owners: o, err: err}
 	})
 	return a.owners, a.err
@@ -239,7 +239,7 @@ func openWorld(t testing.TB, dir string, m *matrix, i int) *world {
 
 func (w *world) authorizer(t testing.TB, m *matrix, s scenario) *authz.Authorizer {
 	t.Helper()
-	a, err := authz.New(authz.Config{AuthConfigured: s.Auth, TenantCollections: s.Allowlist,
+	a, err := authz.New(authz.Config{Auth: authMode(s.Auth), TenantCollections: s.Allowlist,
 		DefaultCollectionID: s.DefaultID, Derived: &authz.Derived{Collection: m.Derived},
 		Logger: quietLog()}, w.acl, w.reg)
 	if err != nil {

@@ -48,9 +48,17 @@
 // make one is Expr.Scope(readable), where readable is a Readable: in
 // production the tenancy package's scope type (P10; own tenant, "public",
 // share extras), never a value built from request data. Scope refuses a nil
-// or empty set and an empty or whitespace-only name, and dedupes in order.
+// or empty set, an empty or whitespace-only name and a Readable that names
+// no collection, and dedupes in order.
 //
 //   - vector.Search / text.Search take a Scoped, never an Expr or a map.
+//   - A Scoped is bound to ONE collection: the registry entry id its Readable
+//     was made for (Readable.CollectionID; Scope refuses an empty one with
+//     ErrNoCollection). A store handle is built for one entry id and every
+//     read starts with Scoped.For(entryID): a Scoped made for another entry
+//     is ErrWrongCollection and nothing is sent. Entry ids are compared,
+//     never physical names (two entries can share a Qdrant collection or an
+//     ES index).
 //   - A builder gets its conditions only from Clauses() (must, mustNot,
 //     err). A Scoped not made by Scope (the zero value) returns ErrUnscoped
 //     there and from Tenants() and CheckChunkKeys(), and matches nothing, so

@@ -12,6 +12,11 @@
 //
 //	OwnerOf           acl_store.py:754  (_owner_of_sync)
 //	OwnersOf          acl_store.py:763  (_owners_of_sync)
+//	OwnerRowOf        the same row as OwnerOf, with its grantee_type column
+//	OwnerRowsOf       the same rows as OwnersOf, with their grantee_type
+//	                  (the same statements, selecting one more column; no
+//	                  Python method returns the type. A caller that DECIDES
+//	                  ownership reads these and requires OwnerRow.IsUser)
 //	SharesFor         acl_store.py:779  (_shares_for_sync)
 //	GrantsForSubject  group_store.py:764 (_group_grants_for_subject_sync, the
 //	                  #245 override that expands real-group shares; NOT the

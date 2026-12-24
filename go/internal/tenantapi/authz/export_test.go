@@ -11,6 +11,8 @@ type ViewInfo struct {
 	Collections []Collection
 	DefaultID   string
 	CoResident  map[string]bool
+	// DefaultMissing: the configured default names no entry.
+	DefaultMissing bool
 }
 
 func BuildViewForTest(entries []registry.Entry, derived *Derived, configuredDefault string) (ViewInfo, error) {
@@ -22,5 +24,5 @@ func BuildViewForTest(entries []registry.Entry, derived *Derived, configuredDefa
 	for _, c := range v.cols {
 		co[c.ID] = v.coResident(c)
 	}
-	return ViewInfo{Collections: v.cols, DefaultID: v.defaultID, CoResident: co}, nil
+	return ViewInfo{Collections: v.cols, DefaultID: v.defaultID, CoResident: co, DefaultMissing: v.defaultMissing}, nil
 }

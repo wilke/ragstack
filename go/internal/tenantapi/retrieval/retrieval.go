@@ -120,9 +120,12 @@ func New(cfg Config) (*Retriever, error) {
 // with the request's filters, exclude_boilerplate included) and is passed
 // unchanged to every store call for this collection: both legs, the
 // glossary lookup and context expansion. This package never builds,
-// widens or replaces a scope.
+// widens or replaces a scope. Scope must have been made for ID
+// (filters.Scoped.For): Retrieve refuses any other with ErrInvalidRequest
+// wrapping filters.ErrWrongCollection, before any I/O.
 type Collection struct {
-	// ID is the registry id: the stamp on a multi-collection request.
+	// ID is the registry id: the stamp on a multi-collection request, and
+	// the collection the Scope is bound to. Always required.
 	ID       string
 	Vector   VectorSearcher
 	Text     TextSearcher

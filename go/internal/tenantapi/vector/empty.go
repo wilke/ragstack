@@ -35,21 +35,28 @@ func NewBackend(s *settings.Settings) (Backend, error) {
 // the same way they would against Qdrant.
 type Empty struct{}
 
-func (Empty) Collection(physical string) (Collection, error) {
+func (Empty) Collection(entryID, physical string) (Collection, error) {
+	if err := checkEntryID(entryID); err != nil {
+		return nil, err
+	}
 	if physical == "" {
 		return nil, fmt.Errorf("%w: empty collection name", ErrInvalidArgument)
 	}
-	return emptyCollection(physical), nil
+	return emptyCollection{id: entryID, name: physical}, nil
 }
 
 func (Empty) Healthcheck(context.Context) error { return nil }
 func (Empty) Close()                            {}
 
-type emptyCollection string
+type emptyCollection struct{ id, name string }
 
-func (c emptyCollection) Name() string { return string(c) }
+func (c emptyCollection) Name() string    { return c.name }
+func (c emptyCollection) EntryID() string { return c.id }
 
-func (emptyCollection) Search(_ context.Context, scope filters.Scoped, q Query) ([]ScoredChunk, error) {
+func (c emptyCollection) Search(_ context.Context, scope filters.Scoped, q Query) ([]ScoredChunk, error) {
+	if err := scope.For(c.id); err != nil {
+		return nil, err
+	}
 	if len(q.Vector) == 0 || q.TopK < 1 {
 		return nil, fmt.Errorf("%w: search needs a vector and top_k >= 1", ErrInvalidArgument)
 	}
@@ -59,14 +66,20 @@ func (emptyCollection) Search(_ context.Context, scope filters.Scoped, q Query) 
 	return nil, nil
 }
 
-func (emptyCollection) GetChunks(_ context.Context, scope filters.Scoped, _ []string) ([]Chunk, error) {
+func (c emptyCollection) GetChunks(_ context.Context, scope filters.Scoped, _ []string) ([]Chunk, error) {
+	if err := scope.For(c.id); err != nil {
+		return nil, err
+	}
 	if err := scope.CheckChunkKeys(); err != nil {
 		return nil, err
 	}
 	return nil, nil
 }
 
-func (emptyCollection) CountTenants(_ context.Context, scope filters.Scoped) (int64, error) {
+func (c emptyCollection) CountTenants(_ context.Context, scope filters.Scoped) (int64, error) {
+	if err := scope.For(c.id); err != nil {
+		return 0, err
+	}
 	if _, _, err := scope.Clauses(); err != nil {
 		return 0, err
 	}

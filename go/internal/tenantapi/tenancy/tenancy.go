@@ -20,6 +20,9 @@
 //	    the entry is not the legacy shared surface (scope.py:30)
 //	    no other entry shares its Qdrant collection or ES index (scope.py:33-37)
 //	    it has an owner, and the owner is not the caller (scope.py:75)
+//	    the owner row is granted to a user (authz: Ownership); a row
+//	    granted to a group or any other type names no owner and widens
+//	    nothing
 //
 // So a caller who reads a collection through a direct share, a group share,
 // the public grant or the admin bypass reads the owner's chunks of THAT
@@ -33,6 +36,16 @@
 // Python (query.py:1073-1085: scope_filters(filters, tenant, extra) per
 // leg). There is deliberately no function that merges scopes: owner A's
 // tenant must not become readable in collection B.
+//
+// # A scope belongs to its collection
+//
+// A Scope carries the registry entry id of the decision it was made from
+// (CollectionID, part of filters.Readable). filters.Expr.Scope copies it
+// into the filters.Scoped, and every store handle (vector.Collection,
+// text.Store) is built for one entry id and refuses a Scoped made for
+// another (filters.ErrWrongCollection) before it sends anything. So the
+// scope built for collection A cannot filter a read of collection B, also
+// when both share a physical store: ids are compared, never physical names.
 package tenancy
 
 import (
@@ -72,8 +85,9 @@ func (s Scope) ReadableTenants() []string {
 	return append([]string(nil), s.tenants...)
 }
 
-// CollectionID is the collection the scope was made for; "" for the zero
-// Scope. A store call for another collection must not use it.
+// CollectionID implements filters.Readable: the registry entry id the scope
+// was made for; "" for the zero Scope. A store handle built for another
+// entry refuses the filters.Scoped made from this scope.
 func (s Scope) CollectionID() string { return s.collection }
 
 // IsZero reports whether the scope holds no tenant.

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/ragstack/ragstack/internal/tenantapi/authn"
 )
 
 // Error is an authorization refusal. The HTTP layer writes {"detail":
@@ -49,8 +51,12 @@ var (
 	ErrNotFound = errors.New("collection not found or not readable")
 	// ErrForbidden: 403, a write or owner denial on a readable collection.
 	ErrForbidden = errors.New("action not permitted")
-	// ErrInvalid: a programming error (zero Decision, unknown action, bad
-	// principal). Status 500.
+	// ErrUnauthenticated: there is no usable caller: no principal, or one
+	// whose subject is empty or whitespace-only. Status 401, the detail of
+	// a missing credential. The decision is DENY.
+	ErrUnauthenticated = errors.New("no authenticated principal")
+	// ErrInvalid: a programming error (zero Decision, unknown action, a
+	// principal whose subject and tenant differ). Status 500.
 	ErrInvalid = errors.New("invalid authorization input")
 	// ErrDuplicate: 422, two ids of a multi-collection read resolve to the
 	// same collection.
@@ -68,7 +74,9 @@ const (
 	DetailNoAccessible = "no collection is accessible to this caller"
 	// DetailDuplicate is query.py:1064.
 	DetailDuplicate = "collections: two ids resolve to the same collection"
-	detailInternal  = "Internal Server Error"
+	// DetailUnauthenticated is security.py's 401 detail (authn.MissingKey).
+	DetailUnauthenticated = authn.MissingKey
+	detailInternal        = "Internal Server Error"
 )
 
 func errUnavailable(cause error) *Error {
@@ -97,6 +105,14 @@ func errNoAccessible() *Error {
 
 func errDuplicate() *Error {
 	return &Error{Status: http.StatusUnprocessableEntity, Detail: DetailDuplicate, kind: ErrDuplicate}
+}
+
+// errUnauthenticated is the refusal for a missing or blank principal. The
+// detail is authentication's own (authn.MissingKey), so the caller cannot
+// tell it from a request that carried no credential.
+func errUnauthenticated(why string) *Error {
+	return &Error{Status: http.StatusUnauthorized, Detail: DetailUnauthenticated,
+		Cause: errors.New("authz: " + why), kind: ErrUnauthenticated}
 }
 
 func errPrincipal(why string) *Error {

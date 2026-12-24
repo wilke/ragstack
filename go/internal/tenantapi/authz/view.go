@@ -2,6 +2,7 @@ package authz
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/ragstack/ragstack/internal/tenantapi/registry"
@@ -48,7 +49,23 @@ type view struct {
 	cols      []Collection
 	idx       map[string]int
 	defaultID string // registry.default_id; "" when nothing is the pointer
-	shared    map[string]bool
+	// defaultMissing: DEFAULT_COLLECTION_ID is set and names no entry.
+	// defaultID then matches nothing and the default-collection path is
+	// refused (Authorizer.Visible); it is never replaced by another entry.
+	defaultMissing bool
+	shared         map[string]bool
+}
+
+// defaultErr describes defaultMissing (deps.py:1371-1377).
+func (v *view) defaultErr() error {
+	ids := make([]string, len(v.cols))
+	for i, c := range v.cols {
+		ids[i] = c.ID
+	}
+	sort.Strings(ids)
+	return fmt.Errorf("authz: DEFAULT_COLLECTION_ID=%q names no registered collection (have: %q). "+
+		"It is the collection every request that omits 'collection' resolves to; refusing to "+
+		"resolve such requests to any other collection", v.defaultID, ids)
 }
 
 func (v *view) get(id string) (Collection, bool) {
@@ -72,10 +89,12 @@ func (v *view) coResident(c Collection) bool {
 // leg, or takes the derived id over other stores, is the same error it is
 // in Python (there a startup failure, here an unusable registry: 503).
 //
-// Unlike Python, a configured DEFAULT_COLLECTION_ID that names no entry is
-// not an error here: the registry reloads, and a pointer target deleted
-// while the process runs behaves as in a running Python (pick_default falls
-// back to the first visible entry).
+// A configured DEFAULT_COLLECTION_ID that names no entry is recorded as
+// defaultMissing, not returned as an error: New turns it into a construction
+// error when the registry can be read then (Python's startup failure,
+// deps.py:1371-1377), and because the registry reloads while the process
+// runs, Visible turns it into a 503 on the default-collection path at
+// request time. In neither case does another entry become the default.
 func buildView(entries []registry.Entry, derived *Derived, configuredDefault string) (*view, error) {
 	v := &view{idx: map[string]int{}, shared: map[string]bool{}}
 	var claimed string
@@ -116,7 +135,8 @@ func buildView(entries []registry.Entry, derived *Derived, configuredDefault str
 		v.cols = append(v.cols, Collection{ID: e.ID, Physical: e.Collection, TextIndex: e.ESIndex(), Entry: e})
 	}
 	v.defaultID = strings.TrimSpace(configuredDefault)
-	if v.defaultID == "" {
+	configured := v.defaultID != ""
+	if !configured {
 		v.defaultID = claimed
 	}
 	seenQ, seenE := map[string]bool{}, map[string]bool{}
@@ -134,6 +154,9 @@ func buildView(entries []registry.Entry, derived *Derived, configuredDefault str
 			v.shared["e\x00"+c.TextIndex] = true
 		}
 		seenQ[c.Physical], seenE[c.TextIndex] = true, true
+	}
+	if _, ok := v.idx[v.defaultID]; configured && !ok {
+		v.defaultMissing = true
 	}
 	return v, nil
 }

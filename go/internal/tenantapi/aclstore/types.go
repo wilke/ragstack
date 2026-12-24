@@ -45,6 +45,19 @@ type Share struct {
 // Active is ShareRecord.active: revoked_at == ”.
 func (s Share) Active() bool { return s.RevokedAt == "" }
 
+// OwnerRow is the grantee of a collection's single active owner row, with
+// the grantee type the row stores. The writer creates owner rows for user
+// grantees only; a reader that decides ownership must require IsUser and
+// treat any other type as "no owner".
+type OwnerRow struct {
+	GranteeType string
+	GranteeID   string
+}
+
+// IsUser reports that the row names a user subject (grantee_type == "user",
+// compared exactly).
+func (o OwnerRow) IsUser() bool { return o.GranteeType == GranteeUser }
+
 // User is one users row as user_store._row_to_record (951-971) returns it:
 // Kind is already "human" when the column read ” (the `kind or KIND_HUMAN`
 // fallback), and Disabled already carries the legacy quirk

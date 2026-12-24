@@ -56,6 +56,15 @@ func small(t testing.TB) (*registry.Store, *aclstore.Memory) {
 	return reg, acl
 }
 
+// authMode is the test's bool -> AuthMode. Production code has no such
+// function: ConfigFromSettings is the only place a mode is derived.
+func authMode(configured bool) authz.AuthMode {
+	if configured {
+		return authz.AuthEnforced
+	}
+	return authz.AuthOpen
+}
+
 func mustNew(t testing.TB, cfg authz.Config, acl authz.ACL, reg authz.Registry) *authz.Authorizer {
 	t.Helper()
 	cfg.Logger = quietLog()
@@ -101,23 +110,23 @@ func (s *spyACL) take() []string {
 	return out
 }
 
-func (s *spyACL) OwnerOf(ctx context.Context, id string) (string, bool, error) {
-	if err := s.note("OwnerOf", "id"); err != nil {
+func (s *spyACL) OwnerRowOf(ctx context.Context, id string) (aclstore.OwnerRow, bool, error) {
+	if err := s.note("OwnerRowOf", "id"); err != nil {
 		// A broken store that ALSO returns a tempting value: it must be ignored.
-		return "alice", true, err
+		return aclstore.OwnerRow{GranteeType: "user", GranteeID: "alice"}, true, err
 	}
-	return s.inner.OwnerOf(ctx, id)
+	return s.inner.OwnerRowOf(ctx, id)
 }
 
-func (s *spyACL) OwnersOf(ctx context.Context, ids []string) (map[string]string, error) {
-	if err := s.note("OwnersOf", fmt.Sprint(len(ids))); err != nil {
-		out := map[string]string{}
+func (s *spyACL) OwnerRowsOf(ctx context.Context, ids []string) (map[string]aclstore.OwnerRow, error) {
+	if err := s.note("OwnerRowsOf", fmt.Sprint(len(ids))); err != nil {
+		out := map[string]aclstore.OwnerRow{}
 		for _, id := range ids {
-			out[id] = "alice"
+			out[id] = aclstore.OwnerRow{GranteeType: "user", GranteeID: "alice"}
 		}
 		return out, err
 	}
-	return s.inner.OwnersOf(ctx, ids)
+	return s.inner.OwnerRowsOf(ctx, ids)
 }
 
 func (s *spyACL) GrantsForSubject(ctx context.Context, subject string) ([]aclstore.Share, error) {
