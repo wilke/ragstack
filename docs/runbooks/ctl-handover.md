@@ -329,9 +329,9 @@ The row is **handover-ready** when `doctor --op handover` is green apart from
 the root items, and nothing has changed for a user except that the UI is now a
 static build.
 
-One more preparation step applies to a tenant with its own postgres —
-hackathon until its decommission on 2026-12-23, and any tenant `new-tenant.sh` provisioned with
-`--postgres local`:
+One more preparation step applies to a tenant with its own postgres — any
+tenant `new-tenant.sh` provisioned with `--postgres local` (as `hackathon` was,
+until its decommission on 2026-12-23):
 
 ```bash
 ragstack-ctl env pg-password <t> --dry-run
@@ -776,8 +776,8 @@ created outside the tenant's own, stays in the pre-handover cluster — the copy
 `--commit` then invites you to delete. Move or drop it first, or pass
 `--accept-extra-databases`, which hands the tenant over without it and writes down
 what was left behind in `handover.postgres_data.extra_databases` /
-`.extra_roles`. `hackathon` holds exactly `hackathon` + `postgres` + the
-templates and one login role `hackathon`, so it passes as it stands.
+`.extra_roles`. `hackathon` held exactly `hackathon` + `postgres` + the
+templates and one login role `hackathon`, so it passed as it stood.
 
 It refuses, with everything else that can refuse and before anything is stopped,
 unless the image can run `pg_dump`, `pg_restore` and `initdb` and the filesystem
@@ -960,8 +960,9 @@ The script says which of the two it is doing.
 
 ### Exact commands, per tenant
 
-**hackathon** — the mechanics: already on the mirror, static UI, clean env,
-dedicated qdrant + elasticsearch + postgres.
+**hackathon** (decommissioned 2026-12-23; kept as the worked record) — the
+mechanics were: already on the mirror, static UI, clean env, dedicated qdrant +
+elasticsearch + postgres.
 
 ```bash
 # preparation (once)

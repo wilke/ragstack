@@ -252,8 +252,8 @@ sed -n '/map \$tenant \$tenant_ui/,/^}/p' /rag/config/proxy/conf.d/05-tenants.ge
 have an `alias <data_dir>/ui/dist/` block in
 `/rag/config/proxy/snippets/tenants-ui-static.generated.conf`. In the generated
 map rendered from registry generation 198, which is what its own header
-recorded, `hackathon` (decommissioned 2026-12-23) was the only absent one; it was
-static. `dev`, `demo`, `lucid-next` and `asm-next` were all in the map and dev-UI. The
+records, `hackathon` (decommissioned 2026-12-23) was the only absent one, static;
+`dev`, `demo`, `lucid-next` and `asm-next` are in the map and dev-UI. The
 registry says the same thing in `tenants.<name>.ui.mode`
 (`static|dev|external`, written by `adopt --ui-mode`,
 `go/cmd/ragstack-ctl/main.go:89-95`).
@@ -459,7 +459,7 @@ management session that owns `/rag`
 
 ```bash
 grep '^GOWE_IMAGE_DIRS=' "$D/config/tenant.env"     # expect the group's --image-dir
-N=ragstack-tools-v1.6.5-b1.sif; G=/scout/containers/ragstack-dev
+N=ragstack-tools-v1.6.5-b1.sif; G=/scout/containers/ragstack-hackathon
 ls -lL "$G/$N" "$G/$N.receipt.json"
 ```
 
@@ -478,7 +478,7 @@ calls, so the two cannot disagree.
 ragstack-ctl gowe render "$T"                                    # after step 2's checkout
 ragstack-ctl gowe render "$T" --image-dirs "$G"                  # before tenant.env carries GOWE_IMAGE_DIRS
 # before step 2: --worktree redirects only the two defaulted CWL keys and a RELATIVE
-# GOWE_WORKFLOW_CWL. dev sets it ABSOLUTE (/rag/repos/tenants/$T/cwl/…), so
+# GOWE_WORKFLOW_CWL. dev set it ABSOLUTE, as did hackathon (/rag/repos/tenants/$T/cwl/…), so
 # the ingest row would still render the live, unstamped checkout. Check the tag's file directly:
 # <scratch> = a clean checkout of $TAG, e.g.: git -C "$W" worktree add --detach /tmp/$TAG-cwl $TAG
 PYTHONPATH=<scratch>/python /rag/envs/ragstack/bin/python -m ragstack.tool_image verify --dirs "$G" \

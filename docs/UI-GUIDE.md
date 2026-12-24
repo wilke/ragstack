@@ -8,8 +8,7 @@ For picking a deployment and its URLs, see [USER-GUIDE.md](USER-GUIDE.md); the
 hackathon sheet ([HACKATHON.md](HACKATHON.md)) is archived.
 For the same ground as copy-paste API calls, see [cookbook-users.md](cookbook-users.md).
 
-> Screenshots were taken on the hackathon tenant (decommissioned 2026-12-23); the
-> UI is the same on every tenant.
+> Screenshots were taken on the hackathon tenant (decommissioned 2026-12-23).
 
 ## What you are looking at
 

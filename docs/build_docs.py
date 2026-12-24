@@ -53,7 +53,7 @@ PAGES = [
     dict(
         src="HACKATHON.md", out="hackathon.html", label="Archived",
         card="Hackathon — archived 2026-12-23",
-        blurb="The kept landing sheet of the hackathon deployment, decommissioned 2026-12-23; current users should start at the user guide.",
+        blurb="The archived landing sheet of the hackathon deployment (decommissioned 2026-12-23); current users start at the user guide.",
     ),
     dict(
         src="UI-GUIDE.md", out="ui-guide.html", label="User guide",
