@@ -76,9 +76,9 @@ async def _ids(client: httpx.AsyncClient) -> set[str]:
 
 @pytest.mark.needs_write
 async def test_semantic_create_is_either_honoured_or_refused_with_an_alternative(
-    client: httpx.AsyncClient, impl: str
+    client: httpx.AsyncClient, write_impl: str
 ) -> None:
-    if impl != "python":
+    if write_impl != "python":
         pytest.skip("build-spec resolution is python-authoritative in phase 3")
     mid = "conf-emb-semantic"
     if await _register_embedding(client, mid) in (401, 403):
@@ -127,10 +127,10 @@ async def test_semantic_create_is_either_honoured_or_refused_with_an_alternative
     ),
 )
 async def test_gowe_deployment_must_refuse_semantic(
-    client: httpx.AsyncClient, impl: str
+    client: httpx.AsyncClient, write_impl: str
 ) -> None:
     """On a declared gowe server the 422 branch is the only correct answer."""
-    if impl != "python":
+    if write_impl != "python":
         pytest.skip("build-spec resolution is python-authoritative in phase 3")
     mid = "conf-emb-semantic-gowe"
     if await _register_embedding(client, mid) in (401, 403):

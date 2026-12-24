@@ -119,8 +119,8 @@ class _Scratch:
 
 
 @pytest.fixture(scope="module")
-def scratch(base_url: str, impl: str, auth_headers: dict[str, str]) -> Iterator[_Scratch]:
-    if impl != "python":
+def scratch(base_url: str, write_impl: str, auth_headers: dict[str, str]) -> Iterator[_Scratch]:
+    if write_impl != "python":
         pytest.skip("ingest is Python-first; the Go handler is a stub that runs no job (ADR-0006)")
     root = os.environ.get("RAGSTACK_CONFORMANCE_INGEST_ROOT")
     if not root:
@@ -157,6 +157,7 @@ def test_the_same_bytes_as_txt_complete(scratch: _Scratch) -> None:
 
 
 @pytest.mark.needs_write
+@pytest.mark.needs_shared_stores
 def test_a_jats_xml_article_completes(scratch: _Scratch) -> None:
     pmcid = f"PMC{secrets.token_hex(4)}"
     body = scratch.ingest(f"{pmcid}.xml", JATS_ARTICLE.format(pmcid=pmcid, prose=PARAGRAPH * 10))

@@ -10,7 +10,7 @@ import httpx
 import jsonschema
 import pytest
 
-from conftest import skip_unless_path_ingest_is_open
+from conftest import skip_unless_path_ingest_is_open, skip_unless_route_is_served
 
 
 pytestmark = pytest.mark.asyncio
@@ -100,6 +100,7 @@ async def test_entities_schema(
     schemas: dict[str, dict],
 ) -> None:
     """GET /v1/graph/entities response is a list."""
+    skip_unless_route_is_served("GET", "/v1/graph/entities")
     resp = await client.get("/v1/graph/entities")
     assert resp.status_code == 200
     body = resp.json()
@@ -111,6 +112,7 @@ async def test_neighbors_schema(
     schemas: dict[str, dict],
 ) -> None:
     """GET /v1/graph/neighbors/Alice response is a list."""
+    skip_unless_route_is_served("GET", "/v1/graph/neighbors/Alice")
     resp = await client.get("/v1/graph/neighbors/Alice")
     assert resp.status_code == 200
     body = resp.json()

@@ -102,7 +102,7 @@ async def test_the_capacity_503_is_documented_on_exactly_three_operations() -> N
 async def test_a_concurrent_burst_is_served_or_refused_as_documented(
     client: httpx.AsyncClient,
     schemas: dict[str, dict],
-    impl: str,
+    served_by,
     method: str,
     path: str,
     kwargs: dict,
@@ -123,7 +123,7 @@ async def test_a_concurrent_burst_is_served_or_refused_as_documented(
             continue
         assert resp.status_code == 200, f"{method} {path}: {resp.status_code} {resp.text[:200]}"
 
-    if impl == "python":
+    if served_by(method, path) == "python":
         assert not refused, (
             "the Python implementation queues without bound and must never answer "
             f"the capacity 503: {refused[0].text}"

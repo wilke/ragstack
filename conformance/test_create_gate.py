@@ -52,7 +52,7 @@ _USER_ID = "conf-creategate-user"
 @pytest.mark.needs_write
 @requires_gate
 async def test_non_admin_create_is_refused(
-    client: httpx.AsyncClient, nonadmin_headers: dict[str, str], impl: str
+    client: httpx.AsyncClient, nonadmin_headers: dict[str, str], write_impl: str
 ) -> None:
     """403, and the body says which switch did it.
 
@@ -61,7 +61,7 @@ async def test_non_admin_create_is_refused(
     UI shows: an operator has to be able to tell "ask for the switch" from "drop
     these two fields".
     """
-    if impl != "python":
+    if write_impl != "python":
         pytest.skip("collection creation is python-authoritative in phase 1")
     assert nonadmin_headers, (
         "RAGSTACK_CONFORMANCE_CREATE_DISABLED=1 promises a boot with the create "
@@ -84,14 +84,14 @@ async def test_non_admin_create_is_refused(
 @pytest.mark.needs_write
 @requires_gate
 async def test_admin_create_still_works(
-    client: httpx.AsyncClient, admin_headers: dict[str, str], impl: str
+    client: httpx.AsyncClient, admin_headers: dict[str, str], write_impl: str
 ) -> None:
     """The control arm: the switch closes the plane for NON-ADMINS only.
 
     Without this, a server that had simply lost its create endpoint would pass
     the refusal test above — the classic vacuous-negative.
     """
-    if impl != "python":
+    if write_impl != "python":
         pytest.skip("collection creation is python-authoritative in phase 1")
     assert admin_headers, (
         "needs an admin key to prove the switch is selective rather than a "

@@ -149,10 +149,11 @@ async def test_partial_leg_entries_only_where_the_contract_allows(
         assert not partial
 
 
-async def test_the_python_implementation_never_reports_a_partial_leg(impl: str) -> None:
+async def test_the_python_implementation_never_reports_a_partial_leg(served_by) -> None:
     """The mode is Go-only. A runner that declares it for a Python server is
-    misconfigured, and would switch off the default-behaviour assertion above."""
-    if impl != "python":
+    misconfigured, and would switch off the default-behaviour assertion above.
+    The question is about whoever answers query and retrieve."""
+    if served_by("POST", "/v1/retrieve") != "python":
         pytest.skip("only the Python implementation is defined to have no partial-legs mode")
     assert not partial_legs_enabled(), (
         "RAGSTACK_CONFORMANCE_PARTIAL_LEGS is set for RAGSTACK_IMPL=python: Python has "

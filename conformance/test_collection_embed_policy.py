@@ -68,10 +68,10 @@ async def _listed_ids(client: httpx.AsyncClient, headers: dict) -> dict[str, dic
 
 @pytest.mark.needs_write
 async def test_admin_create_with_policy_is_reported_and_listed(
-    client: httpx.AsyncClient, admin_headers: dict[str, str], impl: str,
+    client: httpx.AsyncClient, admin_headers: dict[str, str], write_impl: str,
     schemas: dict[str, dict],
 ) -> None:
-    if impl != "python":
+    if write_impl != "python":
         pytest.skip("collection creation is python-authoritative")
     if not admin_headers:
         skip_no_credential("needs RAGSTACK_API_KEY_ADMIN to set the admin-only policy fields")
@@ -99,9 +99,9 @@ async def test_admin_create_with_policy_is_reported_and_listed(
 @pytest.mark.needs_write
 async def test_non_admin_setting_policy_is_403(
     client: httpx.AsyncClient, admin_headers: dict[str, str],
-    nonadmin_headers: dict[str, str], impl: str,
+    nonadmin_headers: dict[str, str], write_impl: str,
 ) -> None:
-    if impl != "python":
+    if write_impl != "python":
         pytest.skip("the role gate on create is python-authoritative")
     if not nonadmin_headers or not admin_headers:
         skip_no_credential(
@@ -138,10 +138,10 @@ async def test_non_admin_setting_policy_is_403(
 ])
 @pytest.mark.needs_write
 async def test_bad_policy_value_is_422(
-    client: httpx.AsyncClient, admin_headers: dict[str, str], impl: str,
+    client: httpx.AsyncClient, admin_headers: dict[str, str], write_impl: str,
     field: str, value: object,
 ) -> None:
-    if impl != "python":
+    if write_impl != "python":
         pytest.skip("policy value validation is python-authoritative")
     if not admin_headers:
         skip_no_credential("needs RAGSTACK_API_KEY_ADMIN: a non-admin is refused 403 first")

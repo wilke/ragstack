@@ -48,9 +48,9 @@ URL = "/v1/admin/log-level"
 
 
 @pytest.fixture(autouse=True)
-def _python_only(impl: str) -> None:
-    if impl != "python":
-        pytest.skip(f"{URL} is python-only; the Go scaffold serves no such route")
+def _python_only(write_impl: str) -> None:
+    if write_impl != "python":
+        pytest.skip(f"{URL} is served by the Python API only in phase 1")
 
 
 @pytest.fixture

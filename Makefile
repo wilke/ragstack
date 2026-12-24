@@ -3,6 +3,8 @@
        test-conformance-python test-conformance-go test-conformance \
        test-conformance-authz test-conformance-identity-google \
        test-conformance-ctl validate-contracts metadata-conformance \
+       build-go-api test-conformance-go-readonly test-conformance-split \
+       test-conformance-go-selfboot \
        infra-up infra-down up-python up-go down \
        infra-pull-apptainer infra-up-apptainer infra-down-apptainer \
        sidecars-pull-apptainer sidecars-up-apptainer sidecars-down-apptainer \
@@ -163,6 +165,10 @@ build-ctl: ## Build the ragstack-ctl static binary into go/bin/ragstack-ctl
 	@echo "build-ctl: GO_MODE=$(GO_MODE)"
 	cd go && CGO_ENABLED=0 $(GO) build -trimpath -buildvcs=false -ldflags '$(CTL_LDFLAGS)' -o bin/ragstack-ctl ./cmd/ragstack-ctl
 
+build-go-api: ## Build the Go tenant API (ADR-0016, phase 1 reads) into go/bin/ragstack-api
+	@echo "build-go-api: GO_MODE=$(GO_MODE)"
+	cd go && CGO_ENABLED=0 $(GO) build -trimpath -buildvcs=false -o bin/ragstack-api ./cmd/ragstack-api
+
 install-ctl: build-ctl ## Install go/bin/ragstack-ctl as $(CTL_PREFIX)/ragstack-ctl-<version> and point the symlink at it
 	install -m 0755 go/bin/ragstack-ctl $(CTL_PREFIX)/ragstack-ctl-$(CTL_VERSION)
 	ln -sfn ragstack-ctl-$(CTL_VERSION) $(CTL_PREFIX)/ragstack-ctl
@@ -285,6 +291,27 @@ test-conformance-authz: ## Boot a keyed in-memory API and run the authz (401/403
 
 test-conformance-keyed: ## Boot a keyed in-memory API with FOUR distinct principals (incl. the P2 persona) and run the WHOLE conformance suite against it (#405)
 	AUTHZ_CONF_SCOPE=. AUTHZ_CONF_CREATE_GATE=1 AUTHZ_CONF_GOWE_GUARD=1 conformance/run_authz_keyed.sh
+
+# The Go tenant API (docs/design/go-api-phase1.md 6.1/6.2). Both self-boot on
+# free 127.0.0.1 ports with state in a temp dir, like test-conformance-keyed.
+#   Tier A: the Go binary ALONE on pre-seeded SQLite state (build_readonly_state.py),
+#           the suite minus `needs_write`.
+#   Tier B: the whole suite through conformance/split_front.py, Go answering the
+#           16 phase-1 operations and Python the rest, on shared state. Needs
+#           SCRATCH Qdrant + Elasticsearch: SPLIT_FRONT_QDRANT_URL,
+#           SPLIT_FRONT_ES_URL, SPLIT_FRONT_SCRATCH_STORES=1 (it refuses
+#           without them; SPLIT_FRONT_STORES=memory is the reduced local run).
+#           See the header of conformance/run_split_front.sh.
+test-conformance-go-readonly: build-go-api ## Tier A: Go API alone, read-only state, conformance minus needs_write
+	AUTHZ_CONF_PORT=$$($(PYTHON) -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])') \
+	AUTHZ_CONF_SCOPE=. AUTHZ_CONF_READONLY=1 RAGSTACK_IMPL=go PYTHON=$(PYTHON) \
+	RAGSTACK_API_CMD="$(CURDIR)/go/bin/ragstack-api --host {host} --port {port}" \
+		conformance/run_authz_keyed.sh
+
+test-conformance-split: build-go-api ## Tier B: whole suite through the split front (Go reads, Python writes); needs scratch Qdrant+ES (see conformance/run_split_front.sh)
+	PYTHON=$(PYTHON) conformance/run_split_front.sh
+
+test-conformance-go-selfboot: test-conformance-go-readonly test-conformance-split ## Tier A then Tier B: the local equivalent of the CI conformance-go job
 
 test-conformance-identity-google: ## Boot a Google-OIDC API and run the identity conformance suite (needs GOOGLE_OIDC_CLIENT_ID)
 	conformance/run_identity_google.sh

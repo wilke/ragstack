@@ -7,16 +7,16 @@ import httpx
 import jsonschema
 import pytest
 
-from conftest import skip_no_credential
+from conftest import skip_no_credential, skip_unless_route_is_served
 
 pytestmark = pytest.mark.asyncio
 
 
 @pytest.fixture(autouse=True)
-def _python_only(impl: str) -> None:
-    # Python-first in phase 1; the Go scaffold has no route (404, not 501) — skip.
-    if impl != "python":
-        pytest.skip("/v1/graph/stats is python-only in phase 1")
+def _python_only() -> None:
+    # Not a Go phase-1 operation: skipped against Go alone (no route, 404), run
+    # behind the split front, where Python answers it.
+    skip_unless_route_is_served("GET", "/v1/graph/stats")
 
 
 def _validate(data, schemas: dict[str, dict], name: str) -> None:
