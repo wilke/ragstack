@@ -1,10 +1,10 @@
 """Conformance tests for GET /v1/chunks (fetch chunks by id — context expansion).
 
-The endpoint is served by BOTH implementations (the Go scaffold returns an empty,
-schema-valid chunk list), so the shape tests run on every impl. Fetching real
+The endpoint is served by BOTH implementations (it is one of the Go tenant API's
+phase-1 read routes), so the shape tests run on every impl. Fetching real
 neighbour content is data-dependent and covered by the Python implementation
 live; here we assert the contract: empty/unknown ids → an empty, schema-valid
-`chunks` array, and unknown-collection → 404 (Python-first).
+`chunks` array, and unknown-collection → 404.
 """
 from __future__ import annotations
 

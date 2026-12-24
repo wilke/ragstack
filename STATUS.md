@@ -13,7 +13,9 @@ and `genslm` (rolled 2026-12-24 01:27–01:30Z). `literature`, the open-access t
 (`ragstack-server-v1.6.28-b1.sif`); it moves to v1.6.29 only after a gap in its load, no date
 set. The image name is what the control plane reports; management did not call `/v1/version`
 per tenant. Roll records for v1.6.27–v1.6.29 are in the releases table. The Go tenant API on
-`main` (ADR-0016, phase-1 handlers) is deployed to no tenant (management).
+`main` (ADR-0016, phase-1 handlers) is deployed to no tenant (management). The old frozen Go
+scaffold (`go/cmd/api`, `go/internal/{api,auth,config,grading}`), never deployed, is deleted
+(go-api-phase1 P23); grading stays served by Python.
 **Tools images:** the newest linked for the `ragstack-dev` and `ragstack-genslm` GoWe worker
 groups (and the former `ragstack-hackathon` group) is `ragstack-tools-v1.6.27-b1.sif`
 (management, live); no tools image exists for v1.6.28 or v1.6.29. The `literature-embed`
@@ -185,7 +187,7 @@ Each unit: multi-agent build (map→implement→adversarial verify→fix) + an i
 - **Monorepo scaffold**: Python (FastAPI, port `8000`) implementation of a shared OpenAPI 3.1 contract under `contracts/`; the Go API is not a peer — it is being rebuilt per [ADR-0016](docs/adr/0016-go-serving-plane.md) and `docs/design/go-api-phase1.md`, and no tenant runs it.
 - **Conformance suite**: HTTP black-box tests in `conformance/` runnable against either implementation via `RAGSTACK_BASE_URL`/`RAGSTACK_IMPL`.
 - **Two deployment paths**:
-  - Docker Compose (`make up-python` / `make up-go` / `make infra-up`).
+  - Docker Compose (`make up-python` / `make infra-up`; the Go API compose service went with the old scaffold in go-api-phase1 P23).
   - **Apptainer rootless** (`make infra-up-apptainer`, `make sidecars-up-apptainer`) — preferred on hosts without Docker. Every writable container path is bind-mounted to a persistent host dir under `apptainer/data/`.
 - **Infra stack**: Qdrant, Elasticsearch, Neo4j, Postgres, Redis — verified persistence across down/up cycles.
 - **Tools-image identity** ([ADR-0010](docs/adr/0010-tool-image-binding.md) step 1, [#655](https://github.com/wilke/ragstack/issues/655)): `python -m ragstack.version` derives the repo version (`v1.6.4` / `v1.6.4+<sha>`; the only derivation of the repo version (other tools run `git describe` for their own stamps, never to produce it); `ragstack.__version__` and `GET /v1/version` carry it as PEP 440), `apptainer/build-tools-image.sh` builds a self-labelled, receipted `ragstack-tools-<version>-b<N>.sif`, `python/scripts/stamp_tool_image.py` stamps a receipt into every `dockerPull`/`dockerImageId`, and the tree-wide pin test holds `cwl/*.cwl` to *unstamped or stamped, never mixed*. `GOWE_TOOL_IMAGE` is retired (boot refuses it). See `apptainer/README.md`.

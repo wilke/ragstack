@@ -3,7 +3,7 @@
 `retrieval_mode` (hybrid | vector | bm25) is a contract field both impls must
 accept. `bm25` needs no embedding, so it's the fast, infra-independent acceptance
 check; the dense modes are bounded + skip-on-timeout. Invalid-value → 422 is
-python-first (the Go scaffold accepts any string and ignores it).
+asserted on both.
 """
 from __future__ import annotations
 

@@ -6,9 +6,9 @@ The four optional fields of ``collection_create_request.json``
 collection's policy at creation. Setting any of them is admin-only; a bad value
 is a 422; the create response and the listing report the values.
 
-Python-authoritative except the wrong-JSON-type 422, which both impls answer
-(the Go scaffold decodes the fields but has no registry, roles on this route,
-or validators of its own).
+Python-authoritative except the wrong-JSON-type 422, which is not gated on the
+implementation (collection create is a write, outside the Go tenant API's
+phase-1 routes, so in phase 1 Python answers all of it).
 """
 from __future__ import annotations
 

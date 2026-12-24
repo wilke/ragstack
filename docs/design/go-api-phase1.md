@@ -1313,7 +1313,10 @@ conformance-go:
 ```
 
 The existing `test-conformance-go` target is repointed at port and binary of the
-new command when the stub is deleted (P23).
+new command when the stub is deleted (P23). Done in P23: `build-go` is an alias
+of `build-go-api`, `run-go` starts `go/bin/ragstack-api` on 127.0.0.1
+`$(GO_API_PORT)` (default 8080), and `test-conformance-go` runs the suite minus
+`needs_write` against that port; the self-booting tiers above are unchanged.
 
 ### 6.3 Comparison run (`go/cmd/ragstack-compare`)
 
@@ -1440,7 +1443,7 @@ dependencies can run in parallel, each in its own worktree.
 | P20 | Admin and stats | `GET /v1/config`, `/v1/stats/{stores,tenants,models}`, `/v1/health/deep`; gates `test_stats_models.py:22`, `test_stats_stores.py:25`; add a `/v1/stats/tenants` conformance test | redaction; probe bounds; component order | O | P13, P14, P15 |
 | P21 | Contract: partial legs and capacity | `contracts/openapi.yaml`, `contracts/schemas/degraded_entry.json`, Python `Literal`, Go `QUERY_PARTIAL_LEGS`, queue-wait 503 prose | new conformance tests for both implementations; Python unchanged in behaviour | S (new external contract) | P16 |
 | P22 | Split front and CI | `conformance/split_front.py`, `run_split_front.sh`, `RAGSTACK_WRITE_IMPL` rewrite of the 23 branches, `ci.yml` job, Makefile targets | Tier B green on sqlite and postgres | O | P17-P20 |
-| P23 | Remove the stub | delete `cmd/api`, `internal/{api,auth,config,grading}`; retarget `Makefile:97` and `test-conformance-go`; fix `CLAUDE.md` counts | `go build ./...`, `go vet` | M | P22, and Q12 answered |
+| P23 | Remove the stub (**done 2026-12-24**) | delete `cmd/api`, `internal/{api,auth,config,grading}`; retarget `Makefile:97` and `test-conformance-go`; fix `CLAUDE.md` counts | `go build ./...`, `go vet` | M | P22, and Q12 answered |
 | P24 | Comparison tool | `cmd/ragstack-compare` per 6.3 | unit tests for tie grouping and cutoff; run against two Python instances in CI as a self-check | O | P3 |
 | P25 | Load tool | `cmd/ragstack-load` per 6.4 | smoke run against the stub sidecar | M | P3 |
 | P26 | Key digests stage B | `authn` digest env keys; ctl mint and redaction (`ctl/ops/creds.go`, `ctl/settings`) | union and conflict cases; ctl writes both forms | S | P9, owner go |
@@ -1511,7 +1514,9 @@ Open questions, each with a recommended default:
   manual.
 - Q12. The stub's grading package has real handlers and tests; is deleting it
   acceptable before a Go grading port exists? Default: yes, since Python serves
-  grading; delete in P23.
+  grading; delete in P23. **Answered**, owner 2026-12-24: delete; only code that
+  was used gets archived, and the stub's grading package was never deployed.
+  Deleted in P23.
 - Q13. Default per-principal concurrency limit and queue wait (8 and 10 s
   proposed)? Default: as proposed, revisited after the baseline.
 - Q14. `REQUEST_DEADLINE_SECONDS` default (60 s proposed) against

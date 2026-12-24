@@ -9,6 +9,7 @@
   [ADR-0007](0007-tenant-control-plane.md) (stands),
   [ADR-0010](0010-tool-image-binding.md) (tools image),
   [docs/design/go-api-phase1.md](../design/go-api-phase1.md) (the phase-1 plan)
+- **Note (2026-12-24):** the Go scaffold described below was removed in plan step P23.
 
 ## Context
 

@@ -5,7 +5,7 @@
        test-conformance-ctl validate-contracts metadata-conformance \
        build-go-api test-conformance-go-readonly test-conformance-split \
        test-conformance-go-selfboot \
-       infra-up infra-down up-python up-go down \
+       infra-up infra-down up-python down \
        infra-pull-apptainer infra-up-apptainer infra-down-apptainer \
        sidecars-pull-apptainer sidecars-up-apptainer sidecars-down-apptainer \
        new-tenant-apptainer \
@@ -95,8 +95,12 @@ frontend-build-admin: ## Build the admin bundle to frontend/dist-admin (BASE=/ra
 # Go
 # ---------------------------------------------------------------------------
 
-build-go: ## Build Go API binary
-	cd go && go build -o bin/api ./cmd/api
+# build-go / run-go / test-conformance-go used to drive the frozen scaffold
+# (`cmd/api` on :8080), deleted in go-api-phase1 P23. They now name the Go
+# tenant API, `cmd/ragstack-api` (ADR-0016); its build target is build-go-api.
+GO_API_PORT ?= 8080
+
+build-go: build-go-api ## Build the Go tenant API (alias of build-go-api)
 
 test-go: ## Run Go tests
 	cd go && go test ./... -v
@@ -104,8 +108,8 @@ test-go: ## Run Go tests
 lint-go: ## Lint Go code
 	cd go && golangci-lint run ./...
 
-run-go: build-go ## Start Go API server (dev)
-	cd go && ./bin/api
+run-go: build-go-api ## Start the Go tenant API on 127.0.0.1:$(GO_API_PORT) (dev; settings from the environment or GO_API_ARGS='--env-file …')
+	cd go && ./bin/ragstack-api --host 127.0.0.1 --port $(GO_API_PORT) $(GO_API_ARGS)
 
 # ---------------------------------------------------------------------------
 # ragstack-ctl (tenant control plane, ADR-0007) — static binary, no CGO.
@@ -280,9 +284,12 @@ test-conformance-python: ## Run conformance tests against Python
 	RAGSTACK_BASE_URL=http://localhost:8000 RAGSTACK_IMPL=python \
 		pytest conformance/ --ignore=conformance/ctl -v
 
-test-conformance-go: ## Run conformance tests against Go
-	RAGSTACK_BASE_URL=http://localhost:8080 RAGSTACK_IMPL=go \
-		pytest conformance/ --ignore=conformance/ctl -v
+# Against an ALREADY-RUNNING Go tenant API (run-go), like the Python target
+# above. That API serves the phase-1 reads only, so `needs_write` is
+# deselected; the self-booting tiers below are the real gate.
+test-conformance-go: ## Run conformance (minus needs_write) against a running Go tenant API on :$(GO_API_PORT)
+	RAGSTACK_BASE_URL=http://localhost:$(GO_API_PORT) RAGSTACK_IMPL=go \
+		pytest conformance/ --ignore=conformance/ctl -m "not needs_write" -v
 
 test-conformance: test-conformance-python test-conformance-go ## Run conformance against both
 
@@ -358,11 +365,6 @@ infra-up: ## Start infrastructure services
 infra-down: ## Stop infrastructure services
 	docker compose -f deploy/docker-compose.infra.yml down
 
-up-go: ## Start Go API + infra + sidecars
-	docker compose -f deploy/docker-compose.infra.yml \
-	               -f deploy/docker-compose.sidecars.yml \
-	               -f deploy/docker-compose.yml up -d
-
 up-python: ## Start Python API + infra + sidecars
 	docker compose -f deploy/docker-compose.infra.yml \
 	               -f deploy/docker-compose.sidecars.yml \
@@ -371,7 +373,6 @@ up-python: ## Start Python API + infra + sidecars
 down: ## Stop all services
 	docker compose -f deploy/docker-compose.infra.yml \
 	               -f deploy/docker-compose.sidecars.yml \
-	               -f deploy/docker-compose.yml \
 	               -f deploy/docker-compose.python.yml down 2>/dev/null; true
 
 # ---------------------------------------------------------------------------

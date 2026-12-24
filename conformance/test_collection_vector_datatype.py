@@ -8,8 +8,8 @@ RECORDED value (``collection_info.json``).
 Both impls: an accepted value is answered 201 and echoed; a value outside the
 enum, or of the wrong JSON type, is a 422. Python-authoritative: a concrete default
 (one of the two values; exactly CONFORMANCE_EXPECT_VECTOR_DATATYPE when that
-is set) reported back when the field is absent (the Go scaffold reads no tenant
-setting) and the field on the listing (the Go scaffold has no registry).
+is set) reported back when the field is absent and the field on the listing:
+collection creation is a write, which in phase 1 only Python serves.
 """
 from __future__ import annotations
 
@@ -89,8 +89,8 @@ async def test_absent_reports_the_resolved_default(
     does not share its environment. So any enum value is accepted, unless
     CONFORMANCE_EXPECT_VECTOR_DATATYPE names the one expected."""
     if write_impl != "python":
-        pytest.skip("the resolved default is python-authoritative (the Go scaffold "
-                    "reads no QDRANT_VECTOR_DATATYPE)")
+        pytest.skip("the resolved default is python-authoritative (collection "
+                    "create is not in the Go phase-1 routes)")
     headers = _creator(admin_headers, auth_headers)
     cid = f"{_ID}-default"
     created = await _create(client, {"id": cid}, headers)

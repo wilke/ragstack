@@ -1,8 +1,8 @@
 """Phase 2 conformance: per-request llm/reranker overrides + GET /v1/models/available.
 
-The availability picker and the request fields are served by both impls (the Go
-scaffold returns an empty list / accepts-and-ignores the fields). Override
-*resolution* (unknown id → 404) is Python-first. Field acceptance uses `null`
+The availability picker and the request fields are served by both impls (they
+are Go tenant API phase-1 read routes), override *resolution* (unknown id → 404)
+included. Field acceptance uses `null`
 (no override) so it never depends on a registered model existing.
 """
 from __future__ import annotations

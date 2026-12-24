@@ -21,11 +21,11 @@ When in doubt about *intended* design vs. current code, SPEC wins for intent and
 RAGStack is a **polyglot monorepo** with two parallel implementations of the same RAG API plus a shared contract and conformance suite. The peer top-level dirs are:
 
 - `python/` — Python/FastAPI implementation (default port `8000`)
-- `go/` — Go/Chi implementation (default port `8080`)
+- `go/` — Go/Chi: the Go tenant API `cmd/ragstack-api` (ADR-0016; phase 1 serves the read routes, everything else is Python; `make run-go` binds `8080`) and the control plane `cmd/ragstack-ctl`
 - `contracts/` — `openapi.yaml` (OpenAPI 3.1) + JSON schemas in `contracts/schemas/` (`additionalProperties: false`) + request/response fixtures. **Source of truth** for the API surface.
 - `conformance/` — pytest+httpx black-box tests run over HTTP against a running server. No imports from `python/` or `go/` — selected by `RAGSTACK_BASE_URL` and `RAGSTACK_IMPL` env vars.
 - `sidecars/` — three Python microservices (`embedding/`, `crossencoder/`, `faiss/`) that both implementations call as model backends.
-- `deploy/` — Docker Compose split into layered files: `docker-compose.infra.yml` (Qdrant/ES/Neo4j/Postgres/Redis), `docker-compose.sidecars.yml`, and `docker-compose.{python,go}.yml` for the API. They are **stacked with multiple `-f` flags**, not used standalone.
+- `deploy/` — Docker Compose split into layered files: `docker-compose.infra.yml` (Qdrant/ES/Neo4j/Postgres/Redis), `docker-compose.sidecars.yml`, and `docker-compose.python.yml` for the API (there is no Go API compose file). They are **stacked with multiple `-f` flags**, not used standalone.
 
 When changing the API: update `contracts/openapi.yaml` + the relevant schema in `contracts/schemas/` first, then implement per [ADR-0016](docs/adr/0016-go-serving-plane.md): new API features are frozen on Python (security fixes only); the Go API is being built per `docs/design/go-api-phase1.md`. Verify with conformance.
 
@@ -40,26 +40,27 @@ make perf-python                 # perf budget tests (excluded from test-python;
 make lint-python                 # ruff check . && mypy ragstack/  (inside python/)
 make run-python                  # uvicorn ragstack.api.main:app --reload --port 8000
 
-make build-go                    # go build -o bin/api ./cmd/api  (inside go/)
+make build-go                    # alias of build-go-api: go build -o bin/ragstack-api ./cmd/ragstack-api (inside go/)
 make test-go                     # go test ./... -v
 make lint-go                     # golangci-lint run ./...
-make run-go                      # build + run binary
+make run-go                      # build + run the Go tenant API on 127.0.0.1:$(GO_API_PORT) (default 8080)
 
 make infra-up / make infra-down  # bring up/down the shared infra stack (Docker)
-make up-python / make up-go      # infra + sidecars + chosen API, all in Docker
+make up-python                   # infra + sidecars + Python API, all in Docker
 make down                        # stop everything (combines all compose files)
 
 make infra-{pull,up,down}-apptainer       # Docker-free infra via Apptainer (preferred on no-Docker hosts)
 make sidecars-{pull,up,down}-apptainer    # Embedding sidecar via Apptainer
 
 make test-conformance-python     # RAGSTACK_BASE_URL=http://localhost:8000 RAGSTACK_IMPL=python pytest conformance/
-make test-conformance-go         # RAGSTACK_BASE_URL=http://localhost:8080 RAGSTACK_IMPL=go pytest conformance/
+make test-conformance-go         # RAGSTACK_BASE_URL=http://localhost:8080 RAGSTACK_IMPL=go pytest conformance/ -m "not needs_write"
+make test-conformance-go-readonly / test-conformance-split / test-conformance-go-selfboot   # self-booting Go tiers A, B, both (plan 6.1/6.2)
 make test-conformance            # both, sequentially
 make test-conformance-authz      # boots its own keyed in-memory API; runs test_authz.py against it
 make test-conformance-keyed      # same boot, FOUR distinct principals, whole suite (#405)
 ```
 
-Conformance tests assume a server is **already running** at the URL — they don't start one. Bring it up with `make up-python` / `make up-go` (or `run-python` / `run-go` for non-Docker dev) first. The two keyed targets are the exception: they boot and tear down their own server.
+Conformance tests assume a server is **already running** at the URL — they don't start one. Bring it up with `make up-python` (or `run-python` / `run-go` for non-Docker dev) first. The keyed targets and the Go `-readonly`/`-split`/`-selfboot` targets are the exception: they boot and tear down their own server.
 
 `RAGSTACK_BASE_URL` is **required and has no default**. It used to default to `http://localhost:8000`, which on this host is a live legacy production API — and this suite creates and deletes collections. See `docs/plans/README.md` § *a default that resolves to production*.
 
@@ -75,7 +76,7 @@ To run a single test: `cd python && pytest tests/path/to/test_x.py::test_name -v
 
 **Python (`python/ragstack/`)** — protocol-driven; `protocols.py` defines the interfaces (`DocumentLoader`, `Chunker`, `Embedder`, `Scorer`, …) that concrete classes in `ingestion/`, `retrieval/`, `rewriting/`, `scoring/`, `graph/`, `stores/` satisfy. `pipeline/` orchestrates them; `api/` is the FastAPI surface.
 
-**Go (`go/internal/`)** — `api/` holds the Chi router and per-resource handler files (`handler_query.go`, etc.); `config/` reads env; `platform/` has shared errors; `observability/` for logging. Note this is **Phase 1 scaffold** — many handlers may return stubs while Python is the more complete implementation.
+**Go (`go/internal/`)** — `tenantapi/` is the Go tenant API (`httpapi/` the Chi router and handlers, `app/` the wiring from settings and the start-up, one package per concern otherwise); `settings/` is the one settings definition shared with the ctl; `ctl/` is the control plane; `observability/` for logging. Phase 1 serves the read routes per `docs/design/go-api-phase1.md`; Python is the complete implementation. (The old frozen scaffold, `cmd/api` + `internal/{api,auth,config,grading}`, was deleted in plan step P23.)
 
 **Sidecars** are independent FastAPI apps; the API talks to them over HTTP at `EMBEDDING_SIDECAR_URL`, `CROSSENCODER_SIDECAR_URL`, `FAISS_SIDECAR_URL` (see `.env.example`).
 
@@ -104,7 +105,7 @@ The scripts honour `RAG_DATA` and `RAG_IMAGES` env vars (defaulting to `$HERE/da
 - **Use Fable to plan and to review.** Every PR gets a Fable review before merge, and any operation that touches live infrastructure gets a Fable plan before it starts. The reviewer *verifies independently* — runs the suite, reproduces the claim, probes the failure mode — rather than reading the diff and agreeing. Reviews in this repo have caught what green tests could not: fakes encoding a wrong engine contract, a vacuous test that passed with the guard removed, a 1.7 GB memory regression, three separate test paths defaulting to production.
 - **Never stop a service by process-name pattern.** `pkill -f "uvicorn …"` once took down every API on the host — production runs the same command line as every scratch server (#402). Stop by the pid recorded at launch (`… & echo $! > "$scratch/api.pid"`), or resolve by port and verify `/proc/<pid>/cwd` first. Scratch servers bind an ephemeral high port. `pgrep` returning nothing is a fleet-wide alarm, not proof your cleanup worked.
 - **Tests that need live stores use the dev tenant** (`/rag/data/tenants/dev/config/tenant.env`) — never a production instance, never a default URL: the defaults on this host resolve to production (#363, #369, #392). Prefer no live store at all — in-memory backends with `QDRANT_URL`/`ELASTICSEARCH_URL` pointed at `http://127.0.0.1:1`, so a leak fails loudly instead of silently reaching production. When a live store is genuinely needed, prefix scratch collections unmistakably and delete them with a verifying listing.
-- Port convention: Python = 8000, Go = 8080. Don't swap them — the conformance Make targets and `.env.example` (`PORT=8080`) hardcode this split.
+- Port convention: Python = 8000, Go = 8080. Don't swap them — `run-python`/`test-conformance-python` and `run-go`/`test-conformance-go` (`GO_API_PORT`) hardcode this split. The Go tenant API itself has no default port: `--port` is required.
 - Both implementations must conform to the same JSON schemas; if a field name differs between them, the schema/OpenAPI is authoritative and the diverging side is the bug.
 - **Debugging a user-reported 5xx starts from the `Reference:` id on their screenshot** — that is `rid`, and [docs/runbooks/tracing-a-503.md](docs/runbooks/tracing-a-503.md) is the decision procedure from there: `grep rid=<id>` in `/rag/data/tenants/<tenant>/logs/api-<tenant>.log`, then read the summary line's stage fields to say *which leg* was slow. It also states what the timings cannot tell you, which matters before quoting `self_ms` at ADR-0006's Go trigger.
 - **Before adding a gotcha workaround**, check [MEMORY.md](MEMORY.md) — it may already be documented. After spending >15 min debugging a non-obvious failure, add an entry there.
