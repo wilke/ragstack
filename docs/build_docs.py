@@ -128,7 +128,7 @@ PAGES = [
     dict(
         src="adr/README.md", out="adr/index.html", label="Decisions",
         card="Architecture Decision Records",
-        blurb="Why the system is shaped the way it is: execution topology, collection identity, access control, users and shares, tenant anatomy, the control plane, prompt templates, registry selection for bulk workers, tool-image binding and provenance, a document and chunk registry, per-collection stores, backups and loads, the Go serving plane.",
+        blurb="Why the system is shaped the way it is: execution topology, collection identity, access control, users and shares, tenant anatomy, the control plane, prompt templates, registry selection for bulk workers, tool-image binding and provenance, a document and chunk registry, and the proposed per-collection stores, backups and loads; the Go serving plane.",
     ),
     dict(
         src="adr/0001-execution-topology.md", out="adr/0001-execution-topology.html", label="ADR 0001 · Superseded by 0006",

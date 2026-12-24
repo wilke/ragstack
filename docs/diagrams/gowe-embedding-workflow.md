@@ -100,9 +100,13 @@ flowchart TB
 
 ## Data flow (numbered)
 
-1. **Submit.** `GoWeBackend` (impl. of `IngestBackend`) uses `GoWeClient` to
-   `register_workflow(embed-bulk.cwl)` then `submit()` with the shard file list +
-   static inputs (chunk config, SFR endpoints, key). Auth is a **BV-BRC token**
+1. **Submit.** The workflow text is registered (`register_workflow`) and then
+   `submit()`ted with the shard file list + the static inputs of
+   `cwl/embed-bulk.inputs.yml` (chunk config, SFR endpoints, key) — from the `gowe`
+   CLI on the operator plane, or through `GoWeBackend` (impl. of `IngestBackend`),
+   which registers whatever CWL text it is configured with (`gowe_workflow_cwl`; the
+   deployed API points it at the PDF scatter workflow, not at this one). Auth is a
+   **BV-BRC token**
    sent verbatim (`Authorization`); anonymous submission is disabled. Leave the
    worker group **unset**: every step declares a `DockerRequirement`, so it needs a
    container-capable (`--runtime apptainer`) worker, and the `ragstack-cpu` group
@@ -131,15 +135,15 @@ flowchart TB
 
 - **Decoupled by files.** Embed writes files; load reads them. A busy/capped
   Qdrant can never back-pressure onto the GPU embedding fleet.
-- **Worker runtime.** Every step runs inside the pinned tools image
-  (`DockerRequirement` → `ragstack-tools-v1.6.27-b1.sif`, digest in
-  `cwl/tool-image.receipt.json`); the `ragstack` package and its deps come from the
-  image, scripts at `/opt/ragstack/scripts` (#135). The image sets
+- **Worker runtime.** Every step runs inside the stamped tools image (each step's
+  `DockerRequirement` names `ragstack-tools-<version>-b<N>.sif`; the current name
+  and digest are in `cwl/tool-image.receipt.json`); the `ragstack` package and its
+  deps come from the image, scripts at `/opt/ragstack/scripts` (#135). The image sets
   `HF_HOME=/rag/cache` but does not bake the tokenizer in, so the worker must bind
   that cache root into the container (`gowe-worker … --extra-bind`), or every task
   re-downloads it.
 - **Staging.** All shard inputs / embedding outputs live under the engine's
-  `--upload-download-dirs` (`/scout/wf/data`), not `/tmp` or `/home`.
+  `--upload-download-dirs` (`/scout/wf/data` on the current deployment), not `/tmp` or `/home`.
 - **Streaming.** Each shard is embedded in document groups and written
   incrementally, so peak memory is bounded — a 500k-doc shard does not OOM.
 - **Embedding fleet.** SFR-Embedding-Mistral (4096-d) on coconut `:9001-9008`
