@@ -458,12 +458,6 @@ async def caller_without_default_access(
     """
     from types import SimpleNamespace
 
-    if impl != "python":
-        # Not a credential skip: the Go phase-1 scaffold has no auth middleware
-        # at all, so there is no ownership seam for a second principal to be on
-        # the far side of. Asserting one there would be asserting a stub.
-        pytest.skip("the ownership seam is python-authoritative in phase 1")
-
     p2 = key("RAGSTACK_API_KEY_P2")
     admin = key("RAGSTACK_API_KEY_ADMIN")
     if not p2 or not admin:

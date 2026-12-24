@@ -837,7 +837,7 @@ func TestServingReadsWritesNothing(t *testing.T) {
 // The routes of later steps still answer 501.
 func TestLaterRoutesStayUnimplemented(t *testing.T) {
 	a := newReadApp(t, nil, nil)
-	for _, r := range [][2]string{{"POST", "/v1/query"}, {"GET", "/v1/collections"}, {"GET", "/v1/documents"},
+	for _, r := range [][2]string{{"POST", "/v1/query"},
 		{"GET", "/v1/stats/stores"}, {"GET", "/v1/config"}} {
 		rec := a.do(r[0], r[1], "admin", "application/json", strings.NewReader(`{"query":"x"}`))
 		if rec.Code != http.StatusNotImplemented {

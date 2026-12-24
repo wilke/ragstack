@@ -1,0 +1,17 @@
+{
+  "collection": "golden_shared",
+  "model": "golden-model",
+  "dim": 4,
+  "embedding_api": "sidecar",
+  "embedding_endpoints": [],
+  "chunk_method": "fixed",
+  "chunk_size": 512,
+  "chunk_overlap": 64,
+  "chunk_params": {},
+  "spec_hash": "7dfb28fb",
+  "corpus": "",
+  "chunk_count": null,
+  "ingested_at": "",
+  "ragstack_version": "",
+  "source": "config"
+}
