@@ -1304,9 +1304,10 @@ Schemas: `contracts/schemas/group_record.json`, `group_member_record.json`,
 (SPEC-confirmation-run.md §6.6; [docs/plans/grading-ui.md](plans/grading-ui.md))
 from RAGStack instead of a session artifact, so that reader independence is
 enforced by the server rather than by the honour system. **Implemented in
-Python** (grading-ui.md phase 2); the Go scaffold does not mount these paths yet,
-so `conformance/test_grading.py` skips against it with *grading not implemented
-on this server* — the 404 from `GET /v1/grading/batches` is the probe.
+Python** (grading-ui.md phase 2); the Go tenant API does not serve these paths
+(grading is not in its phase 1), so `conformance/test_grading.py` skips against
+an implementation without them with *grading not implemented on this server*;
+the 404 from `GET /v1/grading/batches` is the probe.
 
 Three resources. A **batch** is one read (the R-dev pilot, R-dev, R-conf, a
 pointed read): its `kind`, the frozen rubric's `rubric_sha256`, the `readers` in

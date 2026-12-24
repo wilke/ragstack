@@ -12,8 +12,9 @@ The persona and its vacuity guard live in ``conftest.py`` /
 ``personas.py``; read those first — the assertions here are only meaningful
 because the fixture proved, over HTTP, that the caller really is P2.
 
-**Python-authoritative in phase 1.** The Go scaffold has no auth middleware, so
-there is no ownership seam to assert against; the fixture skips there.
+**Python-authoritative in phase 1.** The persona's collection is made through
+the write path, which in phase 1 only Python serves; the fixture skips when the
+write implementation (``write_impl``) is not Python.
 
 Still blocked, and deliberately not faked here:
 

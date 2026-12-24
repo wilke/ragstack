@@ -24,7 +24,7 @@ tests here is the other half of that: **never leave a TTL armed**. Every test
 below that arms one either lets it expire or cancels it before it returns, so
 the server this ran against is not left with a timer nobody knows about.
 
-Python-only: the Go scaffold has no route here (404, not 501). When Go grows one,
+Python-only: the log-level surface is not a Go phase-1 route. When Go grows one,
 delete the skip — the deletion belongs to that diff so it cannot be forgotten.
 """
 

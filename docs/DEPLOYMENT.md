@@ -90,7 +90,6 @@ Compose is split into **layered files stacked with multiple `-f` flags** (not us
 | `deploy/docker-compose.infra.yml` | Qdrant · Elasticsearch · Neo4j · Postgres · Redis |
 | `deploy/docker-compose.sidecars.yml` | embedding · crossencoder · faiss sidecars |
 | `deploy/docker-compose.python.yml` | Python `api` (:8000) + Celery `worker` |
-| `deploy/docker-compose.yml` | The base compose file (carries the unfinished Go scaffold; not used by any deployment) |
 
 The `make` targets do the stacking for you:
 

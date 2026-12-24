@@ -1,9 +1,9 @@
 """Conformance tests for the multi-collection query surface (black-box over HTTP).
 
 GET /v1/collections and the `collection` field on /v1/query + /v1/retrieve are
-served by BOTH implementations (the Go scaffold returns a schema-valid default
-entry / accepts the field), so these run on every impl. The unknown-collection
-404 is Python-first behavior (the Go stub doesn't route by collection yet).
+served by BOTH implementations (they are Go tenant API phase-1 read routes), so
+these run on every impl, the unknown-collection 404 included. Collection create
+and delete are writes, which in phase 1 only Python serves (``write_impl``).
 """
 from __future__ import annotations
 
@@ -113,8 +113,9 @@ async def test_create_collection_python(
 ) -> None:
     """Full Python create→list→delete round-trip (real registry + persistence).
 
-    Skips on non-python (the Go scaffold neither resolves the model ref nor
-    persists) and when the caller lacks admin (create/registry are admin-gated)."""
+    Skips when the write implementation is not Python (create is not a Go
+    phase-1 route) and when the caller lacks admin (create/registry are
+    admin-gated)."""
     if write_impl != "python":
         pytest.skip("create/list/delete round-trip is python-authoritative in phase 3")
     mid = "conf-emb-create"
@@ -160,25 +161,6 @@ async def test_create_unknown_model_is_404(client: httpx.AsyncClient, write_impl
 
 
 @pytest.mark.needs_write
-async def test_create_collection_go_scaffold(
-    client: httpx.AsyncClient, write_impl: str, schemas: dict[str, dict]
-) -> None:
-    """The Go scaffold serves POST /v1/collections with a schema-valid 201 echo, so
-    the endpoint/contract exists in both impls."""
-    if write_impl == "python":
-        pytest.skip("covered by the full python round-trip test")
-    resp = await client.post(
-        "/v1/collections",
-        json={"embedding": "any-ref", "chunk": {"method": "fixed"}, "label": "L"},
-        headers=_headers(),
-    )
-    if resp.status_code in (401, 403):
-        pytest.skip("caller lacks admin access to the create surface")
-    assert resp.status_code == 201, resp.text
-    _validate_info(resp.json(), schemas)
-
-
-@pytest.mark.needs_write
 async def test_create_malformed_body_is_422(client: httpx.AsyncClient) -> None:
     """Both impls validate the request body. `embedding` and `chunk` are now
     OPTIONAL (omitted → the server-default build spec, ADR-0003), so a body
@@ -201,7 +183,7 @@ async def test_create_without_build_spec_python(
     defaults the server runs with — only that concrete values were resolved in
     (non-empty model, positive dim, a chunk method) rather than echoed back null.
 
-    Python-gated: the Go scaffold echoes the request without resolving defaults."""
+    Python-gated: collection create is not a Go phase-1 route."""
     if write_impl != "python":
         pytest.skip("server-default build-spec resolution is python-authoritative in phase 3")
     cid = "conf-default-spec"
@@ -233,7 +215,7 @@ async def test_admin_evict_dry_run_schema(
 ) -> None:
     """POST /v1/admin/collections/evict?dry_run=true (#359) reports the plan
     without acting; admin-gated, so a keyless / non-admin caller gets 401/403
-    -> skip. Python-only (the Go scaffold has no admin evict route). The body
+    -> skip. Python-only (admin eviction is not a Go phase-1 route). The body
     must match contracts/schemas/eviction_response.json."""
     if write_impl != "python":
         pytest.skip("admin eviction is Python-only")

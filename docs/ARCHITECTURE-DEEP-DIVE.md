@@ -16,11 +16,11 @@ parallelizable**, whether it distinguishes **single vs bulk** operation, and a
 > is used as a program, not a server": the loaders, tokenizers, chunkers and, for now, the
 > embed and load steps, run as CWL workflow steps inside the tools image. The phase-1
 > handlers (the 16 read operations) are implemented in #1086–#1108 (#1084 is the plan,
-> [design/go-api-phase1.md](design/go-api-phase1.md), #1085 the ADR; plan steps P22, P23
-> and P26 are open); phase 2 (ingest and collection
+> [design/go-api-phase1.md](design/go-api-phase1.md), #1085 the ADR; P22 is #1115 and
+> plan step P26 is open); phase 2 (ingest and collection
 > writes) and phase 3 (sharing and admin) have not started, graph and grading are not
-> ported, and the old scaffold (`go/cmd/api`, `go/internal/{api,auth,config,grading}`) is
-> still in the tree until plan step P23 deletes it. The `python/ragstack/api/` request
+> ported, and the old scaffold (`go/cmd/api`, `go/internal/{api,auth,config,grading}`) was
+> deleted in plan step P23. The `python/ragstack/api/` request
 > handling cited below is therefore the **Python serving path tenants run today**,
 > feature-frozen since 2026-12-23 ("it receives security fixes only. New API features are
 > built in Go"); the per-path split or comparison-only interim and the 501 for unserved
@@ -2321,9 +2321,7 @@ variants and reranks once against the **original** query. It never generates
 and does not echo the variants (`RetrieveResponse` has no `rewritten_queries`).
 The default `["passthrough"]` yields `[query]`, the single-variant path
 `/v1/retrieve` always took, so a request without the field is byte-identical to
-before. The old Go scaffold accepts the field and ignores it
-(`go/internal/api/request.go` `RetrieveRequest.RewriteStrategies`): it has no
-rewriters. The ADR-0016 Go tenant API ports them
+before. The ADR-0016 Go tenant API ports the rewriters
 (`go/internal/tenantapi/generate/rewrite.go`) and caps the list at
 `wire.MaxRewriteStrategies = 8` (`go/internal/tenantapi/wire/query.go`, enforced in
 `wire/decode.go`).

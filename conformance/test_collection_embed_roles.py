@@ -4,8 +4,8 @@
 
 Admin-only; a bad value is a 422; the create response and the listing report
 them. Python-authoritative except the wrong-JSON-type and bound 422s, which
-both impls answer (the Go scaffold decodes the fields and checks the bounds it
-can without a model registry: prefix length, output dimension >= 1).
+are not gated on the implementation (collection create is a write, outside the
+Go tenant API's phase-1 routes, so in phase 1 Python answers all of it).
 
 What the prefixes and the slice do to the vectors is covered by the Python
 unit/API suites (tests/unit/test_embed_role_fields.py,

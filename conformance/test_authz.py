@@ -25,7 +25,7 @@ The contract these assert (see ``api/main.py`` router wiring):
   ``POST /v1/ingest/upload``.
 
 Every assertion **skips** when the credential it needs is not configured, so a
-keyless dev server (or the Go phase-1 scaffold, for the admin checks) does not
+keyless dev server does not
 fail. Those skips are tagged (:func:`conftest.skip_no_credential`) so a run that
 *provisioned* the credentials — ``run_authz_keyed.sh`` — fails instead of
 skipping past its own misconfiguration. Env keys:
@@ -142,10 +142,8 @@ async def test_core_op_not_admin_gated(
 # a valid key is required (401) but no role is (never 403). A synthetic probe
 # id/entity is used so the not-admin-gated DELETE reaches the real handler yet is
 # a guaranteed no-op (no document under any tenant has that id). The graph authz
-# probes are python-only: the Go phase-1 scaffold has no auth middleware — its
-# /v1/graph handlers are unauthenticated 200 stubs — so a 401 assertion can't
-# hold there (the routes exist; they just don't authenticate). The documents
-# surface exists on both impls.
+# probes are python-only: graph is not among the Go tenant API's phase-1
+# routes, so only Python serves it. The documents surface exists on both impls.
 #
 # Not covered here: GET /v1/ingest/{job_id}. It is NOT unauthenticated — the
 # documents router include carries the resolve_tenant gate, so a keyless-off

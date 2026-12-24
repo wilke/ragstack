@@ -32,17 +32,17 @@ path. The scratch collection is purged at module teardown and the purge
 verified by listing.
 
 **Why a feature probe and not a ``_python_only`` autouse fixture.** Nothing here
-is Python-specific in the contract; what the Go phase-1 scaffold lacks is the
-upload itself (``HandleIngestUpload`` answers 501, and it keeps no job store).
-So the module probes ``POST /v1/ingest/upload`` first, in the style of
+is Python-specific in the contract; what a read-only implementation such as the
+Go tenant API in phase 1 lacks is the upload itself (a write, not among its
+routes). So the module probes ``POST /v1/ingest/upload`` first, in the style of
 ``test_grading.py``'s ``grading_present``: 404 or 501 means the surface is
 absent, and the module skips saying so. The day Go implements upload, these
 tests run against it unchanged, with no allowlist to edit. The probe runs BEFORE
 the credential check, so on a server without upload the skip is for absence,
 never a ``RAGSTACK_CREDENTIAL_SKIP`` — ``run_authz_keyed.sh`` fails any run
-containing one of those. (The Go ``unknown`` shape itself is pinned by
-``TestIngestStatusUnknownJob`` in ``go/internal/api/router_test.go`` and by
-``test_ingest.py::test_ingest_status_endpoint``.)
+containing one of those. (The Go ``unknown`` shape itself is pinned against
+Python's by ``TestHTTPParity`` in ``go/internal/tenantapi/jobstore/parity_test.go``,
+and over HTTP by ``test_ingest.py::test_ingest_status_returns_response``.)
 
 The probe is a multipart POST with no ``files`` part. On Python that is a 422
 before the handler runs — nothing is staged and no job is created. Admin is used

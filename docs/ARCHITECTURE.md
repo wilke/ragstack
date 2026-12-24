@@ -68,7 +68,7 @@ import from.
 |---|---|
 | `contracts/` | `openapi.yaml` + JSON schemas (`additionalProperties: false`) + fixtures. **Source of truth for the API surface.** |
 | `python/` | Python / FastAPI server — the API tenants run today, feature-frozen since 2026-12-23 (security fixes only, ADR-0016 decision 4) — and the Python programs run as CWL workflow steps in the tools image (loaders, tokenizers, chunkers, and for now the embed and load steps; ADR-0016 decision 2) |
-| `go/` | `cmd/ragstack-api` + `internal/tenantapi/`: the Go tenant API (ADR-0016), phase 1 (read path) in progress. `cmd/ragstack-ctl` + `internal/ctl/`: the control plane (ADR-0007). `cmd/api` + `internal/{api,auth,config,grading}`: the old frozen scaffold, still in the tree, which ADR-0016 deletes (plan step P23). `cmd/ragstack-compare`, `cmd/ragstack-load`: the comparison and load tools (plan P24, P25); `internal/settings`: the one Go settings definition shared by the tenant API and the ctl (P2); `cmd/mcp`: a standalone MCP server over the HTTP API |
+| `go/` | `cmd/ragstack-api` + `internal/tenantapi/`: the Go tenant API (ADR-0016), phase 1 (read path) in progress. `cmd/ragstack-ctl` + `internal/ctl/`: the control plane (ADR-0007). (The old frozen scaffold, `cmd/api` + `internal/{api,auth,config,grading}`, was deleted in plan step P23.) `cmd/ragstack-compare`, `cmd/ragstack-load`: the comparison and load tools (plan P24, P25); `internal/settings`: the one Go settings definition shared by the tenant API and the ctl (P2); `cmd/mcp`: a standalone MCP server over the HTTP API |
 | `conformance/` | pytest + httpx, over HTTP, against a running server; selected by env var, no imports from the implementation |
 | `sidecars/` | Independent FastAPI model services (embedding, cross-encoder, legacy FAISS) |
 | `cwl/` | CWL tool + workflow definitions for the workflow-engine ingest path |
@@ -183,7 +183,7 @@ Phases (ADR-0016 decision 4), and where `main` stands at `dcd2e63`:
 
 | Phase | Scope | At `main` |
 |---|---|---|
-| 1 | Read path: the 16 read operations and what they depend on | Handlers implemented in #1086–#1108 (plan steps P2–P21, P24, P25; #1084 is the plan, #1085 the ADR). Every one of the 16 has a Go handler; `GET /v1/ingest/{job_id}` and `GET /v1/jobs` are not served when `JOB_STORE_BACKEND=memory` (`go/internal/tenantapi/app/listings.go`). Not yet merged: P22 (split front and CI), P23 (delete the scaffold), P26 (key digests, stage B) |
+| 1 | Read path: the 16 read operations and what they depend on | Handlers implemented in #1086–#1108 (plan steps P2–P21, P24, P25; #1084 is the plan, #1085 the ADR). Every one of the 16 has a Go handler; `GET /v1/ingest/{job_id}` and `GET /v1/jobs` are not served when `JOB_STORE_BACKEND=memory` (`go/internal/tenantapi/app/listings.go`). P22 (split front and CI) merged in #1115; P23 deleted the old scaffold; not yet merged: P26 (key digests, stage B) |
 | 2 | Ingest through Shock and GoWe, and collection writes | Not started |
 | 3 | Sharing and admin operations | Not started |
 | not ported for now | graph (4 operations), grading (11 operations) | Python-served; "the Python API cannot be removed while a tenant uses them" |

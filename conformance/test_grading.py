@@ -213,7 +213,7 @@ def grading_present(base_url: str, auth_headers: dict[str, str], schemas: dict[s
     A 404 here is the resource being absent. The body is checked against the
     error envelope when it is JSON — FastAPI's ``{"detail": "Not Found"}`` — and
     tolerated when it is not, because a router that has no such route may
-    answer with its framework's plain-text 404 (the Go scaffold does), and
+    answer with its framework's plain-text 404, and
     that is still absence, not a contract violation of an endpoint that does
     not exist.
     """
