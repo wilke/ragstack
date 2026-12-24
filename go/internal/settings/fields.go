@@ -46,7 +46,7 @@ var fields = []Field{
 	{Name: "COLLECTION_SPEC_GUARD", Kind: Bool, Default: "true", Class: Public, Source: "config.py:430"},
 	{Name: "MODELS_REGISTRY_FILE", Kind: String, Class: ExecutableSurface, Phase: 1, Source: "config.py:434"},
 	{Name: "MODEL_URL_ALLOWLIST", Kind: SplitList, Default: "[\"http://localhost\",\"http://127.0.0.1\"]", Class: ExecutableSurface, Phase: 1, Source: "config.py:439"},
-	{Name: "COLLECTION_NAME_INCLUDE_CHUNK", Kind: Bool, Default: "false", Class: Public, Source: "config.py:453"},
+	{Name: "COLLECTION_NAME_INCLUDE_CHUNK", Kind: Bool, Default: "false", Class: Public, Phase: 1, Source: "config.py:453"},
 	{Name: "COLLECTION_MANIFEST_DIR", Kind: String, Class: ExecutableSurface, Phase: 1, Source: "config.py:459"},
 	{Name: "EMBEDDING_API", Kind: String, Default: "sidecar", Class: Public, Phase: 1, Source: "config.py:462"},
 	{Name: "EMBEDDING_SIDECAR_URL", Kind: String, Default: "http://localhost:50053", Class: ExecutableSurface, Phase: 1, Source: "config.py:463"},

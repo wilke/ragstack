@@ -50,6 +50,15 @@
 #                          guard) use it, each on its own port. Default unset =
 #                          `$PYTHON -m uvicorn ragstack.api.main:app --host
 #                          {host} --port {port}`, i.e. today's behaviour.
+#   AUTHZ_CONF_READONLY    1 → the API under test serves reads only (the Go
+#                          phase-1 API, docs/design/go-api-phase1.md 6.1 Tier
+#                          A). Its registry, ACL and job state cannot be
+#                          provisioned over HTTP, so build_readonly_state.py
+#                          writes SQLite files with the Python stores' own code
+#                          before the boot and the server is pointed at them;
+#                          provision_keyed.py is not run, and the suite runs
+#                          with `-m "not needs_write"`. Only the main boot is
+#                          affected. Default 0 = today's behaviour.
 #   RAGSTACK_IMPL          implementation name the suite's `impl` fixture
 #                          reports (default `python`). Set it together with
 #                          RAGSTACK_API_CMD (`go` for the Go API).
@@ -204,6 +213,23 @@ mkdir -p "$INGEST_ROOT"
 export RAGSTACK_CONFORMANCE_INGEST_ROOT="$INGEST_ROOT"
 
 # ---------------------------------------------------------------------------- #
+# State for a read-only implementation (AUTHZ_CONF_READONLY=1)
+# ---------------------------------------------------------------------------- #
+READONLY="${AUTHZ_CONF_READONLY:-0}"
+MARKER_ARGS=()
+if [[ "$READONLY" == "1" ]]; then
+  echo "[authz-conf] building read-only state with the Python stores ..."
+  "$PYTHON" "$HERE/build_readonly_state.py" --out "$WORK/state" \
+    > "$WORK/state.out" 2>&1 || { redact < "$WORK/state.out" >&2; exit 1; }
+  # KEY=value lines only (paths under $WORK); no keys, no secrets.
+  # shellcheck disable=SC1091
+  set -a
+  source "$WORK/state/state.env"
+  set +a
+  MARKER_ARGS=(-m "not needs_write")
+fi
+
+# ---------------------------------------------------------------------------- #
 # Boot
 # ---------------------------------------------------------------------------- #
 #   $1 port  $2 log  $3 tag  $4 pid
@@ -271,11 +297,17 @@ wait_for_health "$PORT" "$LOG" authz-conf "$SERVER_PID"
 # a vacuous P2. Revoke that one grant, as admin, and verify from P2's own
 # listing that it took. See provision_keyed.py for the two topologies that were
 # tried first and why they are worse.
+if [[ "$READONLY" == "1" ]]; then
+  # Nothing to revoke: build_readonly_state.py wrote no grant on the pointer's
+  # target, so only an admin reads it, and P2 owns and reads nothing.
+  echo "[authz-conf] read-only state in place; provision_keyed.py not run"
+else
 echo "[authz-conf] making the registry pointer's target private (P2) ..."
 "$PYTHON" "$HERE/provision_keyed.py" "http://$HOST:$PORT" \
   "$ADMIN_KEY" "$NONADMIN_KEY" "$NONADMIN_SUBJECT" "$P2_KEY" \
   > "$WORK/provision.out" 2>&1 || { redact < "$WORK/provision.out" >&2; exit 1; }
 redact < "$WORK/provision.out"
+fi
 
 echo "[authz-conf] server healthy; running conformance ($SCOPE) ..."
 cd "$HERE"
@@ -287,7 +319,7 @@ RAGSTACK_API_KEY_ADMIN="$ADMIN_KEY" \
 RAGSTACK_API_KEY_NONADMIN="$NONADMIN_KEY" \
 RAGSTACK_API_KEY_P2="$P2_KEY" \
 RAGSTACK_API_KEY_B="$B_KEY" \
-  "$PYTHON" -m pytest $SCOPE --ignore=ctl -rs "$@" > "$PYTEST_OUT" 2>&1
+  "$PYTHON" -m pytest $SCOPE --ignore=ctl -rs "${MARKER_ARGS[@]}" "$@" > "$PYTEST_OUT" 2>&1
 status=$?
 set -e
 redact < "$PYTEST_OUT"

@@ -73,6 +73,7 @@ type Settings struct {
 	ModelsRegistryFile                    string                    `env:"MODELS_REGISTRY_FILE"`
 	ModelURLAllowlist                     []string                  `env:"MODEL_URL_ALLOWLIST"`
 	CollectionManifestDir                 string                    `env:"COLLECTION_MANIFEST_DIR"`
+	CollectionNameIncludeChunk            bool                      `env:"COLLECTION_NAME_INCLUDE_CHUNK"`
 	EmbeddingAPI                          string                    `env:"EMBEDDING_API"`
 	EmbeddingSidecarURL                   string                    `env:"EMBEDDING_SIDECAR_URL"`
 	EmbeddingEndpoints                    []string                  `env:"EMBEDDING_ENDPOINTS"`
