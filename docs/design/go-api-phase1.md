@@ -579,8 +579,8 @@ when a cheap change token moves (SQLite `PRAGMA data_version`; Postgres
 before answering 404. This is required for the split-front arrangement in 6.1,
 where Python creates and Go reads. **Corrected by the registry freshness fix
 (4.4 point 2):** the token is checked on every use of the registry, not every
-`REGISTRY_RELOAD_SECONDS`, and it is file metadata under a settle rule, not
-`PRAGMA data_version`; the interval is now only the backstop re-read.
+`REGISTRY_RELOAD_SECONDS`, and it is file metadata under a settle rule plus
+the wal-index header, not `PRAGMA data_version`; the interval is now only the backstop re-read.
 
 ### 4.4 Persistence: schemas and concurrent access
 
@@ -670,51 +670,128 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
      is not applied by Go: its lookup is the snapshot behind the token check, so
      a time-based cache could only serve a collection Python just marked
      dormant, restoring or lost, or refuse one it just restored).
-   - **The token** is file metadata sampled BEFORE the read it is published
-     with: presence, inode, size, mtime and ctime of the database file and of
-     the `-wal`, plus the 32-byte `-wal` header (salts, checkpoint sequence);
-     for the JSON backend the registry file and its lifecycle sidecar. An empty
-     `-wal` counts as absent (connections create and remove it without any
-     commit). `PRAGMA data_version` is not usable: it needs a held connection.
-   - **Metadata alone is not enough; the settle rule.** Timestamps advance
-     with the kernel tick (1 to 10 ms). Two commits inside one tick can leave
-     all of the above identical: measured on tmpfs with the Python store's
-     connection handling, 1,511 of 3,000 back-to-back commits (a connection per
-     commit) and 249 of 3,000 (a restarted `-wal` overwritten in place) left
-     inode, size, both timestamps and the WAL header exactly as they were. So a
-     token is trusted as proof of "unchanged" only when it is *settled*: every
-     timestamp in it is at least 100 ms older than the moment it was sampled
-     (2.5 s when the file system stores whole seconds). A write after the
-     sampling stamps its file with the current time, later than anything
-     recorded, whichever file it reaches: a commit moves the `-wal`'s mtime; a
-     `-wal` that was since checkpointed and removed or truncated means the
-     checkpoint wrote the database file; a restore renames in another inode. A
-     token that is not settled is never trusted, so for 100 ms after a write
-     every request refreshes (single flight: one refresh at a time, and a
-     caller never shares a refresh that was already running when it arrived),
-     and once more after that.
+   - **The token** is sampled BEFORE the read it is published with. For
+     SQLite it records: presence, inode, size, mtime and ctime of the database
+     file and of the `-wal`; the 32-byte `-wal` header (salts, checkpoint
+     sequence); and the **wal-index header**: the inode of the `-shm` and the
+     first of the two 48-byte header copies at its start (`iChange`,
+     `mxFrame`, page count, running frame checksum, salts). For the JSON
+     backend: the registry file and its lifecycle sidecar. An empty `-wal`
+     counts as absent (connections create and remove it without any commit).
+     `PRAGMA data_version` is not usable: it needs a held connection.
+   - **Why the wal-index header (review finding F1).** The first version of
+     this fix recorded file metadata only and missed commits with a slow
+     fsync. A WAL commit writes its frames to the `-wal` (size and mtime move
+     there), fsyncs the `-wal` (the Python stores run with `synchronous=FULL`),
+     and only then writes the wal-index header, which is what makes the commit
+     visible to readers. A refresh that fell inside that fsync read the OLD
+     content and published it under the NEW file metadata; once those were
+     100 ms old the token was trusted and the commit was not seen until the
+     next write or the periodic reload. Measured by the reviewer with the
+     Python writer's fsync delayed under `strace`: 99 of 100 commits missed at
+     85 ms, 100 of 100 at 115 and 200 ms. The header is what a reader's view
+     is computed from, so it is now part of the token, and the guarantee no
+     longer depends on how long anything takes.
+   - **The argument.** Let T be a published settled token sampled from time
+     *a*, L the read after it, T' an equal later sample. (1) No `write()`
+     reached the database file or the `-wal` between *a* and T': a write
+     stamps its file with the current time, which either makes T unsettled or
+     is later than everything T recorded (this is the settle rule, below; it
+     is the only step that reads a clock, and it concerns timestamp
+     granularity, not durations). (2) A reader's view is a function of the
+     bytes of those two files and of the wal-index header, so with constant
+     files it moves only with the header. (3) With constant files the header
+     can move in two ways only: the one commit whose frames were all written
+     before *a* completes (`mxFrame` rises, `iChange` + 1), or the first
+     connection to open recovers it (`mxFrame` = last valid commit frame,
+     `iChange` = 0); every other change (a new commit, a WAL restart, a
+     checkpoint) writes a file. `mxFrame` never decreases under those two, so
+     the header cannot leave T's value and come back to it with a different
+     view in between: L, T and T' saw the same registry.
+   - **The settle rule (kept; needed for step 1).** Timestamps advance with
+     the kernel tick (1 to 10 ms). Two commits inside one tick by a connection
+     per commit (which is how the Python stores work: every commit is
+     checkpointed and the `-wal` and `-shm` are removed again) can leave the
+     database file's inode, size and both timestamps identical: measured on
+     tmpfs, 1,511 of 3,000 back-to-back commits. So a token is trusted as
+     proof of "unchanged" only when it is *settled*: every timestamp in it is
+     at least 100 ms older than the moment it was sampled (2.5 s when the file
+     system stores whole seconds). For 100 ms after a write every request
+     refreshes (single flight: one refresh at a time, and a caller never
+     shares a refresh that was already running when it arrived), and once more
+     after that. The margin covers clock granularity only; it is no longer
+     what covers a commit in progress.
+   - **States that are refreshed on every call** (the token is marked "in
+     flux" and never trusted): the two header copies differ (a writer is
+     between its two stores); the header is not initialised or the `-shm` is
+     shorter than a header (the first connection truncates it before
+     recovery); the `-shm` or `-wal` changed under the sample; a non-empty
+     `-wal` without a `-shm` (a writer in `locking_mode=EXCLUSIVE` keeps its
+     wal-index in heap memory where no other process can see it; no Python
+     store sets that mode; it is also the instant between the two unlinks of a
+     last close); and any token not yet settled.
+   - **Other journal modes.** No `-shm` and no (or an empty) `-wal` means no
+     connection has the database open in WAL mode, or the database is in a
+     rollback journal mode; the database file's record decides. That is
+     correct for rollback modes without further signal: the writer holds the
+     exclusive file lock from its first write to the database file until the
+     journal is gone, so a reader cannot read between "file written" and
+     "commit visible" (it waits on `busy_timeout` or fails). Tested with
+     `journal_mode=DELETE`, also under delayed fsync.
+   - **The reader's own traces.** A `mode=ro` connection still creates the
+     `-shm` (and an empty `-wal`) when it is the first to open, truncates and
+     rebuilds it, and writes read marks behind the header. None of that is in
+     the token: no size or timestamp of the `-shm` is recorded, the read marks
+     lie after the 96 bytes read, and recovering an unchanged `-wal` writes
+     the same header every time. After a write the reader refreshes at most
+     twice more (the `-shm` appeared; its own recovery reset `iChange`) and
+     then not at all: 0 refreshes in 10,000 calls in every file state tested.
    - **What it does not cover.** Timestamps must come from the clock this
      process reads: a local file system. A network file system that caches
-     attributes voids the check (WAL mode does not work there either); a
-     backward clock step larger than the margin reduces it to "missed only if
-     the commit lands on the recorded nanosecond". The periodic reload stays
-     as the backstop: every `REGISTRY_RELOAD_SECONDS` the registry is read
-     whatever the token says.
-   - **Why this is not the pre-check that step P6 removed.** That check
-     stat-ed the sidecars to decide WHETHER TO OPEN, and raced with Python
-     creating and deleting them. The token never decides that: a wrong
-     "changed" costs one refresh, the open is still its own test, and the
-     settle rule exists so that it cannot say "unchanged" wrongly. Only the
-     `-wal` is opened (read-only, 32 bytes); the database file and the `-shm`
-     are never opened for the token, because SQLite keeps POSIX locks on both
-     and closing any descriptor of a file drops the process's locks on it.
-   - **Failure.** A refresh that fails leaves the last good snapshot
-     published; it is served until the staleness bound (30 s or six reload
-     intervals; at once when the periodic reload is off) and refused with 503
-     after it. An id that snapshot lacks is answered 503, never 404, while the
-     registry cannot be confirmed current. A failing registry is re-read at
-     most every 250 ms, and an unknown id costs no read while the token is
-     unchanged, so callers cannot make the process read.
+     attributes voids step 1 (WAL mode does not work there either); a backward
+     clock step larger than the margin reduces it to "missed only if the
+     commit lands on the recorded nanosecond". Reading the header with `pread`
+     needs a file system whose `read()` sees what another process stored
+     through a shared mapping (ext4, xfs, tmpfs: every local Linux file
+     system). Removing the `-shm` of a database a process still has open hides
+     that process's commits from the token (and corrupts the database for
+     SQLite itself). The periodic reload stays as the backstop: every
+     `REGISTRY_RELOAD_SECONDS` the registry is read whatever the token says.
+   - **Why this is not the pre-check that step P6 removed, and what is
+     opened.** That check stat-ed the sidecars to decide WHETHER TO OPEN, and
+     raced with Python creating and deleting them. The token never decides
+     that: a wrong "changed" costs one refresh and the open is still its own
+     test. The `-wal` is opened read-only for 32 bytes. The `-shm` is read
+     with one 96-byte `pread` through a read-only descriptor: never mapped,
+     never locked, never written. That descriptor is KEPT between samples and
+     closed only when the path no longer names its inode, and then only at
+     the start of a refresh, before this reader opens its SQLite connection:
+     closing any descriptor of a file drops every POSIX lock the process holds
+     on it, and SQLite's are on the database file and the `-shm` (tested: an
+     in-process writer's lock survives 4,000 token checks and 80 refreshes).
+     The database file is never opened for the token.
+   - **Failure (review finding F2).** A refresh that fails leaves the last
+     good snapshot published. What is served from it:
+     1. The check of this call found the registry **changed** (the token was
+        sampled and is not the snapshot's, or the files are in flux) and the
+        refresh failed: 503 at once, for every collection id, hit or miss,
+        and for listings (`StaleError.Outdated`). No authorization or routing
+        decision rests on a snapshot Go knows to be outdated. The first
+        version served hits from it for the whole staleness bound; the
+        reviewer purged a collection, replaced the file by junk, and was
+        served the purged collection for 29.7 s.
+     2. The refresh failed and nothing says the registry changed (the token
+        could not be sampled at all, or equals the snapshot's): the snapshot
+        is served until the last successful check is older than the staleness
+        bound (30 s or six reload intervals), then 503; with the periodic
+        reload off there is no bound and it is 503 at once.
+     3. In case 2 an id the snapshot lacks is 503 at once all the same,
+        never 404.
+     `Store.Snapshot` (listings) and `Store.Lookup` apply the same rule. The
+     next call after the file is repaired is served. A failing registry is
+     re-read at most every 250 ms while its token does not move, and an
+     unknown id costs no read while the token is unchanged, so callers cannot
+     make the process read.
    - **One unservable row.** A registry row whose clients cannot be built
      (its embedding endpoint is refused by `MODEL_URL_ALLOWLIST`) answers 503
      on reads of that collection only. It stays in `GET /v1/collections` for
@@ -723,10 +800,19 @@ PROPOSAL: Go opens everything read-mostly and is never the schema owner.
      store handle that cannot be built gives a null count, as a failed count
      does. Start-up still refuses on tenant-wide misconfiguration.
    - **Measured** (tmpfs, 1,000-entry registry, `registry` package tests and
-     benchmarks): an unchanged check is 2 `stat` calls, about 8 µs; a refresh
-     about 25 ms (rows whose values did not change are not decoded again); a
-     Python writer committing 50 times a second was not slowed by 32 Go
-     readers asking back to back and never failed.
+     benchmarks): an unchanged check is 4 system calls (3 `stat`, 1 `pread`;
+     7 while the `-wal` holds frames), about 13 µs (8 µs with the 2 `stat`
+     calls of the first version); a refresh about 23 ms (rows whose values did
+     not change are not decoded again); a Python writer committing 50 times a
+     second was not slowed by 32 Go readers asking back to back and never
+     failed. The slow-fsync attack, the Python writer under `strace` with
+     every fsync delayed (`TestSlowFsyncCommits`; `TestInFlightCommitIsNotMissed`
+     is the same sequence as file states, without `strace`): delays of 85,
+     115, 200 and 1,000 ms, 300 commits each, with a held writer connection,
+     with a connection per commit, and in `journal_mode=DELETE`: 0 commits
+     missed in all twelve runs (the first version: 30 of 30 with a held
+     connection at 115 ms). Without delay, 2,500 commits each followed by 32
+     concurrent lookups, in both WAL modes: 0 wrong.
    - The ACL reader and the job reader hold no cache (one read-only open per
      call), so a grant, a revocation or a job is seen by the next request;
      tested with the Python stores as the writer.

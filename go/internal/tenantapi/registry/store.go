@@ -55,12 +55,22 @@ func ConfigFromSettings(st *settings.Settings) Config {
 }
 
 // ErrStale is returned (wrapped in a *StaleError) by Store.Snapshot and
-// Store.Lookup when the registry could not be confirmed current: the last
-// successful check is older than the staleness bound, or (periodic reload
-// disabled) the most recent refresh failed; and by Lookup for an id the
-// snapshot lacks whenever the check made for that call failed, however
-// recent the snapshot is. HANDLERS MUST MAP IT TO 503, NOT 404: a collection
-// missing from a stale registry may exist.
+// Store.Lookup when the registry could not be confirmed current. The rule:
+//
+//  1. The check of this call found the registry CHANGED (its token differs
+//     from the published snapshot's, or the files are in flux) and the
+//     refresh failed: ErrStale at once, for every id and for listings
+//     (StaleError.Outdated). Nothing is decided on a snapshot known to be
+//     outdated, however recent it is.
+//  2. The refresh failed but nothing says the registry changed (the token
+//     could not be sampled at all, or equals the snapshot's): the last good
+//     snapshot is served until the last successful check is older than the
+//     staleness bound, then ErrStale; with the periodic reload disabled
+//     there is no bound and ErrStale is immediate.
+//  3. In case 2 an id the snapshot lacks is ErrStale at once all the same.
+//
+// HANDLERS MUST MAP IT TO 503, NOT 404: a collection missing from a stale
+// registry may exist.
 var ErrStale = errors.New("collection registry is stale")
 
 // StaleError says why the registry is stale. errors.Is(err, ErrStale).
@@ -69,12 +79,30 @@ type StaleError struct {
 	Age       time.Duration // since the last successful refresh
 	Limit     time.Duration // 0 when the periodic reload is disabled
 	LastError string        // the most recent refresh failure, if any
+	// Outdated: the registry is known to have changed since the snapshot
+	// was read and could not be re-read (rule 1 of ErrStale).
+	Outdated bool
+}
+
+// outdatedError marks a refresh failure for a registry whose token was
+// sampled and differs from the published snapshot's.
+type outdatedError struct{ err error }
+
+func (e *outdatedError) Error() string { return e.err.Error() }
+func (e *outdatedError) Unwrap() error { return e.err }
+
+func isOutdated(err error) bool {
+	var oe *outdatedError
+	return errors.As(err, &oe)
 }
 
 func (e *StaleError) Error() string {
 	msg := fmt.Sprintf("collection registry %s is stale: last successful read %s ago",
 		e.Source, e.Age.Round(time.Millisecond))
-	if e.Limit > 0 {
+	if e.Outdated {
+		msg = fmt.Sprintf("collection registry %s changed and could not be re-read: last "+
+			"successful read %s ago", e.Source, e.Age.Round(time.Millisecond))
+	} else if e.Limit > 0 {
 		msg += fmt.Sprintf(" (limit %s)", e.Limit)
 	}
 	if e.LastError != "" {
@@ -205,7 +233,8 @@ type published struct {
 
 // Store serves the registry with read-your-writes freshness across
 // processes: every Snapshot and Lookup first samples the change token
-// (token.go; a few system calls, nothing opened but the -wal header) and
+// (token.go; a few system calls: three stats, the -wal header and one read
+// of the wal-index header) and
 // returns the published snapshot only when the token proves it current.
 // Otherwise it refreshes first. Refreshes are single-flight: one runs at a
 // time, and a caller that waited for one that STARTED after it arrived
@@ -319,11 +348,15 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 // replaced by an empty one on failure: the snapshot returned with an error
 // is still the last good read, for logs and health.
 //
-// A failed refresh inside the bound returns the last good snapshot with a
-// nil error (the plan's staleness bound). "Not in this snapshot" is then
-// not proof of absence; Lookup reports that case as stale.
+// A failed refresh of a registry that is not known to have changed returns
+// the last good snapshot with a nil error inside the bound (the plan's
+// staleness bound; ErrStale, rule 2). "Not in this snapshot" is then not
+// proof of absence; Lookup reports that case as stale. A failed refresh of
+// a registry known to have changed is an error at once (rule 1).
 func (s *Store) Snapshot() (*Snapshot, error) {
-	_ = s.ensure(context.Background())
+	if err := s.ensure(context.Background()); isOutdated(err) {
+		return s.cur.Load().snap, s.outdated(err)
+	}
 	return s.cur.Load().snap, s.staleErr()
 }
 
@@ -360,19 +393,31 @@ func (s *Store) unconfirmed(cause error) error {
 		LastError: cause.Error()}
 }
 
+// outdated is the error of rule 1 of ErrStale.
+func (s *Store) outdated(cause error) error {
+	return &StaleError{Source: s.src.Describe(), Limit: s.staleAfter, Outdated: true,
+		Age:       s.now().Sub(time.Unix(0, s.verifiedAt.Load())),
+		LastError: cause.Error()}
+}
+
 // Lookup returns the entry for id as of this call (see Snapshot: the token
 // is checked first, so a collection the Python API created before this call
 // is found and one it purged is not; plan 4.3.12). An id the registry lacks
 // costs no read while the token is unchanged, so unknown ids cannot be used
 // to make this process read. A non-nil error is a *StaleError and comes with
 // no entry: the caller answers 503. In particular a miss is reported as
-// stale, never as "not found", when the check for this call failed.
+// stale, never as "not found", when the check for this call failed; and so
+// is a hit when that check found the registry changed (ErrStale, rule 1): a
+// collection purged before this call is never served from the old snapshot.
 func (s *Store) Lookup(ctx context.Context, id string) (*Entry, bool, error) {
 	if id == ReservedID {
 		// The pointer name is never a row and never causes a read.
 		return nil, false, s.staleErr()
 	}
 	cerr := s.ensure(ctx)
+	if isOutdated(cerr) {
+		return nil, false, s.outdated(cerr)
+	}
 	if err := s.staleErr(); err != nil {
 		return nil, false, err
 	}
@@ -401,13 +446,20 @@ func (s *Store) markVerified() {
 // why it could not. The fast path is one token sample.
 func (s *Store) ensure(ctx context.Context) error {
 	s.checks.Add(1)
-	tok, _, err := s.src.Token(ctx)
-	if p := s.cur.Load(); err == nil && tok != "" && p.settled && tok == p.tok {
+	tok, _, terr := s.src.Token(ctx)
+	if p := s.cur.Load(); terr == nil && tok != "" && p.settled && tok == p.tok {
 		s.unchanged.Add(1)
 		s.markVerified()
 		return nil
 	}
-	return s.flight(ctx, false, false)
+	err := s.flight(ctx, false, false)
+	if err != nil && !isOutdated(err) && ctx.Err() != nil &&
+		terr == nil && tok != "" && tok != s.cur.Load().tok {
+		// No refresh was run for this caller (it gave up waiting), and its
+		// own sample says the registry changed.
+		err = &outdatedError{err}
+	}
+	return err
 }
 
 // Refresh reads the whole registry whatever the change token says and
@@ -477,8 +529,9 @@ func (s *Store) reload(ctx context.Context, force, first bool) (loaded bool, err
 	// new as its token, and a write that lands in between only makes the
 	// next check refresh once more.
 	tok, settled, terr := s.src.Token(ctx)
+	pubTok := tok // what the snapshot is published with
 	if terr != nil {
-		tok, settled = "", false
+		pubTok, settled = "", false // an incomplete sample proves nothing later
 	}
 	cur := s.cur.Load()
 	if !force && cur != nil && tok != "" {
@@ -489,7 +542,13 @@ func (s *Store) reload(ctx context.Context, force, first bool) (loaded bool, err
 			return false, s.failErr
 		}
 	}
+	// Rule 1 of ErrStale: the token was sampled and is not the published
+	// snapshot's, so the registry is known to have changed.
+	changed := terr == nil && tok != "" && cur != nil && tok != cur.tok
 	fail := func(err error) (bool, error) {
+		if changed {
+			err = &outdatedError{err}
+		}
 		s.failTok, s.failAt, s.failErr = tok, time.Now(), err
 		return true, err
 	}
@@ -506,14 +565,14 @@ func (s *Store) reload(ctx context.Context, force, first bool) (loaded bool, err
 	if cur != nil && reflect.DeepEqual(cur.snap.entries, nonNil(entries)) {
 		// Same content (a checkpoint, a reader's -shm, a write of a column
 		// this reader does not carry): keep the snapshot, move the token.
-		s.cur.Store(&published{snap: cur.snap, tok: tok, settled: settled})
+		s.cur.Store(&published{snap: cur.snap, tok: pubTok, settled: settled})
 		return true, nil
 	}
 	snap, err := newSnapshot(entries, at)
 	if err != nil {
 		return fail(err)
 	}
-	s.cur.Store(&published{snap: snap, tok: tok, settled: settled})
+	s.cur.Store(&published{snap: snap, tok: pubTok, settled: settled})
 	s.publishes.Add(1)
 	if !first {
 		s.log.Info("collection registry reloaded", "registry", s.src.Describe(), "entries", snap.Len())

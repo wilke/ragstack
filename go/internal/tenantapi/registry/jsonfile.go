@@ -45,8 +45,7 @@ func (s *jsonSource) Token(context.Context) (string, bool, error) {
 	if s.path == "" {
 		return "inline", true, nil
 	}
-	tok, settled := filesToken(s.path, lifecyclePath(s.path))
-	return tok, settled, nil
+	return filesToken(s.path, lifecyclePath(s.path))
 }
 
 func lifecyclePath(path string) string { return path + ".lifecycle.json" }

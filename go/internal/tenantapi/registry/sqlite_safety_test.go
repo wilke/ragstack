@@ -70,6 +70,20 @@ func openFilesUnder(t *testing.T, dir string) []string {
 	return out
 }
 
+// heldBesidesShm is openFilesUnder without the token's descriptor on the
+// -shm that path names now. A descriptor on a removed or replaced -shm
+// ("... (deleted)") is reported.
+func heldBesidesShm(t *testing.T, dir, path string) []string {
+	t.Helper()
+	var out []string
+	for _, f := range openFilesUnder(t, dir) {
+		if f != path+"-shm" {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // TestSQLiteReaderNeverChangesFiles (finding 1): on the wal-pending image
 // (rows only in the -wal), Open + several refreshes + Close leave the
 // database and the -wal byte-identical and the -wal in place. A mode=rw
@@ -184,9 +198,11 @@ func TestSQLiteReaderBesideLivePythonWriter(t *testing.T) {
 
 // TestSQLiteFollowsRenamedFile (finding 2): a restore renames another
 // database over the path. The next refresh serves the new content, and
-// between refreshes Go holds no descriptor on the database, its -wal or its
-// -shm (the pinned connection held all three, so a replaced file stayed
-// open and its sidecars stayed alive).
+// between refreshes Go holds no descriptor on the database or its -wal (the
+// pinned connection held them, so a replaced file stayed open and its
+// sidecars stayed alive). The one descriptor it keeps is the read-only one
+// the change token reads the wal-index header through, and only on the -shm
+// the path names NOW, never on a removed one (token.go, "What is opened").
 func TestSQLiteFollowsRenamedFile(t *testing.T) {
 	ctx := context.Background()
 
@@ -198,7 +214,7 @@ func TestSQLiteFollowsRenamedFile(t *testing.T) {
 		if s.LastGood().Len() != 2 {
 			t.Fatalf("%d entries", s.LastGood().Len())
 		}
-		if fds := openFilesUnder(t, tmp); len(fds) != 0 {
+		if fds := heldBesidesShm(t, tmp, path); len(fds) != 0 {
 			t.Fatalf("files held open between refreshes: %v", fds)
 		}
 		os.Remove(path + "-wal")
@@ -213,7 +229,7 @@ func TestSQLiteFollowsRenamedFile(t *testing.T) {
 		if err != nil || snap.Len() != 4 {
 			t.Fatalf("after the restore: %v, %d entries (want 4)", err, snap.Len())
 		}
-		if fds := openFilesUnder(t, tmp); len(fds) != 0 {
+		if fds := heldBesidesShm(t, tmp, path); len(fds) != 0 {
 			t.Errorf("files held open after the refresh: %v", fds)
 		}
 	})
@@ -236,7 +252,7 @@ func TestSQLiteFollowsRenamedFile(t *testing.T) {
 		snap := s.LastGood()
 		t.Logf("stale -wal over a renamed-in database: refresh err=%v, %d entries "+
 			"(sqlite_current alone has 4, the wal-pending image 2)", err, snap.Len())
-		if fds := openFilesUnder(t, tmp); len(fds) != 0 {
+		if fds := heldBesidesShm(t, tmp, path); len(fds) != 0 {
 			t.Errorf("files held open after the refresh: %v", fds)
 		}
 		assertFilesUnchanged(t, path, before)
@@ -324,7 +340,9 @@ func withClock(s *Store) *fakeClock {
 
 // TestStaleness (finding 4): once the file is gone or unreadable, the last
 // good snapshot stays published (never an empty registry) but Snapshot and
-// Lookup report ErrStale after the bound, and recover on the next success.
+// Lookup report ErrStale: after the bound when nothing says the registry
+// changed, at once when the token shows it did (ErrStale, rules 1 and 2);
+// and they recover on the next success.
 func TestStaleness(t *testing.T) {
 	ctx := context.Background()
 	if got := staleLimit(time.Second, 0); got != 30*time.Second {
@@ -351,20 +369,46 @@ func TestStaleness(t *testing.T) {
 			t.Fatal(err)
 		}
 		saved, _ := os.ReadFile(path)
+		// Rule 2 of ErrStale: the directory cannot be searched, so the token
+		// cannot be sampled and nothing says the registry changed.
+		if os.Geteuid() != 0 {
+			if err := os.Chmod(tmp, 0); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Refresh(ctx); err == nil {
+				t.Fatal("refresh of an unreachable registry succeeded")
+			}
+			// Within the bound: still served.
+			clk.advance(29 * time.Second)
+			snap, err := s.Snapshot()
+			if err != nil || snap.Len() != 4 {
+				t.Fatalf("within the bound: %v, %d", err, snap.Len())
+			}
+			if _, ok, err := s.Lookup(ctx, "minimal"); !ok || err != nil {
+				t.Errorf("Lookup within the bound: ok=%v err=%v", ok, err)
+			}
+			// Past it: ErrStale, with the last good snapshot.
+			clk.advance(2 * time.Second)
+			snap, err = s.Snapshot()
+			if !errors.Is(err, ErrStale) || snap == nil || snap.Len() != 4 {
+				t.Fatalf("past the bound: %v, %v", err, snap)
+			}
+			if err := os.Chmod(tmp, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.Snapshot(); err != nil {
+				t.Fatalf("reachable again: %v", err)
+			}
+		}
+		// Rule 1: the file is gone, which the token shows. Stale at once,
+		// with the last good snapshot (never an empty one).
 		os.Remove(path)
 		if err := s.Refresh(ctx); err == nil {
 			t.Fatal("refresh of a deleted registry succeeded")
 		}
-		// Within the bound: still served.
-		clk.advance(29 * time.Second)
-		if snap, err := s.Snapshot(); err != nil || snap.Len() != 4 {
-			t.Fatalf("within the bound: %v, %d", err, snap.Len())
-		}
-		// Past it: ErrStale, with the last good snapshot (never an empty one).
-		clk.advance(2 * time.Second)
 		snap, err := s.Snapshot()
 		if !errors.Is(err, ErrStale) || snap == nil || snap.Len() != 4 {
-			t.Fatalf("past the bound: %v, %v", err, snap)
+			t.Fatalf("deleted registry: %v, %v", err, snap)
 		}
 		if !strings.Contains(err.Error(), "does not exist") {
 			t.Errorf("stale error does not carry the cause: %v", err)

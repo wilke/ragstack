@@ -612,6 +612,20 @@ def session(backend: str, path: str) -> None:
                 assert holder is not None
                 holder.close()
                 holder = None
+            elif kind == "journal_mode":
+                # Leave WAL mode (no connection may be open). raw_label then
+                # commits through a rollback journal: it sets no pragma.
+                conn = sqlite3.connect(path)
+                res = conn.execute(f"PRAGMA journal_mode={op['mode']}").fetchone()[0]
+                conn.close()
+            elif kind == "hold_exclusive":
+                # A writer in EXCLUSIVE locking mode from its first access:
+                # its wal-index is heap memory, no -shm is used. It commits
+                # one UPDATE and stays open (as `holder`).
+                holder = sqlite3.connect(path)
+                holder.execute("PRAGMA locking_mode=EXCLUSIVE")
+                holder.execute("UPDATE collections SET label = ? WHERE id = ?", [op["label"], op["id"]])
+                holder.commit()
             elif kind == "checkpoint":
                 conn = holder or sqlite3.connect(path)
                 res = list(conn.execute(f"PRAGMA wal_checkpoint({op['mode']})").fetchone())

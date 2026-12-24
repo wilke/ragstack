@@ -30,7 +30,13 @@ type pySession struct {
 
 func startSession(t *testing.T, backend, path string) *pySession {
 	t.Helper()
-	cmd := generator(t, "session", "--backend", backend, "--path", path)
+	return startSessionCmd(t, generator(t, "session", "--backend", backend, "--path", path))
+}
+
+// startSessionCmd starts the session with cmd (the generator's command, or
+// that command under a wrapper).
+func startSessionCmd(t *testing.T, cmd *exec.Cmd) *pySession {
+	t.Helper()
 	stdin, _ := cmd.StdinPipe()
 	stdout, _ := cmd.StdoutPipe()
 	cmd.Stderr = os.Stderr
@@ -40,9 +46,16 @@ func startSession(t *testing.T, backend, path string) *pySession {
 	s := &pySession{t: t, stdin: stdin, out: bufio.NewScanner(stdout)}
 	s.out.Buffer(make([]byte, 1<<20), 16<<20)
 	t.Cleanup(func() {
+		// End of input ends the session; kill (by pid) only what does not.
 		stdin.Close()
-		cmd.Process.Kill()
-		cmd.Wait()
+		done := make(chan struct{})
+		go func() { cmd.Wait(); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			cmd.Process.Kill()
+			<-done
+		}
 	})
 	if !s.out.Scan() || s.out.Text() != "ready" {
 		t.Fatalf("python session did not start: %q", s.out.Text())
@@ -364,10 +377,12 @@ func TestSameTickCommitsShareAToken(t *testing.T) {
 			}
 			const commits = 3000
 			equal, trusted := 0, 0
+			probe := newWALProbe(path)
+			defer probe.reap(true)
 			for i := 0; i < commits; i++ {
-				before, settled := sqliteToken(path)
+				before, settled, _ := probe.token()
 				py.do("raw_label", "id", "a", "label", fmt.Sprintf("step %04d", i%10000))
-				after, _ := sqliteToken(path)
+				after, _, _ := probe.token()
 				if after == before {
 					equal++
 					if settled {
@@ -395,6 +410,7 @@ type fakeSource struct {
 	settled bool
 	entries []Entry
 	err     error
+	tokErr  error // Token fails: the token cannot be sampled
 	loads   atomic.Int64
 	// gate, when not nil, blocks each Load until a value arrives; entered
 	// is signalled when a Load has taken its content and is about to block.
@@ -405,6 +421,9 @@ type fakeSource struct {
 func (f *fakeSource) Token(context.Context) (string, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.tokErr != nil {
+		return "!", false, f.tokErr
+	}
 	return f.tok, f.settled, nil
 }
 
@@ -434,6 +453,12 @@ func (f *fakeSource) set(tok string, ids ...string) {
 }
 
 func openFake(t *testing.T, f *fakeSource, interval time.Duration) *Store {
+	t.Helper()
+	return openSource(t, f, interval)
+}
+
+// openSource is Open over a source the test supplies.
+func openSource(t *testing.T, f source, interval time.Duration) *Store {
 	t.Helper()
 	s := &Store{src: f, interval: interval, log: quietLog(), failGap: defaultFailGap,
 		staleAfter: staleLimit(interval, 0), now: time.Now, sem: make(chan struct{}, 1)}
@@ -537,16 +562,18 @@ func TestSingleFlight(t *testing.T) {
 	}
 }
 
-// TestFailedRefreshIsNever404: when the registry changed and cannot be read,
-// an id the last good snapshot lacks is "stale" (503), never "not found";
-// what the snapshot has is served inside the staleness bound and refused
-// past it; and a failing registry is not re-read on every request.
+// TestFailedRefreshIsNever404: when the registry cannot be read and nothing
+// says it changed (the token is the snapshot's, only not settled), an id the
+// last good snapshot lacks is "stale" (503), never "not found"; what the
+// snapshot has is served inside the staleness bound and refused past it; and
+// a failing registry is not re-read on every request. (A registry KNOWN to
+// have changed serves nothing: TestChangedAndUnreadableServesNothing.)
 func TestFailedRefreshIsNever404(t *testing.T) {
-	f := &fakeSource{tok: "T1", settled: true, entries: []Entry{{ID: "a", Collection: "c_a"}}}
+	f := &fakeSource{tok: "T1", settled: false, entries: []Entry{{ID: "a", Collection: "c_a"}}}
 	s := openFake(t, f, time.Second) // periodic reload on: 30 s bound
 	clk := withClock(s)
 	f.mu.Lock()
-	f.tok, f.err = "T2", errors.New("disk on fire")
+	f.err = errors.New("disk on fire")
 	f.mu.Unlock()
 	n := f.loads.Load()
 	for i := 0; i < 200; i++ {
@@ -593,6 +620,77 @@ func TestFailedRefreshIsNever404(t *testing.T) {
 		t.Errorf("cancelled while waiting: ok=%v err=%v", ok, err)
 	}
 	<-s.sem
+}
+
+// TestChangedAndUnreadableServesNothing (review finding F2, rule 1 of
+// ErrStale): the token moved and the refresh fails. Nothing may be decided
+// on the old snapshot: every Lookup (hit or miss) and every listing is
+// ErrStale at once, however far inside the staleness bound; a token that
+// cannot be sampled at all is rule 2 (served inside the bound); and the
+// first call after the repair is served.
+func TestChangedAndUnreadableServesNothing(t *testing.T) {
+	f := &fakeSource{tok: "T1", settled: true,
+		entries: []Entry{{ID: "a", Collection: "c_a"}, {ID: "purged", Collection: "c_p"}}}
+	s := openFake(t, f, time.Second) // 30 s bound
+	if !found(t, s, "purged") {
+		t.Fatal("setup")
+	}
+	// Python purges "purged" (the token moves) and the registry breaks.
+	f.mu.Lock()
+	f.tok, f.err = "T2", errors.New("file is not a database")
+	f.mu.Unlock()
+	n := f.loads.Load()
+	for i := 0; i < 200; i++ {
+		for _, id := range []string{"purged", "a", "never-existed"} {
+			e, ok, err := s.Lookup(context.Background(), id)
+			var se *StaleError
+			if ok || e != nil || !errors.As(err, &se) || !se.Outdated {
+				t.Fatalf("Lookup(%s) on a changed, unreadable registry: ok=%v err=%v", id, ok, err)
+			}
+		}
+		snap, err := s.Snapshot()
+		var se *StaleError
+		if !errors.As(err, &se) || !se.Outdated || !errors.Is(err, ErrStale) {
+			t.Fatalf("Snapshot on a changed, unreadable registry: %v", err)
+		}
+		if snap == nil || snap.Len() != 2 {
+			t.Fatal("the last good snapshot must still come with the error (logs, health)")
+		}
+	}
+	if got := f.loads.Load() - n; got > 3 {
+		t.Errorf("800 requests on a failing registry caused %d reads", got)
+	}
+	// A caller that gives up waiting for the refresh is refused as well.
+	s.sem <- struct{}{}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, ok, err := s.Lookup(ctx, "a"); ok || !errors.Is(err, ErrStale) {
+		t.Errorf("cancelled while the registry is known changed: ok=%v err=%v", ok, err)
+	}
+	<-s.sem
+	// The token cannot be sampled at all: rule 2, the snapshot is served
+	// inside the bound (and a miss is still stale).
+	f.mu.Lock()
+	f.tokErr = errors.New("permission denied")
+	f.mu.Unlock()
+	time.Sleep(defaultFailGap + 20*time.Millisecond)
+	if _, ok, err := s.Lookup(context.Background(), "a"); !ok || err != nil {
+		t.Errorf("unsampled token inside the bound: ok=%v err=%v", ok, err)
+	}
+	if _, ok, err := s.Lookup(context.Background(), "nope"); ok || !errors.Is(err, ErrStale) {
+		t.Errorf("a miss with an unsampled token: ok=%v err=%v", ok, err)
+	}
+	// Repaired, without the purged row: the NEXT call is served.
+	f.mu.Lock()
+	f.tokErr, f.err, f.tok = nil, nil, "T3"
+	f.entries = []Entry{{ID: "a", Collection: "c_a"}}
+	f.mu.Unlock()
+	if _, ok, err := s.Lookup(context.Background(), "purged"); ok || err != nil {
+		t.Errorf("after the repair: the purged id: ok=%v err=%v (want a plain miss)", ok, err)
+	}
+	if !found(t, s, "a") || !listed(t, s, "a") {
+		t.Error("after the repair: the remaining id is not served")
+	}
 }
 
 // TestBackstopReloadIgnoresTheToken: the periodic reload reads the registry
@@ -789,10 +887,7 @@ func BenchmarkFreshness(b *testing.B) {
 		b.Fatal(err)
 	}
 	defer s.Close()
-	for !s.cur.Load().settled {
-		time.Sleep(settleMargin + 20*time.Millisecond)
-		s.Snapshot()
-	}
+	waitQuiet(b, s)
 	b.Run("check-unchanged/Snapshot", func(b *testing.B) {
 		loads := s.Stats().Loads
 		b.ReportAllocs()

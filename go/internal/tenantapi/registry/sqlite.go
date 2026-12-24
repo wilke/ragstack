@@ -32,8 +32,9 @@ func sqliteDSN(abs string) string { return sqliteread.DSN(abs) }
 // guarantees it holds none of those files open
 // (TestSQLiteFollowsRenamedFile).
 type sqliteSource struct {
-	file *sqliteread.File
-	log  *slog.Logger
+	file  *sqliteread.File
+	probe *walProbe
+	log   *slog.Logger
 
 	mu   sync.Mutex // serialises loads
 	warn sync.Once
@@ -91,22 +92,24 @@ func openSQLite(_ context.Context, path string, allowOthers bool, log *slog.Logg
 	if err != nil {
 		return nil, err
 	}
-	return &sqliteSource{file: f, log: log}, nil
+	return &sqliteSource{file: f, probe: newWALProbe(f.Path()), log: log}, nil
 }
 
 func (s *sqliteSource) Describe() string { return "sqlite:" + s.file.Path() }
 
-// Token is the file-metadata token of token.go: the database file and the
-// -wal (stat) plus the -wal header. PRAGMA data_version would need a held
-// connection, which this reader must not have.
+// Token is the token of token.go: the database file and the -wal (stat),
+// the -wal header and the wal-index header. PRAGMA data_version would need
+// a held connection, which this reader must not have.
 func (s *sqliteSource) Token(context.Context) (string, bool, error) {
-	tok, settled := sqliteToken(s.file.Path())
-	return tok, settled, nil
+	return s.probe.token()
 }
 
 func (s *sqliteSource) Load(ctx context.Context) ([]Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// No connection of this reader is open here: the one moment it may close
+	// -shm descriptors (walProbe.reap).
+	s.probe.reap(false)
 	var entries []Entry
 	err := s.file.Read(ctx, func(ctx context.Context, tx *sql.Tx) error {
 		var err error
@@ -156,7 +159,13 @@ func (s *sqliteSource) readTx(ctx context.Context, tx *sql.Tx) ([]Entry, error) 
 	return entries, err
 }
 
-func (s *sqliteSource) Close() error { return s.file.Close() }
+func (s *sqliteSource) Close() error {
+	err := s.file.Close()
+	s.mu.Lock() // after any read in progress
+	s.probe.reap(true)
+	s.mu.Unlock()
+	return err
+}
 
 // rowIter is the part of *sql.Rows the scanner needs (an interface so a
 // later backend can supply its own rows).
