@@ -176,9 +176,9 @@ def test_no_arguments_prints_usage(tmp_path):
 
 def test_the_script_sources_nothing_and_sets_pipefail():
     text = SCRIPT.read_text()
-    code = [l for l in text.splitlines() if not l.lstrip().startswith("#")]
+    code = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
     assert "set -uo pipefail" in code
-    assert not [l for l in code if l.lstrip().startswith(("source ", ". "))]
+    assert not [line for line in code if line.lstrip().startswith(("source ", ". "))]
 
 
 def test_a_bad_later_argument_is_refused_before_any_request(tmp_path):

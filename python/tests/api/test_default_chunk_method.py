@@ -46,7 +46,10 @@ def _unconfigured(monkeypatch):
     """The global settings as a deployment that never set CHUNK_METHOD sees them."""
     monkeypatch.delenv("CHUNK_METHOD", raising=False)
     monkeypatch.setattr(settings, "chunk_method", "fixed_token")
-    monkeypatch.setattr(settings, "_chunk_method_configured", False)
+    # A pydantic private attribute lives in __pydantic_private__, not the instance
+    # __dict__: pytest >= 9.2 setattr() would record it as absent and its undo
+    # would DELETE it from the shared settings object, so patch the dict entry.
+    monkeypatch.setitem(settings.__pydantic_private__, "_chunk_method_configured", False)
 
 
 def _no_tokenizer(monkeypatch):
@@ -134,7 +137,7 @@ async def test_unloadable_tokenizer_is_503_when_fixed_token_is_configured(
     client, monkeypatch
 ):
     monkeypatch.setattr(settings, "chunk_method", "fixed_token")
-    monkeypatch.setattr(settings, "_chunk_method_configured", True)
+    monkeypatch.setitem(settings.__pydantic_private__, "_chunk_method_configured", True)
     _no_tokenizer(monkeypatch)
     r = await client.post("/v1/collections", json={"id": "refused"})
     assert r.status_code == 503, r.text
@@ -239,7 +242,7 @@ def test_boot_chunker_with_configured_fixed_token_and_no_tokenizer_fails_clearly
     """Explicit CHUNK_METHOD=fixed_token on a deployment that cannot load the
     tokenizer refuses at boot with the named error — unchanged behaviour."""
     monkeypatch.setattr(settings, "chunk_method", "fixed_token")
-    monkeypatch.setattr(settings, "_chunk_method_configured", True)
+    monkeypatch.setitem(settings.__pydantic_private__, "_chunk_method_configured", True)
     monkeypatch.setattr(settings, "chunk_max_tokens", None)
 
     def _fail(backend, *, model, **kw):

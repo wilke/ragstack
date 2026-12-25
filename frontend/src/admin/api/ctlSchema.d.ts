@@ -877,6 +877,8 @@ export interface components {
             instance: string | null;
             sif: string | null;
             extra_env: components["schemas"]["ExtraEnv"];
+            /** @description HOST directory holding this qdrant's `storage/` and `snapshots/`. Optional: ABSENT means `<tenant data_dir>/qdrant`, and that default is spelled only by absence (a row naming `<data_dir>/qdrant` explicitly is refused). Allowed only on an `exclusive` store; must be a clean absolute path that neither equals nor contains the tenant's data_dir, is not under `<data_dir>/qdrant`, and is neither inside nor contains a directory the row's own layout owns (its provisioned dirs, logs/, ui/dist, and elasticsearch/, postgres/, ui/), and no two rows may share one or nest it under another row's data_dir or qdrant dir. Left out of `required` so a row written without it loads under every deployed binary. */
+            data_dir?: string | null;
         };
         ElasticsearchStore: {
             /** @enum {string} */
@@ -935,6 +937,11 @@ export interface components {
             postgres: components["schemas"]["PostgresStore"];
             /** @description True when `new-tenant.sh` provisioned per-tenant store directories that the tenant does not use (demo runs on the shared stores). `start`/`stop` refuse to touch the dormant pair. */
             dormant_provisioned_dirs: boolean;
+            /**
+             * @description The listen address the ctl renders for the tenant's OWN (exclusive) qdrant and elasticsearch. `loopback` binds qdrant's HTTP and gRPC listeners to 127.0.0.1 (`QDRANT__SERVICE__HOST`) and elasticsearch's HTTP and transport listeners to `_local_` (127.0.0.1 and ::1, `-Enetwork.host`); `all` binds every interface (0.0.0.0) and is a deliberate operator choice. Optional: ABSENT means `loopback`, and the default is spelled by absence so a row written without it stays byte-identical. Set with `ragstack-ctl tenant set-store-bind`; effective at the store's next start (GHSA-w4w3-v9g6-hx87). A local postgres binds 127.0.0.1 regardless.
+             * @enum {string}
+             */
+            bind?: "loopback" | "all";
         };
         /** @description Public-class `tenant.env` keys and their values, verbatim. Secret-class keys are refused by name (see `PublicSettingKey`); executable-surface keys (paths, code refs, images, toolchains) may appear here but are refused by the HTTP `env-set` path, which mutates only the typed allowlist. */
         PublicSettings: {
@@ -2160,6 +2167,8 @@ export interface components {
                     instance: string | null;
                     sif: string | null;
                     extra_env: components["schemas"]["ExtraEnv"];
+                    /** @description HOST directory holding this qdrant's `storage/` and `snapshots/`. Optional: ABSENT means `<tenant data_dir>/qdrant`, and that default is spelled only by absence (a row naming `<data_dir>/qdrant` explicitly is refused). Allowed only on an `exclusive` store; must be a clean absolute path that neither equals nor contains the tenant's data_dir, is not under `<data_dir>/qdrant`, and is neither inside nor contains a directory the row's own layout owns (its provisioned dirs, logs/, ui/dist, and elasticsearch/, postgres/, ui/), and no two rows may share one or nest it under another row's data_dir or qdrant dir. Left out of `required` so a row written without it loads under every deployed binary. */
+                    data_dir?: string | null;
                 };
                 ElasticsearchStore: {
                     /** @enum {string} */
@@ -2220,6 +2229,11 @@ export interface components {
                     postgres: components["schemas"]["PostgresStore"];
                     /** @description True when `new-tenant.sh` provisioned per-tenant store directories that the tenant does not use (demo runs on the shared stores). `start`/`stop` refuse to touch the dormant pair. */
                     dormant_provisioned_dirs: boolean;
+                    /**
+                     * @description The listen address the ctl renders for the tenant's OWN (exclusive) qdrant and elasticsearch. `loopback` binds qdrant's HTTP and gRPC listeners to 127.0.0.1 (`QDRANT__SERVICE__HOST`) and elasticsearch's HTTP and transport listeners to `_local_` (127.0.0.1 and ::1, `-Enetwork.host`); `all` binds every interface (0.0.0.0) and is a deliberate operator choice. Optional: ABSENT means `loopback`, and the default is spelled by absence so a row written without it stays byte-identical. Set with `ragstack-ctl tenant set-store-bind`; effective at the store's next start (GHSA-w4w3-v9g6-hx87). A local postgres binds 127.0.0.1 regardless.
+                     * @enum {string}
+                     */
+                    bind?: "loopback" | "all";
                 };
                 /** @description WHERE a secret-class key lives — never its value. */
                 SecretRef: {

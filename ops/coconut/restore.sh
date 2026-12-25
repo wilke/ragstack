@@ -86,7 +86,10 @@ set -uo pipefail
 RUN=${RUN:-/rag/backups/reboot-2026-09-10}
 LOG=$RUN/logs; PIDS=$RUN/pids
 mkdir -p "$LOG" "$PIDS"
-IMG=/rag/apptainer/images
+# RESTORE_IMG_DIR exists for the dry-run tests (a host without /rag has no
+# SIFs, and start_instance checks the file exists before printing the plan);
+# unset, as on every real boot, it is the historical path.
+IMG=${RESTORE_IMG_DIR:-/rag/apptainer/images}
 DATA=/rag/data
 DRY=0; ONLY=""; SKIP=""; PROXY=0; TENANT=""
 REGISTRY=${REGISTRY:-$DATA/tenants/registry.json}

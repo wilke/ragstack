@@ -273,6 +273,27 @@ requires_shell = pytest.mark.skipif(
 )
 
 
+def _fake_images(tmp_path: Path) -> Path:
+    """Empty stand-ins for the SIFs the plan names.
+
+    ``start_instance`` only checks that the image file EXISTS before printing
+    the plan; under ``--dry-run`` it is never executed. Pointing the registry
+    rows and ``RESTORE_IMG_DIR`` here keeps the dry run off this host's
+    ``/rag/apptainer/images`` — absent on a CI runner.
+    """
+    images = tmp_path / "images"
+    images.mkdir(exist_ok=True)
+    for name in ("qdrant", "elasticsearch", "neo4j", "postgres", "redis"):
+        (images / f"{name}.sif").touch()
+    return images
+
+
+def _env(tmp_path: Path, **extra: str) -> dict[str, str]:
+    """The dry run's environment: this test's RUN dir and fake image dir."""
+    return dict(os.environ, RUN=str(tmp_path / "run"),
+                RESTORE_IMG_DIR=str(_fake_images(tmp_path)), **extra)
+
+
 def _synthetic_registry(tmp_path: Path) -> Path:
     """A two-tenant registry: one this account owns, one handed over.
 
@@ -298,7 +319,7 @@ def _synthetic_registry(tmp_path: Path) -> Path:
                 "ui": {"mode": "external", "port": 25810, "base": "/ragstack/alpha/ui/"},
                 "stores": {
                     "qdrant": {"ownership": "exclusive", "instance": "qdrant-alpha",
-                               "sif": "/rag/apptainer/images/qdrant.sif"},
+                               "sif": str(_fake_images(tmp_path) / "qdrant.sif")},
                     "elasticsearch": {"ownership": "shared", "instance": None},
                     "postgres": {"kind": "sqlite"},
                 },
@@ -325,7 +346,7 @@ def _synthetic_registry(tmp_path: Path) -> Path:
 
 def _dry_run(tmp_path: Path, *args: str) -> subprocess.CompletedProcess[str]:
     registry = _synthetic_registry(tmp_path)
-    env = dict(os.environ, REGISTRY=str(registry), RUN=str(tmp_path / "run"))
+    env = _env(tmp_path, REGISTRY=str(registry))
     return subprocess.run(
         ["bash", str(OPS / "restore.sh"), "--dry-run", *args],
         capture_output=True, text=True, env=env, timeout=120,
@@ -429,7 +450,7 @@ def _heap_registry(tmp_path: Path, owner: str) -> Path:
 
 
 def _stores_dry_run(registry: Path, tmp_path: Path) -> str:
-    env = dict(os.environ, REGISTRY=str(registry), RUN=str(tmp_path / "run"))
+    env = _env(tmp_path, REGISTRY=str(registry))
     out = subprocess.run(
         ["bash", str(OPS / "restore.sh"), "--dry-run", "--tenant", "solo", "--only", "stores"],
         capture_output=True, text=True, env=env, timeout=120,
@@ -528,7 +549,7 @@ def test_a_handed_over_tenant_is_not_a_failure(tmp_path):
     """``--tenant`` naming a row the control plane owns is the system working:
     the script says so and exits 0. Only a name nobody knows is a failure."""
     registry = _synthetic_registry(tmp_path)
-    env = dict(os.environ, REGISTRY=str(registry), RUN=str(tmp_path / "run"))
+    env = _env(tmp_path, REGISTRY=str(registry))
     out = subprocess.run(
         ["bash", str(OPS / "restore.sh"), "--dry-run", "--tenant", "beta"],
         capture_output=True, text=True, env=env, timeout=120,
@@ -551,7 +572,7 @@ def test_pre_reboot_reports_a_refusal_as_a_failure(tmp_path):
     with a tenant still writing. An unknown --tenant is the cheapest way to
     reach a non-zero exit without signalling anything."""
     registry = _synthetic_registry(tmp_path)
-    env = dict(os.environ, REGISTRY=str(registry), RUN=str(tmp_path / "run"))
+    env = _env(tmp_path, REGISTRY=str(registry))
     out = subprocess.run(
         ["bash", str(OPS / "pre-reboot.sh"), "--dry-run", "--tenant", "nosuch"],
         capture_output=True, text=True, env=env, timeout=120,
@@ -587,10 +608,14 @@ def test_a_tenant_mid_handover_is_skipped_by_a_fleet_run_and_started_by_name(tmp
     doc = json.loads(registry.read_text())
     doc["tenants"]["alpha"]["state"] = "handover"
     registry.write_text(json.dumps(doc))
-    env = dict(os.environ, REGISTRY=str(registry), RUN=str(tmp_path / "run"))
+    env = _env(tmp_path, REGISTRY=str(registry))
 
+    # Fleet-wide (no --tenant), narrowed to the three groups a tenant is made
+    # of: preflight and the host groups check this host's mounts, GPUs and
+    # remote model endpoints, which is not what this test is about and which a
+    # CI runner does not have.
     fleet = subprocess.run(
-        ["bash", str(OPS / "restore.sh"), "--dry-run"],
+        ["bash", str(OPS / "restore.sh"), "--dry-run", "--only", "stores,apis,uis"],
         capture_output=True, text=True, env=env, timeout=120,
     )
     text = fleet.stdout + fleet.stderr
@@ -622,7 +647,7 @@ def test_a_tenant_mid_handover_is_skipped_by_a_fleet_run_and_started_by_name(tmp
 def _qdrant_registry(tmp_path: Path, data_dir: str | None, postgres_local: bool = False) -> Path:
     data = tmp_path / "data" / "qd"
     qdrant: dict[str, object] = {"ownership": "exclusive", "instance": "qdrant-unittest",
-                                 "sif": "/rag/apptainer/images/qdrant.sif"}
+                                 "sif": str(_fake_images(tmp_path) / "qdrant.sif")}
     if data_dir is not None:
         qdrant["data_dir"] = data_dir
     reg = {
@@ -665,7 +690,7 @@ def _qdrant_dry_run(tmp_path: Path, registry: Path, *args: str,
     fake = stub / "apptainer"
     fake.write_text('#!/bin/sh\necho "INSTANCE NAME    PID    IP    IMAGE"\n')
     fake.chmod(0o755)
-    env = dict(os.environ, REGISTRY=str(registry), RUN=str(tmp_path / "run"),
+    env = _env(tmp_path, REGISTRY=str(registry),
                PATH=f"{stub}:{os.environ.get('PATH', '')}",
                STORES_ENV=stores_env or str(tmp_path / "no-stores.env"))
     env.pop("SHARED_QDRANT_DIR", None)

@@ -279,7 +279,7 @@ def _probes(http=None, listeners=(), cmdlines=None, parents=None, gpus=None,
     http = http or {}
     return ct.Probes(
         http=lambda url, timeout: http.get(url),
-        listeners=lambda: [ct.Listener(*l) for l in listeners],
+        listeners=lambda: [ct.Listener(*entry) for entry in listeners],
         cmdlines=lambda: dict(cmdlines or {}),
         parents=lambda: dict(parents or {}),
         gpu_apps=lambda: gpus,
@@ -290,19 +290,19 @@ def _probes(http=None, listeners=(), cmdlines=None, parents=None, gpus=None,
 
 def _healthy(**over):
     """Everything in FIXTURE as it should be."""
-    kw = dict(
-        http={"http://127.0.0.1:25901/ok": 200, "http://127.0.0.1:9101/v1/models": 200,
-              "http://far.example:8100/healthz": 200},
-        listeners=[(25901, 1000, 11), (25902, 1000, 12), (25904, 1000, 14),
-                   (25905, 1000, 15), (9101, 1000, 21)],
-        cmdlines={31: "./bin/gowe-worker-prod --name a1 --group alpha",
-                  32: "./bin/gowe-worker-prod --name a2 --group alpha",
-                  33: "./bin/gowe-worker-prod --name a3 --group alpha",
-                  41: "./bin/gowe-worker-prod --name cpu-worker-1",
-                  42: "./bin/gowe-worker-prod --name cpu-multi-1"},
-        parents={12: 1, 120: 12, 21: 1, 210: 21},
-        gpus={120: {3}, 210: {3}},
-    )
+    kw = {
+        "http": {"http://127.0.0.1:25901/ok": 200, "http://127.0.0.1:9101/v1/models": 200,
+                 "http://far.example:8100/healthz": 200},
+        "listeners": [(25901, 1000, 11), (25902, 1000, 12), (25904, 1000, 14),
+                       (25905, 1000, 15), (9101, 1000, 21)],
+        "cmdlines": {31: "./bin/gowe-worker-prod --name a1 --group alpha",
+                      32: "./bin/gowe-worker-prod --name a2 --group alpha",
+                      33: "./bin/gowe-worker-prod --name a3 --group alpha",
+                      41: "./bin/gowe-worker-prod --name cpu-worker-1",
+                      42: "./bin/gowe-worker-prod --name cpu-multi-1"},
+        "parents": {12: 1, 120: 12, 21: 1, 210: 21},
+        "gpus": {120: {3}, 210: {3}},
+    }
     kw.update(over)
     return _probes(**kw)
 
@@ -521,7 +521,7 @@ def test_restore_falls_back_to_built_in_values(tmp_path, broken):
     assert "SFR ports: compose.yaml not usable" in text, text
     assert "GoWe worker counts: compose.yaml not usable" in text, text
     assert "using the built-in value" in text
-    for port, gpu in zip(range(9001, 9007), range(6)):
+    for port in range(9001, 9007):
         assert f"--port {port}" in text, text
     assert "CUDA_VISIBLE_DEVICES=5" in text
     assert "server :8091 + 18 workers" in text

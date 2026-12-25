@@ -214,6 +214,22 @@ def _doi_enrichment_off(monkeypatch):
         monkeypatch.setattr(settings, "doi_enrichment_enabled", False)
 
 
+@pytest.fixture(autouse=True)
+def _no_qdrant_version_probe(monkeypatch):
+    """Constructing a qdrant client starts a thread that GETs ``/`` on its URL
+    to compare versions. Offline tests build clients against the settings
+    default (``http://localhost:6333``) without meaning to talk to it; on a
+    host where that port is a real Qdrant the probe reaches it, and on any
+    other host it only warns. No test asserts on the probe, so none runs it."""
+    try:
+        from qdrant_client import async_qdrant_remote, qdrant_remote
+    except ImportError:            # the [vector] extra is not installed
+        return
+    for cls in (async_qdrant_remote.AsyncQdrantRemote, qdrant_remote.QdrantRemote):
+        if hasattr(cls, "_check_compatibility"):
+            monkeypatch.setattr(cls, "_check_compatibility", lambda *a, **k: None)
+
+
 #: Database names a deployment uses, which ``pg_test_dsn`` refuses outright:
 #: ``ragstack`` is ``POSTGRES_DB`` in ``deploy/docker-compose.infra.yml`` and
 #: ``apptainer/up.sh`` and the database in ``config.py``'s ``postgres_dsn``
