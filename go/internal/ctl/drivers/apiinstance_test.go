@@ -581,6 +581,40 @@ func TestFakeAPIInstanceBindsItsPortFromTheArgv(t *testing.T) {
 	}
 }
 
+// A STORE instance the fixture never bound binds the port its spec names, the
+// way render.StoreArgv spells it per store, so a store of a tenant created
+// after the driver set was built answers a start's port wait (#770).
+func TestFakeStoreInstancesBindTheirPortFromTheSpec(t *testing.T) {
+	ctx := context.Background()
+	f := NewFake(FakeOptions{})
+	specs := []struct {
+		spec jobs.InstanceSpec
+		port int
+	}{
+		{jobs.InstanceSpec{Name: "qdrant-fresh", SIF: "/s/qdrant.sif",
+			Env: map[string]string{"QDRANT__SERVICE__HTTP_PORT": "24320", "QDRANT__SERVICE__GRPC_PORT": "24321"}}, 24320},
+		{jobs.InstanceSpec{Name: "elasticsearch-fresh", SIF: "/s/es.sif",
+			Args: []string{"eswrapper", "-Ehttp.port=24323", "-Etransport.port=24324"}}, 24323},
+		{jobs.InstanceSpec{Name: "postgres-fresh", SIF: "/s/pg.sif",
+			Args: []string{"postgres", "-c", "port=24325"}}, 24325},
+	}
+	for _, c := range specs {
+		if err := f.Instances().Run(ctx, c.spec); err != nil {
+			t.Fatal(err)
+		}
+		var pid int
+		list, _ := f.Instances().List(ctx, jobs.ListOptions{})
+		for _, in := range list {
+			if in.Name == c.spec.Name {
+				pid = in.PID
+			}
+		}
+		if ok, err := f.Proc().InstanceOwnsPort(ctx, pid, c.port); err != nil || !ok {
+			t.Errorf("%s: InstanceOwnsPort(:%d) = %v, %v; want true", c.spec.Name, c.port, ok, err)
+		}
+	}
+}
+
 // ---------------------------------------------------------------- Checkout
 
 const keyGitCheckout = `
