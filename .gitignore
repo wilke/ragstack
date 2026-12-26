@@ -109,3 +109,6 @@ docs/experiments/
 # A stray `go build ./cmd/ragstack-ctl` run from go/ (make build-ctl writes go/bin/ragstack-ctl).
 # It was tracked from PR-A (eb41858) until #715.
 /go/ragstack-ctl
+
+# Claude Code agent worktrees are local checkouts, never tracked
+.claude/worktrees/
