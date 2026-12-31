@@ -43,6 +43,8 @@ from tests.unit.test_neo4j_store import _FakeDriver, _FakeGraphDatabase
 
 COL = "corpus_x"
 TENANT = "public"
+#: The read scope the query router builds for TENANT (scope_filters).
+SCOPE = {"tenant_id": [TENANT]}
 
 EVIDENCE_FIELDS = ("evidence", "chunk_id", "derived_by", "confidence", "subject_id", "object_id")
 
@@ -436,7 +438,8 @@ async def _fixture(stamped: bool) -> tuple[InMemoryVectorStore, InMemoryTextInde
 
 
 async def _run(retriever: HybridRetriever) -> str:
-    out = await retriever.retrieve("Alice", top_k=5, use_graph=True, tenant_id=TENANT)
+    out = await retriever.retrieve("Alice", top_k=5, use_graph=True, tenant_id=TENANT,
+                                   filters=SCOPE)
     return json.dumps([json.loads(s.model_dump_json()) for s in out], sort_keys=True)
 
 
@@ -470,13 +473,15 @@ async def test_floor_2_drops_llm_triple_and_keeps_tool_verified_one():
 
     lenient = HybridRetriever(vs, ti, _FakeEmbedder(), graph_store=gs, collection=COL,
                               graph_min_confidence=0)
-    got = await lenient.retrieve("Alice", top_k=10, use_graph=True, tenant_id=TENANT)
+    got = await lenient.retrieve("Alice", top_k=10, use_graph=True, tenant_id=TENANT,
+                                 filters=SCOPE)
     assert {s.chunk.content for s in got} == {
         "Alice knows Bob", "Alice member_of Legacy", "Alice works_at Acme"}
 
     strict = HybridRetriever(vs, ti, _FakeEmbedder(), graph_store=gs, collection=COL,
                              graph_min_confidence=2)
-    got = await strict.retrieve("Alice", top_k=10, use_graph=True, tenant_id=TENANT)
+    got = await strict.retrieve("Alice", top_k=10, use_graph=True, tenant_id=TENANT,
+                                filters=SCOPE)
     assert [s.chunk.content for s in got] == ["Alice works_at Acme"]
 
 
@@ -484,7 +489,8 @@ async def test_floor_from_settings_applies_when_not_passed(monkeypatch):
     monkeypatch.setattr(settings, "graph_min_confidence", 2)
     vs, ti, gs = await _fixture(stamped=True)      # all three are llm/1
     r = HybridRetriever(vs, ti, _FakeEmbedder(), graph_store=gs, collection=COL)
-    got = await r.retrieve("Alice", top_k=5, use_graph=True, tenant_id=TENANT)
+    got = await r.retrieve("Alice", top_k=5, use_graph=True, tenant_id=TENANT,
+                           filters=SCOPE)
     assert not any(s.chunk.id.startswith("graph-") for s in got)
 
 

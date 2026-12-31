@@ -822,7 +822,10 @@ paths:
             type: string
       responses:
         "200":
-          description: List of documents
+          description: >-
+            List of documents. Empty when nothing visible is indexed, when the
+            collection's text index does not exist yet, and when the text index
+            cannot be reached (timeout, unreachable, 5xx).
           headers:
             X-Next-Cursor:
               description: >-
@@ -870,7 +873,10 @@ paths:
             (`max_collections`) is met and no active collection can be evicted
             to make room — so the restore is NOT submitted, the row stays
             `dormant`, and the message names the reason; retry after
-            `Retry-After`.
+            `Retry-After`. OR the text index refused the listing request
+            (401/403 or another 4xx other than 400): detail
+            `document listing unavailable: the text index rejected the request
+            (fail closed)`, with no `Retry-After`.
           headers:
             Retry-After:
               description: >-

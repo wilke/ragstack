@@ -18,7 +18,7 @@ async def test_vector_store_upsert_and_search():
     chunk = _chunk("c1")
     chunk.embedding = [1.0, 0.0]
     await store.upsert([chunk])
-    results = await store.search([1.0, 0.0], top_k=5)
+    results = await store.search([1.0, 0.0], top_k=5, unscoped=True)
     assert len(results) == 1
     assert results[0].chunk.id == "c1"
     assert results[0].score == pytest.approx(1.0)
@@ -30,7 +30,7 @@ async def test_vector_store_returns_empty_for_no_embeddings():
     chunk = _chunk("c1")
     # No embedding set
     await store.upsert([chunk])
-    results = await store.search([1.0, 0.0])
+    results = await store.search([1.0, 0.0], unscoped=True)
     assert results == []
 
 
@@ -41,7 +41,7 @@ async def test_vector_store_delete():
     chunk.embedding = [1.0, 0.0]
     await store.upsert([chunk])
     await store.delete("doc1")
-    results = await store.search([1.0, 0.0])
+    results = await store.search([1.0, 0.0], unscoped=True)
     assert results == []
 
 
@@ -55,7 +55,7 @@ async def test_vector_store_metadata_filter():
     c2.embedding = [1.0, 0.0]
     c2.metadata = {"lang": "fr"}
     await store.upsert([c1, c2])
-    results = await store.search([1.0, 0.0], filters={"lang": "en"})
+    results = await store.search([1.0, 0.0], filters={"lang": "en"}, unscoped=True)
     assert len(results) == 1
     assert results[0].chunk.id == "c1"
 

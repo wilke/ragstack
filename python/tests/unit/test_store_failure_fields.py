@@ -35,6 +35,8 @@ from ragstack.stores.errors import (  # noqa: E402
 )
 from ragstack.stores.qdrant import QdrantVectorStore  # noqa: E402
 
+SCOPE = {"tenant_id": ["acme", "public"]}
+
 
 class _FailingClient:
     def __init__(self, exc: Exception) -> None:
@@ -52,7 +54,7 @@ def _store(exc: Exception, timeout: int | None = 30) -> QdrantVectorStore:
 
 async def _fail(exc: Exception, timeout: int | None = 30) -> StoreUnavailable:
     with pytest.raises(StoreUnavailable) as ei:
-        await _store(exc, timeout).search([0.1, 0.2], top_k=3)
+        await _store(exc, timeout).search([0.1, 0.2], top_k=3, filters=SCOPE)
     return ei.value
 
 

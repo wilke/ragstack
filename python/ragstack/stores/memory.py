@@ -81,7 +81,18 @@ class InMemoryVectorStore:
         query_vector: list[float],
         top_k: int = 5,
         filters: dict[str, Any] | None = None,
+        *,
+        unscoped: bool = False,
     ) -> list[ScoredChunk]:
+        """Cosine top-k under ``filters``. Same scope rule as
+        ``QdrantVectorStore.search``: a non-empty ``tenant_id`` filter, or an
+        explicit ``unscoped=True``; otherwise ``ValueError``."""
+        if not unscoped and not (filters or {}).get("tenant_id"):
+            raise ValueError(
+                "InMemoryVectorStore.search requires a non-empty tenant_id filter "
+                "(or unscoped=True); an unscoped search would return chunks across "
+                "all tenants"
+            )
         candidates = self._chunks
         if filters:
             candidates = [c for c in candidates if _matches(c, filters)]

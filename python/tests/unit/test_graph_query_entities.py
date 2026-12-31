@@ -30,6 +30,8 @@ from ragstack.retrieval.retriever import GRAPH_QUERY_STOPWORDS, HybridRetriever,
 from ragstack.stores import InMemoryGraphStore, InMemoryTextIndex, InMemoryVectorStore
 
 TENANT = "alice"
+#: The read scope the query router builds for TENANT (scope_filters).
+SCOPE = {"tenant_id": [TENANT, "public"]}
 X = "corpus_x"
 Y = "corpus_y"
 
@@ -99,7 +101,8 @@ def _retriever(store, *, collection=X, **kw) -> HybridRetriever:
 
 
 async def _run(retriever: HybridRetriever, query: str) -> str:
-    out = await retriever.retrieve(query, top_k=10, use_graph=True, tenant_id=TENANT)
+    out = await retriever.retrieve(query, top_k=10, use_graph=True, tenant_id=TENANT,
+        filters=SCOPE)
     return json.dumps([json.loads(s.model_dump_json()) for s in out], sort_keys=True)
 
 
@@ -137,7 +140,8 @@ async def test_single_word_query_is_byte_identical_to_main():
 async def test_two_entities_union_their_neighbourhoods():
     store = await _store()
     got = await _retriever(store).retrieve(
-        "does warfarin interact with aspirin", top_k=10, use_graph=True, tenant_id=TENANT)
+        "does warfarin interact with aspirin", top_k=10, use_graph=True, tenant_id=TENANT,
+        filters=SCOPE)
     assert _contents(got) == {
         "Aspirin inhibits platelet aggregation",
         "Aspirin interacts_with Warfarin",          # shared by both — once
@@ -152,7 +156,8 @@ async def test_two_entities_union_their_neighbourhoods():
 async def test_no_matching_entity_gives_empty_leg_and_no_neighbourhood_call():
     store = await _store()
     got = await _retriever(store).retrieve(
-        "how tall is the eiffel tower", top_k=10, use_graph=True, tenant_id=TENANT)
+        "how tall is the eiffel tower", top_k=10, use_graph=True, tenant_id=TENANT,
+        filters=SCOPE)
     assert got == []
     assert len(store.match_calls) == 1          # one indexed lookup, in scope
     assert store.match_calls[0][1:] == (TENANT, X)
@@ -162,7 +167,8 @@ async def test_no_matching_entity_gives_empty_leg_and_no_neighbourhood_call():
 @pytest.mark.parametrize("query", ["", "   ", "?!.,;", "—"])
 async def test_query_with_no_tokens_makes_no_store_call_at_all(query):
     store = await _store()
-    got = await _retriever(store).retrieve(query, top_k=10, use_graph=True, tenant_id=TENANT)
+    got = await _retriever(store).retrieve(query, top_k=10, use_graph=True, tenant_id=TENANT,
+        filters=SCOPE)
     assert got == []
     assert store.match_calls == []
     assert store.neighborhood_calls == []
@@ -171,7 +177,8 @@ async def test_query_with_no_tokens_makes_no_store_call_at_all(query):
 async def test_matching_is_case_insensitive_and_ignores_punctuation():
     store = await _store()
     got = await _retriever(store).retrieve(
-        "ASPIRIN, and WARFARIN?", top_k=10, use_graph=True, tenant_id=TENANT)
+        "ASPIRIN, and WARFARIN?", top_k=10, use_graph=True, tenant_id=TENANT,
+        filters=SCOPE)
     assert "Warfarin treats thrombosis" in _contents(got)
     assert "Aspirin interacts_with Warfarin" in _contents(got)
     assert store.neighborhood_calls == ["aspirin", "warfarin"]
@@ -181,7 +188,7 @@ async def test_three_gram_entity_matches_as_one_and_ranks_first():
     store = await _store()
     got = await _retriever(store).retrieve(
         "does aspirin lower myocardial infarction risk", top_k=10, use_graph=True,
-        tenant_id=TENANT)
+        tenant_id=TENANT, filters=SCOPE)
     # Longest match first, then query order.
     assert store.neighborhood_calls == ["myocardial infarction risk", "aspirin"]
     assert "myocardial infarction risk raised_by smoking" in _contents(got)
@@ -203,7 +210,8 @@ async def test_cap_at_five_entities_longest_first_then_query_order():
         ])
     ])
     query = "alpha beta gamma delta epsilon"
-    got = await _retriever(store).retrieve(query, top_k=50, use_graph=True, tenant_id=TENANT)
+    got = await _retriever(store).retrieve(query, top_k=50, use_graph=True, tenant_id=TENANT,
+        filters=SCOPE)
     # 8 entities match; only 5 neighbourhoods are fetched: the 3-gram, the two
     # 2-grams (query order), then the 1-grams in query order until the cap.
     assert store.neighborhood_calls == [
@@ -216,7 +224,8 @@ async def test_entity_cap_and_ngram_max_are_configurable():
     store = _SpyStore()
     await store.add_triples([_t(n, "is_a", "x") for n in ["ax", "bx", "cx", "bx cx"]])
     r = _retriever(store, graph_query_entity_max=2, graph_query_ngram_max=1)
-    await r.retrieve("ax bx cx", top_k=10, use_graph=True, tenant_id=TENANT)
+    await r.retrieve("ax bx cx", top_k=10, use_graph=True, tenant_id=TENANT,
+        filters=SCOPE)
     # ngram_max=1: "bx cx" is never a candidate; entity_max=2: only the first two.
     assert store.neighborhood_calls == ["ax", "bx"]
 
@@ -227,7 +236,8 @@ async def test_defaults_come_from_settings_at_query_time(monkeypatch):
     r = _retriever(store)
     assert r.graph_query_entity_max is None and r.graph_query_ngram_max is None
     monkeypatch.setattr(settings, "graph_query_entity_max", 1)
-    await r.retrieve("ax bx cx", top_k=10, use_graph=True, tenant_id=TENANT)
+    await r.retrieve("ax bx cx", top_k=10, use_graph=True, tenant_id=TENANT,
+        filters=SCOPE)
     assert store.neighborhood_calls == ["ax"]
 
 
@@ -238,7 +248,8 @@ async def test_defaults_come_from_settings_at_query_time(monkeypatch):
 async def test_entity_in_another_collection_or_tenant_does_not_match():
     store = await _store()
     got = await _retriever(store).retrieve(
-        "ibuprofen or clopidogrel with aspirin", top_k=10, use_graph=True, tenant_id=TENANT)
+        "ibuprofen or clopidogrel with aspirin", top_k=10, use_graph=True, tenant_id=TENANT,
+        filters=SCOPE)
     # Ibuprofen lives in corpus_y, Clopidogrel belongs to bob: neither is an
     # entity in (alice, corpus_x), so neither costs a neighbourhood call.
     assert store.neighborhood_calls == ["aspirin"]
@@ -249,7 +260,8 @@ async def test_entity_in_another_collection_or_tenant_does_not_match():
 async def test_unscoped_retriever_matches_across_collections():
     store = await _store()
     got = await _retriever(store, collection=None).retrieve(
-        "ibuprofen with aspirin", top_k=10, use_graph=True, tenant_id=TENANT)
+        "ibuprofen with aspirin", top_k=10, use_graph=True, tenant_id=TENANT,
+        filters=SCOPE)
     assert store.neighborhood_calls == ["ibuprofen", "aspirin"]
     assert "Ibuprofen is_a NSAID" in _contents(got)
 
@@ -304,7 +316,8 @@ async def test_leg_still_rechecks_tenant_collection_and_confidence():
             ]
 
     got = await _retriever(_Leaky(), graph_min_confidence=2).retrieve(
-        "aspirin", top_k=10, use_graph=True, tenant_id=TENANT)
+        "aspirin", top_k=10, use_graph=True, tenant_id=TENANT,
+        filters=SCOPE)
     assert _contents(got) == {"Aspirin verified fact"}
 
 
@@ -348,7 +361,8 @@ async def test_stopword_entities_in_scope_do_not_eat_cap_slots():
         _t("the", "is_a", "junk"), _t("of", "is_a", "junk"), _t("aspirin", "is_a", "NSAID"),
     ])
     got = await _retriever(store).retrieve(
-        "the role of aspirin in the heart", top_k=10, use_graph=True, tenant_id=TENANT)
+        "the role of aspirin in the heart", top_k=10, use_graph=True, tenant_id=TENANT,
+        filters=SCOPE)
     assert store.neighborhood_calls == ["aspirin"]
     assert _contents(got) == {"aspirin is_a NSAID"}
 

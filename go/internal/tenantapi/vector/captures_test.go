@@ -133,7 +133,8 @@ type recorder struct {
 	srv  *httptest.Server
 	mu   sync.Mutex
 	got  []capturedRequest
-	// failExact makes the exact count of this collection answer 500.
+	// failExact makes the exact count of this collection answer as Qdrant
+	// does when the count's ?timeout= expires (500, "... timed out ...").
 	failExact string
 	// reply overrides the canned answer when set.
 	reply func(w http.ResponseWriter, r *http.Request, body []byte) bool
@@ -164,8 +165,8 @@ func newRecorder(t *testing.T, name string) *recorder {
 			io.WriteString(w, `{"status":"ok","time":0,"result":{"points":[]}}`)
 		case strings.HasSuffix(p, "/points/count"):
 			if rec.failExact != "" && strings.Contains(p, rec.failExact) && strings.Contains(string(body), `"exact":true`) {
-				w.WriteHeader(500)
-				io.WriteString(w, `{"status":{"error":"boom"},"time":0}`)
+				w.WriteHeader(http.StatusInternalServerError)
+				io.WriteString(w, qdrantCountTimeoutBody)
 				return
 			}
 			io.WriteString(w, `{"status":"ok","time":0,"result":{"count":7}}`)

@@ -18,6 +18,8 @@ from ragstack.stores import qdrant as qdrant_mod  # noqa: E402
 from ragstack.stores.errors import StoreUnavailable  # noqa: E402
 from ragstack.stores.qdrant import QdrantVectorStore  # noqa: E402
 
+SCOPE = {"tenant_id": ["acme", "public"]}
+
 
 class _TimingOutClient:
     def __init__(self, exc: Exception) -> None:
@@ -37,7 +39,7 @@ def _store(exc: Exception, timeout: int | None = 30) -> QdrantVectorStore:
 async def test_read_timeout_becomes_store_unavailable_with_the_reason():
     exc = ResponseHandlingException(httpx.ReadTimeout("timed out"))
     with pytest.raises(StoreUnavailable) as ei:
-        await _store(exc).search([0.1, 0.2], top_k=3)
+        await _store(exc).search([0.1, 0.2], top_k=3, filters=SCOPE)
     err = ei.value
     assert err.store == "qdrant"
     msg = str(err)
@@ -52,7 +54,7 @@ async def test_read_timeout_becomes_store_unavailable_with_the_reason():
 async def test_server_side_error_also_becomes_store_unavailable():
     exc = UnexpectedResponse(status_code=503, reason_phrase="Service Unavailable", content=b"busy", headers=None)
     with pytest.raises(StoreUnavailable) as ei:
-        await _store(exc).search([0.1, 0.2], top_k=3)
+        await _store(exc).search([0.1, 0.2], top_k=3, filters=SCOPE)
     assert "503" in str(ei.value) or "Service Unavailable" in str(ei.value)
 
 
@@ -60,7 +62,7 @@ async def test_server_side_error_also_becomes_store_unavailable():
 async def test_unset_timeout_is_named_as_the_client_default():
     exc = ResponseHandlingException(httpx.ReadTimeout("timed out"))
     with pytest.raises(StoreUnavailable) as ei:
-        await _store(exc, timeout=None).search([0.1], top_k=1)
+        await _store(exc, timeout=None).search([0.1], top_k=1, filters=SCOPE)
     assert "client default 5s" in str(ei.value)
 
 
@@ -69,7 +71,7 @@ async def test_unrelated_errors_are_not_masked():
     # Only the client's ApiException family is "the store didn't answer"; a bug
     # in our own code must still propagate as itself.
     with pytest.raises(TypeError):
-        await _store(TypeError("payload shape")).search([0.1], top_k=1)
+        await _store(TypeError("payload shape")).search([0.1], top_k=1, filters=SCOPE)
 
 
 def test_timeout_reaches_the_client(monkeypatch):

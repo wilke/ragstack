@@ -53,15 +53,15 @@ const (
 //
 //	a malformed cursor                 400 "malformed pagination cursor" (never echoed)
 //	text outage (timeout, unreachable,
-//	  5xx) or index not found          200 [] (Python degrades every failure to [])
+//	  5xx) or index not found          200 []
 //	the index refused the request      503 DetailListingRejected
 //	  (401/403/other 4xx)
 //	a reply this client cannot read,
 //	  over the size cap, a bad request 500
 //	the request deadline               503 reason timeout
 //
-// Python answers 200 [] for every failure but the malformed cursor; Go
-// answers [] only for the two store states above, so a refused login or a
+// Python (routers/documents.py list_documents) answers by the same table:
+// [] only for the two store states above, so a refused login or a
 // malformed reply is never shown as "no documents".
 func (h *listingHandlers) documents(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

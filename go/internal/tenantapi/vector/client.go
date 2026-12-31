@@ -20,9 +20,9 @@ import (
 // SearchHNSWEFMax is QDRANT_SEARCH_HNSW_EF_MAX (config.py).
 const SearchHNSWEFMax = 4096
 
-// countExactBound is _COUNT_TIMEOUT_S: the exact count is sent with
-// ?timeout=5 and bounded at 5 s here too (qdrant-client sets the httpx
-// timeout from that parameter). A var so tests can shorten it.
+// countExactBound is _COUNT_TIMEOUT_S: the exact count, and the estimate
+// sent after it times out, carry ?timeout=5 (Qdrant's own bound, answered
+// with a 5xx saying "timed out", or 408) and are bounded at 5 s here too. A var so tests can shorten it.
 var countExactBound = 5 * time.Second
 
 // DefaultTimeout bounds one call when Config.Timeout is 0: httpx's own
@@ -136,7 +136,9 @@ type Collection interface {
 	// whose payload does not match scope.
 	GetChunks(ctx context.Context, scope filters.Scoped, chunkIDs []string) ([]Chunk, error)
 	// CountTenants is QdrantVectorStore.count_tenants: the number of points
-	// matching scope, exact within 5 s, else Qdrant's estimate. Built from
+	// matching scope, exact within 5 s; when (only when) the exact count
+	// times out (here or as reported by Qdrant), Qdrant's estimate, bounded at
+	// 5 s too. Built from
 	// a Scoped over an empty filters.Expr it sends exactly Python's body.
 	CountTenants(ctx context.Context, scope filters.Scoped) (int64, error)
 	// Info is QdrantVectorStore.collection_health plus the vectors config:
@@ -429,17 +431,26 @@ func (r *remote) CountTenants(ctx context.Context, scope filters.Scoped) (int64,
 	}
 	raw, err := r.ep.do(ctx, "count", r.name, http.MethodPost, r.path("/points/count"), "timeout=5", exact, countExactBound)
 	if err == nil {
-		var n int64
-		if n, err = decodeCount(raw); err == nil {
-			return n, nil
+		n, derr := decodeCount(raw)
+		if derr != nil {
+			return 0, &Error{Kind: KindProtocol, Op: "count", Collection: r.name, Status: 200, err: derr}
 		}
+		return n, nil
 	}
-	// Python falls back to the estimate on ANY exception of the exact
-	// count (a timeout on a giant match set is the intended case).
+	// Only a timeout of the exact count takes the estimate (Python:
+	// _count_timed_out, see countTimedOut): this client's bound, or Qdrant
+	// reporting that the ?timeout=5 expired server-side. Every other failure is returned as it
+	// is. A timeout of the caller's own deadline is returned too: there is
+	// no time left for a second request.
+	if !countTimedOut(err) {
+		return 0, err
+	}
 	if ctx.Err() != nil {
 		return 0, &Error{Kind: classifyTransport(ctx.Err(), ctx), Op: "count", Collection: r.name, err: ctx.Err()}
 	}
-	raw, err = r.ep.do(ctx, "count", r.name, http.MethodPost, r.path("/points/count"), "", estimate, 0)
+	// The estimate is bounded like the exact count (Python sends it with
+	// timeout=_COUNT_TIMEOUT_S as well).
+	raw, err = r.ep.do(ctx, "count", r.name, http.MethodPost, r.path("/points/count"), "timeout=5", estimate, countExactBound)
 	if err != nil {
 		return 0, err
 	}
@@ -448,6 +459,33 @@ func (r *remote) CountTenants(ctx context.Context, scope filters.Scoped) (int64,
 		return 0, &Error{Kind: KindProtocol, Op: "count", Collection: r.name, Status: 200, err: err}
 	}
 	return n, nil
+}
+
+// countTimedOut reports whether an exact count failed by running out of
+// time (Python: _count_timed_out): this client's timeout (KindTimeout),
+// Qdrant answering 408, or Qdrant answering a 5xx whose error text says
+// "timed out" (how Qdrant reports its own ?timeout= expiring, e.g. a 500
+// "... Timeout error: Operation 'count' timed out after 5s").
+func countTimedOut(err error) bool {
+	var e *Error
+	if !errors.As(err, &e) {
+		return false
+	}
+	switch {
+	case e.Kind == KindTimeout:
+		return true
+	case e.Status == http.StatusRequestTimeout:
+		return true
+	case e.Status >= 500 && e.timedOut:
+		return true
+	}
+	return false
+}
+
+// reportsTimeout reports whether a 5xx error body says "timed out" (matched
+// case-insensitively; the rest of the sentence is not relied on).
+func reportsTimeout(status int, body []byte) bool {
+	return status >= 500 && strings.Contains(strings.ToLower(string(body)), "timed out")
 }
 
 func (r *remote) Info(ctx context.Context) (CollectionInfo, error) {
@@ -500,8 +538,11 @@ func (ep *endpoint) do(parent context.Context, op, coll, method, path, query str
 	// Status first: a non-2xx (a 3xx included: redirects are not followed)
 	// is never decoded, and only a bounded prefix of its body is read.
 	if resp.StatusCode != 200 && resp.StatusCode != 201 && resp.StatusCode != 202 {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxErrorBodyBytes))
-		return nil, &Error{Kind: kindOfStatus(resp.StatusCode), Op: op, Collection: coll, Status: resp.StatusCode, Elapsed: time.Since(started)}
+		prefix, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
+		return nil, &Error{
+			Kind: kindOfStatus(resp.StatusCode), Op: op, Collection: coll, Status: resp.StatusCode,
+			Elapsed: time.Since(started), timedOut: reportsTimeout(resp.StatusCode, prefix),
+		}
 	}
 	if resp.ContentLength > ep.maxReply {
 		return nil, &Error{Kind: KindReplyTooLarge, Op: op, Collection: coll, Status: resp.StatusCode, Elapsed: time.Since(started)}

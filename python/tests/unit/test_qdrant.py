@@ -7,16 +7,42 @@ import re
 from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
 
 pytest.importorskip("qdrant_client")
 
+from qdrant_client.http.exceptions import (  # noqa: E402
+    ResponseHandlingException,
+    UnexpectedResponse,
+)
+
+from ragstack.stores.elasticsearch import _build_query  # noqa: E402
 from ragstack.stores.errors import VectorDimMismatch  # noqa: E402
+from ragstack.stores.memory import InMemoryVectorStore  # noqa: E402
 from ragstack.stores.qdrant import (  # noqa: E402
+    _COUNT_TIMEOUT_S,
     QdrantVectorStore,
     _build_filter,
     collection_name,
 )
+
+#: The exact count timing out in the client (httpx ReadTimeout, wrapped by
+#: qdrant-client the way it wraps every transport error).
+_READ_TIMEOUT = ResponseHandlingException(httpx.ReadTimeout("timed out"))
+
+
+#: Qdrant 1.18.0's answer (HTTP 500) to an exact count past its ?timeout=.
+QDRANT_COUNT_TIMEOUT_BODY = (
+    b'{"status":{"error":"Service internal error: 1 of 1 read operations failed:\\n'
+    b'  Timeout error: Operation \'count\' timed out after 1s"},"time":1.079449299}'
+)
+
+
+def _answer(status: int, content: bytes = b'{"status":{"error":"x"}}') -> UnexpectedResponse:
+    return UnexpectedResponse(
+        status_code=status, reason_phrase="", content=content, headers=httpx.Headers(),
+    )
 
 
 class _FakeClient:
@@ -26,7 +52,7 @@ class _FakeClient:
         self,
         existing: dict[str, int] | None = None,
         *,
-        exact_raises: bool = False,
+        exact_raises: BaseException | None = None,
         counts: tuple[int, int] = (7, 5),  # (exact, estimate)
     ) -> None:
         self.existing = dict(existing or {})  # name -> vector size
@@ -35,6 +61,7 @@ class _FakeClient:
         self.exact_raises = exact_raises
         self._exact_count, self._approx_count = counts
         self.last_query_filter: Any = "unset"
+        self.count_calls: list[dict[str, Any]] = []
 
     async def query_points(
         self, collection_name, query, limit, query_filter, with_payload
@@ -42,10 +69,14 @@ class _FakeClient:
         self.last_query_filter = query_filter
         return SimpleNamespace(points=[])
 
-    async def count(self, collection_name, count_filter, exact, timeout=None):
+    async def count(self, collection_name, exact, count_filter=None, timeout=None):
+        self.count_calls.append(
+            {"collection_name": collection_name, "count_filter": count_filter,
+             "exact": exact, "timeout": timeout}
+        )
         if exact:
-            if self.exact_raises:
-                raise TimeoutError("exact count scanned too long")
+            if self.exact_raises is not None:
+                raise self.exact_raises
             return SimpleNamespace(count=self._exact_count)
         return SimpleNamespace(count=self._approx_count)
 
@@ -241,7 +272,7 @@ async def test_count_tenants_uses_exact_when_affordable():
 @pytest.mark.asyncio
 async def test_count_tenants_falls_back_to_estimate_on_timeout():
     # exact count times out on a huge match set → fast segment estimate
-    store = _store(_FakeClient(exact_raises=True, counts=(7, 5)), collection="c")
+    store = _store(_FakeClient(exact_raises=_READ_TIMEOUT, counts=(7, 5)), collection="c")
     assert await store.count_tenants(["public"]) == 5
 
 
@@ -290,8 +321,134 @@ def test_build_filter_empty_second_scope_key_still_constrains():
 
 @pytest.mark.asyncio
 async def test_search_with_empty_scope_sends_a_filter():
-    # End-to-end at the store boundary: the query must still carry a filter.
+    # End-to-end at the store boundary: an explicitly unscoped read with an
+    # empty scope key still carries a filter.
     client = _FakeClient()
     store = _store(client, collection="c")
-    await store.search([1.0, 0.0], top_k=5, filters={"tenant_id": []})
+    await store.search([1.0, 0.0], top_k=5, filters={"doc_id": []}, unscoped=True)
     assert client.last_query_filter is not None
+
+
+# --- search: a read carries its tenant scope ---------------------------------
+
+_UNSCOPED_FILTERS = [None, {}, {"tenant_id": []}, {"tenant_id": None}, {"tenant_id": ""},
+                     {"doc_id": "d1"}]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("filters", _UNSCOPED_FILTERS)
+async def test_search_requires_a_tenant_scope(filters):
+    client = _FakeClient()
+    store = _store(client, collection="c")
+    with pytest.raises(ValueError, match="tenant_id"):
+        await store.search([1.0, 0.0], top_k=5, filters=filters)
+    assert client.last_query_filter == "unset"  # nothing was sent
+
+
+@pytest.mark.asyncio
+async def test_scoped_search_sends_the_tenant_filter():
+    client = _FakeClient()
+    store = _store(client, collection="c")
+    await store.search([1.0, 0.0], top_k=5, filters={"tenant_id": ["acme", "public"]})
+    assert _conditions(client.last_query_filter)["tenant_id"].any == ["acme", "public"]
+
+
+@pytest.mark.asyncio
+async def test_unscoped_search_is_an_explicit_argument():
+    client = _FakeClient()
+    store = _store(client, collection="c")
+    await store.search([1.0, 0.0], top_k=5, unscoped=True)
+    assert client.last_query_filter is None
+    with pytest.raises(TypeError):
+        await store.search([1.0, 0.0], 5, None, True)  # keyword-only
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("filters", _UNSCOPED_FILTERS)
+async def test_vector_and_text_legs_refuse_the_same_filters(filters):
+    # The Elasticsearch leg (_build_query), the Qdrant leg and the in-memory
+    # vector store refuse exactly the same unscoped filters.
+    with pytest.raises(ValueError, match="tenant_id"):
+        _build_query("q", filters)
+    with pytest.raises(ValueError, match="tenant_id"):
+        await _store(_FakeClient()).search([1.0, 0.0], top_k=5, filters=filters)
+    with pytest.raises(ValueError, match="tenant_id"):
+        await InMemoryVectorStore().search([1.0, 0.0], top_k=5, filters=filters)
+    scoped = {**(filters or {}), "tenant_id": ["acme"]}
+    _build_query("q", scoped)
+    await _store(_FakeClient()).search([1.0, 0.0], top_k=5, filters=scoped)
+    await InMemoryVectorStore().search([1.0, 0.0], top_k=5, filters=scoped)
+
+
+# --- count: only a timeout of the exact count takes the estimate -------------
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "exc",
+    [
+        _READ_TIMEOUT,
+        httpx.ReadTimeout("t"),
+        _answer(408),
+        _answer(500, QDRANT_COUNT_TIMEOUT_BODY),
+        _answer(503, b'{"status":{"error":"Operation \'count\' TIMED OUT"}}'),
+    ],
+)
+async def test_exact_count_timeout_uses_the_estimate(exc):
+    client = _FakeClient(exact_raises=exc, counts=(7, 5))
+    store = _store(client, collection="c")
+    assert await store.count_tenants(["public"]) == 5
+    assert [c["exact"] for c in client.count_calls] == [True, False]
+    client.count_calls.clear()
+    assert await store.count() == 5
+    assert [c["exact"] for c in client.count_calls] == [True, False]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "exc",
+    [
+        _answer(500), _answer(503), _answer(401), _answer(403), _answer(400),
+        _answer(404), _answer(429),
+        _answer(500, b'{"status":{"error":"Service internal error: 1 of 1 read '
+                     b'operations failed:\\n  Wrong input: bad filter"},"time":0.01}'),
+        _answer(400, b'{"status":{"error":"Operation timed out"}}'),  # not a 5xx
+        ResponseHandlingException(httpx.ConnectError("refused")),
+        ResponseHandlingException(httpx.ConnectTimeout("dial")),
+        TimeoutError("not the client's timeout"),
+        RuntimeError("a bug"),
+    ],
+)
+async def test_other_count_errors_propagate(exc):
+    client = _FakeClient(exact_raises=exc, counts=(7, 5))
+    store = _store(client, collection="c")
+    with pytest.raises(type(exc)):
+        await store.count_tenants(["public"])
+    with pytest.raises(type(exc)):
+        await store.count()
+    assert [c["exact"] for c in client.count_calls] == [True, True]  # no estimate
+
+
+@pytest.mark.asyncio
+async def test_estimate_call_is_bounded():
+    client = _FakeClient(exact_raises=_READ_TIMEOUT, counts=(7, 5))
+    store = _store(client, collection="c")
+    await store.count_tenants(["public"])
+    await store.count()
+    assert [c["timeout"] for c in client.count_calls] == [_COUNT_TIMEOUT_S] * 4
+
+
+@pytest.mark.asyncio
+async def test_cap_count_on_an_estimate_is_logged_at_warning(caplog):
+    store = _store(_FakeClient(exact_raises=_READ_TIMEOUT, counts=(7, 5)), collection="c")
+    with caplog.at_level("WARNING", logger="ragstack.stores.qdrant"):
+        assert await store.count() == 5
+    assert any(r.levelname == "WARNING" and "estimate" in r.getMessage() for r in caplog.records)
+
+
+def test_the_measured_qdrant_timeout_body_is_the_fixture():
+    # The fixture is the exact bytes Qdrant 1.18.0 sent; it must stay JSON.
+    import json
+
+    error = json.loads(QDRANT_COUNT_TIMEOUT_BODY)["status"]["error"]
+    assert error == ("Service internal error: 1 of 1 read operations failed:\n"
+                     "  Timeout error: Operation 'count' timed out after 1s")

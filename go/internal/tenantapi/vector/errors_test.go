@@ -180,8 +180,8 @@ func TestErrorConnectionDropped(t *testing.T) {
 }
 
 func TestCountFallsBackToEstimate(t *testing.T) {
-	// The exact count hangs past its 5 s bound (shortened here); Python then
-	// sends the estimate without the timeout parameter.
+	// The exact count hangs past its 5 s bound (shortened here); the
+	// estimate follows, with the same timeout parameter.
 	old := countExactBound
 	countExactBound = 50 * time.Millisecond
 	t.Cleanup(func() { countExactBound = old })
@@ -201,7 +201,7 @@ func TestCountFallsBackToEstimate(t *testing.T) {
 		t.Fatalf("%d %v", n, err)
 	}
 	got := rec.take()
-	if len(got) != 2 || got[0].Query != "timeout=5" || got[1].Query != "" ||
+	if len(got) != 2 || got[0].Query != "timeout=5" || got[1].Query != "timeout=5" ||
 		!strings.HasSuffix(got[1].Body, `"exact":false}`) {
 		t.Fatalf("%+v", got)
 	}
@@ -222,5 +222,148 @@ func TestCountNoFallbackAfterCallerDeadline(t *testing.T) {
 	}
 	if n := len(rec.take()); n != 1 {
 		t.Fatalf("%d requests; the estimate must not be sent once the caller's deadline is gone", n)
+	}
+}
+
+// Every failure of the exact count but its timeout is returned as it is,
+// and no estimate is sent.
+func TestCountErrorsOtherThanTimeoutAreReturned(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		kind   Kind
+	}{
+		{500, KindUpstream},
+		{503, KindUpstream},
+		{401, KindUpstream},
+		{403, KindUpstream},
+		{429, KindUpstream},
+		{400, KindBadRequest},
+		{404, KindNotFound},
+	} {
+		rec := newRecorder(t, "default")
+		rec.reply = func(w http.ResponseWriter, _ *http.Request, body []byte) bool {
+			if strings.Contains(string(body), `"exact":true`) {
+				w.WriteHeader(tc.status)
+				io.WriteString(w, `{"status":{"error":"refused"}}`)
+				return true
+			}
+			io.WriteString(w, `{"result":{"count":3}}`)
+			return true
+		}
+		p := newTestPool(t, Config{URL: rec.srv.URL})
+		coll, _ := p.Collection(testEntry, "c")
+		n, err := coll.CountTenants(context.Background(), scopeOf(t, "acme"))
+		var e *Error
+		if !asError(err, &e) || e.Kind != tc.kind || e.Status != tc.status || n != 0 {
+			t.Errorf("%d: got %d %v", tc.status, n, err)
+		}
+		if got := rec.take(); len(got) != 1 {
+			t.Errorf("%d: %d requests; only a timeout may send the estimate", tc.status, len(got))
+		}
+	}
+}
+
+func TestCountUnreachableIsReturned(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	url := srv.URL
+	srv.Close() // nothing listens on url any more
+	p := newTestPool(t, Config{URL: url})
+	coll, _ := p.Collection(testEntry, "c")
+	if _, err := coll.CountTenants(context.Background(), scopeOf(t, "acme")); !errors.Is(err, ErrUnreachable) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+// The estimate sent after a timeout is bounded like the exact count.
+func TestCountEstimateIsBounded(t *testing.T) {
+	old := countExactBound
+	countExactBound = 50 * time.Millisecond
+	t.Cleanup(func() { countExactBound = old })
+	rec := newRecorder(t, "default")
+	rec.reply = func(w http.ResponseWriter, r *http.Request, _ []byte) bool {
+		<-r.Context().Done()
+		return true
+	}
+	p := newTestPool(t, Config{URL: rec.srv.URL, Timeout: 30 * time.Second})
+	coll, _ := p.Collection(testEntry, "c")
+	started := time.Now()
+	_, err := coll.CountTenants(context.Background(), scopeOf(t, "acme"))
+	if !errors.Is(err, ErrTimeout) {
+		t.Fatalf("got %v", err)
+	}
+	if el := time.Since(started); el > 5*time.Second {
+		t.Fatalf("took %v; the estimate must be bounded by countExactBound", el)
+	}
+	got := rec.take()
+	if len(got) != 2 || got[1].Query != "timeout=5" || !strings.HasSuffix(got[1].Body, `"exact":false}`) {
+		t.Fatalf("%+v", got)
+	}
+}
+
+// qdrantCountTimeoutBody is what Qdrant 1.18.0 answers (HTTP 500) when an
+// exact filtered count runs past its ?timeout=, verbatim.
+const qdrantCountTimeoutBody = `{"status":{"error":"Service internal error: 1 of 1 read operations failed:\n  Timeout error: Operation 'count' timed out after 1s"},"time":1.079449299}`
+
+// Qdrant reports its own ?timeout= expiring as a 5xx saying "timed out"
+// (or a 408); either is a timeout and takes the estimate.
+func TestCountServerTimeoutUsesTheEstimate(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		body   string
+	}{
+		{500, qdrantCountTimeoutBody},
+		{503, `{"status":{"error":"Operation 'count' TIMED OUT"}}`},
+		{408, `{"status":{"error":"Timeout error"}}`},
+	} {
+		rec := newRecorder(t, "default")
+		rec.reply = func(w http.ResponseWriter, _ *http.Request, body []byte) bool {
+			if strings.Contains(string(body), `"exact":true`) {
+				w.WriteHeader(tc.status)
+				io.WriteString(w, tc.body)
+				return true
+			}
+			io.WriteString(w, `{"result":{"count":9}}`)
+			return true
+		}
+		p := newTestPool(t, Config{URL: rec.srv.URL})
+		coll, _ := p.Collection(testEntry, "c")
+		n, err := coll.CountTenants(context.Background(), scopeOf(t, "acme"))
+		if err != nil || n != 9 {
+			t.Fatalf("%d: %d %v", tc.status, n, err)
+		}
+		got := rec.take()
+		if len(got) != 2 || got[1].Query != "timeout=5" || !strings.HasSuffix(got[1].Body, `"exact":false}`) {
+			t.Fatalf("%d: %+v", tc.status, got)
+		}
+	}
+}
+
+// A 5xx that does not say "timed out", and a 4xx that does, are returned
+// without an estimate; the body text never reaches Error().
+func TestCountOtherServerErrorsAreReturned(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		body   string
+	}{
+		{500, `{"status":{"error":"Service internal error: 1 of 1 read operations failed:\n  Wrong input: bad filter"},"time":0.01}`},
+		{502, `bad gateway`},
+		{400, `{"status":{"error":"Operation timed out"}}`},
+	} {
+		rec := newRecorder(t, "default")
+		rec.reply = func(w http.ResponseWriter, _ *http.Request, _ []byte) bool {
+			w.WriteHeader(tc.status)
+			io.WriteString(w, tc.body)
+			return true
+		}
+		p := newTestPool(t, Config{URL: rec.srv.URL})
+		coll, _ := p.Collection(testEntry, "c")
+		_, err := coll.CountTenants(context.Background(), scopeOf(t, "acme"))
+		var e *Error
+		if !asError(err, &e) || e.Status != tc.status || strings.Contains(err.Error(), "timed out") {
+			t.Errorf("%d: got %v", tc.status, err)
+		}
+		if got := rec.take(); len(got) != 1 {
+			t.Errorf("%d: %d requests; only a timeout may send the estimate", tc.status, len(got))
+		}
 	}
 }

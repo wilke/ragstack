@@ -63,6 +63,10 @@ class _Info:
         self.indexed_vectors_count = indexed_vectors_count
 
 
+#: A read scope as scope_filters builds it.
+SCOPE = {"tenant_id": ["acme", "public"]}
+
+
 class _FakeClient:
     """A Qdrant client whose search always fails and whose ``get_collection``
     records that it was called — so "no probe was made" is observable as a count
@@ -98,7 +102,7 @@ def _store(
 
 async def _failed_search(store: QdrantVectorStore) -> StoreUnavailable:
     with pytest.raises(StoreUnavailable) as ei:
-        await store.search([0.1, 0.2], top_k=3)
+        await store.search([0.1, 0.2], top_k=3, filters=SCOPE)
     return ei.value
 
 
@@ -171,7 +175,7 @@ async def test_no_probe_when_the_search_succeeds(caplog):
             return _R()
 
     store = _store(client=_OkClient(TIMEOUT_EXC))
-    assert await store.search([0.1], top_k=1) == []
+    assert await store.search([0.1], top_k=1, filters=SCOPE) == []
     assert store._client.get_collection_calls == 0
 
 
@@ -262,7 +266,7 @@ async def test_concurrent_timeouts_yield_one_probe(monkeypatch):
 
     store = _store(client=_YieldingClient(TIMEOUT_EXC))
     results = await asyncio.gather(
-        *(store.search([0.1], top_k=1) for _ in range(5)), return_exceptions=True
+        *(store.search([0.1], top_k=1, filters=SCOPE) for _ in range(5)), return_exceptions=True
     )
     assert all(isinstance(r, StoreUnavailable) for r in results)
     assert store._client.get_collection_calls == 1
@@ -304,7 +308,7 @@ async def test_a_hanging_probe_is_bounded_and_cancelled(monkeypatch, caplog):
     store = _store(client=client)
 
     with pytest.raises(StoreUnavailable) as ei:
-        await asyncio.wait_for(store.search([0.1], top_k=1), 5.0)  # CONTROL bound
+        await asyncio.wait_for(store.search([0.1], top_k=1, filters=SCOPE), 5.0)  # CONTROL bound
 
     err = ei.value
     assert err.kind == KIND_TIMEOUT
@@ -372,7 +376,7 @@ async def test_cancellation_during_the_probe_propagates(monkeypatch):
     client = _HangingClient()
     store = _store(client=client)
 
-    task = asyncio.ensure_future(store.search([0.1], top_k=1))
+    task = asyncio.ensure_future(store.search([0.1], top_k=1, filters=SCOPE))
     # CONTROL bound: if the probe is never entered this fails in 5s instead of
     # hanging the suite. It can never end the probe — only the cancel below can.
     await asyncio.wait_for(entered.wait(), 5.0)

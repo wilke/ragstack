@@ -21,7 +21,9 @@ Rows:
   a vector of awkward floats (exponent boundaries, subnormals, -0.0);
 * retrieve: get_chunks (ids x readable tenants -> point ids);
 * count: count_tenants, including the exact -> estimate fallback (the server
-  answers 500 to the exact count of one collection);
+  answers the exact count of one collection the way Qdrant 1.18 does when the
+  count's ?timeout= expires: HTTP 500, "... Timeout error: Operation 'count'
+  timed out after 1s");
 * routed: a collection served by the second server (QDRANT_COLLECTION_ROUTES
   semantics: same request, other base URL);
 * healthcheck: GET /collections.
@@ -46,6 +48,12 @@ TENANT = "acme"
 EXTRA = ["owner-t"]
 API_KEY = "test-api-key-not-a-secret"
 FAIL_EXACT_COUNT = "count_fallback"
+#: Qdrant 1.18.0's answer (HTTP 500) to an exact count past its ?timeout=.
+QDRANT_COUNT_TIMEOUT = {
+    "status": {"error": "Service internal error: 1 of 1 read operations failed:\n"
+                        "  Timeout error: Operation 'count' timed out after 1s"},
+    "time": 1.079449299,
+}
 
 # The filters package's golden SCOPE rows (filters/testdata/gen_python_golden.py),
 # verbatim, plus vector-specific shapes.
@@ -133,7 +141,7 @@ class Recorder:
                     return self._answer(200, {**ok, "result": {"points": []}})
                 if u.path.endswith("/points/count"):
                     if FAIL_EXACT_COUNT in u.path and json.loads(body).get("exact") is True:
-                        return self._answer(500, {"status": {"error": "boom"}, "time": 0.0})
+                        return self._answer(500, QDRANT_COUNT_TIMEOUT)
                     return self._answer(200, {**ok, "result": {"count": 7}})
                 if u.path.endswith("/points"):
                     return self._answer(200, {**ok, "result": []})

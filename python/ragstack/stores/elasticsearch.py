@@ -353,6 +353,51 @@ def _failure_kind(e: BaseException) -> str | None:
     return None
 
 
+class TextIndexRejected(RuntimeError):
+    """The text index answered a read with a refusal: a 4xx other than 400 and
+    other than a missing index (401, 403, a 404 that is not
+    ``index_not_found_exception``, 409, 429, ...).
+
+    Not a :class:`StoreUnavailable`: the store was reached and said no, so
+    "retry later" is the wrong advice. ``status`` is the HTTP status and
+    ``error_type`` the Elasticsearch error type; the message is for the log
+    only, never for a response body (it names the index and URL)."""
+
+    def __init__(self, message: str, *, status: int, error_type: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.error_type = error_type
+
+
+def _es_error_type(e: BaseException) -> str:
+    """The Elasticsearch error type of an ``ApiError`` (``body.error.type``,
+    else the client's ``message``), or ``""``."""
+    body = getattr(e, "body", None)
+    if isinstance(body, dict):
+        err = body.get("error")
+        if isinstance(err, dict) and isinstance(err.get("type"), str):
+            return str(err["type"])
+    message = getattr(e, "message", None)
+    return message if isinstance(message, str) else ""
+
+
+def _listing_answer(e: BaseException) -> str | None:
+    """How a ``list_documents`` failure that :func:`_failure_kind` did not
+    claim is answered: ``"empty"`` for a missing index (nothing indexed yet),
+    ``"rejected"`` for any other 4xx but 400, ``None`` (propagate) otherwise.
+    A 400 is a request this client built wrongly and stays an error."""
+    from elasticsearch import ApiError
+
+    if not isinstance(e, ApiError):
+        return None
+    status = getattr(e, "status_code", None)
+    if not isinstance(status, int) or not 400 <= status < 500 or status == 400:
+        return None
+    if status == 404 and _es_error_type(e) == "index_not_found_exception":
+        return "empty"
+    return "rejected"
+
+
 class ElasticsearchTextIndex:
     """TextIndex protocol backed by Elasticsearch BM25.
 
@@ -777,7 +822,13 @@ class ElasticsearchTextIndex:
         aggregation on the ``doc_id`` keyword (O(#docs), not O(#chunks) — the
         reason listing goes through the text index rather than scrolling Qdrant).
         A ``top_hits`` sub-agg pulls one chunk per bucket for the document-level
-        metadata. Fails closed on an empty ``tenants`` list."""
+        metadata. Fails closed on an empty ``tenants`` list.
+
+        Failures by kind: an outage (timeout, unreachable, 5xx) raises
+        :class:`StoreUnavailable` as on every guarded read; a missing index is
+        an empty page (nothing has been indexed); any other 4xx but 400 raises
+        :class:`TextIndexRejected`; everything else (a 400, a reply this code
+        cannot read) propagates as it is."""
         if not tenants:
             return [], None
         composite: dict[str, Any] = {
@@ -786,8 +837,30 @@ class ElasticsearchTextIndex:
         }
         if cursor:
             composite["after"] = {"doc_id": decode_cursor(cursor)}
+        try:
+            resp = await self._list_documents_request(tenants, composite)
+        except StoreUnavailable:
+            raise
+        except Exception as e:
+            answer = _listing_answer(e)
+            if answer == "empty":
+                log.debug("list_documents: index %r does not exist", self._index)
+                return [], None
+            if answer == "rejected":
+                raise TextIndexRejected(
+                    self._describe_failure("list_documents", e),
+                    status=int(getattr(e, "status_code", 0) or 0),
+                    error_type=_es_error_type(e),
+                ) from e
+            raise
+        return self._documents_page(resp, limit)
+
+    async def _list_documents_request(
+        self, tenants: list[str], composite: dict[str, Any]
+    ) -> Any:
+        """The composite-aggregation request behind :meth:`list_documents`."""
         with self._guard("list_documents"):
-            resp = await self._es.search(
+            return await self._es.search(
                 index=self._index,
                 size=0,
                 track_total_hits=False,
@@ -806,6 +879,12 @@ class ElasticsearchTextIndex:
                     }
                 },
             )
+
+    @staticmethod
+    def _documents_page(
+        resp: Any, limit: int
+    ) -> tuple[list[DocumentSummary], str | None]:
+        """Shape a composite-aggregation reply into a page and its cursor."""
         agg = resp.get("aggregations", {}).get("docs", {})
         buckets = agg.get("buckets", [])
         docs = []

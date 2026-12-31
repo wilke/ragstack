@@ -274,8 +274,8 @@ func TestStrictDecoding(t *testing.T) {
 	} {
 		_, coll := cannedPool(t, tc.reply)
 		err := tc.call(coll)
-		// A count's exact failure falls back to the estimate, which gets
-		// the same reply: still refused.
+		// An exact count reply that cannot be decoded is returned as
+		// it is: only a timeout takes the estimate.
 		var e *Error
 		if !asError(err, &e) || e.Kind != KindProtocol {
 			t.Errorf("%s: got %v", name, err)

@@ -56,7 +56,8 @@ def _store(**kw: Any) -> tuple[QdrantVectorStore, _FakeClient]:
 
 
 def _search(s: QdrantVectorStore, filters: dict[str, Any] | None = None) -> None:
-    asyncio.run(s.search([0.1, 0.2, 0.3, 0.4], top_k=3, filters=filters))
+    # These tests pin the search params, not the scope: unscoped=True.
+    asyncio.run(s.search([0.1, 0.2, 0.3, 0.4], top_k=3, filters=filters, unscoped=True))
 
 
 # --------------------------------------------------------------------------- #
