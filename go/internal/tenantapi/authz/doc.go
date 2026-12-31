@@ -5,8 +5,8 @@
 //	python/ragstack/api/access.py             enforce_access (115), filter_readable (169)
 //	python/ragstack/api/default_collection.py visible_entries (108), pick_default (126),
 //	                                          resolve_default_entry (141)
-//	python/ragstack/api/routers/query.py      _check_allowlist (912), _resolve_entry (943),
-//	                                          the multi-collection loop (1058-1066)
+//	python/ragstack/api/access.py             check_collection_set (158)
+//	python/ragstack/api/routers/query.py      _resolve_entry, the multi-collection loop
 //	python/ragstack/tenancy.py                allowed_collection_ids (53)
 //	python/ragstack/api/collections.py        CollectionRegistry.permitted (244)
 //
