@@ -49,7 +49,7 @@ async def _default_collection_id(client: httpx.AsyncClient) -> str:
 
 @pytest.mark.parametrize("endpoint,schema", [("/v1/retrieve", "retrieve_response"), ("/v1/query", "query_response")])
 async def test_single_element_collections_accepted_and_stamped(
-    client: httpx.AsyncClient, schemas: dict[str, dict], impl: str, endpoint: str, schema: str
+    client: httpx.AsyncClient, schemas: dict[str, dict], endpoint: str, schema: str
 ) -> None:
     cid = await _default_collection_id(client)
     resp = await client.post(
@@ -58,8 +58,7 @@ async def test_single_element_collections_accepted_and_stamped(
     assert resp.status_code == 200, resp.text
     body = resp.json()
     _validate(body, schema, schemas)
-    if impl == "python":
-        assert all(s["collection"] == cid for s in body["sources"])
+    assert all(s["collection"] == cid for s in body["sources"])
 
 
 @pytest.mark.parametrize("endpoint", ["/v1/retrieve", "/v1/query"])
@@ -81,9 +80,7 @@ async def test_singular_form_carries_no_stamp(client: httpx.AsyncClient, endpoin
     ids=["both", "six", "duplicates", "empty"],
 )
 async def test_invalid_collections_is_422(
-    client: httpx.AsyncClient, impl: str, endpoint: str, extra: dict
+    client: httpx.AsyncClient, endpoint: str, extra: dict
 ) -> None:
-    if impl != "python":
-        pytest.skip("request validation is python-first; the Go handler is a stub (ADR-0006)")
     resp = await client.post(endpoint, json={"query": "What is RAG?", **extra}, headers=_headers())
     assert resp.status_code == 422, resp.text

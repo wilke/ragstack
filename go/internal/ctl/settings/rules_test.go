@@ -1,8 +1,10 @@
 package settings
 
 import (
+	"encoding/json"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -35,6 +37,17 @@ func TestValidatePublic(t *testing.T) {
 		"RERANK_INCLUDE_SYMBOL_GLOSSARY": {"true", "false", "1", "0", "no", "On", "FALSE"},
 		"RERANK_GLOSSARY_TIMEOUT":        {"0", "2", "0.5", "10"},
 		"LOG_LEVEL":                      {"anything", ""}, // no rule: any string
+		"EMBEDDING_EXTRA_BODY":           {"", `{}`, `{"modality":"codon"}`, `{"modality":"aminoacid","opts":{"a":[1,2.5,null,true]}}`},
+		"EMBEDDING_INPUT_NORMALIZE": {"", "strip_whitespace", "uppercase", "uppercase,strip_whitespace",
+			"strip_whitespace, uppercase", `["uppercase"]`, `[]`},
+		"EMBEDDING_MAX_INPUT_CHARS": {"0", "1000", "1_000", "2147483647"},
+		"EMBEDDING_INPUT_OVERFLOW":  {"warn", "refuse", "Refuse"},
+		"QDRANT_VECTOR_DATATYPE":    {"float32", "float16", "FLOAT16", "Float32"},
+		"QDRANT_SEARCH_HNSW_EF":     {"", "1", "64", "128", "512", "1_024", "+256", "4096"},
+		"EMBEDDING_QUERY_PREFIX": {"", "query:", `"query: "`, `"Instruct: retrieve\nQuery: "`,
+			strings.Repeat("é", 2000), `"` + strings.Repeat("x", 2000) + `"`},
+		"EMBEDDING_PASSAGE_PREFIX":   {"passage:", `"passage: "`, `""`},
+		"EMBEDDING_QUERY_EXTRA_BODY": {"", `{}`, `{"input_type":"query"}`},
 	}
 	for k, vs := range ok {
 		for _, v := range vs {
@@ -58,6 +71,22 @@ func TestValidatePublic(t *testing.T) {
 		"DOI_ENRICHMENT_PUBMED_IDS":      {"maybe", "", " true ", "1 ", "true\n", "\ttrue"},
 		"RERANK_INCLUDE_SYMBOL_GLOSSARY": {"maybe", "", " false", "false\n", "2"},
 		"RERANK_GLOSSARY_TIMEOUT":        {"-1", "x", "", "2s", "inf"},
+		"EMBEDDING_EXTRA_BODY": {"{", "null", "[]", `"x"`, `{"model":"m"}`, `{"input":"x"}`,
+			`{"api_key":"x"}`, `{"opts":{"accessToken":"x"}}`, `{"pad":"` + strings.Repeat("x", 4100) + `"}`},
+		"EMBEDDING_INPUT_NORMALIZE": {"lowercase", "strip", "uppercase,trim", `["uppercase",1]`, "[", `{"a":1}`},
+		"EMBEDDING_MAX_INPUT_CHARS": {"-1", "x", "", "1.5", "2147483648", "1180591620717411303424"},
+		"EMBEDDING_INPUT_OVERFLOW":  {"cut", "", "truncate"},
+		// uint8 is deliberately out of scope (#1059); whitespace as for every ruled key.
+		"QDRANT_VECTOR_DATATYPE": {"uint8", "float64", "fp16", "", " float16", "float16\n"},
+		"QDRANT_SEARCH_HNSW_EF": {"0", "-1", "-128", "4097", "100000", "12.5", "1e3", "x", "128ms",
+			" 128", "128\n", "9223372036854775808"},
+		// A plain value with surrounding whitespace would lose it in the env
+		// file: write it as a JSON string instead.
+		"EMBEDDING_QUERY_PREFIX": {"query: ", " query:", strings.Repeat("x", 2001),
+			`"` + strings.Repeat("x", 2001) + `"`, `"bad \q"`, `"query\u0000: "`, `"query:\r"`,
+			`"\u007fquery: "`},
+		"EMBEDDING_PASSAGE_PREFIX":   {"passage: ", `"x"y"`},
+		"EMBEDDING_QUERY_EXTRA_BODY": {"[]", `{"model":"m"}`, `{"token":"x"}`},
 	}
 	for k, vs := range bad {
 		for _, v := range vs {
@@ -222,5 +251,66 @@ func TestGlossaryLLMKnobsMatchPython(t *testing.T) {
 		if strings.Join(want, "|") != strings.Join(glossaryLLMChoices[m[1]], "|") {
 			t.Errorf("choices %s: python %v, ctl %v", m[1], want, glossaryLLMChoices[m[1]])
 		}
+	}
+}
+
+// TestEmbeddingExtraBodyParity runs the parity table shared with
+// python/tests/unit/test_embed_input.py: the ctl rule and the API's
+// validate_extra_body must accept and refuse exactly the same bodies,
+// including the 4 KiB cap measured on UTF-8 bytes of unescaped compact JSON.
+func TestEmbeddingExtraBodyParity(t *testing.T) {
+	b, err := os.ReadFile("testdata/embedding_extra_body_cases.json")
+	if err != nil {
+		t.Fatalf("read parity table: %v", err)
+	}
+	var table struct {
+		Cases []struct {
+			Name     string `json:"name"`
+			Body     string `json:"body"`
+			Accepted bool   `json:"accepted"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(b, &table); err != nil || len(table.Cases) < 10 {
+		t.Fatalf("parse parity table: %v (%d cases)", err, len(table.Cases))
+	}
+	for _, c := range table.Cases {
+		err := ValidatePublic("EMBEDDING_EXTRA_BODY", c.Body)
+		if c.Accepted && err != nil {
+			t.Errorf("%s: refused, want accepted: %v", c.Name, err)
+		}
+		if !c.Accepted && err == nil {
+			t.Errorf("%s: accepted, want refused", c.Name)
+		}
+	}
+}
+
+// The glossary rule keeps its JSON-schema exemption; the embedding rule has none.
+func TestCredentialUnderPropertiesDiffersByRule(t *testing.T) {
+	body := `{"properties":{"api_key":{"type":"string"}}}`
+	if err := glossaryExtraBody(body); err != nil {
+		t.Errorf("glossary rule changed: %v", err)
+	}
+	if err := embeddingExtraBody(body); err == nil {
+		t.Errorf("embedding rule accepted a credential key under properties")
+	}
+}
+
+// QDRANT_SEARCH_HNSW_EF is query-time, and its upper bound is the API's: a
+// value the ctl accepts must not be one Settings() refuses at the next boot.
+func TestQdrantSearchHNSWEFRule(t *testing.T) {
+	r, ok := RuleFor("QDRANT_SEARCH_HNSW_EF")
+	if !ok || r.Scope != ScopeAPIRestart || !strings.Contains(r.Help, "no re-ingest") {
+		t.Errorf("QDRANT_SEARCH_HNSW_EF rule = %+v", r)
+	}
+	b, err := os.ReadFile(configPy)
+	if err != nil {
+		t.Fatalf("read %s: %v", configPy, err)
+	}
+	m := regexp.MustCompile(`(?m)^QDRANT_SEARCH_HNSW_EF_MAX\s*=\s*(\d+)\s*$`).FindSubmatch(b)
+	if m == nil {
+		t.Fatalf("%s: QDRANT_SEARCH_HNSW_EF_MAX not found", configPy)
+	}
+	if got := string(m[1]); got != strconv.Itoa(qdrantSearchHNSWEFMax) {
+		t.Errorf("python bound %s != go bound %d", got, qdrantSearchHNSWEFMax)
 	}
 }

@@ -291,7 +291,14 @@ class Source(BaseModel):
 #: The stages a query/retrieve request can fall back on — the ``component``
 #: enum of ``contracts/schemas/degraded_entry.json``. ``graph`` and ``context``
 #: are reserved: no fallback exists for them today and none is invented.
-DegradedComponent = Literal["rerank", "generation", "rewrite", "graph", "context"]
+#: ``vector`` and ``text`` (a partial retrieval leg, go-api-phase1 step P21) are
+#: in the enum so this model accepts every value the contract allows; this
+#: implementation never emits them — a failed leg is a 503 here, and
+#: ``observability.fallbacks.FALLBACK_COMPONENTS`` (what ``_degrade`` may
+#: record) deliberately does not list them.
+DegradedComponent = Literal[
+    "rerank", "generation", "rewrite", "graph", "context", "embedding", "vector", "text"
+]
 
 
 class DegradedEntry(BaseModel):
@@ -301,8 +308,10 @@ class DegradedEntry(BaseModel):
     only when non-empty: the request still succeeded and every result in it is
     real, but the ranking (``rerank``: RRF order and RRF scores instead of
     cross-encoder relevance), the answer (``generation``: the retrieval-only
-    placeholder) or the variant set (``rewrite``: a strategy that raised) is
-    not what this server normally produces. ``reason`` is the exception class
+    placeholder), the variant set (``rewrite``: a strategy that raised) or the
+    query vector (``embedding``: the query was over the embedder's input limit
+    under ``EMBEDDING_INPUT_OVERFLOW=warn``, so the service embedded a cut
+    query) is not what this server normally produces. ``reason`` is the exception class
     and first message line, at most 200 characters, credentials scrubbed — see
     ``observability.fallbacks.degraded_reason``.
     """

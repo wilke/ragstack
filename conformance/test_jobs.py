@@ -1,7 +1,7 @@
 """Conformance tests for GET /v1/jobs (admin, black-box over HTTP).
 
-Admin-gated ops read: Python-first in phase 1 (the Go scaffold has no route → 404,
-skip). Validates the response against contracts/schemas/jobs_response.json when the
+Admin-gated ops read, served by both implementations (a Go tenant API phase-1
+read route). Validates the response against contracts/schemas/jobs_response.json when the
 caller has admin access; skips when the server denies (403) or is keyless-non-admin.
 """
 from __future__ import annotations
@@ -13,12 +13,6 @@ import pytest
 from conftest import skip_no_credential
 
 pytestmark = pytest.mark.asyncio
-
-
-@pytest.fixture(autouse=True)
-def _python_only(impl: str) -> None:
-    if impl != "python":
-        pytest.skip("/v1/jobs is python-only in phase 1")
 
 
 def _validate(data, schemas: dict[str, dict]) -> None:

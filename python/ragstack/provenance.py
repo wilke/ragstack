@@ -41,6 +41,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
+from ragstack.embed_input import role_identity, set_role_fields
+
 log = logging.getLogger(__name__)
 
 
@@ -68,10 +70,18 @@ def ragstack_version() -> str:
         return ""
 
 
-def spec_hash(model: str, dim: int, chunk: str) -> str:
+def spec_hash(model: str, dim: int, chunk: str, embed: str = "") -> str:
     """Short content-address of the full build spec (matches the hash embedded in
-    a content-addressed collection name)."""
-    return hashlib.sha1(f"{model}|{dim}|{chunk}".encode()).hexdigest()[:8]
+    a content-addressed collection name).
+
+    ``embed`` is the embedding role identity
+    (:func:`ragstack.embed_input.role_identity`: role prefixes, query extra
+    body, output dimension; #1061). Empty — every collection that sets none of
+    them — hashes exactly as before the field existed."""
+    key = f"{model}|{dim}|{chunk}"
+    if embed:
+        key += f"|{embed}"
+    return hashlib.sha1(key.encode()).hexdigest()[:8]
 
 
 class CollectionManifest(BaseModel):
@@ -111,11 +121,18 @@ class CollectionManifest(BaseModel):
     #: ``{"chunk_cap": {"effective": N, "source": "input"|"registry_override"|"none"}}``.
     #: Hash-excluded like ``enrichment``, and omitted from dumps when empty.
     limits: dict[str, Any] = Field(default_factory=dict)
+    #: The collection's embedding role fields that are SET (#1061):
+    #: ``embedding_query_prefix``, ``embedding_passage_prefix``,
+    #: ``embedding_query_extra_body``, ``embedding_output_dim``. Unlike the two
+    #: above it IS part of ``spec_hash`` (they change the vectors). Omitted
+    #: from dumps when empty, so a collection that sets none of them writes the
+    #: same manifest, with the same hash, as before the field existed.
+    embedding: dict[str, Any] = Field(default_factory=dict)
 
     @model_serializer(mode="wrap")
     def _omit_empty_enrichment(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         data = handler(self)
-        for key in ("enrichment", "limits"):
+        for key in ("enrichment", "limits", "embedding"):
             if not data.get(key):
                 data.pop(key, None)
         return data  # type: ignore[no-any-return]
@@ -138,6 +155,7 @@ def make_ingest_manifest(
     source: str = "ingest",
     enrichment: dict[str, Any] | None = None,
     limits: dict[str, Any] | None = None,
+    embedding: dict[str, Any] | None = None,
 ) -> CollectionManifest:
     """Build a verified manifest for a just-ingested collection, stamped with the
     current time and the build spec's content hash. The single constructor shared
@@ -156,7 +174,7 @@ def make_ingest_manifest(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
         chunk_params=dict(chunk_params or {}),
-        spec_hash=spec_hash(model or "", dim, desc),
+        spec_hash=spec_hash(model or "", dim, desc, role_identity(embedding or {})),
         corpus=corpus,
         chunk_count=chunk_count,
         ingested_at=datetime.now(UTC).isoformat(),
@@ -164,6 +182,7 @@ def make_ingest_manifest(
         source=source,
         enrichment=dict(enrichment or {}),
         limits=dict(limits or {}),
+        embedding=set_role_fields(embedding),
     )
 
 

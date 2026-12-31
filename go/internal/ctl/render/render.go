@@ -227,6 +227,10 @@ type upData struct {
 	Ports         registry.Ports
 	PostgresLocal bool
 	PGPassword    string
+	// Bind is the row's stores.bind resolved by StoreBindFor — the same
+	// function StoreArgv uses, so the two launch descriptions cannot differ
+	// on where a store listens (GHSA-w4w3-v9g6-hx87).
+	Bind StoreBind
 }
 
 // upTmpl is render_up_sh verbatim. Backticks in the script's here-doc do not
@@ -295,6 +299,7 @@ start qdrant-{{.Name}} "$IMG/qdrant.sif" \
     --bind "{{if .QDir}}$QDIR{{else}}$TDIR/qdrant{{end}}/snapshots:/qdrant/snapshots" \
     --env QDRANT__SERVICE__HTTP_PORT={{.Ports.QdrantHTTP}} \
     --env QDRANT__SERVICE__GRPC_PORT={{.Ports.QdrantGRPC}} \
+    --env QDRANT__SERVICE__HOST={{.Bind.QdrantHost}} \
     -- /bin/sh -c 'cd /qdrant && exec ./entrypoint.sh'
 
 # ES config must carry the image's files before first start (an empty bind
@@ -314,7 +319,8 @@ start elasticsearch-{{.Name}} "$IMG/elasticsearch.sif" \
         -Ediscovery.type=single-node \
         -Expack.security.enabled=false \
         -Ehttp.port={{.Ports.ESHTTP}} \
-        -Etransport.port={{.Ports.ESTransport}}
+        -Etransport.port={{.Ports.ESTransport}} \
+        -Enetwork.host={{.Bind.ESNetworkHost}}
 {{if .PostgresLocal}}
 # Dedicated ACL/registry/job store. PGDATA is a SUBDIR of the data bind: the
 # postgres entrypoint refuses a bind-mount root that holds anything else
@@ -373,7 +379,11 @@ func UpSh(t *registry.Tenant, o StoreOptions) ([]byte, error) {
 	if kind != StoreSQLite && !postgresStore(kind) {
 		return nil, fmt.Errorf("unknown store kind %q", kind)
 	}
-	d := upData{Name: t.Name, IMG: o.Images, TDir: t.DataDir, ESHeap: heap, Ports: t.Ports, PostgresLocal: o.postgresLocal()}
+	bind, err := StoreBindFor(t)
+	if err != nil {
+		return nil, err
+	}
+	d := upData{Name: t.Name, IMG: o.Images, TDir: t.DataDir, ESHeap: heap, Ports: t.Ports, PostgresLocal: o.postgresLocal(), Bind: bind}
 	if q := t.Stores.Qdrant.DataDir; q != "" {
 		if !absPathPattern.MatchString(q) {
 			return nil, fmt.Errorf("tenant %s: unsafe qdrant data_dir %q", t.Name, q)

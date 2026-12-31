@@ -1,0 +1,1 @@
+{"collection": "phys_orphan2", "model": "golden-model", "dim": 4.0, "chunk_size": " 8 ", "chunk_count": false, "chunk_params": {"x": [1, {"y": null}]}, "ingested_at": "2026-01-01T00:00:00+00:00"}

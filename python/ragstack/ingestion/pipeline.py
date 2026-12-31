@@ -9,6 +9,8 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
 
+from ragstack.embed_input import EmbedInputPolicy
+from ragstack.embedders import embed_as, embed_isolated_as
 from ragstack.ingestion.boilerplate import BoilerplateFilter
 from ragstack.ingestion.chunker_config import NO_STRUCTURE_MARKERS, StructureMarkers
 from ragstack.ingestion.chunkers import link_neighbors_by_document, take_cut_stats
@@ -101,8 +103,12 @@ class IngestionPipeline:
         work_identity: WorkIdentityStage | None = None,
         structure_metadata: bool = False,
         structure_markers: StructureMarkers | None = None,
+        input_policy: EmbedInputPolicy | None = None,
     ) -> None:
         self.loader = loader
+        # The embedding input length guard's policy; ``None`` = read it off the
+        # embedder (``BatchingEmbedder.input_policy``) — see _input_length_guard.
+        self.input_policy = input_policy
         self.chunker = chunker
         self.embedder = embedder
         self.vector_store = vector_store
@@ -631,11 +637,29 @@ class IngestionPipeline:
             counter = getattr(self.chunker, "token_counter", None)
             texts = [embed_text(c, mode, budget=budget, token_counter=counter,
                                 counts=self.structure_counts) for c in all_chunks]
-        embed_isolated = getattr(self.embedder, "embed_isolated", None)
-        if embed_isolated is not None:
-            vectors, quarantined = await embed_isolated(texts)
+        refused = self._input_length_guard(all_chunks, texts)
+        send = [i for i in range(len(texts)) if i not in refused]
+        send_texts = texts if not refused else [texts[i] for i in send]
+        # The passage role (#1061): the collection's passage prefix is added
+        # to what is SENT only (chunk.content is stored unchanged), and the
+        # vectors come back cut to its output dimension.
+        has_isolated = getattr(self.embedder, "embed_isolated", None) is not None
+        if not send_texts:
+            sent_vectors: list[list[float] | None] = []
+            quarantined = 0
+        elif has_isolated:
+            sent_vectors, quarantined = await embed_isolated_as(
+                self.embedder, send_texts, role="passage")
         else:
-            vectors, quarantined = await self.embedder.embed(texts), 0
+            sent_vectors, quarantined = list(
+                await embed_as(self.embedder, send_texts, role="passage")), 0
+        if refused:
+            vectors: list[list[float] | None] = [None] * len(texts)
+            for i, v in zip(send, sent_vectors, strict=True):
+                vectors[i] = v
+            quarantined += len(refused)
+        else:
+            vectors = sent_vectors
         kept: list[Chunk] = []
         for chunk, vector in zip(all_chunks, vectors, strict=True):
             if vector is None:
@@ -644,6 +668,45 @@ class IngestionPipeline:
             kept.append(chunk)
         link_neighbors_by_document(kept)
         return kept, quarantined
+
+    def _input_length_guard(self, chunks: list[Chunk], texts: list[str]) -> set[int]:
+        """The embedding input length guard (``EMBEDDING_MAX_INPUT_CHARS``,
+        ragstack/embed_input.py) over one embed call's inputs.
+
+        The policy rides on the embedder (``BatchingEmbedder.input_policy``,
+        built per collection) unless the pipeline was given one. Off (no policy
+        or limit 0): nothing is measured. Over the limit — measured on the
+        NORMALISED text the embedder will send — ``refuse`` returns the indices
+        to quarantine exactly like a poison input (never sent, counted in
+        ``quarantined``, the document keeps its other chunks); ``warn`` sends
+        them unchanged (the service cuts, ragstack does not). Either way ONE
+        warning per document, with counts, never the text."""
+        policy = self.input_policy or getattr(self.embedder, "input_policy", None)
+        if policy is None or getattr(policy, "max_chars", 0) <= 0:
+            return set()
+        refuse = policy.overflow == "refuse"
+        refused: set[int] = set()
+        per_doc: dict[str, list[int]] = {}  # doc_id -> [over, total, longest]
+        for i, (chunk, text) in enumerate(zip(chunks, texts, strict=True)):
+            stats = per_doc.setdefault(chunk.doc_id, [0, 0, 0])
+            stats[1] += 1
+            n = policy.over_limit(text, role="passage")
+            if n is None:
+                continue
+            stats[0] += 1
+            stats[2] = max(stats[2], n)
+            if refuse:
+                refused.add(i)
+        for doc_id, (over, total, longest) in per_doc.items():
+            if over:
+                log.warning(
+                    "embedding input over limit: doc %s: %d of %d chunk(s) exceed %d "
+                    "non-whitespace characters (longest %d); overflow=%s — %s",
+                    doc_id, over, total, policy.max_chars, longest, policy.overflow,
+                    "quarantined, not embedded" if refuse
+                    else "sent unchanged, the embedder cuts them",
+                )
+        return refused
 
     async def iter_embed_source(
         self, source: str, tenant_id: str = DEFAULT_TENANT, group_size: int = 64

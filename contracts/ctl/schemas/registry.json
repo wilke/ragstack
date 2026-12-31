@@ -376,6 +376,11 @@
         "dormant_provisioned_dirs": {
           "description": "True when `new-tenant.sh` provisioned per-tenant store directories that the tenant does not use (demo runs on the shared stores). `start`/`stop` refuse to touch the dormant pair.",
           "type": "boolean"
+        },
+        "bind": {
+          "description": "The listen address the ctl renders for the tenant's OWN (exclusive) qdrant and elasticsearch. `loopback` binds qdrant's HTTP and gRPC listeners to 127.0.0.1 (`QDRANT__SERVICE__HOST`) and elasticsearch's HTTP and transport listeners to `_local_` (127.0.0.1 and ::1, `-Enetwork.host`); `all` binds every interface (0.0.0.0) and is a deliberate operator choice. Optional: ABSENT means `loopback`, and the default is spelled by absence so a row written without it stays byte-identical. Set with `ragstack-ctl tenant set-store-bind`; effective at the store's next start (GHSA-w4w3-v9g6-hx87). A local postgres binds 127.0.0.1 regardless.",
+          "type": "string",
+          "enum": ["loopback", "all"]
         }
       },
       "additionalProperties": false

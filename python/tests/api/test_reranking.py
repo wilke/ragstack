@@ -310,3 +310,47 @@ async def test_per_request_override_reranker_does_not_write_the_shared_verdict(
     ).json()
     assert body["degraded"][0]["component"] == "rerank"
     assert dependency_health.get("reranker") is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "status,etype,answer",
+    [
+        (503, "model_starting", None),
+        (401, "authentication_error", None),
+        (200, None, {"results": [{"index": 0, "relevance_score": 1.0}]}),  # short list
+    ],
+)
+async def test_vllm_reranker_failure_degrades_to_fused_order(
+    client, _restore_state, status, etype, answer
+):
+    """A VllmReranker that answers non-200 (RerankerHTTPError) or a short
+    result list (ValueError) is caught by _maybe_rerank like the sidecar's
+    errors: fused order, ``degraded: rerank``, never a 500 — and the key
+    never reaches the reason."""
+    import httpx
+
+    from ragstack.scoring.scorers import VllmReranker
+
+    key = "sk-router-SECRET"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if answer is not None:
+            return httpx.Response(200, json=answer)
+        return httpx.Response(status, json={"error": {"message": "m", "type": etype, "code": status}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        app.state.retriever = _StubRetriever(5)
+        app.state.reranker = VllmReranker("http://router.test:8100", http, model="m", api_key=key)
+        resp = await client.post("/v1/retrieve", json={"query": "q", "top_k": 3})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert [s["chunk_id"] for s in body["sources"]] == ["c0", "c1", "c2"]
+    [entry] = body["degraded"]
+    assert entry["component"] == "rerank"
+    if answer is None:
+        assert entry["reason"].startswith("RerankerHTTPError: reranker answered HTTP")
+        assert etype in entry["reason"]
+    else:
+        assert entry["reason"].startswith("ValueError:")
+    assert key not in resp.text

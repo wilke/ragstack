@@ -255,6 +255,7 @@ def test_the_per_collection_pipeline_carries_the_entrys_markers(monkeypatch) -> 
 
 
 @pytest.mark.skipif(not _HAS_EXTRA, reason="the [markdown] extra is not installed")
+@pytest.mark.usefixtures("_admin")  # a server-path source takes admin
 async def test_an_in_process_ingest_stores_the_stripped_render(client, monkeypatch,
                                                                tmp_path) -> None:
     entry = _register_entry(monkeypatch, chunk_params=dict(PLAIN))
@@ -267,6 +268,7 @@ async def test_an_in_process_ingest_stores_the_stripped_render(client, monkeypat
     assert stored == ["Title\n\nSee docs (https://d.example/x) and bold."]
 
 
+@pytest.mark.usefixtures("_admin")  # a server-path source takes admin
 async def test_a_marked_in_process_ingest_is_503_without_the_extra_whatever_the_setting(
     client, monkeypatch, tmp_path
 ) -> None:

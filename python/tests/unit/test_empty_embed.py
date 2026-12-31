@@ -135,9 +135,9 @@ async def test_pooled_isolated_still_bisects_a_real_poison_input(http) -> None:
 async def test_batching_embedder_empty_input_makes_no_call() -> None:
     base = _VllmLike()
     emb = BatchingEmbedder(base)
-    assert await emb.embed([]) == []
-    assert await emb.embed_isolated([]) == ([], 0)
+    assert await emb.embed([], role="passage") == []
+    assert await emb.embed_isolated([], role="passage") == ([], 0)
     out: list = []
-    assert await emb._embed_group([], [], out) == 0
+    assert await emb._embed_group([], [], out, "passage") == 0
     assert base.calls == 0
 

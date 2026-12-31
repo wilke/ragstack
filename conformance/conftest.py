@@ -47,6 +47,7 @@ import pytest
 import pytest_asyncio
 
 from personas import P2_COLLECTION_PREFIX, PersonaFacts, assert_persona_preconditions
+from split_front import GO, side_for
 
 # --------------------------------------------------------------------------- #
 # Credential-gated skips
@@ -163,6 +164,34 @@ def pytest_report_collectionfinish(config: pytest.Config) -> list[str]:
     return [_CTL_IGNORED_NOTE] if config.stash.get(_ctl_ignored, False) else []
 
 
+def reduced_split_stores() -> bool:
+    """True in the REDUCED split-front run: the write side and the phase-1
+    read side are two processes (``RAGSTACK_IMPL`` != ``RAGSTACK_WRITE_IMPL``)
+    and each has its own in-memory vector and text store
+    (``SPLIT_FRONT_STORES=memory``, run_split_front.sh). What one ingests the
+    other cannot see. False for one server and for the full split run, whose
+    processes share a Qdrant and an Elasticsearch."""
+    return os.environ.get("SPLIT_FRONT_STORES") == "memory" and _impl() != _write_impl()
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """``needs_shared_stores``: skip, before any fixture seeds, in the reduced
+    split-front run only. Everywhere else (one server, the full split run on
+    shared Qdrant + Elasticsearch) the test runs."""
+    if not reduced_split_stores():
+        return
+    skip = pytest.mark.skip(reason=(
+        "needs_shared_stores: seeds documents through the write side "
+        f"({_write_impl()!r}) and reads them back through {_impl()!r}; with "
+        "SPLIT_FRONT_STORES=memory each process has its own vector/text store, so "
+        "the read cannot see the seed. Runs in the full split run (shared Qdrant + "
+        "Elasticsearch) and against one server."
+    ))
+    for item in items:
+        if item.get_closest_marker("needs_shared_stores"):
+            item.add_marker(skip)
+
+
 def skip_no_credential(reason: str) -> NoReturn:
     """Skip because the principal this assertion needs is absent or too weak.
 
@@ -170,6 +199,23 @@ def skip_no_credential(reason: str) -> NoReturn:
     it did — see :data:`CREDENTIAL_SKIP`.
     """
     pytest.skip(f"{CREDENTIAL_SKIP} {reason}")
+
+
+def skip_unless_path_ingest_is_open(resp: httpx.Response) -> None:
+    """Skip when ``POST /v1/ingest`` with a server-side path cannot be accepted
+    from this principal on this server, so there is no accepted-job contract to
+    assert: 503 — the server has no INGEST_ROOT; 403 — a server-path source
+    takes the ``admin`` role (GHSA-62h2-c8fv-hj87) and the default principal
+    (``RAGSTACK_API_KEY``, or the keyless default role) is not an admin. The
+    403 is a credential skip: a run that provisioned its own admin key fails
+    on it instead of passing vacuously."""
+    if resp.status_code == 503:
+        pytest.skip("target server has no INGEST_ROOT; /v1/ingest disabled (503)")
+    if resp.status_code == 403:
+        skip_no_credential(
+            "a server-path ingest needs an admin principal (RAGSTACK_API_KEY is "
+            "not one, or the keyless default role is not admin)"
+        )
 
 
 def key(name: str) -> str | None:
@@ -214,8 +260,64 @@ def base_url() -> str:
 
 @pytest.fixture(scope="session")
 def impl() -> str:
-    """Implementation identifier (e.g. 'python', 'go', 'rust')."""
+    """The implementation serving the Go phase-1 operations (``RAGSTACK_IMPL``:
+    'python', 'go', ...; 'unknown' when unset).
+
+    Against one server that is simply "the implementation". Behind the split
+    front (``run_split_front.sh``) it is the one answering the 16 operations of
+    :data:`split_front.GO_OPERATIONS`, i.e. Go, while :func:`write_impl` names
+    the one answering everything else. A test that branches on who serves a
+    route must ask about THAT route: :func:`served_by` does, and
+    :func:`write_impl` is the shorthand for a route outside the phase-1 set.
+    """
+    return _impl()
+
+
+def _impl() -> str:
     return os.environ.get("RAGSTACK_IMPL", "unknown")
+
+
+def _write_impl() -> str:
+    return os.environ.get("RAGSTACK_WRITE_IMPL") or _impl()
+
+
+def impl_serving(method: str, path: str) -> str:
+    """The implementation that answers ``method path`` in this run: the
+    ``RAGSTACK_IMPL`` one for a Go phase-1 operation, the
+    ``RAGSTACK_WRITE_IMPL`` one (default: the same) for any other route.
+
+    The table is :data:`split_front.GO_OPERATIONS`, the one the split front
+    routes by, so the suite and the front cannot disagree about a route."""
+    return _impl() if side_for(method, path) == GO else _write_impl()
+
+
+@pytest.fixture(scope="session")
+def write_impl() -> str:
+    """The implementation serving every route OUTSIDE the Go phase-1 set:
+    the writes (collection create/delete, shares, ingest, the admin write
+    surface) and the reads phase 1 does not port (graph, grading, model
+    registry, log level). ``RAGSTACK_WRITE_IMPL``; unset = ``RAGSTACK_IMPL``
+    (one server answers everything). The split-front run sets
+    ``RAGSTACK_IMPL=go RAGSTACK_WRITE_IMPL=python`` (plan 6.1)."""
+    return _write_impl()
+
+
+@pytest.fixture(scope="session")
+def served_by():
+    """``served_by(method, path)`` -> :func:`impl_serving`."""
+    return impl_serving
+
+
+def skip_unless_route_is_served(method: str, path: str) -> None:
+    """Skip a test of a route outside the Go phase-1 operations when the
+    server answering it is Go, which has no such route (Tier A: Go alone).
+    Behind the split front the same route reaches Python and the test runs."""
+    who = impl_serving(method, path)
+    if who == "go" and side_for(method, path) != GO:
+        pytest.skip(
+            f"{method} {path} is not a Go phase-1 operation (split_front.GO_OPERATIONS) "
+            f"and this run sends it to {who!r}; it runs behind the split front"
+        )
 
 
 @pytest.fixture(scope="session")
@@ -344,7 +446,7 @@ def _sync_call(
 
 
 @pytest.fixture(scope="session")
-def _p2_owns_a_collection(base_url: str, impl: str) -> Iterator[int | None]:
+def _p2_owns_a_collection(base_url: str, write_impl: str) -> Iterator[int | None]:
     """Session-scoped: make sure P2 owns exactly one collection, and clean up.
 
     **Session**-scoped on purpose. Per test, this created and purged a
@@ -360,7 +462,9 @@ def _p2_owns_a_collection(base_url: str, impl: str) -> Iterator[int | None]:
     distinguishable.
     """
     p2, admin = key("RAGSTACK_API_KEY_P2"), key("RAGSTACK_API_KEY_ADMIN")
-    if impl != "python" or not p2 or not admin:
+    # The create and the purge are write routes (POST/DELETE /v1/collections):
+    # whoever serves those decides whether this can run.
+    if write_impl != "python" or not p2 or not admin:
         yield None  # the persona fixture itself decides skip vs. fail
         return
     p2_headers = {"X-API-Key": p2}
@@ -441,12 +545,6 @@ async def caller_without_default_access(
     """
     from types import SimpleNamespace
 
-    if impl != "python":
-        # Not a credential skip: the Go phase-1 scaffold has no auth middleware
-        # at all, so there is no ownership seam for a second principal to be on
-        # the far side of. Asserting one there would be asserting a stub.
-        pytest.skip("the ownership seam is python-authoritative in phase 1")
-
     p2 = key("RAGSTACK_API_KEY_P2")
     admin = key("RAGSTACK_API_KEY_ADMIN")
     if not p2 or not admin:
@@ -506,7 +604,26 @@ async def caller_without_default_access(
 # --------------------------------------------------------------------------- #
 # `degraded` on query/retrieve (#748, #751 PR-3)
 # --------------------------------------------------------------------------- #
-DEGRADED_COMPONENTS = {"rerank", "generation", "rewrite", "graph", "context"}
+#: The `component` enum of contracts/schemas/degraded_entry.json, spelled out
+#: (test_partial_legs.py asserts the two agree). `vector` and `text` are a
+#: partial retrieval leg (go-api-phase1 step P21): only a server started with
+#: QUERY_PARTIAL_LEGS=true emits them — see :func:`partial_legs_enabled`.
+DEGRADED_COMPONENTS = {
+    "rerank", "generation", "rewrite", "graph", "context", "embedding", "vector", "text",
+}
+PARTIAL_LEG_COMPONENTS = {"vector", "text"}
+#: The only reasons a `vector` / `text` entry may carry (error.json's store classes).
+PARTIAL_LEG_REASONS = {"timeout", "unreachable", "error"}
+
+
+def partial_legs_enabled() -> bool:
+    """Whether the server under test was started with partial retrieval legs
+    on (``QUERY_PARTIAL_LEGS=true``, a Go-only setting, default false). The
+    runner that boots such a server says so with
+    ``RAGSTACK_CONFORMANCE_PARTIAL_LEGS=1``; unset means the documented
+    default, under which a `vector` / `text` degraded entry is a contract
+    break."""
+    return os.environ.get("RAGSTACK_CONFORMANCE_PARTIAL_LEGS", "").lower() in {"1", "true", "yes"}
 
 
 def assert_degraded_valid(body: dict, schemas: dict[str, dict]) -> None:
@@ -524,6 +641,12 @@ def assert_degraded_valid(body: dict, schemas: dict[str, dict]) -> None:
     for entry in entries:
         jsonschema.validate(instance=entry, schema=schema)
         assert entry["component"] in DEGRADED_COMPONENTS, entry
+        if entry["component"] in PARTIAL_LEG_COMPONENTS:
+            assert partial_legs_enabled(), (
+                f"a {entry['component']!r} degraded entry from a server in the default "
+                "configuration: partial retrieval legs are opt-in (QUERY_PARTIAL_LEGS)"
+            )
+            assert entry["reason"] in PARTIAL_LEG_REASONS, entry
 
 
 def rerank_stub_url() -> str | None:

@@ -1,0 +1,2874 @@
+[
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "plain",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "missing_id",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "missing_collection",
+  "row": {
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "missing_dim",
+  "row": {
+   "collection": "q",
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "dim_str",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": "8",
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "dim_str_ws",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": " 8 ",
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "dim_str_plus",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": "+8",
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "dim_str_float",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": "8.0",
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 1000,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "0d708461",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "dim_str_underscore",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": "1_000",
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "dim_float_integral",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8.0,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "dim_float_frac",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8.5,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 1,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "eb56abdb",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "dim_bool",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": true,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "dim_null",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": null,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": -3,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "d42cfe29",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "dim_negative",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": -3,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "dim_list",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": [
+    8
+   ],
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "id_int",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": 5
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "label_null",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c",
+   "label": null
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "owner_null",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c",
+   "owner": null
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "t",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "text_index_set",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c",
+   "text_index": "t"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "sidecar",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "api_sidecar",
+  "row": {
+   "collection": "q",
+   "embedding_api": "sidecar",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "endpoints_str",
+  "row": {
+   "collection": "q",
+   "embedding_endpoints": "x",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "endpoints_int_item",
+  "row": {
+   "collection": "q",
+   "embedding_endpoints": [
+    1
+   ],
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [
+     "b",
+     "a"
+    ],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "endpoints_ok",
+  "row": {
+   "collection": "q",
+   "embedding_endpoints": [
+    "b",
+    "a"
+   ],
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": 512,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "de46d2e2",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "chunk_size_str",
+  "row": {
+   "chunk_size": "512",
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "chunk_size_null",
+  "row": {
+   "chunk_size": null,
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": 64,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "f03fc738",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "chunk_overlap_float",
+  "row": {
+   "chunk_overlap": 64.0,
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "chunk_params_null",
+  "row": {
+   "chunk_params": null,
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "chunk_params_list",
+  "row": {
+   "chunk_params": [
+    1
+   ],
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {
+     "a": 1.0,
+     "b": 1e-07,
+     "c": 12345678901234567890,
+     "d": 1.5e+300,
+     "z": [
+      null,
+      false
+     ],
+     "é": "ü"
+    },
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "020b09a3",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "chunk_params_floats",
+  "row": {
+   "chunk_params": {
+    "a": 1.0,
+    "b": 1e-07,
+    "c": 12345678901234567890,
+    "d": 1.5e+300,
+    "z": [
+     null,
+     false
+    ],
+    "é": "ü"
+   },
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "max_chunks_neg",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c",
+   "max_chunks": -1
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": 3,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "max_chunks_str",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c",
+   "max_chunks": "3"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": 0,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "max_chunks_zero",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c",
+   "max_chunks": 0
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": {
+     "a": 1
+    },
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "extra_body_str",
+  "row": {
+   "collection": "q",
+   "embedding_extra_body": "{\"a\": 1}",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": {},
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "extra_body_blank_str",
+  "row": {
+   "collection": "q",
+   "embedding_extra_body": "   ",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "extra_body_list",
+  "row": {
+   "collection": "q",
+   "embedding_extra_body": [
+    1
+   ],
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "extra_body_reserved",
+  "row": {
+   "collection": "q",
+   "embedding_extra_body": {
+    "model": "x"
+   },
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "extra_body_secret_camel",
+  "row": {
+   "collection": "q",
+   "embedding_extra_body": {
+    "accessToken": "x"
+   },
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "extra_body_secret_nested",
+  "row": {
+   "collection": "q",
+   "embedding_extra_body": {
+    "opts": [
+     {
+      "api-key": "x"
+     }
+    ]
+   },
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "extra_body_secret_upper",
+  "row": {
+   "collection": "q",
+   "embedding_extra_body": {
+    "APIKey": "x"
+   },
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": {
+     "keyboard": 1,
+     "monkey": 2,
+     "tokens": 3
+    },
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "extra_body_not_secret",
+  "row": {
+   "collection": "q",
+   "embedding_extra_body": {
+    "keyboard": 1,
+    "monkey": 2,
+    "tokens": 3
+   },
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "extra_body_big",
+  "row": {
+   "collection": "q",
+   "embedding_extra_body": {
+    "x": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   },
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": {
+     "x": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    },
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "extra_body_at_cap",
+  "row": {
+   "collection": "q",
+   "embedding_extra_body": {
+    "x": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   },
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "extra_body_over_cap_unicode",
+  "row": {
+   "collection": "q",
+   "embedding_extra_body": {
+    "x": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   },
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "extra_body_sidecar",
+  "row": {
+   "collection": "q",
+   "embedding_api": "sidecar",
+   "embedding_extra_body": {
+    "a": 1
+   },
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "sidecar",
+    "embedding_endpoints": [],
+    "embedding_extra_body": {},
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "extra_body_sidecar_empty",
+  "row": {
+   "collection": "q",
+   "embedding_api": "sidecar",
+   "embedding_extra_body": {},
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": [
+     "strip_whitespace",
+     "uppercase"
+    ],
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "normalize_csv",
+  "row": {
+   "collection": "q",
+   "embedding_input_normalize": " uppercase , strip_whitespace ",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": [
+     "uppercase"
+    ],
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "normalize_json_str",
+  "row": {
+   "collection": "q",
+   "embedding_input_normalize": "[\"uppercase\"]",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": [
+     "uppercase"
+    ],
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "normalize_dupes",
+  "row": {
+   "collection": "q",
+   "embedding_input_normalize": [
+    "uppercase",
+    "uppercase",
+    " uppercase"
+   ],
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "normalize_unknown",
+  "row": {
+   "collection": "q",
+   "embedding_input_normalize": [
+    "lower"
+   ],
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": [],
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "normalize_empty_str",
+  "row": {
+   "collection": "q",
+   "embedding_input_normalize": "",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "normalize_int",
+  "row": {
+   "collection": "q",
+   "embedding_input_normalize": 5,
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": 7,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "max_input_chars_str",
+  "row": {
+   "collection": "q",
+   "embedding_max_input_chars": "7",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "max_input_chars_over",
+  "row": {
+   "collection": "q",
+   "embedding_max_input_chars": 2147483648,
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "max_input_chars_neg",
+  "row": {
+   "collection": "q",
+   "embedding_max_input_chars": -1,
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": "warn",
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "overflow_upper",
+  "row": {
+   "collection": "q",
+   "embedding_input_overflow": " WARN ",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "overflow_bad",
+  "row": {
+   "collection": "q",
+   "embedding_input_overflow": "drop",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "overflow_int",
+  "row": {
+   "collection": "q",
+   "embedding_input_overflow": 5,
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": "float16"
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "datatype_upper",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c",
+   "vector_datatype": " FLOAT16 "
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "datatype_bad",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c",
+   "vector_datatype": "int8"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "datatype_int",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c",
+   "vector_datatype": 16
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": "Instruct: x\n\tQuery: ",
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "054c3333",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "prefix_ok",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_query_prefix": "Instruct: x\n\tQuery: ",
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": "",
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "prefix_empty",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_query_prefix": "",
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "prefix_cr",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_query_prefix": "a\rb",
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "prefix_del",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_passage_prefix": "ab",
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "prefix_long",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_query_prefix": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "485f0a30",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "prefix_at_cap",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_query_prefix": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "prefix_int",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_query_prefix": 5,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": {
+     "input_type": "query"
+    },
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "035a720b",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "query_extra_body_ok",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_query_extra_body": {
+    "input_type": "query"
+   },
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "query_extra_body_reserved",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_query_extra_body": {
+    "input": "x"
+   },
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": 4,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "116fe8de",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "output_dim_ok",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_output_dim": 4,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": 8,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "64ce9f43",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "output_dim_eq",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_output_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "output_dim_over",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_output_dim": 9,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "output_dim_zero",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_output_dim": 0,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "output_dim_float",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_output_dim": 4.0,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "output_dim_str",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_output_dim": "4",
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "output_dim_bool",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_output_dim": true,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "output_dim_dimensions",
+  "row": {
+   "collection": "q",
+   "embedding_extra_body": {
+    "dimensions": 4
+   },
+   "embedding_model_dim": 8,
+   "embedding_output_dim": 4,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValidationError: 1 validation error for CollectionSpec"
+  },
+  "lifecycle": null,
+  "name": "output_dim_q_dimensions",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "embedding_output_dim": 4,
+   "embedding_query_extra_body": {
+    "dimensions": 4
+   },
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": {
+     "dimensions": 4
+    },
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "dimensions_without_output_dim",
+  "row": {
+   "collection": "q",
+   "embedding_extra_body": {
+    "dimensions": 4
+   },
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": null,
+  "name": "unknown_key",
+  "row": {
+   "_note": "x",
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": true,
+   "created_at": "",
+   "graph_archived_versions": [
+    2
+   ],
+   "last_accessed_at": "a",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "dormant",
+   "state_changed_at": "t",
+   "state_reason": "r",
+   "updated_at": "",
+   "versions": [
+    1,
+    2,
+    3
+   ]
+  },
+  "lifecycle": {
+   "archive_pending": 1,
+   "graph_archived_versions": [
+    2
+   ],
+   "last_accessed_at": "a",
+   "state": "dormant",
+   "state_changed_at": "t",
+   "state_reason": "r",
+   "versions": [
+    1,
+    "2",
+    3.9
+   ]
+  },
+  "name": "lc_dormant",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": {
+   "state": "frozen"
+  },
+  "name": "lc_unknown_state",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": true,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": {
+   "archive_pending": "false"
+  },
+  "name": "lc_pending_str",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": {
+   "archive_pending": 0
+  },
+  "name": "lc_pending_zero",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": {
+   "versions": null
+  },
+  "name": "lc_versions_null",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "error": "ValueError: invalid literal for int() with base 10: 'x'"
+  },
+  "lifecycle": {
+   "versions": [
+    "x"
+   ]
+  },
+  "name": "lc_versions_bad",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "2026-01-01",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": {
+   "last_accessed_at": "2026-01-01"
+  },
+  "name": "lc_partial",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": {},
+  "name": "lc_empty",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ },
+ {
+  "expect": {
+   "archive_pending": false,
+   "created_at": "",
+   "graph_archived_versions": [],
+   "last_accessed_at": "",
+   "spec": {
+    "chunk_method": "",
+    "chunk_overlap": null,
+    "chunk_params": {},
+    "chunk_size": null,
+    "collection": "q",
+    "embedding_api": "openai",
+    "embedding_endpoints": [],
+    "embedding_extra_body": null,
+    "embedding_input_normalize": null,
+    "embedding_input_overflow": null,
+    "embedding_max_input_chars": null,
+    "embedding_model": "",
+    "embedding_model_dim": 8,
+    "embedding_output_dim": null,
+    "embedding_passage_prefix": null,
+    "embedding_query_extra_body": null,
+    "embedding_query_prefix": null,
+    "embedding_sidecar_url": "",
+    "id": "c",
+    "label": "",
+    "max_chunks": null,
+    "owner": "",
+    "text_index": "",
+    "vector_datatype": null
+   },
+   "spec_hash": "9d0df0e7",
+   "state": "active",
+   "state_changed_at": "",
+   "state_reason": "",
+   "updated_at": "",
+   "versions": []
+  },
+  "lifecycle": [
+   1
+  ],
+  "name": "lc_not_dict",
+  "row": {
+   "collection": "q",
+   "embedding_model_dim": 8,
+   "id": "c"
+  }
+ }
+]

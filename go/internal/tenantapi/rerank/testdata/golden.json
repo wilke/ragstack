@@ -1,0 +1,3706 @@
+{
+ "allowlist": [
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http://localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http://localhost:6333/collections"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http://localhost.evil.com"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "https://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http://127.0.0.1:9200"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http://LOCALHOST:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http://user:pw@localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http://localhost:99999"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http://localhost:abc"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "https://router.example:443/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "https://router.example/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http://host.example/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http://ok/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http://[::1]:5"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http://h:0"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http://h"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": ""
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "http:///x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [],
+   "url": "ftp://localhost"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http://localhost:9005"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http://localhost"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http://localhost:6333/collections"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http://localhost.evil.com"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "https://localhost"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http://127.0.0.1:9200"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http://LOCALHOST:9005"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http://user:pw@localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http://localhost:99999"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http://localhost:abc"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "https://router.example:443/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "https://router.example/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http://host.example/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http://ok/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http://[::1]:5"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http://h:0"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http://h"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": ""
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "http:///x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost",
+    "http://127.0.0.1"
+   ],
+   "url": "ftp://localhost"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http://localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http://localhost:6333/collections"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http://localhost.evil.com"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "https://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http://127.0.0.1:9200"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http://LOCALHOST:9005"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http://user:pw@localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http://localhost:99999"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http://localhost:abc"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "https://router.example:443/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "https://router.example/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http://host.example/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http://ok/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http://[::1]:5"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http://h:0"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http://h"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": ""
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "http:///x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://localhost:9005"
+   ],
+   "url": "ftp://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http://localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http://localhost:6333/collections"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http://localhost.evil.com"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "https://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http://127.0.0.1:9200"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http://LOCALHOST:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http://user:pw@localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http://localhost:99999"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http://localhost:abc"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "https://router.example:443/v1"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "https://router.example/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http://host.example/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http://ok/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http://[::1]:5"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http://h:0"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http://h"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": ""
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "http:///x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "https://router.example"
+   ],
+   "url": "ftp://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http://localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http://localhost:6333/collections"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http://localhost.evil.com"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "https://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http://127.0.0.1:9200"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http://LOCALHOST:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http://user:pw@localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http://localhost:99999"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http://localhost:abc"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "https://router.example:443/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "https://router.example/v1"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http://host.example/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http://ok/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http://[::1]:5"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http://h:0"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http://h"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": ""
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "http:///x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://Host.Example"
+   ],
+   "url": "ftp://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http://localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http://localhost:6333/collections"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http://localhost.evil.com"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "https://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http://127.0.0.1:9200"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http://LOCALHOST:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http://user:pw@localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http://localhost:99999"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http://localhost:abc"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "https://router.example:443/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "https://router.example/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http://host.example/x"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http://ok/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http://[::1]:5"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http://h:0"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http://h"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": ""
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "http:///x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://bad:port",
+    "http://ok"
+   ],
+   "url": "ftp://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http://localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http://localhost:6333/collections"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http://localhost.evil.com"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "https://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http://127.0.0.1:9200"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http://LOCALHOST:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http://user:pw@localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http://localhost:99999"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http://localhost:abc"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "https://router.example:443/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "https://router.example/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http://host.example/x"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http://ok/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http://[::1]:5"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http://h:0"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http://h"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": ""
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "http:///x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://ok",
+    "http://bad:port"
+   ],
+   "url": "ftp://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http://localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http://localhost:6333/collections"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http://localhost.evil.com"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "https://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http://127.0.0.1:9200"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http://LOCALHOST:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http://user:pw@localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http://localhost:99999"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http://localhost:abc"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "https://router.example:443/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "https://router.example/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http://host.example/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http://ok/x"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http://[::1]:5"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http://h:0"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http://h"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": ""
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "http:///x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://[::1]"
+   ],
+   "url": "ftp://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http://localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http://localhost:6333/collections"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http://localhost.evil.com"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "https://localhost"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http://127.0.0.1:9200"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http://LOCALHOST:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http://user:pw@localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "localhost:9005"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http://localhost:99999"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http://localhost:abc"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "https://router.example:443/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "https://router.example/v1"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http://host.example/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http://ok/x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http://[::1]:5"
+  },
+  {
+   "allowed": true,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http://h:0"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http://h"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": ""
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "http:///x"
+  },
+  {
+   "allowed": false,
+   "allowlist": [
+    "http://h:0"
+   ],
+   "url": "ftp://localhost"
+  }
+ ],
+ "breaker": [
+  {
+   "decision": "call",
+   "failures": 0,
+   "op": "acquire",
+   "state": "closed"
+  },
+  {
+   "failures": 1,
+   "op": "fail",
+   "state": "closed"
+  },
+  {
+   "decision": "call",
+   "failures": 1,
+   "op": "acquire",
+   "state": "closed"
+  },
+  {
+   "failures": 2,
+   "op": "fail",
+   "state": "closed"
+  },
+  {
+   "decision": "call",
+   "failures": 2,
+   "op": "acquire",
+   "state": "closed"
+  },
+  {
+   "failures": 0,
+   "op": "ok",
+   "state": "closed"
+  },
+  {
+   "decision": "call",
+   "failures": 0,
+   "op": "acquire",
+   "state": "closed"
+  },
+  {
+   "failures": 1,
+   "op": "fail",
+   "state": "closed"
+  },
+  {
+   "failures": 2,
+   "op": "fail",
+   "state": "closed"
+  },
+  {
+   "failures": 3,
+   "op": "fail",
+   "state": "open"
+  },
+  {
+   "decision": "skip",
+   "failures": 3,
+   "op": "acquire",
+   "state": "open"
+  },
+  {
+   "by": 59.9,
+   "failures": 3,
+   "op": "advance",
+   "state": "open"
+  },
+  {
+   "decision": "skip",
+   "failures": 3,
+   "op": "acquire",
+   "state": "open"
+  },
+  {
+   "by": 0.1,
+   "failures": 3,
+   "op": "advance",
+   "state": "half-open"
+  },
+  {
+   "decision": "trial",
+   "failures": 3,
+   "op": "acquire",
+   "state": "half-open"
+  },
+  {
+   "decision": "skip",
+   "failures": 3,
+   "op": "acquire",
+   "state": "half-open"
+  },
+  {
+   "failures": 4,
+   "op": "fail_trial",
+   "state": "open"
+  },
+  {
+   "decision": "skip",
+   "failures": 4,
+   "op": "acquire",
+   "state": "open"
+  },
+  {
+   "by": 60,
+   "failures": 4,
+   "op": "advance",
+   "state": "half-open"
+  },
+  {
+   "decision": "trial",
+   "failures": 4,
+   "op": "acquire",
+   "state": "half-open"
+  },
+  {
+   "failures": 4,
+   "op": "release",
+   "state": "half-open"
+  },
+  {
+   "decision": "trial",
+   "failures": 4,
+   "op": "acquire",
+   "state": "half-open"
+  },
+  {
+   "failures": 0,
+   "op": "ok",
+   "state": "closed"
+  },
+  {
+   "decision": "call",
+   "failures": 0,
+   "op": "acquire",
+   "state": "closed"
+  },
+  {
+   "failures": 1,
+   "op": "fail",
+   "state": "closed"
+  },
+  {
+   "failures": 2,
+   "op": "fail",
+   "state": "closed"
+  },
+  {
+   "failures": 3,
+   "op": "fail",
+   "state": "open"
+  },
+  {
+   "by": 61,
+   "failures": 3,
+   "op": "advance",
+   "state": "half-open"
+  },
+  {
+   "decision": "trial",
+   "failures": 3,
+   "op": "acquire",
+   "state": "half-open"
+  },
+  {
+   "failures": 0,
+   "op": "ok",
+   "state": "closed"
+  },
+  {
+   "failures": 1,
+   "op": "fail_trial",
+   "state": "closed"
+  },
+  {
+   "decision": "call",
+   "failures": 1,
+   "op": "acquire",
+   "state": "closed"
+  },
+  {
+   "failures": 2,
+   "op": "fail",
+   "state": "closed"
+  },
+  {
+   "decision": "call",
+   "failures": 5,
+   "op": "disabled",
+   "state": "disabled"
+  }
+ ],
+ "cases": [
+  {
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 3,
+   "name": "sidecar_default_glossary",
+   "requests": [
+    {
+     "body": "{\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\",\"doc 2 text é\\\"\\\\\\ng2: sym\"],\"top_k\":2}",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "method": "POST",
+     "path": "/side/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/side",
+    "glossary": true,
+    "kind": "sidecar",
+    "model": "BAAI/bge-reranker-base"
+   },
+   "reranker_model": "BAAI/bge-reranker-base",
+   "responses": [
+    {
+     "body": {
+      "indices": [
+       2,
+       0
+      ],
+      "scores": [
+       0.9,
+       0.5
+      ]
+     },
+     "headers": {},
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch2",
+     0.9,
+     "reranked"
+    ],
+    [
+     "ch0",
+     0.5,
+     "reranked"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 2
+  },
+  {
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true",
+    "RERANK_INCLUDE_SYMBOL_GLOSSARY": "false"
+   },
+   "n": 3,
+   "name": "sidecar_no_glossary",
+   "requests": [
+    {
+     "body": "{\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\",\"doc 1 text é\\\"\\\\\",\"doc 2 text é\\\"\\\\\"],\"top_k\":3}",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "method": "POST",
+     "path": "/side/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/side",
+    "glossary": false,
+    "kind": "sidecar",
+    "model": "BAAI/bge-reranker-base"
+   },
+   "reranker_model": "BAAI/bge-reranker-base",
+   "responses": [
+    {
+     "body": {
+      "indices": [
+       1,
+       0,
+       2
+      ],
+      "scores": [
+       0.9,
+       0.5,
+       0.1
+      ]
+     },
+     "headers": {},
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch1",
+     0.9,
+     "reranked"
+    ],
+    [
+     "ch0",
+     0.5,
+     "reranked"
+    ],
+    [
+     "ch2",
+     0.1,
+     "reranked"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": null
+  },
+  {
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 2,
+   "name": "sidecar_top_k_over_pool",
+   "requests": [
+    {
+     "body": "{\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"top_k\":2}",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "method": "POST",
+     "path": "/side/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/side",
+    "glossary": true,
+    "kind": "sidecar",
+    "model": "BAAI/bge-reranker-base"
+   },
+   "reranker_model": "BAAI/bge-reranker-base",
+   "responses": [
+    {
+     "body": {
+      "indices": [
+       1,
+       0
+      ],
+      "scores": [
+       0.9,
+       0.5
+      ]
+     },
+     "headers": {},
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch1",
+     0.9,
+     "reranked"
+    ],
+    [
+     "ch0",
+     0.5,
+     "reranked"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 9
+  },
+  {
+   "degraded": [
+    {
+     "component": "rerank",
+     "reason": "ValueError: rerank returned duplicate indices"
+    }
+   ],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 3,
+   "name": "sidecar_dup_index",
+   "requests": [
+    {
+     "body": "{\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\",\"doc 2 text é\\\"\\\\\\ng2: sym\"],\"top_k\":3}",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "method": "POST",
+     "path": "/side/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/side",
+    "glossary": true,
+    "kind": "sidecar",
+    "model": "BAAI/bge-reranker-base"
+   },
+   "reranker_model": null,
+   "responses": [
+    {
+     "body": {
+      "indices": [
+       1,
+       1,
+       2
+      ],
+      "scores": [
+       0.9,
+       0.5,
+       0.1
+      ]
+     },
+     "headers": {},
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch0",
+     0.01639344262295082,
+     "hybrid"
+    ],
+    [
+     "ch1",
+     0.016129032258064516,
+     "hybrid"
+    ],
+    [
+     "ch2",
+     0.015873015873015872,
+     "hybrid"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 3
+  },
+  {
+   "degraded": [
+    {
+     "component": "rerank",
+     "reason": "KeyError: 'indices'"
+    }
+   ],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 2,
+   "name": "sidecar_missing_key",
+   "requests": [
+    {
+     "body": "{\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"top_k\":2}",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "method": "POST",
+     "path": "/side/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/side",
+    "glossary": true,
+    "kind": "sidecar",
+    "model": "BAAI/bge-reranker-base"
+   },
+   "reranker_model": null,
+   "responses": [
+    {
+     "body": {
+      "scores": [
+       1.0
+      ]
+     },
+     "headers": {},
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch0",
+     0.01639344262295082,
+     "hybrid"
+    ],
+    [
+     "ch1",
+     0.016129032258064516,
+     "hybrid"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 2
+  },
+  {
+   "degraded": [
+    {
+     "component": "rerank",
+     "reason": "HTTPStatusError: Server error '500 Internal Server Error' for url '{base}/side/rerank'"
+    }
+   ],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 2,
+   "name": "sidecar_500",
+   "requests": [
+    {
+     "body": "{\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"top_k\":2}",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "method": "POST",
+     "path": "/side/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/side",
+    "glossary": true,
+    "kind": "sidecar",
+    "model": "BAAI/bge-reranker-base"
+   },
+   "reranker_model": null,
+   "responses": [
+    {
+     "body": {},
+     "headers": {},
+     "status": 500
+    }
+   ],
+   "result": [
+    [
+     "ch0",
+     0.01639344262295082,
+     "hybrid"
+    ],
+    [
+     "ch1",
+     0.016129032258064516,
+     "hybrid"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 2
+  },
+  {
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK": "none",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 4,
+   "name": "vllm_no_fallback_sorted_ties",
+   "requests": [
+    {
+     "body": "{\"model\":\"nvidia/nemotron-rerank\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\",\"doc 2 text é\\\"\\\\\\ng2: sym\",\"doc 3 text é\\\"\\\\\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/router/v1/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/router",
+    "glossary": true,
+    "key_set": true,
+    "kind": "vllm",
+    "model": "nvidia/nemotron-rerank",
+    "timeout": 30.0,
+    "truncate_prompt_tokens": -1
+   },
+   "reranker_model": "nvidia/nemotron-rerank",
+   "responses": [
+    {
+     "body": {
+      "model": "nvidia/nemotron-rerank",
+      "results": [
+       {
+        "index": 3,
+        "relevance_score": 0.5
+       },
+       {
+        "index": 1,
+        "relevance_score": 2.0
+       },
+       {
+        "index": 0,
+        "relevance_score": 0.5
+       },
+       {
+        "index": 2,
+        "relevance_score": -1.25
+       }
+      ]
+     },
+     "headers": {
+      "X-Model-Router-Config": "cfg1"
+     },
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch1",
+     2.0,
+     "reranked"
+    ],
+    [
+     "ch0",
+     0.5,
+     "reranked"
+    ],
+    [
+     "ch3",
+     0.5,
+     "reranked"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 3
+  },
+  {
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK": "none",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 1,
+   "name": "vllm_no_key",
+   "requests": [
+    {
+     "body": "{\"model\":\"nvidia/nemotron-rerank\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/router/v1/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/router",
+    "glossary": true,
+    "key_set": false,
+    "kind": "vllm",
+    "model": "nvidia/nemotron-rerank",
+    "timeout": 30.0,
+    "truncate_prompt_tokens": -1
+   },
+   "reranker_model": "nvidia/nemotron-rerank",
+   "responses": [
+    {
+     "body": {
+      "model": "nvidia/nemotron-rerank",
+      "results": [
+       {
+        "index": 0,
+        "relevance_score": 1
+       }
+      ]
+     },
+     "headers": {
+      "X-Model-Router-Config": "cfg1"
+     },
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch0",
+     1.0,
+     "reranked"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": null
+  },
+  {
+   "breaker": {
+    "failures": 1,
+    "state": "closed"
+   },
+   "degraded": [
+    {
+     "component": "rerank",
+     "reason": "RerankerHTTPError: reranker answered HTTP 500 (internal_error) request_id=rid-1; reranked by BAAI/bge-reranker-v2-m3"
+    }
+   ],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 3,
+   "name": "vllm_chain_primary_500",
+   "requests": [
+    {
+     "body": "{\"model\":\"nvidia/nemotron-rerank\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\",\"doc 2 text é\\\"\\\\\\ng2: sym\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/router/v1/rerank"
+    },
+    {
+     "body": "{\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\",\"doc 2 text é\\\"\\\\\\ng2: sym\"],\"top_k\":2}",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "method": "POST",
+     "path": "/side/rerank"
+    }
+   ],
+   "reranker": {
+    "cooldown": 60.0,
+    "fallback": {
+     "base_url": "{base}/side",
+     "glossary": true,
+     "kind": "sidecar",
+     "model": "BAAI/bge-reranker-v2-m3"
+    },
+    "fallback_id": "BAAI/bge-reranker-v2-m3",
+    "kind": "chain",
+    "primary": {
+     "base_url": "{base}/router",
+     "glossary": true,
+     "key_set": true,
+     "kind": "vllm",
+     "model": "nvidia/nemotron-rerank",
+     "timeout": 30.0,
+     "truncate_prompt_tokens": -1
+    },
+    "primary_id": "nvidia/nemotron-rerank",
+    "strict_max_wait": 120.0,
+    "threshold": 3
+   },
+   "reranker_model": "BAAI/bge-reranker-v2-m3",
+   "responses": [
+    {
+     "body": {
+      "error": {
+       "message": "boom",
+       "type": "internal_error"
+      }
+     },
+     "headers": {
+      "X-Model-Router-Request-Id": "rid-1"
+     },
+     "status": 500
+    },
+    {
+     "body": {
+      "indices": [
+       1,
+       2
+      ],
+      "scores": [
+       0.7,
+       0.2
+      ]
+     },
+     "headers": {},
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch1",
+     0.7,
+     "reranked"
+    ],
+    [
+     "ch2",
+     0.2,
+     "reranked"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 2
+  },
+  {
+   "breaker": {
+    "failures": 0,
+    "state": "closed"
+   },
+   "degraded": [
+    {
+     "component": "rerank",
+     "reason": "RerankerHTTPError: reranker answered HTTP 400 (invalid_request_error); reranked by BAAI/bge-reranker-v2-m3"
+    }
+   ],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 2,
+   "name": "vllm_chain_primary_400_config",
+   "requests": [
+    {
+     "body": "{\"model\":\"nvidia/nemotron-rerank\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/router/v1/rerank"
+    },
+    {
+     "body": "{\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"top_k\":2}",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "method": "POST",
+     "path": "/side/rerank"
+    }
+   ],
+   "reranker": {
+    "cooldown": 60.0,
+    "fallback": {
+     "base_url": "{base}/side",
+     "glossary": true,
+     "kind": "sidecar",
+     "model": "BAAI/bge-reranker-v2-m3"
+    },
+    "fallback_id": "BAAI/bge-reranker-v2-m3",
+    "kind": "chain",
+    "primary": {
+     "base_url": "{base}/router",
+     "glossary": true,
+     "key_set": true,
+     "kind": "vllm",
+     "model": "nvidia/nemotron-rerank",
+     "timeout": 30.0,
+     "truncate_prompt_tokens": -1
+    },
+    "primary_id": "nvidia/nemotron-rerank",
+    "strict_max_wait": 120.0,
+    "threshold": 3
+   },
+   "reranker_model": "BAAI/bge-reranker-v2-m3",
+   "responses": [
+    {
+     "body": {
+      "error": {
+       "message": "truncate_prompt_tokens too large",
+       "type": "invalid_request_error"
+      }
+     },
+     "headers": {},
+     "status": 400
+    },
+    {
+     "body": {
+      "indices": [
+       0,
+       1
+      ],
+      "scores": [
+       0.7,
+       0.2
+      ]
+     },
+     "headers": {},
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch0",
+     0.7,
+     "reranked"
+    ],
+    [
+     "ch1",
+     0.2,
+     "reranked"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 2
+  },
+  {
+   "breaker": {
+    "failures": 1,
+    "state": "closed"
+   },
+   "degraded": [
+    {
+     "component": "rerank",
+     "reason": "HTTPStatusError: Server error '503 Service Unavailable' for url '{base}/side/rerank'"
+    }
+   ],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 2,
+   "name": "vllm_chain_both_fail",
+   "requests": [
+    {
+     "body": "{\"model\":\"nvidia/nemotron-rerank\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/router/v1/rerank"
+    },
+    {
+     "body": "{\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"top_k\":2}",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "method": "POST",
+     "path": "/side/rerank"
+    }
+   ],
+   "reranker": {
+    "cooldown": 60.0,
+    "fallback": {
+     "base_url": "{base}/side",
+     "glossary": true,
+     "kind": "sidecar",
+     "model": "BAAI/bge-reranker-v2-m3"
+    },
+    "fallback_id": "BAAI/bge-reranker-v2-m3",
+    "kind": "chain",
+    "primary": {
+     "base_url": "{base}/router",
+     "glossary": true,
+     "key_set": true,
+     "kind": "vllm",
+     "model": "nvidia/nemotron-rerank",
+     "timeout": 30.0,
+     "truncate_prompt_tokens": -1
+    },
+    "primary_id": "nvidia/nemotron-rerank",
+    "strict_max_wait": 120.0,
+    "threshold": 3
+   },
+   "reranker_model": null,
+   "responses": [
+    {
+     "body": {
+      "error": {
+       "type": "model_starting"
+      }
+     },
+     "headers": {
+      "Retry-After": "7"
+     },
+     "status": 503
+    },
+    {
+     "body": {},
+     "headers": {},
+     "status": 503
+    }
+   ],
+   "result": [
+    [
+     "ch0",
+     0.01639344262295082,
+     "hybrid"
+    ],
+    [
+     "ch1",
+     0.016129032258064516,
+     "hybrid"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 2
+  },
+  {
+   "degraded": [
+    {
+     "component": "rerank",
+     "reason": "ValueError: rerank returned 2 results for a pool of 3"
+    }
+   ],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK": "none",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 3,
+   "name": "vllm_short_list",
+   "requests": [
+    {
+     "body": "{\"model\":\"nvidia/nemotron-rerank\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\",\"doc 2 text é\\\"\\\\\\ng2: sym\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/router/v1/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/router",
+    "glossary": true,
+    "key_set": true,
+    "kind": "vllm",
+    "model": "nvidia/nemotron-rerank",
+    "timeout": 30.0,
+    "truncate_prompt_tokens": -1
+   },
+   "reranker_model": null,
+   "responses": [
+    {
+     "body": {
+      "model": "nvidia/nemotron-rerank",
+      "results": [
+       {
+        "index": 0,
+        "relevance_score": 1.0
+       },
+       {
+        "index": 1,
+        "relevance_score": 0.5
+       }
+      ]
+     },
+     "headers": {
+      "X-Model-Router-Config": "cfg1"
+     },
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch0",
+     0.01639344262295082,
+     "hybrid"
+    ],
+    [
+     "ch1",
+     0.016129032258064516,
+     "hybrid"
+    ],
+    [
+     "ch2",
+     0.015873015873015872,
+     "hybrid"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 3
+  },
+  {
+   "degraded": [
+    {
+     "component": "rerank",
+     "reason": "ValueError: rerank returned a non-numeric relevance_score"
+    }
+   ],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK": "none",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 2,
+   "name": "vllm_bad_score",
+   "requests": [
+    {
+     "body": "{\"model\":\"nvidia/nemotron-rerank\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/router/v1/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/router",
+    "glossary": true,
+    "key_set": true,
+    "kind": "vllm",
+    "model": "nvidia/nemotron-rerank",
+    "timeout": 30.0,
+    "truncate_prompt_tokens": -1
+   },
+   "reranker_model": null,
+   "responses": [
+    {
+     "body": {
+      "results": [
+       {
+        "index": 0,
+        "relevance_score": "x"
+       },
+       {
+        "index": 1,
+        "relevance_score": 1
+       }
+      ]
+     },
+     "headers": {},
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch0",
+     0.01639344262295082,
+     "hybrid"
+    ],
+    [
+     "ch1",
+     0.016129032258064516,
+     "hybrid"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 2
+  },
+  {
+   "degraded": [
+    {
+     "component": "rerank",
+     "reason": "ValueError: rerank returned an out-of-range index (pool size 2)"
+    }
+   ],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK": "none",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 2,
+   "name": "vllm_bool_index",
+   "requests": [
+    {
+     "body": "{\"model\":\"nvidia/nemotron-rerank\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/router/v1/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/router",
+    "glossary": true,
+    "key_set": true,
+    "kind": "vllm",
+    "model": "nvidia/nemotron-rerank",
+    "timeout": 30.0,
+    "truncate_prompt_tokens": -1
+   },
+   "reranker_model": null,
+   "responses": [
+    {
+     "body": {
+      "results": [
+       {
+        "index": true,
+        "relevance_score": 1
+       },
+       {
+        "index": 0,
+        "relevance_score": 1
+       }
+      ]
+     },
+     "headers": {},
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch0",
+     0.01639344262295082,
+     "hybrid"
+    ],
+    [
+     "ch1",
+     0.016129032258064516,
+     "hybrid"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 2
+  },
+  {
+   "degraded": [
+    {
+     "component": "rerank",
+     "reason": "ValueError: rerank returned an out-of-range index (pool size 1)"
+    }
+   ],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK": "none",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 1,
+   "name": "vllm_float_index",
+   "requests": [
+    {
+     "body": "{\"model\":\"nvidia/nemotron-rerank\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/router/v1/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/router",
+    "glossary": true,
+    "key_set": true,
+    "kind": "vllm",
+    "model": "nvidia/nemotron-rerank",
+    "timeout": 30.0,
+    "truncate_prompt_tokens": -1
+   },
+   "reranker_model": null,
+   "responses": [
+    {
+     "body": {
+      "results": [
+       {
+        "index": 0.0,
+        "relevance_score": 1
+       }
+      ]
+     },
+     "headers": {},
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch0",
+     0.01639344262295082,
+     "hybrid"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 1
+  },
+  {
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK": "none",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 2,
+   "name": "vllm_top_k_zero",
+   "requests": [],
+   "reranker": {
+    "base_url": "{base}/router",
+    "glossary": true,
+    "key_set": true,
+    "kind": "vllm",
+    "model": "nvidia/nemotron-rerank",
+    "timeout": 30.0,
+    "truncate_prompt_tokens": -1
+   },
+   "reranker_model": "nvidia/nemotron-rerank",
+   "responses": [],
+   "result": [],
+   "sleeps": [],
+   "top_k": 0
+  },
+  {
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 2,
+   "name": "override_sidecar_entry",
+   "override": "side-x",
+   "requests": [
+    {
+     "body": "{\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"top_k\":2}",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "method": "POST",
+     "path": "/regside/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/regside",
+    "glossary": true,
+    "kind": "sidecar",
+    "model": "side-x"
+   },
+   "reranker_model": "side-x",
+   "responses": [
+    {
+     "body": {
+      "indices": [
+       1,
+       0
+      ],
+      "scores": [
+       0.3,
+       0.2
+      ]
+     },
+     "headers": {},
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch1",
+     0.3,
+     "reranked"
+    ],
+    [
+     "ch0",
+     0.2,
+     "reranked"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 2
+  },
+  {
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 1,
+   "name": "override_openai_provider_is_sidecar",
+   "override": "side-m",
+   "requests": [
+    {
+     "body": "{\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\"],\"top_k\":1}",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "method": "POST",
+     "path": "/regside2/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/regside2",
+    "glossary": true,
+    "kind": "sidecar",
+    "model": "bge-m"
+   },
+   "reranker_model": "bge-m",
+   "responses": [
+    {
+     "body": {
+      "indices": [
+       0
+      ],
+      "scores": [
+       0.3
+      ]
+     },
+     "headers": {},
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch0",
+     0.3,
+     "reranked"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 1
+  },
+  {
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 2,
+   "name": "override_vllm_entry",
+   "override": "vllm-y",
+   "requests": [
+    {
+     "body": "{\"model\":\"bge-v2\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/regvllm/v1/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/regvllm",
+    "glossary": true,
+    "key_set": true,
+    "kind": "vllm",
+    "model": "bge-v2",
+    "timeout": 30.0,
+    "truncate_prompt_tokens": -1
+   },
+   "reranker_model": "bge-v2",
+   "responses": [
+    {
+     "body": {
+      "model": "nvidia/nemotron-rerank",
+      "results": [
+       {
+        "index": 0,
+        "relevance_score": 0.1
+       },
+       {
+        "index": 1,
+        "relevance_score": 0.9
+       }
+      ]
+     },
+     "headers": {
+      "X-Model-Router-Config": "cfg1"
+     },
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch1",
+     0.9,
+     "reranked"
+    ],
+    [
+     "ch0",
+     0.1,
+     "reranked"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": null
+  },
+  {
+   "degraded": [
+    {
+     "component": "rerank",
+     "reason": "RerankerHTTPError: reranker answered HTTP 500"
+    }
+   ],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 2,
+   "name": "override_vllm_entry_fails_no_chain",
+   "override": "vllm-y",
+   "requests": [
+    {
+     "body": "{\"model\":\"bge-v2\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/regvllm/v1/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/regvllm",
+    "glossary": true,
+    "key_set": true,
+    "kind": "vllm",
+    "model": "bge-v2",
+    "timeout": 30.0,
+    "truncate_prompt_tokens": -1
+   },
+   "reranker_model": null,
+   "responses": [
+    {
+     "body": {},
+     "headers": {},
+     "status": 500
+    }
+   ],
+   "result": [
+    [
+     "ch0",
+     0.01639344262295082,
+     "hybrid"
+    ],
+    [
+     "ch1",
+     0.016129032258064516,
+     "hybrid"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": null
+  },
+  {
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 1,
+   "name": "override_unknown",
+   "override": "nope",
+   "override_error": {
+    "class": "HTTPException",
+    "detail": "unknown model 'nope'; see GET /v1/models/available",
+    "status_code": 404
+   },
+   "requests": [],
+   "responses": [],
+   "top_k": 1
+  },
+  {
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 1,
+   "name": "override_wrong_task",
+   "override": "llm-z",
+   "override_error": {
+    "class": "HTTPException",
+    "detail": "model 'llm-z' serves task 'llm', not 'reranker'",
+    "status_code": 400
+   },
+   "requests": [],
+   "responses": [],
+   "top_k": 1
+  },
+  {
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 1,
+   "name": "override_vllm_without_model",
+   "override": "vllm-nomodel",
+   "override_error": {
+    "class": "HTTPException",
+    "detail": "model 'vllm-nomodel': a vllm reranker requires 'model' (the served model id)",
+    "status_code": 400
+   },
+   "requests": [],
+   "responses": [],
+   "top_k": 1
+  },
+  {
+   "breaker": {
+    "failures": 1,
+    "state": "closed"
+   },
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANKER_STRICT_MAX_WAIT": "10",
+    "RERANK_ENABLED": "true"
+   },
+   "error": {
+    "class": "RerankUnavailable",
+    "degraded_reason": "RerankUnavailable: reranker nvidia/nemotron-rerank unavailable: RerankerHTTPError: reranker answered HTTP 503 (model_starting) (wait bound 10s reached); waited 2s through 429/503",
+    "message": "reranker nvidia/nemotron-rerank unavailable: RerankerHTTPError: reranker answered HTTP 503 (model_starting) (wait bound 10s reached); waited 2s through 429/503",
+    "status_code": null
+   },
+   "n": 2,
+   "name": "strict_chain_429_then_ok",
+   "requests": [
+    {
+     "body": "{\"model\":\"nvidia/nemotron-rerank\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/router/v1/rerank"
+    },
+    {
+     "body": "{\"model\":\"nvidia/nemotron-rerank\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/router/v1/rerank"
+    }
+   ],
+   "reranker": {
+    "cooldown": 60.0,
+    "fallback": {
+     "base_url": "{base}/side",
+     "glossary": true,
+     "kind": "sidecar",
+     "model": "BAAI/bge-reranker-v2-m3"
+    },
+    "fallback_id": "BAAI/bge-reranker-v2-m3",
+    "kind": "chain",
+    "primary": {
+     "base_url": "{base}/router",
+     "glossary": true,
+     "key_set": true,
+     "kind": "vllm",
+     "model": "nvidia/nemotron-rerank",
+     "timeout": 30.0,
+     "truncate_prompt_tokens": -1
+    },
+    "primary_id": "nvidia/nemotron-rerank",
+    "strict_max_wait": 10.0,
+    "threshold": 3
+   },
+   "reranker_model": null,
+   "responses": [
+    {
+     "body": {
+      "error": {
+       "type": "busy"
+      }
+     },
+     "headers": {
+      "Retry-After": "2"
+     },
+     "status": 429
+    },
+    {
+     "body": {
+      "error": {
+       "type": "model_starting"
+      }
+     },
+     "headers": {
+      "Retry-After": "100"
+     },
+     "status": 503
+    },
+    {
+     "body": {},
+     "headers": {},
+     "status": 429
+    },
+    {
+     "body": {
+      "model": "nvidia/nemotron-rerank",
+      "results": [
+       {
+        "index": 0,
+        "relevance_score": 0.1
+       },
+       {
+        "index": 1,
+        "relevance_score": 0.9
+       }
+      ]
+     },
+     "headers": {
+      "X-Model-Router-Config": "cfg1"
+     },
+     "status": 200
+    }
+   ],
+   "sleeps": [
+    2.0
+   ],
+   "strict": true,
+   "top_k": 2
+  },
+  {
+   "breaker": {
+    "failures": 1,
+    "state": "closed"
+   },
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANKER_STRICT_MAX_WAIT": "6",
+    "RERANK_ENABLED": "true"
+   },
+   "error": {
+    "class": "RerankUnavailable",
+    "degraded_reason": "RerankUnavailable: reranker nvidia/nemotron-rerank unavailable: RerankerHTTPError: reranker answered HTTP 429 (busy) request_id=rid-9 (wait bound 6s reached); waited 5s through 429/503",
+    "message": "reranker nvidia/nemotron-rerank unavailable: RerankerHTTPError: reranker answered HTTP 429 (busy) request_id=rid-9 (wait bound 6s reached); waited 5s through 429/503",
+    "status_code": null
+   },
+   "n": 2,
+   "name": "strict_chain_wait_bound",
+   "requests": [
+    {
+     "body": "{\"model\":\"nvidia/nemotron-rerank\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/router/v1/rerank"
+    },
+    {
+     "body": "{\"model\":\"nvidia/nemotron-rerank\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/router/v1/rerank"
+    }
+   ],
+   "reranker": {
+    "cooldown": 60.0,
+    "fallback": {
+     "base_url": "{base}/side",
+     "glossary": true,
+     "kind": "sidecar",
+     "model": "BAAI/bge-reranker-v2-m3"
+    },
+    "fallback_id": "BAAI/bge-reranker-v2-m3",
+    "kind": "chain",
+    "primary": {
+     "base_url": "{base}/router",
+     "glossary": true,
+     "key_set": true,
+     "kind": "vllm",
+     "model": "nvidia/nemotron-rerank",
+     "timeout": 30.0,
+     "truncate_prompt_tokens": -1
+    },
+    "primary_id": "nvidia/nemotron-rerank",
+    "strict_max_wait": 6.0,
+    "threshold": 3
+   },
+   "reranker_model": null,
+   "responses": [
+    {
+     "body": {
+      "error": {
+       "type": "busy"
+      }
+     },
+     "headers": {
+      "Retry-After": "5"
+     },
+     "status": 429
+    },
+    {
+     "body": {
+      "error": {
+       "type": "busy"
+      }
+     },
+     "headers": {
+      "Retry-After": "5",
+      "X-Model-Router-Request-Id": "rid-9"
+     },
+     "status": 429
+    }
+   ],
+   "sleeps": [
+    5.0
+   ],
+   "strict": true,
+   "top_k": 2
+  },
+  {
+   "breaker": {
+    "failures": 1,
+    "state": "closed"
+   },
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANK_ENABLED": "true"
+   },
+   "error": {
+    "class": "RerankUnavailable",
+    "degraded_reason": "RerankUnavailable: reranker nvidia/nemotron-rerank unavailable: RerankerHTTPError: reranker answered HTTP 500 request_id=rid-5",
+    "message": "reranker nvidia/nemotron-rerank unavailable: RerankerHTTPError: reranker answered HTTP 500 request_id=rid-5",
+    "status_code": null
+   },
+   "n": 2,
+   "name": "strict_chain_500",
+   "requests": [
+    {
+     "body": "{\"model\":\"nvidia/nemotron-rerank\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "authorization": "Bearer <KEY>",
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/router/v1/rerank"
+    }
+   ],
+   "reranker": {
+    "cooldown": 60.0,
+    "fallback": {
+     "base_url": "{base}/side",
+     "glossary": true,
+     "kind": "sidecar",
+     "model": "BAAI/bge-reranker-v2-m3"
+    },
+    "fallback_id": "BAAI/bge-reranker-v2-m3",
+    "kind": "chain",
+    "primary": {
+     "base_url": "{base}/router",
+     "glossary": true,
+     "key_set": true,
+     "kind": "vllm",
+     "model": "nvidia/nemotron-rerank",
+     "timeout": 30.0,
+     "truncate_prompt_tokens": -1
+    },
+    "primary_id": "nvidia/nemotron-rerank",
+    "strict_max_wait": 120.0,
+    "threshold": 3
+   },
+   "reranker_model": null,
+   "responses": [
+    {
+     "body": {},
+     "headers": {
+      "X-Model-Router-Request-Id": "rid-5"
+     },
+     "status": 500
+    }
+   ],
+   "sleeps": [],
+   "strict": true,
+   "top_k": 2
+  },
+  {
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true"
+   },
+   "error": {
+    "class": "RerankUnavailable",
+    "degraded_reason": "RerankUnavailable: reranker BAAI/bge-reranker-base unavailable: HTTPStatusError: Server error '500 Internal Server Error' for url '{base}/side/rerank'",
+    "message": "reranker BAAI/bge-reranker-base unavailable: HTTPStatusError: Server error '500 Internal Server Error' for url '{base}/side/rerank'",
+    "status_code": null
+   },
+   "n": 2,
+   "name": "strict_sidecar_default_500",
+   "requests": [
+    {
+     "body": "{\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"top_k\":2}",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "method": "POST",
+     "path": "/side/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/side",
+    "glossary": true,
+    "kind": "sidecar",
+    "model": "BAAI/bge-reranker-base"
+   },
+   "reranker_model": null,
+   "responses": [
+    {
+     "body": {},
+     "headers": {},
+     "status": 500
+    }
+   ],
+   "sleeps": [],
+   "strict": true,
+   "top_k": 2
+  },
+  {
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 2,
+   "name": "strict_override_vllm_ok",
+   "override": "vllm-y",
+   "requests": [
+    {
+     "body": "{\"model\":\"bge-v2\",\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\",\"doc 1 text é\\\"\\\\\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/regvllm/v1/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/regvllm",
+    "glossary": true,
+    "key_set": false,
+    "kind": "vllm",
+    "model": "bge-v2",
+    "timeout": 30.0,
+    "truncate_prompt_tokens": -1
+   },
+   "reranker_model": "bge-v2",
+   "responses": [
+    {
+     "body": {
+      "model": "nvidia/nemotron-rerank",
+      "results": [
+       {
+        "index": 0,
+        "relevance_score": 0.1
+       },
+       {
+        "index": 1,
+        "relevance_score": 0.9
+       }
+      ]
+     },
+     "headers": {
+      "X-Model-Router-Config": "cfg1"
+     },
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch1",
+     0.9,
+     "reranked"
+    ]
+   ],
+   "sleeps": [],
+   "strict": true,
+   "top_k": 1
+  },
+  {
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "false"
+   },
+   "n": 2,
+   "name": "rerank_disabled",
+   "requests": [],
+   "reranker": null,
+   "reranker_model": null,
+   "responses": [],
+   "result": [
+    [
+     "ch0",
+     0.01639344262295082,
+     "hybrid"
+    ],
+    [
+     "ch1",
+     0.016129032258064516,
+     "hybrid"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 2
+  },
+  {
+   "assign": "side-m",
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_API_KEY": "<KEY>",
+    "RERANKER_BASE_URL": "{base}/router",
+    "RERANKER_FALLBACK_MODEL": "BAAI/bge-reranker-v2-m3",
+    "RERANKER_MODEL": "nvidia/nemotron-rerank",
+    "RERANKER_PROVIDER": "vllm",
+    "RERANK_ENABLED": "false"
+   },
+   "n": 1,
+   "name": "assignment_replaces_default",
+   "requests": [
+    {
+     "body": "{\"query\":\"what is é?\",\"documents\":[\"doc 0 text é\\\"\\\\\\ng0: sym\"],\"top_k\":1}",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "method": "POST",
+     "path": "/regside2/rerank"
+    }
+   ],
+   "reranker": {
+    "base_url": "{base}/regside2",
+    "glossary": true,
+    "kind": "sidecar",
+    "model": "bge-m"
+   },
+   "reranker_model": "bge-m",
+   "responses": [
+    {
+     "body": {
+      "indices": [
+       0
+      ],
+      "scores": [
+       0.3
+      ]
+     },
+     "headers": {},
+     "status": 200
+    }
+   ],
+   "result": [
+    [
+     "ch0",
+     0.3,
+     "reranked"
+    ]
+   ],
+   "sleeps": [],
+   "top_k": 1
+  },
+  {
+   "degraded": [],
+   "env": {
+    "CROSSENCODER_SIDECAR_URL": "{base}/side",
+    "EMBEDDING_SIDECAR_URL": "{base}",
+    "RERANKER_MODEL": "BAAI/bge-reranker-base",
+    "RERANK_ENABLED": "true"
+   },
+   "n": 0,
+   "name": "empty_pool",
+   "requests": [],
+   "reranker": {
+    "base_url": "{base}/side",
+    "glossary": true,
+    "kind": "sidecar",
+    "model": "BAAI/bge-reranker-base"
+   },
+   "reranker_model": null,
+   "responses": [],
+   "result": [],
+   "sleeps": [],
+   "top_k": 2
+  }
+ ],
+ "models_file": {
+  "assignments": {},
+  "models": [
+   {
+    "base_urls": [
+     "{base}/regside",
+     "{base}/ignored"
+    ],
+    "id": "side-x",
+    "model": " ",
+    "provider": "sidecar",
+    "task": "reranker"
+   },
+   {
+    "base_urls": [
+     "{base}/regside2"
+    ],
+    "id": "side-m",
+    "model": "bge-m",
+    "provider": "openai",
+    "task": "reranker"
+   },
+   {
+    "base_urls": [
+     "{base}/regvllm/"
+    ],
+    "id": "vllm-y",
+    "model": "bge-v2",
+    "provider": "vllm",
+    "task": "reranker"
+   },
+   {
+    "base_urls": [
+     "{base}/x"
+    ],
+    "id": "vllm-nomodel",
+    "model": "",
+    "provider": "vllm",
+    "task": "reranker"
+   },
+   {
+    "base_urls": [
+     "{base}/llm"
+    ],
+    "id": "llm-z",
+    "provider": "openai",
+    "task": "llm"
+   }
+  ]
+ },
+ "reasons": [
+  {
+   "class": "RuntimeError",
+   "message": "",
+   "reason": "RuntimeError:"
+  },
+  {
+   "class": "RuntimeError",
+   "message": "line1\nline2",
+   "reason": "RuntimeError: line1"
+  },
+  {
+   "class": "RuntimeError",
+   "message": "see http://user:pw@h:1/x and https://a@b",
+   "reason": "RuntimeError: see http://***@h:1/x and https://***@b"
+  },
+  {
+   "class": "ValueError",
+   "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "reason": "ValueError: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+  },
+  {
+   "class": "RerankerHTTPError",
+   "message": "reranker answered HTTP 503 (busy) request_id=rid",
+   "reason": "RerankerHTTPError: reranker answered HTTP 503 (busy) request_id=rid"
+  }
+ ],
+ "strict_messages": [
+  {
+   "message": "reranker m unavailable: RerankerHTTPError: reranker answered HTTP 500",
+   "name": "m",
+   "reason": "RerankerHTTPError: reranker answered HTTP 500",
+   "request_id": null,
+   "waited": 0.0
+  },
+  {
+   "message": "reranker m unavailable: x request_id=r1; waited 2.5s through 429/503",
+   "name": "m",
+   "reason": "x request_id=r1",
+   "request_id": "r1",
+   "waited": 2.5
+  },
+  {
+   "message": "reranker m unavailable: y; waited 0.3s through 429/503; upstream request_id=r2",
+   "name": "m",
+   "reason": "y",
+   "request_id": "r2",
+   "waited": 0.30000000000000004
+  },
+  {
+   "message": "reranker m unavailable: z; waited 1.23457e+06s through 429/503",
+   "name": "m",
+   "reason": "z",
+   "request_id": null,
+   "waited": 1234567.0
+  }
+ ],
+ "truncation": [
+  {
+   "requests": [
+    {
+     "body": "{\"model\":\"m\",\"query\":\"q\",\"documents\":[\"doc 0 text é\\\"\\\\\"],\"truncate_prompt_tokens\":-1}",
+     "headers": {
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/t/v1/rerank"
+    }
+   ],
+   "truncate_prompt_tokens": -1
+  },
+  {
+   "requests": [
+    {
+     "body": "{\"model\":\"m\",\"query\":\"q\",\"documents\":[\"doc 0 text é\\\"\\\\\"],\"truncate_prompt_tokens\":1}",
+     "headers": {
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/t/v1/rerank"
+    }
+   ],
+   "truncate_prompt_tokens": 1
+  },
+  {
+   "requests": [
+    {
+     "body": "{\"model\":\"m\",\"query\":\"q\",\"documents\":[\"doc 0 text é\\\"\\\\\"],\"truncate_prompt_tokens\":512}",
+     "headers": {
+      "content-type": "application/json",
+      "x-model-router-fallback": "off"
+     },
+     "method": "POST",
+     "path": "/t/v1/rerank"
+    }
+   ],
+   "truncate_prompt_tokens": 512
+  },
+  {
+   "error": {
+    "class": "ValueError",
+    "degraded_reason": "ValueError: truncate_prompt_tokens must be -1 (cut to the model's own limit) or a positive int, got 0",
+    "message": "truncate_prompt_tokens must be -1 (cut to the model's own limit) or a positive int, got 0",
+    "status_code": null
+   },
+   "truncate_prompt_tokens": 0
+  },
+  {
+   "error": {
+    "class": "ValueError",
+    "degraded_reason": "ValueError: truncate_prompt_tokens must be -1 (cut to the model's own limit) or a positive int, got -2",
+    "message": "truncate_prompt_tokens must be -1 (cut to the model's own limit) or a positive int, got -2",
+    "status_code": null
+   },
+   "truncate_prompt_tokens": -2
+  },
+  {
+   "error": {
+    "class": "ValueError",
+    "degraded_reason": "ValueError: truncate_prompt_tokens must be -1 (cut to the model's own limit) or a positive int, got True",
+    "message": "truncate_prompt_tokens must be -1 (cut to the model's own limit) or a positive int, got True",
+    "status_code": null
+   },
+   "truncate_prompt_tokens": "true"
+  },
+  {
+   "error": {
+    "class": "ValueError",
+    "degraded_reason": "ValueError: truncate_prompt_tokens must be -1 (cut to the model's own limit) or a positive int, got 1.5",
+    "message": "truncate_prompt_tokens must be -1 (cut to the model's own limit) or a positive int, got 1.5",
+    "status_code": null
+   },
+   "truncate_prompt_tokens": 1.5
+  }
+ ]
+}
