@@ -40,10 +40,13 @@ func TestValidatePublic(t *testing.T) {
 		"EMBEDDING_EXTRA_BODY":           {"", `{}`, `{"modality":"codon"}`, `{"modality":"aminoacid","opts":{"a":[1,2.5,null,true]}}`},
 		"EMBEDDING_INPUT_NORMALIZE": {"", "strip_whitespace", "uppercase", "uppercase,strip_whitespace",
 			"strip_whitespace, uppercase", `["uppercase"]`, `[]`},
-		"EMBEDDING_MAX_INPUT_CHARS": {"0", "1000", "1_000", "2147483647"},
-		"EMBEDDING_INPUT_OVERFLOW":  {"warn", "refuse", "Refuse"},
-		"QDRANT_VECTOR_DATATYPE":    {"float32", "float16", "FLOAT16", "Float32"},
-		"QDRANT_SEARCH_HNSW_EF":     {"", "1", "64", "128", "512", "1_024", "+256", "4096"},
+		"EMBEDDING_MAX_INPUT_CHARS":          {"0", "1000", "1_000", "2147483647"},
+		"EMBEDDING_INPUT_OVERFLOW":           {"warn", "refuse", "Refuse"},
+		"QDRANT_VECTOR_DATATYPE":             {"float32", "float16", "FLOAT16", "Float32"},
+		"QDRANT_SEARCH_HNSW_EF":              {"", "1", "64", "128", "512", "1_024", "+256", "4096"},
+		"QDRANT_SEARCH_QUANTIZATION_RESCORE": {"", "true", "false", "1", "0", "yes", "Off", "TRUE", "on", "n"},
+		"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING": {"", "1", "1.0", "16", "64", "2.5", "256", "+64", "1_6",
+			"6.4e1", "5."},
 		"EMBEDDING_QUERY_PREFIX": {"", "query:", `"query: "`, `"Instruct: retrieve\nQuery: "`,
 			strings.Repeat("é", 2000), `"` + strings.Repeat("x", 2000) + `"`},
 		"EMBEDDING_PASSAGE_PREFIX":   {"passage:", `"passage: "`, `""`},
@@ -80,6 +83,9 @@ func TestValidatePublic(t *testing.T) {
 		"QDRANT_VECTOR_DATATYPE": {"uint8", "float64", "fp16", "", " float16", "float16\n"},
 		"QDRANT_SEARCH_HNSW_EF": {"0", "-1", "-128", "4097", "100000", "12.5", "1e3", "x", "128ms",
 			" 128", "128\n", "9223372036854775808"},
+		"QDRANT_SEARCH_QUANTIZATION_RESCORE": {"maybe", "2", " true", "true\n", "rescore"},
+		"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING": {"0", "0.5", "-1", "256.5", "1000", "1e3", "NaN", "nan",
+			"inf", "+Inf", "-inf", "x", "16x", "true", "0x1p4", " 64", "64\n"},
 		// A plain value with surrounding whitespace would lose it in the env
 		// file: write it as a JSON string instead.
 		"EMBEDDING_QUERY_PREFIX": {"query: ", " query:", strings.Repeat("x", 2001),
@@ -312,5 +318,37 @@ func TestQdrantSearchHNSWEFRule(t *testing.T) {
 	}
 	if got := string(m[1]); got != strconv.Itoa(qdrantSearchHNSWEFMax) {
 		t.Errorf("python bound %s != go bound %d", got, qdrantSearchHNSWEFMax)
+	}
+}
+
+// #1078: the quantization search options are query-time, and the oversampling
+// bounds are the API's: a value the ctl accepts must not be one Settings()
+// refuses at the next boot.
+func TestQdrantSearchQuantizationRules(t *testing.T) {
+	for _, k := range []string{"QDRANT_SEARCH_QUANTIZATION_RESCORE", "QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING"} {
+		r, ok := RuleFor(k)
+		if !ok || r.Scope != ScopeAPIRestart || !strings.Contains(r.Help, "no re-ingest") {
+			t.Errorf("%s rule = %+v", k, r)
+		}
+		if c := Classify(k); c != Public {
+			t.Errorf("%s class = %v, want Public", k, c)
+		}
+	}
+	b, err := os.ReadFile(configPy)
+	if err != nil {
+		t.Fatalf("read %s: %v", configPy, err)
+	}
+	for name, want := range map[string]float64{
+		"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING_MIN": qdrantSearchQuantizationOversamplingMin,
+		"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING_MAX": qdrantSearchQuantizationOversamplingMax,
+	} {
+		m := regexp.MustCompile(`(?m)^` + name + `\s*=\s*([0-9.]+)\s*$`).FindSubmatch(b)
+		if m == nil {
+			t.Fatalf("%s: %s not found", configPy, name)
+		}
+		got, err := strconv.ParseFloat(string(m[1]), 64)
+		if err != nil || got != want {
+			t.Errorf("python %s = %s, go bound %g", name, m[1], want)
+		}
 	}
 }

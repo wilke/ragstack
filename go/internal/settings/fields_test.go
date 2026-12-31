@@ -129,14 +129,12 @@ func annotation(f Field) string {
 	switch f.Kind {
 	case String, Enum, Prefix:
 		return "str"
-	case Int, Float:
-		a := map[Kind]string{Int: "int", Float: "float"}[f.Kind]
+	case Int, Float, Bool:
+		a := map[Kind]string{Int: "int", Float: "float", Bool: "bool"}[f.Kind]
 		if f.Optional {
 			a += " | None"
 		}
 		return a
-	case Bool:
-		return "bool"
 	case JSONList:
 		return "list[str]"
 	case JSONMap:
@@ -221,8 +219,28 @@ func TestFieldsMatchConfigPy(t *testing.T) {
 			t.Errorf("%s: Allowed %v, config.py %s = %v", name, g.Allowed, constName, want)
 		}
 	}
-	if hnsw, _ := Lookup("QDRANT_SEARCH_HNSW_EF"); asJSON(t, hnsw.Range.Max) != asJSON(t, cfg.Consts["QDRANT_SEARCH_HNSW_EF_MAX"]) {
-		t.Errorf("QDRANT_SEARCH_HNSW_EF max %v, config.py QDRANT_SEARCH_HNSW_EF_MAX = %v", hnsw.Range.Max, cfg.Consts["QDRANT_SEARCH_HNSW_EF_MAX"])
+	// Bounds that config.py spells as module constants.
+	for _, b := range []struct {
+		field, constName string
+		max              bool
+	}{
+		{"QDRANT_SEARCH_HNSW_EF", "QDRANT_SEARCH_HNSW_EF_MAX", true},
+		{"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING", "QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING_MIN", false},
+		{"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING", "QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING_MAX", true},
+	} {
+		g, _ := Lookup(b.field)
+		has, bound := g.Range.HasMin && !g.Range.MinExclusive, g.Range.Min
+		if b.max {
+			has, bound = g.Range.HasMax, g.Range.Max
+		}
+		want, ok := cfg.Consts[b.constName]
+		if !ok {
+			t.Errorf("config.py has no constant %s", b.constName)
+			continue
+		}
+		if !has || asJSON(t, bound) != asJSON(t, want) {
+			t.Errorf("%s bound %v (set %v), config.py %s = %v", b.field, bound, has, b.constName, want)
+		}
 	}
 }
 

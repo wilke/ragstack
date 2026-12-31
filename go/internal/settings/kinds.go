@@ -126,10 +126,12 @@ type Field struct {
 	// (no prefix, no aliases).
 	Name string
 	Kind Kind
-	// Optional: `int | None` / `float | None`. An absent key is nil.
+	// Optional: `int | None` / `float | None` / `bool | None`. An absent key
+	// is nil (a Phase-1 member is then *int / *float64 / *bool).
 	Optional bool
-	// BlankIsUnset: a blank value means "unset" (nil). Only
-	// QDRANT_SEARCH_HNSW_EF has this (its mode="before" validator); every
+	// BlankIsUnset: a blank value means "unset" (nil). Only the fields whose
+	// config.py mode="before" validator maps a blank string to None have it
+	// (QDRANT_SEARCH_HNSW_EF and the two QDRANT_SEARCH_QUANTIZATION_*); every
 	// other Optional field refuses an empty value, as pydantic does.
 	BlankIsUnset bool
 	// Default is Python's default in the textual form a tenant.env would

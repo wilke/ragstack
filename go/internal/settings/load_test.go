@@ -110,6 +110,61 @@ func TestLoadValues(t *testing.T) {
 	}
 }
 
+// An optional Bool (`bool | None`, QDRANT_SEARCH_QUANTIZATION_RESCORE) decodes
+// like a Bool, blank is unset (nil) under BlankIsUnset, an explicit false
+// stays false (not nil), and the value fits a *bool member and prints as
+// "" / "true" / "false".
+func TestOptionalBool(t *testing.T) {
+	f, ok := Lookup("QDRANT_SEARCH_QUANTIZATION_RESCORE")
+	if !ok || f.Kind != Bool || !f.Optional || !f.BlankIsUnset || f.Phase != 0 || f.Default != "" {
+		t.Fatalf("QDRANT_SEARCH_QUANTIZATION_RESCORE row = %+v", f)
+	}
+	if a := annotation(f); a != "bool | None" {
+		t.Errorf("annotation %q, want %q", a, "bool | None")
+	}
+	for raw, want := range map[string]any{
+		"": nil, " ": nil, "\t": nil,
+		"true": true, "1": true, "yes": true, "on": true, "TRUE": true, "y": true,
+		"false": false, "0": false, "no": false, "off": false, "Off": false, "n": false,
+	} {
+		got, err := parseField(f, raw)
+		if err != nil || got != want {
+			t.Errorf("parseField(%q) = %v, %v; want %v", raw, got, err, want)
+		}
+	}
+	for _, raw := range []string{"maybe", "2", "rescore", " true", "true\n"} {
+		if got, err := parseField(f, raw); err == nil {
+			t.Errorf("parseField(%q) = %v, want an error", raw, got)
+		}
+	}
+	// Without BlankIsUnset an empty optional Bool is refused, as pydantic
+	// refuses "" for `bool | None`.
+	strict := f
+	strict.BlankIsUnset = false
+	if got, err := parseField(strict, ""); err == nil {
+		t.Errorf("parseField without BlankIsUnset (\"\") = %v, want an error", got)
+	}
+	// A *bool member, as a Phase-1 optional Bool would have.
+	var holder struct{ B *bool }
+	dst := reflect.ValueOf(&holder).Elem().Field(0)
+	for _, c := range []struct {
+		v    any
+		text string
+	}{{nil, ""}, {false, "false"}, {true, "true"}} {
+		if err := assign(dst, c.v); err != nil {
+			t.Fatalf("assign(%v): %v", c.v, err)
+		}
+		if (c.v == nil) != (holder.B == nil) || (holder.B != nil && *holder.B != c.v) {
+			t.Errorf("assign(%v): member %v", c.v, holder.B)
+		}
+		if got := text(dst); got != c.text {
+			t.Errorf("text after assign(%v) = %q, want %q", c.v, got, c.text)
+		}
+	}
+	// Absent: Load leaves it unset and refuses nothing.
+	mustLoad(t, nil)
+}
+
 func TestLoadCaseInsensitiveNames(t *testing.T) {
 	if s := mustLoad(t, map[string]string{"top_k": "9"}); s.TopK != 9 {
 		t.Errorf("top_k: %d", s.TopK)
@@ -187,6 +242,16 @@ var symmetricTable = []badValue{
 	{map[string]string{"NOT_A_SETTING_XYZ": "1", "REQUEST_DEADLINE_SECONDS": "60", "PORT": "8000"}, true},
 	{map[string]string{"RERANKER_PROVIDER": "vllm", "RERANKER_BASE_URL": "http://localhost:9000"}, true},
 	{map[string]string{"QDRANT_COLLECTION_EXPLICIT": "pinned"}, true},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_RESCORE": ""}, true},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_RESCORE": " "}, true},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_RESCORE": "true"}, true},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_RESCORE": "0"}, true},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_RESCORE": "Off"}, true},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING": ""}, true},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING": " "}, true},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING": "1"}, true},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING": "64.5"}, true},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING": "256"}, true},
 
 	{map[string]string{"RERANK_ENABLED": " true"}, false},
 	{map[string]string{"RERANK_ENABLED": ""}, false},
@@ -211,6 +276,13 @@ var symmetricTable = []badValue{
 	{map[string]string{"QDRANT_UPSERT_MAX_BYTES": "0"}, false}, // Phase 0
 	{map[string]string{"ELASTICSEARCH_TIMEOUT": ""}, false},
 	{map[string]string{"CHUNK_MAX_TOKENS": ""}, false},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_RESCORE": "maybe"}, false}, // Phase 0, still refused
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_RESCORE": "2"}, false},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING": "0.5"}, false},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING": "256.5"}, false},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING": "nan"}, false},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING": "inf"}, false},
+	{map[string]string{"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING": "x"}, false},
 	{map[string]string{"API_KEYS": ""}, false},
 	{map[string]string{"API_KEYS": "a,b"}, false},
 	{map[string]string{"API_KEYS": "[1]"}, false},

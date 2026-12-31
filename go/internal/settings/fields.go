@@ -29,6 +29,10 @@ var fields = []Field{
 	{Name: "QDRANT_UPSERT_MAX_BYTES", Kind: Int, Default: "29360128", Range: Range{HasMin: true, Min: 0, MinExclusive: true}, Class: Public, Source: "config.py:151"},
 	{Name: "QDRANT_VECTOR_DATATYPE", Kind: Enum, Allowed: []string{"float32", "float16"}, Fold: true, Default: "float16", Class: Public, Phase: 1, Source: "config.py:172"},
 	{Name: "QDRANT_SEARCH_HNSW_EF", Kind: Int, Optional: true, Range: Range{HasMin: true, Min: 1, HasMax: true, Max: 4096}, BlankIsUnset: true, Class: Public, Phase: 1, Source: "config.py:190"},
+	// #1078. Phase 0: Python sends both with every vector search; the Go
+	// search body does not send them yet (#1124).
+	{Name: "QDRANT_SEARCH_QUANTIZATION_RESCORE", Kind: Bool, Optional: true, BlankIsUnset: true, Class: Public, Source: "config.py:221"},
+	{Name: "QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING", Kind: Float, Optional: true, Range: Range{HasMin: true, Min: 1, HasMax: true, Max: 256}, BlankIsUnset: true, Class: Public, Source: "config.py:222"},
 	{Name: "QDRANT_COLLECTION_EXPLICIT", Kind: String, Class: Public, Phase: 1, Source: "config.py:217"},
 	{Name: "QDRANT_COLLECTION_ROUTES", Kind: JSONMap, Default: "{}", Class: ExecutableSurface, Phase: 1, Source: "config.py:229", URL: true},
 	{Name: "COLLECTIONS_FILE", Kind: String, Class: ExecutableSurface, Phase: 1, Source: "config.py:244"},
