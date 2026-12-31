@@ -402,7 +402,7 @@ async def test_doi_enrichment_failure_never_fails_the_ingest():
     )
     chunk_ids = await pipeline.ingest("p.pdf")
     assert chunk_ids
-    chunks = await pipeline.vector_store.search([1.0, 1.0], top_k=10)
+    chunks = await pipeline.vector_store.search([1.0, 1.0], top_k=10, unscoped=True)
     assert chunks
 
 

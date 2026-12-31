@@ -197,7 +197,8 @@ async def test_query_on_collection_x_gets_no_graph_context_from_collection_y():
         graph_store=graph, collection=X,
     )
 
-    fused = await retriever.retrieve("Alice", top_k=10, use_graph=True, tenant_id="public")
+    fused = await retriever.retrieve("Alice", top_k=10, use_graph=True, tenant_id="public",
+                                   filters={"tenant_id": ["public"]})
 
     contents = {r.chunk.content for r in fused}
     assert "Alice knows Bob" in contents      # x's own triple still fuses
@@ -217,7 +218,8 @@ async def test_graph_leg_rechecks_collection_against_a_leaky_store():
         graph_store=leaky, collection=X,
     )
 
-    fused = await retriever.retrieve("Alice", top_k=10, use_graph=True, tenant_id="public")
+    fused = await retriever.retrieve("Alice", top_k=10, use_graph=True, tenant_id="public",
+                                   filters={"tenant_id": ["public"]})
 
     assert leaky.collection == X  # the scope was pushed down to the store too
     assert {r.chunk.content for r in fused} == {"Alice knows Bob"}
@@ -233,7 +235,8 @@ async def test_graph_pseudo_chunks_carry_the_collection_stamp():
         graph_store=graph, collection=X,
     )
 
-    fused = await retriever.retrieve("Alice", top_k=10, use_graph=True, tenant_id="public")
+    fused = await retriever.retrieve("Alice", top_k=10, use_graph=True, tenant_id="public",
+                                   filters={"tenant_id": ["public"]})
 
     assert fused
     for result in fused:
@@ -250,7 +253,8 @@ async def test_retriever_without_a_collection_stays_unscoped():
         InMemoryVectorStore(), InMemoryTextIndex(), _FakeEmbedder(), graph_store=graph
     )
 
-    fused = await retriever.retrieve("Alice", top_k=10, use_graph=True, tenant_id="public")
+    fused = await retriever.retrieve("Alice", top_k=10, use_graph=True, tenant_id="public",
+                                   filters={"tenant_id": ["public"]})
 
     assert {r.chunk.content for r in fused} == {"Alice knows Bob", "Alice knows Eve"}
 

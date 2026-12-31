@@ -86,6 +86,9 @@ type Error struct {
 	// Elapsed is the store's own latency for this call (Python's elapsed_s).
 	Elapsed time.Duration
 	err     error // the transport or context error; never shown in Error()
+	// timedOut: a 5xx whose body said "timed out" (Qdrant's own operation
+	// timeout). Read from the body, never shown in Error().
+	timedOut bool
 }
 
 func (e *Error) Error() string {

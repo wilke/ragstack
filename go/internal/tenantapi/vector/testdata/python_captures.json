@@ -714,7 +714,7 @@
      "server": "default",
      "method": "POST",
      "path": "/collections/count_fallback/points/count",
-     "query": "",
+     "query": "timeout=5",
      "api_key": "test-api-key-not-a-secret",
      "content_type": "application/json",
      "body": "{\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\"]}}]},\"exact\":false}"

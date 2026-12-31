@@ -118,6 +118,8 @@ from ragstack.ingestion.work_identity import (
 )
 from ragstack.jobstore import COMPLETED, FAILED, PENDING, RUNNING, UNKNOWN, JobStore
 from ragstack.store_routing import es_url_for, qdrant_url_for
+from ragstack.stores.elasticsearch import TextIndexRejected
+from ragstack.stores.errors import StoreUnavailable
 from ragstack.tenancy import allowed_collection_ids, readable_tenants
 from ragstack.tool_image import (
     declared_workflow_inputs,
@@ -142,6 +144,12 @@ from ragstack.workspace import (
 log = logging.getLogger(__name__)
 
 router = APIRouter()
+
+#: The 503 detail of ``GET /v1/documents`` when the text index refuses the
+#: listing request. Fixed text, the same string the Go server answers.
+LISTING_REJECTED_DETAIL = (
+    "document listing unavailable: the text index rejected the request (fail closed)"
+)
 
 
 def _final_status(counts: dict[str, int]) -> str:
@@ -2523,6 +2531,10 @@ async def list_documents(
     nothing visible is indexed. ``metadata`` carries the document-level fields
     (title, doc_type, doi, …) plus ``chunk_count``.
 
+    A failed read answers by kind: an index outage or a missing index is an
+    empty page; an index that refuses the request (4xx other than 400) is 503
+    :data:`LISTING_REJECTED_DETAIL`; anything else is a 500.
+
     There is no way to name a collection here (no per-collection document
     endpoint exists yet), so the route is IMPLICIT-only and targets whatever an
     omitted ``collection`` resolves to **for this caller** —
@@ -2555,14 +2567,20 @@ async def list_documents(
         # (repr-escaped, so log-injection-safe) go to the log only.
         log.info("list_documents rejected a malformed cursor: %s", e)
         raise HTTPException(status_code=400, detail="malformed pagination cursor") from e
-    except Exception:
-        # Degrade to empty on a backend fault (ES unreachable / index missing),
-        # matching the graceful degradation of the other tenant-scoped read probes
-        # (graph/stats, stats/stores) rather than surfacing a 500.
+    except StoreUnavailable:
+        # A text-index outage (timeout, unreachable, 5xx) is an empty page, like
+        # the other tenant-scoped read probes (graph/stats, stats/stores); a
+        # missing index is already an empty page from the store itself.
         log.warning(
             "list_documents: backend listing failed; degrading to empty", exc_info=True
         )
         return []
+    except TextIndexRejected as e:
+        # The index was reached and refused the request (credentials, privileges,
+        # another 4xx): fail closed with a fixed detail, never as "no documents".
+        # Anything else (a 400, a reply that cannot be read) is a 500.
+        log.error("list_documents: the text index rejected the request: %s", e)
+        raise HTTPException(status_code=503, detail=LISTING_REJECTED_DETAIL) from e
     if next_cursor:
         response.headers["X-Next-Cursor"] = next_cursor
     return [

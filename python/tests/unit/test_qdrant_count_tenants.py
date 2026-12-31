@@ -64,3 +64,31 @@ async def test_count_tenants_empty_fails_closed_without_querying():
     # An empty tenant list must NOT issue an (unfiltered → global) count.
     assert await store.count_tenants([]) == 0
     assert client.count_calls == []
+
+
+class _TimingOutExactClient(_CountClient):
+    """The exact count times out in the client; the estimate answers."""
+
+    async def count(self, **kwargs):
+        self.count_calls.append(kwargs)
+        if kwargs["exact"]:
+            import httpx
+            from qdrant_client.http.exceptions import ResponseHandlingException
+
+            raise ResponseHandlingException(httpx.ReadTimeout("timed out"))
+        return SimpleNamespace(count=self._count)
+
+
+@pytest.mark.asyncio
+async def test_estimate_after_a_timeout_is_filtered_and_bounded():
+    client = _TimingOutExactClient(count=4)
+    store = _store(client)
+
+    assert await store.count_tenants(["acme", "public"]) == 4
+
+    exact, estimate = client.count_calls
+    assert (exact["exact"], estimate["exact"]) == (True, False)
+    # The estimate counts the same tenant scope, never the whole collection,
+    # and carries the same bound as the exact count.
+    assert estimate["count_filter"] == exact["count_filter"] is not None
+    assert estimate["timeout"] == exact["timeout"] is not None

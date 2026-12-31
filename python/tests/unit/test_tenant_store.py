@@ -46,7 +46,7 @@ async def test_delete_scoped_to_tenant():
     # Two tenants share a doc_id; deleting one tenant's doc must spare the other.
     await store.upsert([_chunk("a", "d1", "alice"), _chunk("b", "d1", "bob")])
     await store.delete("d1", tenant_id="alice")
-    res = await store.search([1.0, 0.0], top_k=10)
+    res = await store.search([1.0, 0.0], top_k=10, unscoped=True)
     assert {r.chunk.metadata["tenant_id"] for r in res} == {"bob"}
 
 
@@ -57,7 +57,9 @@ async def test_empty_list_filter_matches_nothing():
     # scope into an unfiltered, cross-tenant read.
     store = InMemoryVectorStore()
     await store.upsert([_chunk("1", "dA", "alice"), _chunk("2", "dB", "bob")])
-    res = await store.search([1.0, 0.0], top_k=10, filters={"tenant_id": []})
+    res = await store.search([1.0, 0.0], top_k=10, filters={"tenant_id": []}, unscoped=True)
+    assert res == []
+    res = await store.search([1.0, 0.0], top_k=10, filters={"doc_id": []}, unscoped=True)
     assert res == []
 
 
@@ -76,12 +78,34 @@ async def test_empty_second_scope_key_does_not_widen_the_read():
 
 @pytest.mark.asyncio
 async def test_absent_filter_key_is_still_unconstrained():
-    # Only an absent key means "no constraint" — a filter dict with no keys, or
-    # none at all, must stay unfiltered.
+    # Only an absent key means "no constraint": an explicitly unscoped read
+    # with no filter keys, or none at all, is unfiltered.
     store = InMemoryVectorStore()
     await store.upsert([_chunk("1", "dA", "alice"), _chunk("2", "dB", "bob")])
-    assert len(await store.search([1.0, 0.0], top_k=10)) == 2
-    assert len(await store.search([1.0, 0.0], top_k=10, filters={})) == 2
+    assert len(await store.search([1.0, 0.0], top_k=10, unscoped=True)) == 2
+    assert len(await store.search([1.0, 0.0], top_k=10, filters={}, unscoped=True)) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "filters", [None, {}, {"tenant_id": []}, {"tenant_id": None}, {"doc_id": "dA"}]
+)
+async def test_search_requires_a_tenant_scope(filters):
+    # A read names its tenant scope; without a non-empty tenant_id the vector
+    # store refuses before reading anything, as the Elasticsearch leg does.
+    store = InMemoryVectorStore()
+    await store.upsert([_chunk("1", "dA", "alice")])
+    with pytest.raises(ValueError, match="tenant_id"):
+        await store.search([1.0, 0.0], top_k=10, filters=filters)
+
+
+@pytest.mark.asyncio
+async def test_unscoped_search_is_an_explicit_argument():
+    store = InMemoryVectorStore()
+    await store.upsert([_chunk("1", "dA", "alice"), _chunk("2", "dB", "bob")])
+    assert len(await store.search([1.0, 0.0], top_k=10, unscoped=True)) == 2
+    with pytest.raises(TypeError):
+        await store.search([1.0, 0.0], 10, None, True)  # keyword-only
 
 
 @pytest.mark.asyncio

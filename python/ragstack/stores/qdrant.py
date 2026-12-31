@@ -162,6 +162,29 @@ def _failure_kind(e: Exception) -> str:
     return KIND_ERROR
 
 
+def _count_timed_out(e: Exception) -> bool:
+    """Whether an exact count failed by running out of time:
+
+    * the client's own timeout (``_failure_kind`` == ``KIND_TIMEOUT``);
+    * Qdrant answering 408;
+    * Qdrant answering a 5xx whose error text says "timed out" (matched
+      case-insensitively), which is how it reports the ``?timeout=`` the count
+      was sent with expiring server-side, e.g. a 500 with ``"... Timeout error:
+      Operation 'count' timed out after 5s"``.
+
+    The async REST client does not derive its HTTP timeout from that
+    parameter, so with ``QDRANT_TIMEOUT`` above ``_COUNT_TIMEOUT_S`` the
+    server's answer is the usual form."""
+    if isinstance(e, UnexpectedResponse) and isinstance(e.status_code, int):
+        if e.status_code == 408:
+            return True
+        if e.status_code >= 500:
+            text = bytes(e.content or b"").decode("utf-8", errors="replace")
+            return "timed out" in text.lower()
+        return False
+    return _failure_kind(e) == KIND_TIMEOUT
+
+
 @dataclass(frozen=True)
 class CollectionHealth:
     """A point-in-time read of a Qdrant collection's optimizer state, for
@@ -696,7 +719,24 @@ class QdrantVectorStore:
         query_vector: list[float],
         top_k: int = 5,
         filters: dict[str, Any] | None = None,
+        *,
+        unscoped: bool = False,
     ) -> list[ScoredChunk]:
+        """Nearest neighbours of ``query_vector`` under ``filters``.
+
+        A read carries its tenant scope: ``filters`` must hold a non-empty
+        ``tenant_id`` (the readable tenants ``scope_filters`` produces), the
+        same rule the Elasticsearch leg applies in ``_build_query``, or the call
+        raises ``ValueError`` before any request is sent. A caller that means to
+        read across every tenant (a script, a test) says so with
+        ``unscoped=True``; the API never does. The rule lives here and not in
+        ``_build_filter``, which also serves the unscoped delete paths."""
+        if not unscoped and not (filters or {}).get("tenant_id"):
+            raise ValueError(
+                "QdrantVectorStore.search requires a non-empty tenant_id filter "
+                "(or unscoped=True); an unscoped search would return chunks across "
+                "all tenants"
+            )
         q_filter = _build_filter(filters)
         # qdrant-client >= 1.10 deprecated `search()` in favour of `query_points()`.
         #
@@ -882,6 +922,13 @@ class QdrantVectorStore:
         the /collections + /stats reads always return a number (approximate for
         the giants, exact for everything small enough) instead of hanging or
         degrading to null.
+
+        Only a TIMEOUT of the exact count (:func:`_count_timed_out`: the
+        client's timeout, or Qdrant reporting its own) takes the estimate; every other
+        failure (unreachable, a store-side error, an auth refusal, a bug)
+        propagates unchanged, and the listing probe (``probe_tenant_count``)
+        shows it as ``null``. The estimate call is bounded by the same
+        ``_COUNT_TIMEOUT_S``.
         """
         if not tenants:
             return 0
@@ -893,12 +940,18 @@ class QdrantVectorStore:
                 exact=True,
                 timeout=_COUNT_TIMEOUT_S,
             )
-        except Exception as e:  # noqa: BLE001 — exact timed out on a large match set
+        except Exception as e:
+            if not _count_timed_out(e):
+                raise
             log.debug(
-                "exact tenant count on %r fell back to estimate: %s", self._collection, e
+                "exact tenant count on %r timed out; using the estimate: %s",
+                self._collection, e,
             )
             resp = await self._client.count(
-                collection_name=self._collection, count_filter=count_filter, exact=False
+                collection_name=self._collection,
+                count_filter=count_filter,
+                exact=False,
+                timeout=_COUNT_TIMEOUT_S,
             )
         return int(resp.count)
 
@@ -910,14 +963,27 @@ class QdrantVectorStore:
         with-estimate-fallback pattern as ``count_tenants``: an exact count of
         a capped (<= 50k) collection is instant, and a curated giant under an
         explicit override falls back to Qdrant's segment estimate rather than
-        hanging the job."""
+        hanging the job.
+
+        As in ``count_tenants``, only a timeout of the exact count takes the
+        (bounded) estimate, and that is logged at WARNING because the chunk cap
+        is then checked against an estimate; any other failure propagates and
+        fails the cap check."""
         try:
             resp = await self._client.count(
                 collection_name=self._collection, exact=True, timeout=_COUNT_TIMEOUT_S,
             )
-        except Exception as e:  # noqa: BLE001 — exact timed out on a giant collection
-            log.debug("exact count on %r fell back to estimate: %s", self._collection, e)
-            resp = await self._client.count(collection_name=self._collection, exact=False)
+        except Exception as e:
+            if not _count_timed_out(e):
+                raise
+            log.warning(
+                "exact count on %r timed out after %ss; the chunk cap is checked "
+                "against Qdrant's estimate: %s",
+                self._collection, _COUNT_TIMEOUT_S, e,
+            )
+            resp = await self._client.count(
+                collection_name=self._collection, exact=False, timeout=_COUNT_TIMEOUT_S,
+            )
         return int(resp.count)
 
     async def get_chunks(

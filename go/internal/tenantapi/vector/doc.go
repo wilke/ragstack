@@ -22,8 +22,8 @@
 //	get_chunks  POST /collections/{c}/points
 //	            {"ids":[...],"with_payload":true,"with_vector":false}
 //	count       POST /collections/{c}/points/count?timeout=5
-//	            {"filter":F,"exact":true}, then on ANY error
-//	            POST /collections/{c}/points/count {"filter":F,"exact":false}
+//	            {"filter":F,"exact":true}, then only on a timeout
+//	            POST /collections/{c}/points/count?timeout=5 {"filter":F,"exact":false}
 //	info        GET  /collections/{c}
 //	health      GET  /collections
 //
@@ -64,7 +64,10 @@
 // python/ragstack/config.py:122-128) on top of the caller's context, so the
 // earlier of the two wins and a store that never answers cannot block a
 // caller whose context has no deadline. The exact count is further bounded
-// at 5 s (_COUNT_TIMEOUT_S) and sends ?timeout=5. The default transport is a
+// at 5 s (_COUNT_TIMEOUT_S) and sends ?timeout=5; only its timeout (KindTimeout,
+// Qdrant's 408, or a Qdrant 5xx whose error says "timed out"; not the
+// caller's deadline) is answered with the estimate,
+// under the same bound, and every other failure of the exact count is returned. The default transport is a
 // clone of http.DefaultTransport with MaxConnsPerHost 100 and
 // MaxIdleConnsPerHost 20 (httpx's default Limits; no QDRANT_* setting names
 // them) and ResponseHeaderTimeout equal to the per-call timeout. Failures are *Error with a Kind (timeout, unreachable,
