@@ -42,6 +42,7 @@ from ragstack.grading.models import (
     GradingTaskRecord,
     GradingVerdictRecord,
 )
+from ragstack.sqlstore import LazyPool, sqlite_connect
 
 log = logging.getLogger(__name__)
 
@@ -51,18 +52,14 @@ SQLITE = "sqlite"
 POSTGRES = "postgres"
 
 
-class GradingStoreUnavailable(RuntimeError):
-    """The grading store could not answer. Mapped to a 503 by the router —
-    fail closed, never a 200 with a partial read (the #196 lesson)."""
-
-
 @runtime_checkable
 class GradingStore(Protocol):
     """Persist batches, tasks, verdicts and adjudications.
 
-    Every method may raise :class:`GradingStoreUnavailable`; the router maps it
-    to 503. ``None`` / an empty list means *no such row*, never *I could not
-    look* — the two are distinguishable precisely because the failure raises.
+    A method that cannot answer raises whatever its backend raises (a sqlite or
+    asyncpg error); the router's ``fail_closed`` maps any such exception to 503.
+    ``None`` / an empty list means *no such row*, never *I could not look* — the
+    two are distinguishable precisely because the failure raises.
     """
 
     async def create_batch(
@@ -328,10 +325,7 @@ class SqliteGradingStore:
                 conn.execute(stmt)
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self._path)
-        conn.execute("PRAGMA busy_timeout=5000")
-        conn.execute("PRAGMA journal_mode=WAL")
-        return conn
+        return sqlite_connect(self._path)
 
     # --- create / read batches ------------------------------------------- #
     def _create_batch_sync(
@@ -521,14 +515,6 @@ class SqliteGradingStore:
         return None
 
 
-def _normalize_dsn(dsn: str) -> str:
-    """Strip SQLAlchemy-style ``+driver`` suffixes asyncpg doesn't understand
-    (the same helper :mod:`ragstack.jobstore` needs, for the same DSN)."""
-    for marker in ("+asyncpg", "+psycopg2", "+psycopg"):
-        dsn = dsn.replace(marker, "")
-    return dsn
-
-
 class PostgresGradingStore:
     """Durable, multi-process store backed by Postgres via asyncpg.
 
@@ -537,31 +523,16 @@ class PostgresGradingStore:
     """
 
     def __init__(self, dsn: str, min_size: int = 1, max_size: int = 5) -> None:
-        self._dsn = _normalize_dsn(dsn)
-        self._min = min_size
-        self._max = max_size
-        self._pool: Any = None
-        self._lock = asyncio.Lock()
+        self._lazy = LazyPool(dsn, store="grading", min_size=min_size, max_size=max_size)
+        self._lazy.add_step(self._ddl)
+
+    @staticmethod
+    async def _ddl(conn: Any) -> None:
+        for stmt in _SCHEMA:
+            await conn.execute(stmt)
 
     async def _pool_(self) -> Any:
-        if self._pool is None:
-            async with self._lock:
-                if self._pool is None:
-                    try:
-                        import asyncpg
-                    except ImportError as e:  # pragma: no cover
-                        raise RuntimeError(
-                            "postgres grading store requires asyncpg "
-                            "(pip install ragstack[postgres])"
-                        ) from e
-                    pool = await asyncpg.create_pool(
-                        self._dsn, min_size=self._min, max_size=self._max
-                    )
-                    async with pool.acquire() as conn:
-                        for stmt in _SCHEMA:
-                            await conn.execute(stmt)
-                    self._pool = pool
-        return self._pool
+        return await self._lazy.get()
 
     async def create_batch(
         self, batch: GradingBatchRecord, tasks: list[GradingTaskRecord]
@@ -719,9 +690,7 @@ class PostgresGradingStore:
         )
 
     async def close(self) -> None:
-        if self._pool is not None:
-            await self._pool.close()
-            self._pool = None
+        await self._lazy.close()
 
 
 def make_grading_store(backend: str, path: str, dsn: str = "") -> GradingStore:
@@ -745,7 +714,6 @@ def make_grading_store(backend: str, path: str, dsn: str = "") -> GradingStore:
 
 __all__ = [
     "GradingStore",
-    "GradingStoreUnavailable",
     "InMemoryGradingStore",
     "PostgresGradingStore",
     "SqliteGradingStore",
