@@ -74,7 +74,7 @@ To run a single test: `cd python && pytest tests/path/to/test_x.py::test_name -v
 
 ## Implementation layout
 
-**Python (`python/ragstack/`)** — protocol-driven; `protocols.py` defines the interfaces (`DocumentLoader`, `Chunker`, `Embedder`, `Scorer`, …) that concrete classes in `ingestion/`, `retrieval/`, `rewriting/`, `scoring/`, `graph/`, `stores/` satisfy. `pipeline/` orchestrates them; `api/` is the FastAPI surface.
+**Python (`python/ragstack/`)** — protocol-driven; `protocols.py` defines the interfaces (`DocumentLoader`, `Chunker`, `Embedder`, `Scorer`, …) that concrete classes in `ingestion/`, `retrieval/`, `rewriting/`, `scoring/`, `graph/`, `stores/` satisfy. `ingestion/pipeline.py` orchestrates ingestion; `api/` is the FastAPI surface.
 
 **Go (`go/internal/`)** — `tenantapi/` is the Go tenant API (`httpapi/` the Chi router and handlers, `app/` the wiring from settings and the start-up, one package per concern otherwise); `settings/` is the one settings definition shared with the ctl; `ctl/` is the control plane; `observability/` for logging. Phase 1 serves the read routes per `docs/design/go-api-phase1.md`; Python is the complete implementation. (The old frozen scaffold, `cmd/api` + `internal/{api,auth,config,grading}`, was deleted in plan step P23.)
 
