@@ -1,7 +1,9 @@
 """FastAPI application — entry point."""
 from __future__ import annotations
 
+import json
 import logging
+import re
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -49,7 +51,7 @@ from ragstack.observability import (
 )
 from ragstack.observability.middleware import stamp_request_id
 from ragstack.scoring.scorers import RERANK_UNAVAILABLE_REASON, RerankUnavailable
-from ragstack.stores.errors import StoreUnavailable
+from ragstack.stores.errors import STORE_FAILURE_KINDS, StoreUnavailable
 
 # Before the app is built, and before any module-level log call: until #427 the
 # API installed no root handler and set no level, so every log.info() under
@@ -70,6 +72,34 @@ app = FastAPI(
 )
 
 
+#: The store names a 503 body may carry; any other value is reported as "store".
+_STORE_NAMES = frozenset({"qdrant", "elasticsearch", "neo4j", "postgres", "memory"})
+
+#: The operation word(s) at the head of a store's own failure sentence
+#: (``"<store> <op> on '<collection>' ..."``). Only lower-case words of this
+#: shape are taken; anything else leaves the operation out.
+_STORE_OP_RE = re.compile(r"^[a-z]+ ([a-z_]{1,32}(?: [a-z_]{1,32})?) on ")
+
+
+def store_unavailable_detail(exc: StoreUnavailable, collection: str | None) -> str:
+    """The ``detail`` of a store 503, composed from a fixed vocabulary: the
+    store name, the operation, the collection's registry id (when the request
+    resolved one) and the failure kind, in the shape the Go tenant API
+    answers::
+
+        qdrant unavailable: qdrant search on "sfr_tok256" failed: timeout
+
+    The store's own sentence (endpoint URL, client-library error text, the
+    applied timeout and its setting) goes to the log line only.
+    """
+    store = exc.store if exc.store in _STORE_NAMES else "store"
+    kind = exc.kind if exc.kind in STORE_FAILURE_KINDS else "error"
+    m = _STORE_OP_RE.match(str(exc))
+    what = f"{store} {m.group(1)}" if m else store
+    if collection:
+        what += f" on {json.dumps(collection, ensure_ascii=False)}"
+    return f"{store} unavailable: {what} failed: {kind}"
+
 
 @app.exception_handler(StoreUnavailable)
 async def _store_unavailable(_: Request, exc: StoreUnavailable) -> JSONResponse:
@@ -77,10 +107,12 @@ async def _store_unavailable(_: Request, exc: StoreUnavailable) -> JSONResponse:
     deployment's problem, not the caller's request — 503 with the reason and a
     Retry-After, never a bare 500 (which reads as a bug and hides the cause).
 
-    The sentence is unchanged: it names the collection, the URL, the error type,
-    the applied timeout *and* the setting that governs it, and it is what made
-    the #427 incident diagnosable in one ``grep``. What W2a adds is the same
-    failure in machine-readable form *alongside* it.
+    The log line carries the store's full sentence: it names the collection,
+    the URL, the error type, the applied timeout *and* the setting that
+    governs it, and it is what an operator greps (#427). The response carries
+    a sentence the server composes from the store name, operation, collection
+    id and failure kind (:func:`store_unavailable_detail`), plus the same
+    failure in machine-readable form (``reason``).
 
     ``rid``, ``tenant`` and ``role`` are deliberately NOT passed as ``extra``:
     ``RequestContextFilter`` writes them onto every record from the contextvar,
@@ -102,7 +134,7 @@ async def _store_unavailable(_: Request, exc: StoreUnavailable) -> JSONResponse:
     log.warning("%s unavailable: %s", exc.store, exc, extra=fields)
 
     body: dict[str, object] = {
-        "detail": f"{exc.store} unavailable: {exc}",
+        "detail": store_unavailable_detail(exc, ctx.collection if ctx is not None else None),
         # The discriminator the UI needs to tell "retry, it'll be warm" from
         # "the backend is down" (#427 item D / W6). An enum, not prose — W6's
         # ErrorBanner renders its own copy and must keep never echoing `detail`.
@@ -123,7 +155,11 @@ async def _rerank_unavailable(_: Request, exc: RerankUnavailable) -> JSONRespons
     bound reached). 503 in the error envelope with ``reason:
     rerank_unavailable``; nothing is served from the fused order. ``detail``
     carries the scrubbed reason and the router's request id when it sent one;
-    ``request_id`` is OUR correlation id, as on the store 503."""
+    ``request_id`` is OUR correlation id, as on the store 503. The full error
+    of the reranker call (its endpoint included) goes to the log line only."""
+    cause = exc.__cause__
+    if cause is not None:
+        log.warning("rerank_required: %s failed: %s: %s", exc.reranker, type(cause).__name__, cause)
     ctx = current_context()
     body: dict[str, object] = {"detail": str(exc), "reason": RERANK_UNAVAILABLE_REASON}
     if ctx is not None:

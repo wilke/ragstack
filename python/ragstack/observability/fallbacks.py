@@ -28,10 +28,15 @@ rather than a new label in a metric.
 from __future__ import annotations
 
 import logging
-import re
+import os
 import threading
 from collections.abc import Callable
+from http import HTTPStatus
 from time import monotonic
+
+import httpx
+
+from ragstack.observability.redact import bound, remove_credentials, strip_urls
 
 #: The components a request can degrade on — the ``component`` enum of
 #: ``DegradedEntry``. ``graph`` and ``context`` are reserved: no fallback exists
@@ -75,25 +80,80 @@ def reset_fallbacks() -> None:
             _counts[key] = 0
 
 
-_USERINFO_RE = re.compile(r"(\w+://)[^/\s@]+@")
+def _status_kind(code: int) -> str:
+    """httpx's own words for a status class (``HTTPStatusError`` messages)."""
+    if 100 <= code < 200:
+        return "Informational response"
+    if 300 <= code < 400:
+        return "Redirect response"
+    if 400 <= code < 500:
+        return "Client error"
+    if 500 <= code < 600:
+        return "Server error"
+    return "Error"
+
+
+def _status_phrase(code: int) -> str:
+    """``"<code> <standard phrase>"``, or the code alone for a status with no
+    standard phrase. The status line the upstream sent is not read."""
+    try:
+        return f"{code} {HTTPStatus(code).phrase}"
+    except ValueError:
+        return str(code)
+
+
+#: The fixed message of a transport error class; a class not listed here is
+#: reported by its name alone.
+_TRANSPORT_MESSAGES: tuple[tuple[type[BaseException], str], ...] = (
+    (httpx.ConnectError, "All connection attempts failed"),
+)
+
+
+def _composed_message(exc: BaseException) -> str | None:
+    """The message for an exception whose text is composed here, or ``None``
+    when the exception's own (scrubbed) message is used."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        return f"{_status_kind(code)} '{_status_phrase(code)}'"
+    if isinstance(exc, (httpx.RequestError, httpx.InvalidURL)):
+        for cls, message in _TRANSPORT_MESSAGES:
+            if isinstance(exc, cls):
+                return message
+        return ""
+    if isinstance(exc, OSError):
+        # The OS's text for the errno; never the address it was raised for.
+        return os.strerror(exc.errno) if isinstance(exc.errno, int) else ""
+    return None
 
 
 def degraded_reason(exc: BaseException) -> str:
-    """The ``reason`` string for a :class:`DegradedEntry`: ``ExcClass: first
-    line of the message``, bounded to :data:`REASON_MAX_CHARS`, with any
-    ``scheme://user:pass@`` userinfo in a URL replaced by ``scheme://***@``.
+    """The ``reason`` string for a :class:`DegradedEntry` — ``ExcClass:
+    message`` — composed by the server, single-line, printable and bounded to
+    :data:`REASON_MAX_CHARS`. Never an endpoint URL, host, port or query.
 
-    First line only: an httpx error's message can carry several lines, and a
-    traceback never belongs on the wire. The class name is always present, so
-    a blank message still yields something greppable (``ConnectError:``).
+    * ``httpx.HTTPStatusError``: the status class and code with the standard
+      phrase (``HTTPStatusError: Server error '500 Internal Server Error'``);
+    * an httpx transport error: a fixed message for the class
+      (``ConnectError: All connection attempts failed``) or the class alone
+      (``ReadTimeout:``);
+    * an ``OSError``: the OS's text for its errno;
+    * anything else: the first line of its message, with control characters
+      dropped, every absolute URL replaced by ``<url>`` and every configured
+      credential by ``<REDACTED>``.
+
+    The class name is always present, so a blank message still yields
+    something greppable. The full exception belongs in the log line the
+    caller writes next to it.
     """
-    text = str(exc).strip()
-    first = text.splitlines()[0].strip() if text else ""
-    first = _USERINFO_RE.sub(r"\1***@", first)
-    reason = f"{type(exc).__name__}: {first}" if first else f"{type(exc).__name__}:"
-    if len(reason) > REASON_MAX_CHARS:
-        reason = reason[: REASON_MAX_CHARS - 1] + "…"
-    return reason
+    name = type(exc).__name__
+    message = _composed_message(exc)
+    if message is None:
+        text = str(exc).strip()
+        first = text.splitlines()[0].strip() if text else ""
+        first = remove_credentials(strip_urls(first))
+        message = "".join(ch for ch in first if ch.isprintable()).strip()
+    reason = f"{name}: {message}" if message else f"{name}:"
+    return bound(reason, REASON_MAX_CHARS)
 
 
 class RateLimitedLog:
