@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from ragstack.embedders import embed_as
 from ragstack.models import Chunk, ContextChunk, ScoredChunk
 
 # The submodule, not the package: ``observability/__init__`` imports the
@@ -180,7 +181,10 @@ class HybridRetriever:
         # Dense retrieval — unless BM25-only. (Skips the query embed for bm25 mode.)
         if mode != "bm25":
             with stage("embed"):
-                query_vectors: list[list[float]] = await self.embedder.embed([query])  # type: ignore[attr-defined]
+                # The query role (#1061): the collection's query prefix and
+                # query extra body, its output dimension.
+                query_vectors: list[list[float]] = await embed_as(
+                    self.embedder, [query], role="query")
             # The leg that failed in the incident #427 was opened for. The timer
             # records whether or not the search raises, which is the whole point
             # — a search that spent 30 s and then timed out is the observation.

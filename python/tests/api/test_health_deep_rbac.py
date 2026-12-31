@@ -337,3 +337,32 @@ async def test_admin_body_validates_against_the_contract(client, monkeypatch):
         (Path(__file__).resolve().parents[3] / "contracts/schemas/deep_health_response.json").read_text()
     )
     jsonschema.validate(body, schema)
+
+
+async def test_vllm_reranker_is_probed_at_router_setup_with_its_key(client, monkeypatch):
+    """A VllmReranker is probed with its own ``ready()``: the router's
+    ``GET /setup?model=<id>`` (is the model RUNNING), with the bearer key —
+    not the keyless ``/healthz``, which only says the router process is up
+    (step 2 spec section 5; this replaced the #1055 ``/healthz`` assertion).
+    The key never reaches the response."""
+    from ragstack.scoring.scorers import VllmReranker
+
+    _configure(monkeypatch, {"adm": ROLE_ADMIN})
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((str(request.url), request.headers.get("authorization")))
+        return httpx.Response(
+            200, json={"models": [{"id": "m", "backends": [{"name": "b0", "state": "running"}]}]}
+        )
+
+    async with _mock_http(handler) as http:
+        rr = VllmReranker("http://router.test:8100", http, model="m", api_key="sk-SECRET")
+        monkeypatch.setattr(app.state, "reranker", rr)
+        monkeypatch.setattr(app.state, "http_client", http)
+        resp = await client.get("/v1/health/deep", headers={"X-API-Key": "adm"})
+    body = resp.json()
+    assert _check(body, "reranker")["state"] == "ok"
+    assert seen == [("http://router.test:8100/setup?model=m", "Bearer sk-SECRET")]
+    assert "sk-SECRET" not in resp.text
+    assert "api_key=set" in _check(body, "reranker")["detail"]

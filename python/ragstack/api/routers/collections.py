@@ -76,7 +76,21 @@ from ragstack.api.security import (
 )
 from ragstack.authz import AuthzUnavailable, resolve_access
 from ragstack.collection_store import CollectionRecord, CollectionStore, CreateOutcome
-from ragstack.config import settings
+from ragstack.config import QDRANT_VECTOR_DATATYPES, settings
+from ragstack.embed_input import (
+    MAX_INPUT_CHARS_LIMIT,
+    NORMALIZE_OPS,
+    OVERFLOW_MODES,
+    ROLE_FIELDS,
+    resolve_policy,
+    role_identity,
+    set_role_fields,
+    tenant_role_fields,
+    validate_extra_body,
+    validate_normalize,
+    validate_output_dim,
+    validate_prefix,
+)
 from ragstack.group_store import get_group_store
 from ragstack.ingestion import chunker_config
 from ragstack.ingestion.backends import ingest_backend_name
@@ -169,6 +183,27 @@ class CollectionInfo(BaseModel):
     count: int | None = None  # vector-store tenant-filtered count; null when unavailable
     text_count: int | None = None  # text-index (BM25) tenant-filtered count; for a vector↔text parity check
     provenance: Provenance | None = None  # verified lineage from the manifest
+    # The EFFECTIVE embedding input policy (the spec's fields over the tenant
+    # settings; ragstack/embed_input.py): extra request fields, normalisation
+    # of the embedded text, and the input length guard (0 = off).
+    embedding_extra_body: dict[str, Any] = {}
+    embedding_input_normalize: list[str] = []
+    embedding_max_input_chars: int = 0
+    embedding_input_overflow: str = "warn"
+    # The vector storage type RECORDED for this collection at creation (#1059):
+    # "float32" | "float16". Null for a collection whose registry row records
+    # none (created before the field existed, or the settings-derived default
+    # entry) — such a collection has whatever type it was created with, and
+    # this field does not guess it from the current tenant setting.
+    vector_datatype: str | None = None
+    # Role-aware embedding (#1061), as this collection applies it: the query
+    # and passage prefixes ("" = none), the extra fields merged over
+    # embedding_extra_body for query calls ({} = none), and the output
+    # dimension (null = the model's full dimension).
+    embedding_query_prefix: str = ""
+    embedding_passage_prefix: str = ""
+    embedding_query_extra_body: dict[str, Any] = {}
+    embedding_output_dim: int | None = None
 
 
 class CollectionsResponse(BaseModel):
@@ -217,6 +252,7 @@ def _collection_info(
         if m is not None
         else None
     )
+    policy = entry.input_policy or resolve_policy(settings)
     return CollectionInfo(
         id=entry.id,
         label=entry.label,
@@ -232,6 +268,15 @@ def _collection_info(
         count=count,
         text_count=text_count,
         provenance=prov,
+        embedding_extra_body=dict(policy.extra_body),
+        embedding_input_normalize=list(policy.normalize),
+        embedding_max_input_chars=policy.max_chars,
+        embedding_input_overflow=policy.overflow,
+        vector_datatype=entry.vector_datatype,
+        embedding_query_prefix=policy.query_prefix,
+        embedding_passage_prefix=policy.passage_prefix,
+        embedding_query_extra_body=dict(policy.query_extra_body or {}),
+        embedding_output_dim=policy.output_dim or None,
     )
 
 
@@ -790,7 +835,210 @@ class CollectionCreateRequest(BaseModel):
     # unbounded caller-controlled write into the shared registry.
     id: str | None = Field(default=None, max_length=128)
     label: str = Field(default="", max_length=256)
+    # The collection's embedding input policy (ragstack/embed_input.py), the
+    # same four optional CollectionSpec fields a registry edit sets. Omitted or
+    # null = inherit (the spec field stays None, exactly as before these
+    # existed). Setting any of them is ADMIN-ONLY, like `embedding`/`chunk`:
+    # they change what is sent to a shared embedding backend. Only the JSON
+    # shape is checked here; the values go through embed_input's validators in
+    # the handler, AFTER the role check (a non-admin who sends a well-typed
+    # value gets the 403, not a validation answer about a field it may not send
+    # at all; a wrong JSON type is still pydantic's 422, as for `chunk`). The
+    # range of embedding_max_input_chars (0..MAX_INPUT_CHARS_LIMIT) is checked
+    # there too, for the same ordering reason, rather than as Field(ge/le).
+    embedding_extra_body: dict[str, Any] | None = None
+    embedding_input_normalize: list[str] | None = None
+    # strict: a JSON integer, as the contract says (lax mode would take `true`
+    # as 1 and "7" as 7; the Go mirror refuses both too).
+    embedding_max_input_chars: int | None = Field(default=None, strict=True)
+    embedding_input_overflow: str | None = None
+    # The storage type of the collection's vectors in Qdrant (#1059):
+    # "float32" | "float16", exact. Omitted or null = the tenant's
+    # QDRANT_VECTOR_DATATYPE at creation, and the RESOLVED value is what the
+    # registry records. NOT admin-only, unlike the policy fields above: it is
+    # a storage choice inside the caller's own collection, and float16 costs
+    # less, not more. Not part of the content address (no id / physical-name
+    # change). Only the JSON type is checked here (a non-string is pydantic's
+    # 422); the value is checked by _requested_vector_datatype in the handler.
+    vector_datatype: str | None = None
+    # Role-aware embedding (#1061). ADMIN-ONLY like the policy fields above,
+    # and collection IDENTITY (they change the vectors): set ones enter the
+    # spec_hash and the physical name. Omitted/null = the tenant's
+    # EMBEDDING_QUERY_PREFIX / EMBEDDING_PASSAGE_PREFIX /
+    # EMBEDDING_QUERY_EXTRA_BODY when the collection embeds with the tenant's
+    # api and model (recorded resolved), else none. embedding_output_dim has
+    # no tenant default. Strict JSON types (a number is not a prefix, `true`
+    # is not a dimension); values are checked in the handler after the role
+    # check (_requested_role_fields).
+    embedding_query_prefix: str | None = Field(default=None, strict=True)
+    embedding_passage_prefix: str | None = Field(default=None, strict=True)
+    embedding_query_extra_body: dict[str, Any] | None = None
+    embedding_output_dim: int | None = Field(default=None, strict=True)
     model_config = ConfigDict(extra="forbid")
+
+
+def _requested_vector_datatype(body: CollectionCreateRequest) -> str:
+    """The vector storage type the new collection is created with and the
+    registry records (#1059): the request's value, exactly one of
+    ``QDRANT_VECTOR_DATATYPES`` (no case folding, no whitespace — the
+    contract's enum; the settings path stays lenient), else the tenant's
+    ``QDRANT_VECTOR_DATATYPE`` now. Never ``None``: a create always records the
+    resolved type, so a later change of the tenant default cannot change what
+    a re-created physical collection (restore after eviction, a GoWe job that
+    is first to create it) gets. A bad value is a 422 raised before anything
+    is reserved or built."""
+    if body.vector_datatype is None:
+        return settings.qdrant_vector_datatype
+    if body.vector_datatype not in QDRANT_VECTOR_DATATYPES:
+        raise HTTPException(
+            422,
+            f"invalid vector_datatype: {body.vector_datatype!r} is not one of "
+            f"{'|'.join(QDRANT_VECTOR_DATATYPES)} (exact, case-sensitive)",
+        )
+    return body.vector_datatype
+
+
+#: The CollectionCreateRequest fields that set the embedding input policy.
+EMBED_POLICY_FIELDS: tuple[str, ...] = (
+    "embedding_extra_body",
+    "embedding_input_normalize",
+    "embedding_max_input_chars",
+    "embedding_input_overflow",
+)
+
+
+def _requested_embed_policy(body: CollectionCreateRequest) -> dict[str, Any]:
+    """The policy fields the request SETS (not None), validated and in the
+    canonical form the CollectionSpec stores — by the same validators the spec
+    applies to a registry-edited entry (``ragstack.embed_input``). A bad value
+    is a 422 naming the field, raised before anything is reserved or built.
+    The sidecar rule (no extra body on ``embedding_api: sidecar``) needs the
+    resolved api and is checked by :func:`_refuse_sidecar_extra_body`."""
+    out: dict[str, Any] = {}
+    try:
+        if body.embedding_extra_body is not None:
+            out["embedding_extra_body"] = validate_extra_body(body.embedding_extra_body)
+        if body.embedding_input_normalize is not None:
+            # Exactly the contract's enum values. embed_input's validator is
+            # lenient for the settings/env path (strips each op); this route
+            # is not: " uppercase" or "UPPERCASE" is a 422, not a silent fix.
+            # Duplicates still collapse (validate_normalize de-duplicates and
+            # orders them).
+            bad = [op for op in body.embedding_input_normalize if op not in NORMALIZE_OPS]
+            if bad:
+                raise ValueError(
+                    f"embedding_input_normalize: {bad[0]!r} is not one of "
+                    f"{'|'.join(NORMALIZE_OPS)} (exact, case-sensitive)"
+                )
+            out["embedding_input_normalize"] = validate_normalize(body.embedding_input_normalize)
+        if body.embedding_max_input_chars is not None:
+            n = body.embedding_max_input_chars
+            if not 0 <= n <= MAX_INPUT_CHARS_LIMIT:
+                raise ValueError(
+                    f"embedding_max_input_chars must be between 0 (the length guard off) "
+                    f"and {MAX_INPUT_CHARS_LIMIT}; got {n}"
+                )
+            out["embedding_max_input_chars"] = n
+        if body.embedding_input_overflow is not None:
+            # Exact, like the contract's enum: validate_overflow (settings path)
+            # would case-fold and strip " REFUSE " into "refuse".
+            if body.embedding_input_overflow not in OVERFLOW_MODES:
+                raise ValueError(
+                    f"embedding_input_overflow {body.embedding_input_overflow!r} is not "
+                    f"one of {'|'.join(OVERFLOW_MODES)} (exact, case-sensitive)"
+                )
+            out["embedding_input_overflow"] = body.embedding_input_overflow
+    except ValueError as e:
+        raise HTTPException(422, f"invalid embedding input policy: {e}") from None
+    return out
+
+
+#: The CollectionCreateRequest fields of role-aware embedding (#1061).
+EMBED_ROLE_FIELDS: tuple[str, ...] = ROLE_FIELDS
+
+
+def _requested_role_fields(
+    body: CollectionCreateRequest,
+    *,
+    emb_api: str,
+    emb_model: str,
+    emb_dim: int,
+    embed_policy: dict[str, Any],
+) -> dict[str, Any]:
+    """The role fields (#1061) the new collection RECORDS, validated: the
+    request's value, else the tenant default (EMBEDDING_QUERY_PREFIX …) when
+    the collection embeds with the tenant's api AND model (the rule the input
+    policy inherits by), else none. Only SET values are returned (an empty
+    prefix or ``{}`` is none), so a create that resolves none of them builds
+    the spec — and the hash and physical name — it built before the fields
+    existed. A bad value is a 422 raised before anything is reserved."""
+    inherit = emb_api == settings.embedding_api and emb_model == settings.embedding_model
+    tenant = tenant_role_fields(settings) if inherit else {}
+    out: dict[str, Any] = {}
+    try:
+        for name in ("embedding_query_prefix", "embedding_passage_prefix"):
+            value = getattr(body, name)
+            if value is None:
+                value = tenant.get(name) or None
+            if value is not None:
+                out[name] = validate_prefix(value, name)
+        query_extra = body.embedding_query_extra_body
+        if query_extra is not None:
+            try:
+                query_extra = validate_extra_body(query_extra)
+            except ValueError as e:
+                raise ValueError(str(e).replace("embedding_extra_body",
+                                                "embedding_query_extra_body")) from None
+            if emb_api == "sidecar" and query_extra:
+                raise ValueError(
+                    "embedding_query_extra_body cannot be sent to the embedding sidecar "
+                    "(its /embed takes no extra fields), and this collection would "
+                    "embed with embedding_api 'sidecar'; omit it, or create the "
+                    "collection with an OpenAI-style 'embedding' model"
+                )
+        elif emb_api != "sidecar":
+            # The sidecar sends no extra body; an inherited one is dropped
+            # there exactly as resolve_policy drops the tenant's.
+            query_extra = tenant.get("embedding_query_extra_body")
+        if query_extra:
+            out["embedding_query_extra_body"] = dict(query_extra)
+        if body.embedding_output_dim is not None:
+            out["embedding_output_dim"] = validate_output_dim(body.embedding_output_dim, emb_dim)
+            # The API slices; a backend asked for `dimensions` would answer
+            # vectors the slice then cuts again (or that are already short).
+            effective_extra = (
+                embed_policy["embedding_extra_body"]
+                if "embedding_extra_body" in embed_policy
+                else (resolve_policy(settings).extra_body if inherit else {})
+            )
+            for name, extra in (("embedding_extra_body", effective_extra),
+                                ("embedding_query_extra_body",
+                                 out.get("embedding_query_extra_body") or {})):
+                if "dimensions" in (extra or {}):
+                    raise ValueError(
+                        f"embedding_output_dim and {name}.dimensions are exclusive: "
+                        "with embedding_output_dim the API keeps the first n components "
+                        "itself and the service must return full-size vectors; drop "
+                        f"one of them"
+                    )
+    except ValueError as e:
+        raise HTTPException(422, f"invalid embedding role fields: {e}") from None
+    return set_role_fields(out)
+
+
+def _refuse_sidecar_extra_body(emb_api: str, policy: dict[str, Any]) -> None:
+    """422 for a non-empty extra body on a collection that embeds through the
+    sidecar, whose ``/embed`` carries no extra fields — the rule
+    ``CollectionSpec`` applies to a registry entry, answered here with a detail
+    that names the way out instead of a bare spec-validation message."""
+    if emb_api == "sidecar" and policy.get("embedding_extra_body"):
+        raise HTTPException(
+            422,
+            "invalid embedding input policy: embedding_extra_body cannot be sent to "
+            "the embedding sidecar (its /embed takes no extra fields), and this "
+            "collection would embed with embedding_api 'sidecar'; omit it, or "
+            "create the collection with an OpenAI-style 'embedding' model",
+        )
 
 
 async def _raise_id_taken(principal: Principal, cid: str) -> NoReturn:
@@ -847,7 +1095,12 @@ async def create_collection(
     """Create a collection bound to an embedding model and a chunk strategy
     (build-time model selection). Open to any authenticated principal
     (ADR-0003: a library *is* a collection, created directly by users); the
-    ``embedding``/``chunk`` build-spec overrides are admin-only. The collection
+    ``embedding``/``chunk`` build-spec overrides are admin-only, and so are the
+    four embedding input policy fields (``embedding_extra_body``,
+    ``embedding_input_normalize``, ``embedding_max_input_chars``,
+    ``embedding_input_overflow``; omitted = inherit). ``vector_datatype``
+    (``float32`` | ``float16``; omitted = the tenant's QDRANT_VECTOR_DATATYPE,
+    recorded resolved) is open to every creator. The collection
     is created empty; populate it via POST /v1/ingest with the returned id.
 
     Build-time config *is* collection identity, so this mints a new collection
@@ -895,6 +1148,31 @@ async def create_collection(
             "fields to create a collection from the server-default build spec",
         )
 
+    # 0a, continued. The embedding input policy fields are admin-only too, by the same
+    # rule and for the same reason as `embedding`/`chunk` above: they change
+    # what is sent to a shared embedding backend for every future ingest and
+    # query of the collection. A null counts as omitted (= inherit).
+    policy_sent = [f for f in EMBED_POLICY_FIELDS if getattr(body, f) is not None]
+    if principal.role != ROLE_ADMIN and policy_sent:
+        raise HTTPException(
+            403,
+            f"embedding input policy fields ({', '.join(repr(f) for f in policy_sent)}) "
+            "are admin-only; omit them to create a collection that inherits the "
+            "server's embedding input policy",
+        )
+    # 0a, continued. The role-aware embedding fields (#1061) likewise.
+    role_sent = [f for f in EMBED_ROLE_FIELDS if getattr(body, f) is not None]
+    if principal.role != ROLE_ADMIN and role_sent:
+        raise HTTPException(
+            403,
+            f"embedding role fields ({', '.join(repr(f) for f in role_sent)}) are "
+            "admin-only; omit them to create a collection with the server's defaults",
+        )
+    embed_policy = _requested_embed_policy(body)
+    # Open to every caller who may create (not routed through the admin gate
+    # above): a storage choice inside the caller's own collection.
+    vector_datatype = _requested_vector_datatype(body)
+
     # 0b. Capacity. ADR-0003: the collection count is the binding constraint
     # (Qdrant budget ~100-150 per instance; thread exhaustion near ~1000, crash
     # on create ~2000). Creation is open and each create mints a physical Qdrant
@@ -941,6 +1219,11 @@ async def create_collection(
         # Same fallback as deps.embedding_urls(): fan-out endpoints override the
         # single sidecar URL.
         emb_endpoints = settings.embedding_endpoints or [settings.embedding_sidecar_url]
+    _refuse_sidecar_extra_body(emb_api, embed_policy)
+    role_fields = _requested_role_fields(
+        body, emb_api=emb_api, emb_model=emb_model, emb_dim=emb_dim,
+        embed_policy=embed_policy,
+    )
 
     # 2. Resolve the chunk strategy. Supplied → validate it (identity input;
     # unknown method or a size/overlap that can't chunk → 400 with a message the
@@ -996,6 +1279,15 @@ async def create_collection(
     # gowe backend as an explicitly requested one.
     _refuse_chunk_this_deployment_cannot_ingest(chunk.method)
     _refuse_markers_before_the_repin(chunk.params)
+    # Deliberately NOT refused here: an embedding input policy on a gowe
+    # deployment. Unlike an unrunnable chunk method, such a collection is
+    # still useful: it can be created, queried (this API embeds queries
+    # itself, under the policy) and filled by loading precomputed embeddings.
+    # Only an API ingest into it is refused (422, documents.
+    # _refuse_embedding_input_policy_on_gowe) until the GoWe worker carries
+    # the policy. A passage prefix / output dimension (#1061) is refused at
+    # ingest only while the registered workflow names a tools image older
+    # than v1.6.27 (documents._refuse_passage_role_fields_on_gowe).
 
     # 3. Derive the physical name. With no explicit id this is content-addressed
     # over (model, dim, chunk): the same build spec re-maps to the same store, which
@@ -1004,8 +1296,11 @@ async def create_collection(
     # still different data — so the id is folded into the physical name and they get
     # separate Qdrant collections / ES indices instead of aliasing one store.
     desc = chunk_descriptor(chunk.method, chunk.size, chunk.overlap, chunk.params or None)
+    # The role fields (#1061) join the content address only when set, so a
+    # create that sets none derives the name it derived before.
     physical = collection_name(
-        settings.qdrant_collection, emb_model, emb_dim, chunk=desc, name=body.id or None
+        settings.qdrant_collection, emb_model, emb_dim, chunk=desc, name=body.id or None,
+        embed=role_identity(role_fields) or None,
     )
     cid = body.id or physical
     if is_reserved_collection_id(cid):
@@ -1045,24 +1340,40 @@ async def create_collection(
 
     # 4. Build the spec from the RESOLVED values (never None for an omitted
     # field), so spec_hash/409 ingest guarding and the manifest stay concrete.
-    spec = CollectionSpec(
-        id=cid,
-        label=body.label,
-        # The creator, recorded in the SAME durable write as the spec: the
-        # startup backfill reads it to repair a lost owner row to THIS subject
-        # (private) instead of publishing the collection as legacy.
-        owner=principal.tenant,
-        collection=physical,
-        text_index=physical,
-        embedding_api=emb_api,
-        embedding_model=emb_model,
-        embedding_model_dim=emb_dim,
-        embedding_endpoints=emb_endpoints,
-        chunk_method=chunk.method,
-        chunk_size=chunk.size,
-        chunk_overlap=chunk.overlap,
-        chunk_params=chunk.params,
-    )
+    # A value the spec model refuses is the request's (or the registered
+    # model's) problem, answered 422 — never a bare 500.
+    try:
+        spec = CollectionSpec(
+            id=cid,
+            label=body.label,
+            # The creator, recorded in the SAME durable write as the spec: the
+            # startup backfill reads it to repair a lost owner row to THIS subject
+            # (private) instead of publishing the collection as legacy.
+            owner=principal.tenant,
+            collection=physical,
+            text_index=physical,
+            embedding_api=emb_api,
+            embedding_model=emb_model,
+            embedding_model_dim=emb_dim,
+            embedding_endpoints=emb_endpoints,
+            chunk_method=chunk.method,
+            chunk_size=chunk.size,
+            chunk_overlap=chunk.overlap,
+            chunk_params=chunk.params,
+            # Only the fields the request set: an omitted one stays None, so
+            # the spec (and its JSON registry row) is exactly what it was
+            # before these fields existed, and it inherits as before.
+            **embed_policy,
+            # Always the RESOLVED type (#1059), never "inherit": restores and
+            # GoWe loaders re-create the physical collection from this row.
+            # Not part of spec_hash or of `physical` above.
+            vector_datatype=vector_datatype,
+            # Only the role fields that are set (#1061): identity, in
+            # spec_hash and `physical` above.
+            **role_fields,
+        )
+    except ValueError as e:  # pydantic ValidationError is a ValueError
+        raise HTTPException(status_code=422, detail=f"invalid collection spec: {e}") from None
 
     # 5. RESERVE the id in the durable store — capacity check and insert as one
     # atomic operation, BEFORE any physical store exists. The store, not this
@@ -1245,6 +1556,30 @@ async def create_collection(
             # made — a rolled-back create must not leak one store per attempt.
             _prune_memory_bank(request.app.state, registry, built)
         raise
+
+    # 7. The type Qdrant ACTUALLY stores wins (#1059). The physical collection
+    # may already have existed (an operator pre-created it, or a leftover
+    # store under this name), and Qdrant cannot convert it, so neither the row
+    # nor this response may claim the requested type. The store has already
+    # logged the WARNING naming both types (the requested type is explicit);
+    # here the row is corrected, best-effort — a failed write leaves the
+    # requested type on the row, and the response still reports what is stored.
+    stored = getattr(built.vector_store, "stored_vector_datatype", None)
+    if stored in QDRANT_VECTOR_DATATYPES and stored != vector_datatype:
+        built.vector_datatype = stored
+        try:
+            ok = await store.set_vector_datatype(cid, stored)
+        except Exception as e:  # noqa: BLE001 — the create itself succeeded
+            ok = False
+            log.warning("create %r: recording the stored vector type %s failed: %s",
+                        cid, stored, e)
+        log.info(
+            "create %r: the physical collection %r already existed and stores %s "
+            "vectors, not the requested %s; %s the stored type%s",
+            cid, physical, stored, vector_datatype,
+            "recorded and returned" if ok else "returned",
+            "" if ok else " (the registry row still says the requested type)",
+        )
 
     tenants = readable_tenants(principal.tenant)
     count = await probe_tenant_count(built.vector_store, tenants)

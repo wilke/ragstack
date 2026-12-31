@@ -1,0 +1,17 @@
+{
+  "collection": "phys_flaky",
+  "model": "golden-model",
+  "dim": 4,
+  "embedding_api": "sidecar",
+  "embedding_endpoints": [],
+  "chunk_method": "fixed",
+  "chunk_size": 200,
+  "chunk_overlap": 20,
+  "chunk_params": {},
+  "spec_hash": "49ea450b",
+  "corpus": "",
+  "chunk_count": null,
+  "ingested_at": "",
+  "ragstack_version": "",
+  "source": "config"
+}

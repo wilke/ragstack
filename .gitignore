@@ -98,12 +98,17 @@ docs/plans/results/stage0/run/
 
 # ragstack-ctl job store (tests must use a temp dir; the daemon writes under /rag/data/ctl)
 jobs.db
+!go/internal/tenantapi/**/testdata/**/jobs.db
 jobs.db-shm
 jobs.db-wal
 docs/adr/*.html
+docs/diagrams/*.html
 # Experiment pages, rendered by docs/build_docs.py from docs/plans/results/*/README.md.
 docs/experiments/
 
 # A stray `go build ./cmd/ragstack-ctl` run from go/ (make build-ctl writes go/bin/ragstack-ctl).
 # It was tracked from PR-A (eb41858) until #715.
 /go/ragstack-ctl
+
+# Claude Code agent worktrees are local checkouts, never tracked
+.claude/worktrees/

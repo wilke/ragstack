@@ -556,6 +556,51 @@ def names_marker_capable_image(cwl: str) -> bool:
     return tag is not None and tag >= FIRST_TOOLS_TAG_WITH_STRUCTURE_MARKERS
 
 
+#: The first tools tag whose shard tools apply a collection's passage role
+#: fields (#1061 parts A+B, merged as #1067): ``ingest_shard.py`` and
+#: ``embed_shard.py --collection-id`` read ``embedding_passage_prefix`` /
+#: ``embedding_output_dim`` from the REGISTRY ENTRY and apply them
+#: (``IngestTarget.role_embedder``), ``embed_shard.py`` records them in the
+#: embedding file's header and ``load_embeddings.py`` refuses a header that
+#: does not show them (``ingest_target._check_header_role_fields``). An older
+#: image embeds such a collection without the prefix and at the model's full
+#: dimension, with no error (the load step of an older image does not check).
+FIRST_TOOLS_TAG_WITH_ROLE_FIELDS: tuple[int, int, int] = (1, 6, 27)
+
+
+def names_role_field_capable_image(cwl: str) -> bool:
+    """Whether ``cwl`` names ONE stamped tools image at or after
+    :data:`FIRST_TOOLS_TAG_WITH_ROLE_FIELDS`, the only case in which a
+    collection's passage prefix and output dimension are known to be applied
+    by the workers. Fails closed exactly like
+    :func:`names_marker_capable_image`: an unstamped text, a mixed text and an
+    older stamped image are all ``False``. Shared by the API's GoWe dispatch
+    gate and ``gowe_batch_ingest.py`` (#1061).
+
+    Stricter than the marker gate in two ways (#1071 review F1, N1):
+
+    * the text must be a cleanly STAMPED tree (:func:`check_tree_state`), so a
+      docker image key in a form the site scanner cannot read (a flow mapping,
+      a quoted key, a value on the next line) or a ``dockerImageId`` that
+      differs from the ``dockerPull`` refuses, instead of hiding a second,
+      older image that GoWe's YAML parser would run;
+    * the version must be exactly three ASCII integers (optionally ``+<sha>``),
+      so ``v1.6.27.dev3`` or ``v1.6.2_7`` do not count as 1.6.27.
+
+    Not covered: a step with no ``DockerRequirement`` at all, which runs on
+    whatever the worker host provides."""
+    state, name, problems = check_tree_state({"workflow": cwl})
+    if state != "stamped" or problems or name is None:
+        return False
+    m = STAMPED_IMAGE_RE.match(name)
+    if m is None:
+        return False
+    core = m.group("version")[1:].split("+", 1)[0]
+    if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", core) is None:
+        return False
+    return tuple(int(p) for p in core.split(".")) >= FIRST_TOOLS_TAG_WITH_ROLE_FIELDS
+
+
 def provenance_inputs(
     cwl: str, cwl_path: str | os.PathLike[str] | None, workflow_id: str,
 ) -> dict[str, str | None]:

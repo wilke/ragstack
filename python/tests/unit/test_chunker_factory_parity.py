@@ -305,7 +305,10 @@ def test_bulk_path_keeps_its_fallback_window(monkeypatch):
 
 def test_default_settings_boot_loads_no_tokenizer_and_probes_nothing(monkeypatch):
     monkeypatch.setattr(deps.settings, "chunk_method", "fixed")
-    monkeypatch.setattr(deps.settings, "_chunk_method_configured", False)
+    # A pydantic private attribute lives in __pydantic_private__, not the instance
+    # __dict__: pytest >= 9.2 setattr() would record it as absent and its undo
+    # would DELETE it from the shared settings object, so patch the dict entry.
+    monkeypatch.setitem(deps.settings.__pydantic_private__, "_chunk_method_configured", False)
     monkeypatch.setattr(deps.settings, "chunk_max_tokens", None)
     called: list[str] = []
     monkeypatch.setattr(chunker_config, "make_token_counter",
@@ -322,7 +325,7 @@ def test_default_settings_boot_loads_no_tokenizer_and_probes_nothing(monkeypatch
 
 def test_lazy_default_chunker_refuses_on_first_use_and_retries(monkeypatch):
     monkeypatch.setattr(deps.settings, "chunk_method", "fixed")
-    monkeypatch.setattr(deps.settings, "_chunk_method_configured", False)
+    monkeypatch.setitem(deps.settings.__pydantic_private__, "_chunk_method_configured", False)
     monkeypatch.setattr(deps.settings, "chunk_max_tokens", None)
     monkeypatch.setattr(deps.settings, "chunk_token_counter", "estimate")
     answers = iter([0, BUDGET])  # 0 == "undetected" to the strict factory

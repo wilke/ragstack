@@ -1,0 +1,865 @@
+{
+ "stub_port": 41249,
+ "config": {
+  "API_KEYS": "[\"gk-admin-FAKE-KEY-0001\", \"gk-alice-FAKE-KEY-0002\", \"gk-carol-FAKE-KEY-0003\", \"gk-svc-FAKE-KEY-0004\"]",
+  "API_KEY_TENANTS": "{\"gk-admin-FAKE-KEY-0001\": \"root\", \"gk-alice-FAKE-KEY-0002\": \"alice\", \"gk-carol-FAKE-KEY-0003\": \"carol\", \"gk-svc-FAKE-KEY-0004\": \"svc-bot\"}",
+  "API_KEY_ROLES": "{\"gk-admin-FAKE-KEY-0001\": \"admin\"}",
+  "IDENTITY_PROVIDER": "none",
+  "QDRANT_COLLECTION_EXPLICIT": "golden_shared",
+  "COLLECTION_STORE_BACKEND": "sqlite",
+  "USER_STORE_BACKEND": "sqlite",
+  "VECTOR_BACKEND": "qdrant",
+  "TEXT_BACKEND": "elasticsearch",
+  "TENANT_MAX_CONCURRENCY": "0",
+  "QDRANT_URL": "http://127.0.0.1:{stub}/qd",
+  "ELASTICSEARCH_URL": "http://127.0.0.1:{stub}/es",
+  "EMBEDDING_API": "sidecar",
+  "EMBEDDING_SIDECAR_URL": "http://127.0.0.1:{stub}/emb",
+  "EMBEDDING_MODEL_DIM": "4",
+  "RERANK_ENABLED": "true",
+  "RERANKER_PROVIDER": "sidecar",
+  "RERANKER_MODEL": "golden-ce",
+  "CROSSENCODER_SIDECAR_URL": "http://127.0.0.1:{stub}/ce",
+  "LLM_ENDPOINT": "http://127.0.0.1:{stub}/llm",
+  "LLM_MODEL": "golden-llm",
+  "GRAPH_BACKEND": "disabled",
+  "JOB_STORE_BACKEND": "memory",
+  "DOI_ENRICHMENT_ENABLED": "false",
+  "REQUIRE_DURABLE_BACKENDS": "false",
+  "LOG_LEVEL": "CRITICAL"
+ },
+ "retrieve": {
+  "collection": "golden_shared",
+  "query": "text public",
+  "top_k": 3
+ },
+ "sequences": [
+  {
+   "dep": "reranker",
+   "steps": [
+    {
+     "op": "clock",
+     "t": 0
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 11
+    },
+    {
+     "op": "down",
+     "dep": "ce"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 12
+    },
+    {
+     "op": "up",
+     "dep": "ce"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 13
+    },
+    {
+     "op": "down",
+     "dep": "ce"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "clock",
+     "t": 14
+    },
+    {
+     "op": "up",
+     "dep": "ce"
+    },
+    {
+     "op": "clock",
+     "t": 15
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 25
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 40
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 41
+    },
+    {
+     "op": "down",
+     "dep": "ce"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "up",
+     "dep": "ce"
+    }
+   ],
+   "results": [
+    {
+     "step": 1,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.01},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":6.14},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":6.23},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":6.05},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 4,
+     "status": 200,
+     "degraded": [
+      "rerank"
+     ],
+     "sources": 3
+    },
+    {
+     "step": 5,
+     "status": 200,
+     "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.01},{\"name\":\"reranker\",\"ok\":false,\"state\":\"down\",\"detail\":\"HTTPStatusError: Server error '500 Internal Server Error' for url 'http://127.0.0.1:41249/ce/rerank' [request path]\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.34},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":2.84},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 8,
+     "status": 200,
+     "degraded": [],
+     "sources": 3
+    },
+    {
+     "step": 9,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"last rerank call succeeded [request path]\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.34},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":2.84},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 12,
+     "status": 200,
+     "degraded": [
+      "rerank"
+     ],
+     "sources": 3
+    },
+    {
+     "step": 16,
+     "status": 200,
+     "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":false,\"state\":\"down\",\"detail\":\"HTTPStatusError: Server error '500 Internal Server Error' for url 'http://127.0.0.1:41249/ce/rerank' [request path]\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.34},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":2.84},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 18,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":4.21},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.0},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.12},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 20,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":4.07},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.89},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":3.79},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 23,
+     "status": 200,
+     "degraded": [
+      "rerank"
+     ],
+     "sources": 3
+    },
+    {
+     "step": 24,
+     "status": 200,
+     "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":false,\"state\":\"down\",\"detail\":\"HTTPStatusError: Server error '500 Internal Server Error' for url 'http://127.0.0.1:41249/ce/rerank' [request path]\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.89},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":3.79},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    }
+   ]
+  },
+  {
+   "dep": "embedder",
+   "steps": [
+    {
+     "op": "clock",
+     "t": 0
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 11
+    },
+    {
+     "op": "down",
+     "dep": "emb"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 12
+    },
+    {
+     "op": "up",
+     "dep": "emb"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 13
+    },
+    {
+     "op": "down",
+     "dep": "emb"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "clock",
+     "t": 14
+    },
+    {
+     "op": "up",
+     "dep": "emb"
+    },
+    {
+     "op": "clock",
+     "t": 15
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 25
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 40
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 41
+    },
+    {
+     "op": "down",
+     "dep": "emb"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "up",
+     "dep": "emb"
+    }
+   ],
+   "results": [
+    {
+     "step": 1,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":4.88},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.67},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.55},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 4,
+     "status": 500,
+     "degraded": [],
+     "sources": 0
+    },
+    {
+     "step": 5,
+     "status": 200,
+     "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":4.58},{\"name\":\"embedder\",\"ok\":false,\"state\":\"down\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 500\",\"latency_ms\":4.3},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.43},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 8,
+     "status": 200,
+     "degraded": [],
+     "sources": 3
+    },
+    {
+     "step": 9,
+     "status": 200,
+     "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"last rerank call succeeded [request path]\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":false,\"state\":\"down\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 500\",\"latency_ms\":4.3},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.43},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 12,
+     "status": 500,
+     "degraded": [],
+     "sources": 0
+    },
+    {
+     "step": 16,
+     "status": 200,
+     "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"last rerank call succeeded [request path]\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":false,\"state\":\"down\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 500\",\"latency_ms\":4.3},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.43},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 18,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":4.27},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.56},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.2},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 20,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":3.94},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.76},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":3.6},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 23,
+     "status": 500,
+     "degraded": [],
+     "sources": 0
+    },
+    {
+     "step": 24,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":3.94},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.76},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":3.6},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    }
+   ]
+  },
+  {
+   "dep": "llm",
+   "steps": [
+    {
+     "op": "clock",
+     "t": 0
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 11
+    },
+    {
+     "op": "down",
+     "dep": "llm"
+    },
+    {
+     "op": "call",
+     "path": "/v1/query"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 12
+    },
+    {
+     "op": "up",
+     "dep": "llm"
+    },
+    {
+     "op": "call",
+     "path": "/v1/query"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 13
+    },
+    {
+     "op": "down",
+     "dep": "llm"
+    },
+    {
+     "op": "call",
+     "path": "/v1/query"
+    },
+    {
+     "op": "clock",
+     "t": 14
+    },
+    {
+     "op": "up",
+     "dep": "llm"
+    },
+    {
+     "op": "clock",
+     "t": 15
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 25
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 40
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 41
+    },
+    {
+     "op": "down",
+     "dep": "llm"
+    },
+    {
+     "op": "call",
+     "path": "/v1/query"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "up",
+     "dep": "llm"
+    }
+   ],
+   "results": [
+    {
+     "step": 1,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":4.37},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.17},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.0},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 4,
+     "status": 200,
+     "degraded": [
+      "generation"
+     ],
+     "sources": 3
+    },
+    {
+     "step": 5,
+     "status": 200,
+     "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"last rerank call succeeded [request path]\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.18},{\"name\":\"llm\",\"ok\":false,\"state\":\"down\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 500\",\"latency_ms\":2.95},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 8,
+     "status": 200,
+     "degraded": [],
+     "sources": 3
+    },
+    {
+     "step": 9,
+     "status": 200,
+     "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"last rerank call succeeded [request path]\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.18},{\"name\":\"llm\",\"ok\":false,\"state\":\"down\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 500\",\"latency_ms\":2.95},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 12,
+     "status": 200,
+     "degraded": [
+      "generation"
+     ],
+     "sources": 3
+    },
+    {
+     "step": 16,
+     "status": 200,
+     "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"last rerank call succeeded [request path]\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.18},{\"name\":\"llm\",\"ok\":false,\"state\":\"down\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 500\",\"latency_ms\":2.95},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 18,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":4.57},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.64},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.23},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 20,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":3.68},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.99},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":3.64},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 23,
+     "status": 200,
+     "degraded": [
+      "generation"
+     ],
+     "sources": 3
+    },
+    {
+     "step": 24,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"last rerank call succeeded [request path]\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.99},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":3.64},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    }
+   ]
+  },
+  {
+   "dep": "vector",
+   "steps": [
+    {
+     "op": "clock",
+     "t": 0
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 11
+    },
+    {
+     "op": "down",
+     "dep": "vector"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 12
+    },
+    {
+     "op": "up",
+     "dep": "vector"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 13
+    },
+    {
+     "op": "down",
+     "dep": "vector"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "clock",
+     "t": 14
+    },
+    {
+     "op": "up",
+     "dep": "vector"
+    },
+    {
+     "op": "clock",
+     "t": 15
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 25
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 40
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 41
+    },
+    {
+     "op": "down",
+     "dep": "vector"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "up",
+     "dep": "vector"
+    }
+   ],
+   "results": [
+    {
+     "step": 1,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":4.58},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.35},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.02},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 4,
+     "status": 503,
+     "degraded": [],
+     "sources": 0
+    },
+    {
+     "step": 5,
+     "status": 200,
+     "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":false,\"state\":\"down\",\"detail\":\"qdrant: StoreUnavailable: stub outage\",\"latency_ms\":0.01},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":4.43},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.7},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.32},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 8,
+     "status": 200,
+     "degraded": [],
+     "sources": 3
+    },
+    {
+     "step": 9,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"last rerank call succeeded [request path]\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.7},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.32},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 12,
+     "status": 503,
+     "degraded": [],
+     "sources": 0
+    },
+    {
+     "step": 16,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"last rerank call succeeded [request path]\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.7},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.32},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 18,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":4.57},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.36},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.46},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 20,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":3.91},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.89},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":3.54},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 23,
+     "status": 503,
+     "degraded": [],
+     "sources": 0
+    },
+    {
+     "step": 24,
+     "status": 200,
+     "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":false,\"state\":\"down\",\"detail\":\"qdrant: StoreUnavailable: stub outage\",\"latency_ms\":0.01},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":3.91},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.89},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":3.54},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    }
+   ]
+  },
+  {
+   "dep": "text",
+   "steps": [
+    {
+     "op": "clock",
+     "t": 0
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 11
+    },
+    {
+     "op": "down",
+     "dep": "text"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 12
+    },
+    {
+     "op": "up",
+     "dep": "text"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 13
+    },
+    {
+     "op": "down",
+     "dep": "text"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "clock",
+     "t": 14
+    },
+    {
+     "op": "up",
+     "dep": "text"
+    },
+    {
+     "op": "clock",
+     "t": 15
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 25
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 40
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "clock",
+     "t": 41
+    },
+    {
+     "op": "down",
+     "dep": "text"
+    },
+    {
+     "op": "call",
+     "path": "/v1/retrieve"
+    },
+    {
+     "op": "health"
+    },
+    {
+     "op": "up",
+     "dep": "text"
+    }
+   ],
+   "results": [
+    {
+     "step": 1,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":4.12},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.2},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":3.81},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 4,
+     "status": 503,
+     "degraded": [],
+     "sources": 0
+    },
+    {
+     "step": 5,
+     "status": 200,
+     "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":false,\"state\":\"down\",\"detail\":\"elasticsearch: StoreUnavailable: stub outage\",\"latency_ms\":0.01},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":4.34},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.15},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.0},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 8,
+     "status": 200,
+     "degraded": [],
+     "sources": 3
+    },
+    {
+     "step": 9,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"last rerank call succeeded [request path]\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.15},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.0},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 12,
+     "status": 503,
+     "degraded": [],
+     "sources": 0
+    },
+    {
+     "step": 16,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"last rerank call succeeded [request path]\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.15},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.0},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 18,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":4.07},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":4.37},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":4.02},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 20,
+     "status": 200,
+     "response": "{\"status\":\"ok\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":3.88},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.7},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":3.59},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    },
+    {
+     "step": 23,
+     "status": 503,
+     "degraded": [],
+     "sources": 0
+    },
+    {
+     "step": 24,
+     "status": 200,
+     "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":false,\"state\":\"down\",\"detail\":\"elasticsearch: StoreUnavailable: stub outage\",\"latency_ms\":0.01},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.0},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/ce/ready: HTTP 200\",\"latency_ms\":3.88},{\"name\":\"embedder\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/emb/ready: HTTP 200\",\"latency_ms\":3.7},{\"name\":\"llm\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://127.0.0.1:41249/llm/v1/models: HTTP 200\",\"latency_ms\":3.59},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+    }
+   ]
+  }
+ ]
+}

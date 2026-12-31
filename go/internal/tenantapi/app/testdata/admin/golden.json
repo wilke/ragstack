@@ -1,0 +1,812 @@
+{
+ "derived": "golden_shared",
+ "keys": {
+  "admin": "gk-admin-FAKE-KEY-0001",
+  "alice": "gk-alice-FAKE-KEY-0002",
+  "carol": "gk-carol-FAKE-KEY-0003",
+  "svc": "gk-svc-FAKE-KEY-0004"
+ },
+ "stub_port": 35327,
+ "corpus": {
+  "golden_shared": {
+   "alice": [
+    1,
+    1
+   ],
+   "bob": [
+    1,
+    1
+   ],
+   "public": [
+    3,
+    2
+   ]
+  },
+  "pub": {
+   "alice": [
+    3,
+    3
+   ],
+   "public": [
+    2,
+    2
+   ]
+  },
+  "team": {
+   "alice": [
+    4,
+    3
+   ],
+   "carol": [
+    1,
+    1
+   ]
+  },
+  "solo": {
+   "bob": [
+    2,
+    2
+   ]
+  },
+  "empty": {}
+ },
+ "physical": {
+  "golden_shared": "golden_shared",
+  "pub": "phys_pub",
+  "team": "phys_team",
+  "solo": "phys_solo",
+  "empty": "phys_empty"
+ },
+ "configs": {
+  "full": {
+   "API_KEYS": "[\"gk-admin-FAKE-KEY-0001\", \"gk-alice-FAKE-KEY-0002\", \"gk-carol-FAKE-KEY-0003\", \"gk-svc-FAKE-KEY-0004\"]",
+   "API_KEY_TENANTS": "{\"gk-admin-FAKE-KEY-0001\": \"root\", \"gk-alice-FAKE-KEY-0002\": \"alice\", \"gk-carol-FAKE-KEY-0003\": \"carol\", \"gk-svc-FAKE-KEY-0004\": \"svc-bot\"}",
+   "API_KEY_ROLES": "{\"gk-admin-FAKE-KEY-0001\": \"admin\"}",
+   "IDENTITY_PROVIDER": "none",
+   "QDRANT_COLLECTION_EXPLICIT": "golden_shared",
+   "COLLECTION_STORE_BACKEND": "sqlite",
+   "USER_STORE_BACKEND": "sqlite",
+   "VECTOR_BACKEND": "qdrant",
+   "TEXT_BACKEND": "elasticsearch",
+   "TENANT_MAX_CONCURRENCY": "0",
+   "MODEL_URL_ALLOWLIST": "[\"http://127.0.0.1:{stub}\"]",
+   "OPENAI_API_KEY": "FAKE-openai-key-7d1c",
+   "RERANKER_API_KEY": "FAKE-reranker-key-91aa",
+   "QDRANT_API_KEY": "FAKE-qdrant-key-5e02",
+   "ELASTICSEARCH_API_KEY": "FAKE-es-key-c3f0",
+   "NEO4J_PASSWORD": "FAKE-neo4j-password-11",
+   "POSTGRES_DSN": "postgresql://pguser:FAKE-pg-dsn-pass@db.invalid:5432/rag",
+   "COLLECTION_STORE_DSN": "postgresql://reg:FAKE-registry-dsn-pass@db.invalid/reg",
+   "USER_STORE_DSN": "postgresql://usr:FAKE-user-dsn-pass@db.invalid/usr",
+   "GOWE_TOKEN": "FAKE-gowe-token-0b7e",
+   "QDRANT_URL": "http://qd:FAKE-qdrant-url-pass@127.0.0.1:{stub}/qd",
+   "ELASTICSEARCH_URL": "http://es:FAKE-es-url-pass@127.0.0.1:{stub}/es?api_key=FAKE-es-query-key",
+   "NEO4J_URI": "bolt://neo4j:FAKE-neo4j-uri-pass@graph.invalid:7687",
+   "EMBEDDING_API": "openai",
+   "EMBEDDING_MODEL": "golden-embed",
+   "EMBEDDING_MODEL_DIM": "4",
+   "EMBEDDING_ENDPOINTS": "[\"http://emb:FAKE-embed-url-pass@127.0.0.1:{stub}/emb\"]",
+   "EMBEDDING_EXTRA_BODY": "{\"truncate_prompt_tokens\": 512}",
+   "EMBEDDING_INPUT_NORMALIZE": "[\"strip_whitespace\"]",
+   "EMBEDDING_MAX_INPUT_CHARS": "4000",
+   "LLM_ENDPOINT": "http://llm:FAKE-llm-url-pass@127.0.0.1:{stub}/llm",
+   "LLM_MODEL": "golden-llm",
+   "RERANK_ENABLED": "true",
+   "RERANKER_PROVIDER": "vllm",
+   "RERANKER_BASE_URL": "http://127.0.0.1:{stub}/rr",
+   "RERANKER_MODEL": "golden-rerank",
+   "RERANKER_FALLBACK": "sidecar",
+   "RERANKER_FALLBACK_MODEL": "golden-ce",
+   "CROSSENCODER_SIDECAR_URL": "http://ce:FAKE-ce-url-pass@127.0.0.1:{stub}/ce",
+   "INGEST_BACKEND": "gowe",
+   "GOWE_URL": "http://gowe:FAKE-gowe-url-pass@127.0.0.1:{stub}/gowe",
+   "JOB_STORE_BACKEND": "sqlite",
+   "JOB_STORE_PATH": "{dir}/jobs.db",
+   "GRAPH_BACKEND": "memory",
+   "REQUIRE_DURABLE_BACKENDS": "false",
+   "KG_EXTRACTION_ENABLED": "false",
+   "DOI_ENRICHMENT_ENABLED": "true",
+   "TENANT_COLLECTIONS": "{\"carol\": [\"team\", \"default\", \"nope\"]}",
+   "CHUNK_MAX_TOKENS": "384",
+   "LOG_LEVEL": "WARNING",
+   "TOP_K": "7"
+  },
+  "minimal": {
+   "API_KEYS": "[\"gk-admin-FAKE-KEY-0001\", \"gk-alice-FAKE-KEY-0002\", \"gk-carol-FAKE-KEY-0003\", \"gk-svc-FAKE-KEY-0004\"]",
+   "API_KEY_TENANTS": "{\"gk-admin-FAKE-KEY-0001\": \"root\", \"gk-alice-FAKE-KEY-0002\": \"alice\", \"gk-carol-FAKE-KEY-0003\": \"carol\", \"gk-svc-FAKE-KEY-0004\": \"svc-bot\"}",
+   "API_KEY_ROLES": "{\"gk-admin-FAKE-KEY-0001\": \"admin\"}",
+   "IDENTITY_PROVIDER": "none",
+   "QDRANT_COLLECTION_EXPLICIT": "golden_shared",
+   "COLLECTION_STORE_BACKEND": "sqlite",
+   "USER_STORE_BACKEND": "sqlite",
+   "VECTOR_BACKEND": "qdrant",
+   "TEXT_BACKEND": "elasticsearch",
+   "TENANT_MAX_CONCURRENCY": "0",
+   "MODEL_URL_ALLOWLIST": "[\"http://127.0.0.1:{stub}\"]",
+   "QDRANT_URL": "http://127.0.0.1:{stub}/qd",
+   "ELASTICSEARCH_URL": "http://127.0.0.1:{stub}/es",
+   "EMBEDDING_API": "sidecar",
+   "EMBEDDING_SIDECAR_URL": "http://127.0.0.1:{stub}/emb",
+   "EMBEDDING_MODEL_DIM": "4",
+   "RERANK_ENABLED": "false",
+   "GRAPH_BACKEND": "disabled",
+   "JOB_STORE_BACKEND": "memory",
+   "DOI_ENRICHMENT_ENABLED": "false",
+   "REQUIRE_DURABLE_BACKENDS": "true"
+  }
+ },
+ "cases": [
+  {
+   "name": "health/admin",
+   "path": "/v1/health/deep",
+   "who": "admin",
+   "config": "full",
+   "status": 200,
+   "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.02},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"sqlite\",\"latency_ms\":11.13},{\"name\":\"reranker\",\"ok\":true,\"state\":\"ok\",\"detail\":\"primary ready (golden-rerank @ http://127.0.0.1:35327/rr: running on gpu-a); fallback ready (golden-ce @ http://ce:FAKE-ce-url-pass@127.0.0.1:35327/ce: ready); breaker closed | provider=vllm model=golden-rerank @ http://127.0.0.1:35327/rr fallback=golden-ce @ http://ce:FAKE-ce-url-pass@127.0.0.1:35327/ce breaker=closed (3 failures / 60.0s) timeout=30.0s strict_max_wait=120.0s api_key=set\",\"latency_ms\":10.75},{\"name\":\"embedder\",\"ok\":false,\"state\":\"degraded\",\"detail\":\"http://emb:FAKE-embed-url-pass@127.0.0.1:35327/emb/v1/models: loading (model not ready yet)\",\"latency_ms\":9.53},{\"name\":\"llm\",\"ok\":false,\"state\":\"down\",\"detail\":\"http://llm:FAKE-llm-url-pass@127.0.0.1:35327/llm/v1/models: HTTP 503\",\"latency_ms\":9.02},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"ok\",\"detail\":\"http://gowe:FAKE-gowe-url-pass@127.0.0.1:35327/gowe/api/v1/health: HTTP 200\",\"latency_ms\":9.6},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"ok\",\"detail\":\"crossref/idconv configured; breaker closed (not probed: public API)\",\"latency_ms\":null}]}"
+  },
+  {
+   "name": "health/alice",
+   "path": "/v1/health/deep",
+   "who": "alice",
+   "config": "full",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "health/carol",
+   "path": "/v1/health/deep",
+   "who": "carol",
+   "config": "full",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "health/svc",
+   "path": "/v1/health/deep",
+   "who": "svc",
+   "config": "full",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "health/nobody",
+   "path": "/v1/health/deep",
+   "who": "nobody",
+   "config": "full",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "health/None",
+   "path": "/v1/health/deep",
+   "who": null,
+   "config": "full",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "config/admin",
+   "path": "/v1/config",
+   "who": "admin",
+   "config": "full",
+   "status": 200,
+   "response": "{\"vector_backend\":\"qdrant\",\"text_backend\":\"elasticsearch\",\"graph_backend\":\"memory\",\"job_store_backend\":\"sqlite\",\"require_durable_backends\":false,\"qdrant_url\":\"http://127.0.0.1:35327/qd\",\"qdrant_collection\":\"ragstack\",\"qdrant_collection_explicit\":\"golden_shared\",\"elasticsearch_url\":\"http://127.0.0.1:35327/es?api_key=FAKE-es-query-key\",\"elasticsearch_index\":\"ragstack\",\"neo4j_uri\":\"bolt://graph.invalid:7687\",\"embedding_api\":\"openai\",\"embedding_model\":\"golden-embed\",\"embedding_model_dim\":4,\"embedding_endpoints\":[\"http://127.0.0.1:35327/emb\"],\"embedding_max_concurrency\":8,\"embedding_extra_body\":{\"truncate_prompt_tokens\":512},\"embedding_input_normalize\":[\"strip_whitespace\"],\"embedding_max_input_chars\":4000,\"embedding_input_overflow\":\"warn\",\"chunk_method\":\"fixed_token\",\"chunk_size\":512,\"chunk_overlap\":64,\"chunk_max_tokens\":384,\"chunk_token_counter\":\"hf\",\"top_k\":7,\"rerank_enabled\":true,\"rerank_candidates\":50,\"reranker_model\":\"golden-rerank\",\"crossencoder_sidecar_url\":\"http://127.0.0.1:35327/ce\",\"reranker_provider\":\"vllm\",\"reranker_base_url\":\"http://127.0.0.1:35327/rr\",\"reranker_fallback\":\"sidecar\",\"reranker_fallback_model\":\"golden-ce\",\"reranker_timeout\":30.0,\"reranker_breaker_threshold\":3,\"reranker_breaker_cooldown\":60.0,\"reranker_strict_max_wait\":120.0,\"reranker_auth_configured\":true,\"reranker_breaker_state\":\"closed\",\"kg_extraction_enabled\":false,\"ingest_concurrency\":4,\"ingest_shard_size\":64,\"tenant_max_concurrency\":0,\"max_document_bytes\":50000000,\"max_chunks_per_collection\":50000,\"max_upload_files\":50,\"max_upload_bytes_per_request\":500000000,\"upload_content_types\":[\"application/pdf\",\"text/plain\",\"text/markdown\",\"application/xml\",\"text/xml\"],\"doi_enrichment_enabled\":true,\"allow_user_collection_create\":true,\"max_collections_per_owner\":5,\"log_level\":\"WARNING\"}"
+  },
+  {
+   "name": "config/alice",
+   "path": "/v1/config",
+   "who": "alice",
+   "config": "full",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "config/carol",
+   "path": "/v1/config",
+   "who": "carol",
+   "config": "full",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "config/svc",
+   "path": "/v1/config",
+   "who": "svc",
+   "config": "full",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "config/nobody",
+   "path": "/v1/config",
+   "who": "nobody",
+   "config": "full",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "config/None",
+   "path": "/v1/config",
+   "who": null,
+   "config": "full",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "stores/admin",
+   "path": "/v1/stats/stores",
+   "who": "admin",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenants\":[\"root\",\"public\"],\"vector\":{\"backend\":\"qdrant\",\"available\":true,\"count\":14},\"text\":{\"backend\":\"elasticsearch\",\"available\":true,\"count\":12},\"graph\":{\"backend\":\"memory\",\"available\":true,\"count\":0}}"
+  },
+  {
+   "name": "stores/alice",
+   "path": "/v1/stats/stores",
+   "who": "alice",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenants\":[\"alice\",\"public\"],\"vector\":{\"backend\":\"qdrant\",\"available\":true,\"count\":13},\"text\":{\"backend\":\"elasticsearch\",\"available\":true,\"count\":11},\"graph\":{\"backend\":\"memory\",\"available\":true,\"count\":0}}"
+  },
+  {
+   "name": "stores/carol",
+   "path": "/v1/stats/stores",
+   "who": "carol",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenants\":[\"carol\",\"public\"],\"vector\":{\"backend\":\"qdrant\",\"available\":true,\"count\":8},\"text\":{\"backend\":\"elasticsearch\",\"available\":true,\"count\":6},\"graph\":{\"backend\":\"memory\",\"available\":true,\"count\":0}}"
+  },
+  {
+   "name": "stores/svc",
+   "path": "/v1/stats/stores",
+   "who": "svc",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenants\":[\"svc-bot\",\"public\"],\"vector\":{\"backend\":\"qdrant\",\"available\":true,\"count\":8},\"text\":{\"backend\":\"elasticsearch\",\"available\":true,\"count\":7},\"graph\":{\"backend\":\"memory\",\"available\":true,\"count\":0}}"
+  },
+  {
+   "name": "stores/nobody",
+   "path": "/v1/stats/stores",
+   "who": "nobody",
+   "config": "full",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "stores/None",
+   "path": "/v1/stats/stores",
+   "who": null,
+   "config": "full",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "tenants/admin",
+   "path": "/v1/stats/tenants",
+   "who": "admin",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenant\":\"root\",\"role\":\"admin\",\"readable\":[\"root\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":{\"carol\":[\"team\",\"default\",\"nope\"]},\"tenants\":[{\"tenant\":\"root\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"solo\",\"label\":\"Label of solo\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":3,\"text_count\":2},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":2,\"text_count\":2},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"solo\",\"label\":\"Label of solo\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]},{\"tenant\":\"alice\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":3,\"text_count\":3},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":4,\"text_count\":3},{\"collection\":\"solo\",\"label\":\"Label of solo\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]},{\"tenant\":\"bob\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"solo\",\"label\":\"Label of solo\",\"vector_count\":2,\"text_count\":2},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]}]}"
+  },
+  {
+   "name": "tenants/alice",
+   "path": "/v1/stats/tenants",
+   "who": "alice",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenant\":\"alice\",\"role\":\"user\",\"readable\":[\"alice\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"alice\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":1,\"text_count\":1},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":3,\"text_count\":3},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":4,\"text_count\":3},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":3,\"text_count\":2},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":2,\"text_count\":2},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]}]}"
+  },
+  {
+   "name": "tenants/carol",
+   "path": "/v1/stats/tenants",
+   "who": "carol",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenant\":\"carol\",\"role\":\"user\",\"readable\":[\"carol\",\"public\"],\"restricted_to\":[\"golden_shared\",\"nope\",\"team\"],\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"carol\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":1,\"text_count\":1}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":3,\"text_count\":2},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":0,\"text_count\":0}]},{\"tenant\":\"alice\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":4,\"text_count\":3}]}]}"
+  },
+  {
+   "name": "tenants/svc",
+   "path": "/v1/stats/tenants",
+   "who": "svc",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenant\":\"svc-bot\",\"role\":\"user\",\"readable\":[\"svc-bot\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"svc-bot\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":0,\"text_count\":0}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":3,\"text_count\":2},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":2,\"text_count\":2}]},{\"tenant\":\"alice\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":3,\"text_count\":3}]}]}"
+  },
+  {
+   "name": "tenants/nobody",
+   "path": "/v1/stats/tenants",
+   "who": "nobody",
+   "config": "full",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "tenants/None",
+   "path": "/v1/stats/tenants",
+   "who": null,
+   "config": "full",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "tenants-nocounts/admin",
+   "path": "/v1/stats/tenants?counts=false",
+   "who": "admin",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenant\":\"root\",\"role\":\"admin\",\"readable\":[\"root\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":{\"carol\":[\"team\",\"default\",\"nope\"]},\"tenants\":[{\"tenant\":\"root\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"solo\",\"label\":\"Label of solo\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"solo\",\"label\":\"Label of solo\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]}]}"
+  },
+  {
+   "name": "tenants-nocounts/alice",
+   "path": "/v1/stats/tenants?counts=false",
+   "who": "alice",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenant\":\"alice\",\"role\":\"user\",\"readable\":[\"alice\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"alice\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]}]}"
+  },
+  {
+   "name": "tenants-nocounts/carol",
+   "path": "/v1/stats/tenants?counts=false",
+   "who": "carol",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenant\":\"carol\",\"role\":\"user\",\"readable\":[\"carol\",\"public\"],\"restricted_to\":[\"golden_shared\",\"nope\",\"team\"],\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"carol\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null}]}]}"
+  },
+  {
+   "name": "tenants-nocounts/svc",
+   "path": "/v1/stats/tenants?counts=false",
+   "who": "svc",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenant\":\"svc-bot\",\"role\":\"user\",\"readable\":[\"svc-bot\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"svc-bot\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null}]}]}"
+  },
+  {
+   "name": "tenants-nocounts/nobody",
+   "path": "/v1/stats/tenants?counts=false",
+   "who": "nobody",
+   "config": "full",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "tenants-nocounts/None",
+   "path": "/v1/stats/tenants?counts=false",
+   "who": null,
+   "config": "full",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "models/admin",
+   "path": "/v1/stats/models",
+   "who": "admin",
+   "config": "full",
+   "status": 200,
+   "response": "{\"models\":[{\"role\":\"embedding\",\"model\":\"golden-embed\",\"backend\":\"openai\",\"dim\":4,\"endpoints\":[{\"url\":\"http://emb:FAKE-embed-url-pass@127.0.0.1:35327/emb\",\"reachable\":true,\"latency_ms\":4.4,\"detail\":null,\"in_flight\":null,\"pool_healthy\":null}],\"reachable\":true,\"note\":null},{\"role\":\"llm\",\"model\":\"golden-llm\",\"backend\":\"openai\",\"dim\":null,\"endpoints\":[{\"url\":\"http://llm:FAKE-llm-url-pass@127.0.0.1:35327/llm\",\"reachable\":false,\"latency_ms\":3.3,\"detail\":\"HTTP 503\",\"in_flight\":null,\"pool_healthy\":null}],\"reachable\":false,\"note\":null},{\"role\":\"reranker\",\"model\":\"golden-rerank\",\"backend\":\"vllm\",\"dim\":null,\"endpoints\":[{\"url\":\"http://127.0.0.1:35327/rr\",\"reachable\":true,\"latency_ms\":3.7,\"detail\":\"golden-rerank @ http://127.0.0.1:35327/rr: running on gpu-a\",\"in_flight\":null,\"pool_healthy\":null},{\"url\":\"http://ce:FAKE-ce-url-pass@127.0.0.1:35327/ce\",\"reachable\":true,\"latency_ms\":3.4,\"detail\":null,\"in_flight\":null,\"pool_healthy\":null}],\"reachable\":true,\"note\":\"provider=vllm model=golden-rerank @ http://127.0.0.1:35327/rr fallback=golden-ce @ http://ce:FAKE-ce-url-pass@127.0.0.1:35327/ce breaker=closed (3 failures / 60.0s) timeout=30.0s strict_max_wait=120.0s api_key=set\"}]}"
+  },
+  {
+   "name": "models/alice",
+   "path": "/v1/stats/models",
+   "who": "alice",
+   "config": "full",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "models/carol",
+   "path": "/v1/stats/models",
+   "who": "carol",
+   "config": "full",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "models/svc",
+   "path": "/v1/stats/models",
+   "who": "svc",
+   "config": "full",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "models/nobody",
+   "path": "/v1/stats/models",
+   "who": "nobody",
+   "config": "full",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "models/None",
+   "path": "/v1/stats/models",
+   "who": null,
+   "config": "full",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "tenants-q/counts=no",
+   "path": "/v1/stats/tenants?counts=no",
+   "who": "alice",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenant\":\"alice\",\"role\":\"user\",\"readable\":[\"alice\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"alice\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]}]}"
+  },
+  {
+   "name": "tenants-q/counts=bogus",
+   "path": "/v1/stats/tenants?counts=bogus",
+   "who": "alice",
+   "config": "full",
+   "status": 422,
+   "response": "{\"detail\":[{\"type\":\"bool_parsing\",\"loc\":[\"query\",\"counts\"],\"msg\":\"Input should be a valid boolean, unable to interpret input\",\"input\":\"bogus\"}]}"
+  },
+  {
+   "name": "tenants-q/counts=0&counts=1",
+   "path": "/v1/stats/tenants?counts=0&counts=1",
+   "who": "alice",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenant\":\"alice\",\"role\":\"user\",\"readable\":[\"alice\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"alice\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":1,\"text_count\":1},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":3,\"text_count\":3},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":4,\"text_count\":3},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":3,\"text_count\":2},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":2,\"text_count\":2},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]}]}"
+  },
+  {
+   "name": "tenants-q/counts=",
+   "path": "/v1/stats/tenants?counts=",
+   "who": "alice",
+   "config": "full",
+   "status": 422,
+   "response": "{\"detail\":[{\"type\":\"bool_parsing\",\"loc\":[\"query\",\"counts\"],\"msg\":\"Input should be a valid boolean, unable to interpret input\",\"input\":\"\"}]}"
+  },
+  {
+   "name": "tenants-q/counts=TRUE",
+   "path": "/v1/stats/tenants?counts=TRUE",
+   "who": "alice",
+   "config": "full",
+   "status": 200,
+   "response": "{\"tenant\":\"alice\",\"role\":\"user\",\"readable\":[\"alice\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"alice\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":1,\"text_count\":1},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":3,\"text_count\":3},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":4,\"text_count\":3},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":3,\"text_count\":2},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":2,\"text_count\":2},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]}]}"
+  },
+  {
+   "name": "tenants-q/bogus-noauth",
+   "path": "/v1/stats/tenants?counts=bogus",
+   "who": null,
+   "config": "full",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "health/admin",
+   "path": "/v1/health/deep",
+   "who": "admin",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"status\":\"degraded\",\"checks\":[{\"name\":\"vector\",\"ok\":true,\"state\":\"ok\",\"detail\":\"qdrant\",\"latency_ms\":0.0},{\"name\":\"text\",\"ok\":true,\"state\":\"ok\",\"detail\":\"elasticsearch\",\"latency_ms\":0.0},{\"name\":\"graph\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"GRAPH_BACKEND=disabled\",\"latency_ms\":null},{\"name\":\"jobstore\",\"ok\":true,\"state\":\"ok\",\"detail\":\"memory\",\"latency_ms\":0.01},{\"name\":\"reranker\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"RERANK_ENABLED=false or no reranker wired\",\"latency_ms\":null},{\"name\":\"embedder\",\"ok\":false,\"state\":\"down\",\"detail\":\"http://127.0.0.1:35327/emb/ready: HTTP 404\",\"latency_ms\":4.95},{\"name\":\"llm\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"LLM_ENDPOINT unset: /v1/query answers with the retrieval-only placeholder\",\"latency_ms\":null},{\"name\":\"ingest_engine\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"INGEST_BACKEND=local: no engine\",\"latency_ms\":null},{\"name\":\"doi_resolver\",\"ok\":true,\"state\":\"disabled\",\"detail\":\"DOI_ENRICHMENT_ENABLED=false or no enricher wired\",\"latency_ms\":null}]}"
+  },
+  {
+   "name": "health/alice",
+   "path": "/v1/health/deep",
+   "who": "alice",
+   "config": "minimal",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "health/carol",
+   "path": "/v1/health/deep",
+   "who": "carol",
+   "config": "minimal",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "health/svc",
+   "path": "/v1/health/deep",
+   "who": "svc",
+   "config": "minimal",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "health/nobody",
+   "path": "/v1/health/deep",
+   "who": "nobody",
+   "config": "minimal",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "health/None",
+   "path": "/v1/health/deep",
+   "who": null,
+   "config": "minimal",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "config/admin",
+   "path": "/v1/config",
+   "who": "admin",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"vector_backend\":\"qdrant\",\"text_backend\":\"elasticsearch\",\"graph_backend\":\"disabled\",\"job_store_backend\":\"memory\",\"require_durable_backends\":true,\"qdrant_url\":\"http://127.0.0.1:35327/qd\",\"qdrant_collection\":\"ragstack\",\"qdrant_collection_explicit\":\"golden_shared\",\"elasticsearch_url\":\"http://127.0.0.1:35327/es\",\"elasticsearch_index\":\"ragstack\",\"neo4j_uri\":\"bolt://localhost:7687\",\"embedding_api\":\"sidecar\",\"embedding_model\":\"text-embedding-3-small\",\"embedding_model_dim\":4,\"embedding_endpoints\":[],\"embedding_max_concurrency\":8,\"embedding_extra_body\":{},\"embedding_input_normalize\":[],\"embedding_max_input_chars\":0,\"embedding_input_overflow\":\"warn\",\"chunk_method\":\"fixed_token\",\"chunk_size\":512,\"chunk_overlap\":64,\"chunk_max_tokens\":null,\"chunk_token_counter\":\"hf\",\"top_k\":5,\"rerank_enabled\":false,\"rerank_candidates\":50,\"reranker_model\":\"BAAI/bge-reranker-v2-m3\",\"crossencoder_sidecar_url\":\"http://localhost:50052\",\"reranker_provider\":\"sidecar\",\"reranker_base_url\":\"\",\"reranker_fallback\":\"sidecar\",\"reranker_fallback_model\":\"BAAI/bge-reranker-v2-m3\",\"reranker_timeout\":30.0,\"reranker_breaker_threshold\":3,\"reranker_breaker_cooldown\":60.0,\"reranker_strict_max_wait\":120.0,\"reranker_auth_configured\":false,\"reranker_breaker_state\":null,\"kg_extraction_enabled\":false,\"ingest_concurrency\":4,\"ingest_shard_size\":64,\"tenant_max_concurrency\":0,\"max_document_bytes\":50000000,\"max_chunks_per_collection\":50000,\"max_upload_files\":50,\"max_upload_bytes_per_request\":500000000,\"upload_content_types\":[\"application/pdf\",\"text/plain\",\"text/markdown\",\"application/xml\",\"text/xml\"],\"doi_enrichment_enabled\":false,\"allow_user_collection_create\":true,\"max_collections_per_owner\":5,\"log_level\":\"INFO\"}"
+  },
+  {
+   "name": "config/alice",
+   "path": "/v1/config",
+   "who": "alice",
+   "config": "minimal",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "config/carol",
+   "path": "/v1/config",
+   "who": "carol",
+   "config": "minimal",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "config/svc",
+   "path": "/v1/config",
+   "who": "svc",
+   "config": "minimal",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "config/nobody",
+   "path": "/v1/config",
+   "who": "nobody",
+   "config": "minimal",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "config/None",
+   "path": "/v1/config",
+   "who": null,
+   "config": "minimal",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "stores/admin",
+   "path": "/v1/stats/stores",
+   "who": "admin",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenants\":[\"root\",\"public\"],\"vector\":{\"backend\":\"qdrant\",\"available\":true,\"count\":14},\"text\":{\"backend\":\"elasticsearch\",\"available\":true,\"count\":12},\"graph\":{\"backend\":\"disabled\",\"available\":false,\"count\":null}}"
+  },
+  {
+   "name": "stores/alice",
+   "path": "/v1/stats/stores",
+   "who": "alice",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenants\":[\"alice\",\"public\"],\"vector\":{\"backend\":\"qdrant\",\"available\":true,\"count\":13},\"text\":{\"backend\":\"elasticsearch\",\"available\":true,\"count\":11},\"graph\":{\"backend\":\"disabled\",\"available\":false,\"count\":null}}"
+  },
+  {
+   "name": "stores/carol",
+   "path": "/v1/stats/stores",
+   "who": "carol",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenants\":[\"carol\",\"public\"],\"vector\":{\"backend\":\"qdrant\",\"available\":true,\"count\":13},\"text\":{\"backend\":\"elasticsearch\",\"available\":true,\"count\":11},\"graph\":{\"backend\":\"disabled\",\"available\":false,\"count\":null}}"
+  },
+  {
+   "name": "stores/svc",
+   "path": "/v1/stats/stores",
+   "who": "svc",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenants\":[\"svc-bot\",\"public\"],\"vector\":{\"backend\":\"qdrant\",\"available\":true,\"count\":8},\"text\":{\"backend\":\"elasticsearch\",\"available\":true,\"count\":7},\"graph\":{\"backend\":\"disabled\",\"available\":false,\"count\":null}}"
+  },
+  {
+   "name": "stores/nobody",
+   "path": "/v1/stats/stores",
+   "who": "nobody",
+   "config": "minimal",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "stores/None",
+   "path": "/v1/stats/stores",
+   "who": null,
+   "config": "minimal",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "tenants/admin",
+   "path": "/v1/stats/tenants",
+   "who": "admin",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenant\":\"root\",\"role\":\"admin\",\"readable\":[\"root\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":{},\"tenants\":[{\"tenant\":\"root\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"solo\",\"label\":\"Label of solo\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":3,\"text_count\":2},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":2,\"text_count\":2},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"solo\",\"label\":\"Label of solo\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]},{\"tenant\":\"alice\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":3,\"text_count\":3},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":4,\"text_count\":3},{\"collection\":\"solo\",\"label\":\"Label of solo\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]},{\"tenant\":\"bob\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"solo\",\"label\":\"Label of solo\",\"vector_count\":2,\"text_count\":2},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]}]}"
+  },
+  {
+   "name": "tenants/alice",
+   "path": "/v1/stats/tenants",
+   "who": "alice",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenant\":\"alice\",\"role\":\"user\",\"readable\":[\"alice\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"alice\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":1,\"text_count\":1},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":3,\"text_count\":3},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":4,\"text_count\":3},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":3,\"text_count\":2},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":2,\"text_count\":2},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]}]}"
+  },
+  {
+   "name": "tenants/carol",
+   "path": "/v1/stats/tenants",
+   "who": "carol",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenant\":\"carol\",\"role\":\"user\",\"readable\":[\"carol\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"carol\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":1,\"text_count\":1}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":3,\"text_count\":2},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":2,\"text_count\":2},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":0,\"text_count\":0}]},{\"tenant\":\"alice\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":3,\"text_count\":3},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":4,\"text_count\":3}]}]}"
+  },
+  {
+   "name": "tenants/svc",
+   "path": "/v1/stats/tenants",
+   "who": "svc",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenant\":\"svc-bot\",\"role\":\"user\",\"readable\":[\"svc-bot\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"svc-bot\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":0,\"text_count\":0}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":3,\"text_count\":2},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":2,\"text_count\":2}]},{\"tenant\":\"alice\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":3,\"text_count\":3}]}]}"
+  },
+  {
+   "name": "tenants/nobody",
+   "path": "/v1/stats/tenants",
+   "who": "nobody",
+   "config": "minimal",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "tenants/None",
+   "path": "/v1/stats/tenants",
+   "who": null,
+   "config": "minimal",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "tenants-nocounts/admin",
+   "path": "/v1/stats/tenants?counts=false",
+   "who": "admin",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenant\":\"root\",\"role\":\"admin\",\"readable\":[\"root\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":{},\"tenants\":[{\"tenant\":\"root\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"solo\",\"label\":\"Label of solo\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"solo\",\"label\":\"Label of solo\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]}]}"
+  },
+  {
+   "name": "tenants-nocounts/alice",
+   "path": "/v1/stats/tenants?counts=false",
+   "who": "alice",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenant\":\"alice\",\"role\":\"user\",\"readable\":[\"alice\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"alice\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]}]}"
+  },
+  {
+   "name": "tenants-nocounts/carol",
+   "path": "/v1/stats/tenants?counts=false",
+   "who": "carol",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenant\":\"carol\",\"role\":\"user\",\"readable\":[\"carol\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"carol\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null}]}]}"
+  },
+  {
+   "name": "tenants-nocounts/svc",
+   "path": "/v1/stats/tenants?counts=false",
+   "who": "svc",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenant\":\"svc-bot\",\"role\":\"user\",\"readable\":[\"svc-bot\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"svc-bot\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null}]}]}"
+  },
+  {
+   "name": "tenants-nocounts/nobody",
+   "path": "/v1/stats/tenants?counts=false",
+   "who": "nobody",
+   "config": "minimal",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "tenants-nocounts/None",
+   "path": "/v1/stats/tenants?counts=false",
+   "who": null,
+   "config": "minimal",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "models/admin",
+   "path": "/v1/stats/models",
+   "who": "admin",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"models\":[{\"role\":\"embedding\",\"model\":\"text-embedding-3-small\",\"backend\":\"sidecar\",\"dim\":4,\"endpoints\":[{\"url\":\"http://127.0.0.1:35327/emb\",\"reachable\":true,\"latency_ms\":4.3,\"detail\":null,\"in_flight\":null,\"pool_healthy\":null}],\"reachable\":true,\"note\":null},{\"role\":\"llm\",\"model\":\"gpt-4o-mini\",\"backend\":null,\"dim\":null,\"endpoints\":[],\"reachable\":false,\"note\":\"not configured\"},{\"role\":\"reranker\",\"model\":\"BAAI/bge-reranker-v2-m3\",\"backend\":null,\"dim\":null,\"endpoints\":[],\"reachable\":false,\"note\":\"disabled\"}]}"
+  },
+  {
+   "name": "models/alice",
+   "path": "/v1/stats/models",
+   "who": "alice",
+   "config": "minimal",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "models/carol",
+   "path": "/v1/stats/models",
+   "who": "carol",
+   "config": "minimal",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "models/svc",
+   "path": "/v1/stats/models",
+   "who": "svc",
+   "config": "minimal",
+   "status": 403,
+   "response": "{\"detail\":\"insufficient role for this resource\"}"
+  },
+  {
+   "name": "models/nobody",
+   "path": "/v1/stats/models",
+   "who": "nobody",
+   "config": "minimal",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "models/None",
+   "path": "/v1/stats/models",
+   "who": null,
+   "config": "minimal",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  },
+  {
+   "name": "tenants-q/counts=no",
+   "path": "/v1/stats/tenants?counts=no",
+   "who": "alice",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenant\":\"alice\",\"role\":\"user\",\"readable\":[\"alice\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"alice\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":null,\"text_count\":null},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":null,\"text_count\":null}]}]}"
+  },
+  {
+   "name": "tenants-q/counts=bogus",
+   "path": "/v1/stats/tenants?counts=bogus",
+   "who": "alice",
+   "config": "minimal",
+   "status": 422,
+   "response": "{\"detail\":[{\"type\":\"bool_parsing\",\"loc\":[\"query\",\"counts\"],\"msg\":\"Input should be a valid boolean, unable to interpret input\",\"input\":\"bogus\"}]}"
+  },
+  {
+   "name": "tenants-q/counts=0&counts=1",
+   "path": "/v1/stats/tenants?counts=0&counts=1",
+   "who": "alice",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenant\":\"alice\",\"role\":\"user\",\"readable\":[\"alice\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"alice\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":1,\"text_count\":1},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":3,\"text_count\":3},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":4,\"text_count\":3},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":3,\"text_count\":2},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":2,\"text_count\":2},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]}]}"
+  },
+  {
+   "name": "tenants-q/counts=",
+   "path": "/v1/stats/tenants?counts=",
+   "who": "alice",
+   "config": "minimal",
+   "status": 422,
+   "response": "{\"detail\":[{\"type\":\"bool_parsing\",\"loc\":[\"query\",\"counts\"],\"msg\":\"Input should be a valid boolean, unable to interpret input\",\"input\":\"\"}]}"
+  },
+  {
+   "name": "tenants-q/counts=TRUE",
+   "path": "/v1/stats/tenants?counts=TRUE",
+   "who": "alice",
+   "config": "minimal",
+   "status": 200,
+   "response": "{\"tenant\":\"alice\",\"role\":\"user\",\"readable\":[\"alice\",\"public\"],\"restricted_to\":null,\"auth_enabled\":true,\"policy\":null,\"tenants\":[{\"tenant\":\"alice\",\"own\":true,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":1,\"text_count\":1},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":3,\"text_count\":3},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":4,\"text_count\":3},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]},{\"tenant\":\"public\",\"own\":false,\"collections\":[{\"collection\":\"golden_shared\",\"label\":\"golden_shared\",\"vector_count\":3,\"text_count\":2},{\"collection\":\"pub\",\"label\":\"Label of pub\",\"vector_count\":2,\"text_count\":2},{\"collection\":\"team\",\"label\":\"Label of team\",\"vector_count\":0,\"text_count\":0},{\"collection\":\"empty\",\"label\":\"Label of empty\",\"vector_count\":0,\"text_count\":0}]}]}"
+  },
+  {
+   "name": "tenants-q/bogus-noauth",
+   "path": "/v1/stats/tenants?counts=bogus",
+   "who": null,
+   "config": "minimal",
+   "status": 401,
+   "response": "{\"detail\":\"missing or invalid API key\"}"
+  }
+ ]
+}
