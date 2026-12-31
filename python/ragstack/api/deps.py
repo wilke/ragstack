@@ -1663,6 +1663,27 @@ def _log_glossary_config() -> None:
     )
 
 
+def _warn_quantization_config() -> None:
+    """One startup warning when QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING is set
+    while QDRANT_SEARCH_QUANTIZATION_RESCORE is explicitly false (#1078).
+
+    Both values pass config.py's validators, and Qdrant accepts the pair, but
+    without rescoring the oversampled quantized candidates are not re-ranked
+    against the original vectors: the query reads more candidates for no
+    recall gain. Called once from ``lifespan``, not per collection store."""
+    if (
+        settings.qdrant_search_quantization_oversampling is not None
+        and settings.qdrant_search_quantization_rescore is False
+    ):
+        log.warning(
+            "QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING=%g is set but "
+            "QDRANT_SEARCH_QUANTIZATION_RESCORE=false: the oversampled quantized "
+            "candidates are not re-ranked against the original vectors, so the "
+            "oversampling buys no recall; set RESCORE=true or unset OVERSAMPLING",
+            settings.qdrant_search_quantization_oversampling,
+        )
+
+
 def _build_boilerplate_filter() -> BoilerplateFilter | None:
     """The chunk-level boilerplate filter, or ``None`` when detection is off.
 
@@ -2580,6 +2601,7 @@ async def lifespan(app: FastAPI):
     http_client = httpx.AsyncClient(timeout=120.0)
     embedder = _build_embedder(http_client)
     vector_store = _build_vector_store()
+    _warn_quantization_config()
     text_index = _build_text_index()
     _log_glossary_config()
     graph_store = _build_graph_store()

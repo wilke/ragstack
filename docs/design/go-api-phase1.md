@@ -44,7 +44,7 @@ for scoping, so they are listed once here.
 |---|---|
 | 313 conformance tests | 317 collected items, 179 functions, 41 files (`pytest --collect-only`, **[d]**). `CLAUDE.md`'s "261 passed, 19 skipped" is also stale. |
 | 40 branches on `impl == "python"` | 38 code branches (2 more are docstrings) plus `conformance/test_version.py:48` (skips the file when `impl == "go"`) and `:74` **[d]**. |
-| `QDRANT_SEARCH_*` quantization search params | Only `QDRANT_SEARCH_HNSW_EF` exists (`config.py:190`, used at `stores/qdrant.py:423-428`). No quantization, rescore or oversampling parameter is sent on search. |
+| `QDRANT_SEARCH_*` quantization search params | Only `QDRANT_SEARCH_HNSW_EF` exists (`config.py:190`, used at `stores/qdrant.py:423-428`). No quantization, rescore or oversampling parameter is sent on search. Since #1078 Python has `QDRANT_SEARCH_QUANTIZATION_RESCORE` and `QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING` (`config.py:221-222`); they are Phase 0 in the Go settings table (`internal/settings/fields.go`), and the Go search body does not send them yet (tracked in #1124). |
 | JWT/RSA for BV-BRC tokens | BV-BRC tokens are pipe-delimited `key=value` strings signed RSA PKCS#1 v1.5 over SHA-1 (`identity/bvbrc.py`; Go port at `internal/ctl/auth/bvbrc.go`). JWT applies only to the OIDC provider. |
 | `GET /v1/collections?counts=false` (ADR-0007 allowlist) | `list_collections` takes no query parameter (`api/routers/collections.py:319` **[d]**). `counts` exists on `GET /v1/stats/tenants` (`api/routers/stats.py:211` **[d]**). |
 | a CI job in `ci.yml` | `.github/workflows/ci.yml:50-51` triggers on `workflow_dispatch` only; it has no conformance job at all. |

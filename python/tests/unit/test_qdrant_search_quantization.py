@@ -267,3 +267,41 @@ def test_routed_collection_store_carries_the_settings(monkeypatch) -> None:
     assert vs._url == "http://127.0.0.1:2"
     assert vs.search_quantization_rescore is True
     assert vs.search_quantization_oversampling == 64.0
+
+
+# --------------------------------------------------------------------------- #
+# startup warning: oversampling without rescore re-ranks nothing
+# --------------------------------------------------------------------------- #
+
+@pytest.mark.parametrize(
+    ("rescore", "oversampling", "warned"),
+    [
+        (False, 64.0, True),
+        (False, 1.0, True),
+        (True, 64.0, False),
+        (None, 64.0, False),  # rescore unset: Qdrant's own default applies
+        (False, None, False),
+        (None, None, False),
+    ],
+)
+def test_oversampling_without_rescore_warns_once(monkeypatch, caplog, rescore, oversampling, warned) -> None:
+    import logging
+
+    deps = _qdrant_settings(monkeypatch, rescore, oversampling)
+    with caplog.at_level(logging.WARNING, logger=deps.log.name):
+        deps._warn_quantization_config()
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    if warned:
+        assert len(warnings) == 1
+        msg = warnings[0].getMessage()
+        assert OVERSAMPLING in msg and RESCORE in msg and "not re-ranked" in msg
+    else:
+        assert warnings == []
+
+
+def test_lifespan_calls_the_quantization_warning_once() -> None:
+    import inspect
+
+    from ragstack.api import deps
+
+    assert inspect.getsource(deps.lifespan).count("_warn_quantization_config()") == 1

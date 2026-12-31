@@ -338,7 +338,7 @@ func qdrantSearchQuantizationRescore(v string) error {
 	if v == "" {
 		return nil
 	}
-	return pydanticBool(v)
+	return shared.PydanticBool(v)
 }
 
 // qdrantSearchQuantizationOversamplingMin/Max mirror
