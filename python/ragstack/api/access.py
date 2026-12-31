@@ -169,6 +169,7 @@ async def enforce_access(
     store: AclStore | None = None,
     *,
     named: str | None,
+    lifecycle: bool = True,
 ) -> None:
     """Authorize ``action`` on ``collection_id`` for ``principal`` or raise.
 
@@ -193,14 +194,22 @@ async def enforce_access(
     oracle — and on both allow paths, including the keyless/open one, since
     dormancy is a property of the stores, not of who is asking. ``owner``
     actions (delete, share, transfer, the explicit restore) are never gated:
-    managing a dormant collection must not require restoring it."""
+    managing a dormant collection must not require restoring it.
+
+    ``lifecycle=False`` returns on allow WITHOUT running the gate, on both
+    allow paths. It is for a caller that has a check of its own to run between
+    the decision and the lifecycle step, and that caller must then call
+    :func:`~ragstack.api.lifecycle.enforce_lifecycle` itself. The decision and
+    every denial are the same either way."""
+    gated = lifecycle and action != "owner"
     if action != "owner" and not auth_configured():
-        await enforce_lifecycle(principal, collection_id, action)
+        if gated:
+            await enforce_lifecycle(principal, collection_id, action)
         return
     store = store if store is not None else get_acl_store()
     decision = await _decide(principal, collection_id, action, store)
     if decision.allowed:
-        if action != "owner":
+        if gated:
             await enforce_lifecycle(principal, collection_id, action)
         return
     if action != "read":

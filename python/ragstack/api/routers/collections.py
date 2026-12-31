@@ -2128,13 +2128,24 @@ async def delete_collection(
             "name the collection id explicitly (GET /v1/collections lists your "
             "collections and the id an omitted 'collection' resolves to for you)",
         )
+    # Resolve, then the owner check, then every 409 guard below: a guard's
+    # answer is for a caller who may administer the collection, and every
+    # other caller gets the one unknown-collection answer (#1029).
+    try:
+        entry = registry.resolve(collection_id)
+    except KeyError:
+        raise unknown_collection(collection_id, reason="miss") from None
+
+    # Owner-or-admin: 403 for a non-owner, 503 if the ACL store can't answer.
+    await enforce_access(principal, entry.id, "owner", named=collection_id)
+
     # TWO guards, because this used to be one by accident. The pointer target and
     # the legacy shared surface were always the same entry, so `== default_id`
     # incidentally protected the flagship corpus. Repoint the pointer and that
     # protection moves with it — leaving the shared surface deletable (and
     # purgeable: drop_collection on a multi-million-point Qdrant collection and
     # its ES index).
-    if registry.has(collection_id) and registry.resolve(collection_id).is_shared_surface:
+    if entry.is_shared_surface:
         raise HTTPException(
             409,
             "cannot delete the shared collection: it is the settings-derived "
@@ -2150,13 +2161,6 @@ async def delete_collection(
             f"{collection_id!r} is the collection requests resolve to when they "
             "omit 'collection'; repoint DEFAULT_COLLECTION_ID before deleting it",
         )
-    try:
-        entry = registry.resolve(collection_id)
-    except KeyError:
-        raise unknown_collection(collection_id, reason="miss") from None
-
-    # Owner-or-admin: 403 for a non-owner, 503 if the ACL store can't answer.
-    await enforce_access(principal, entry.id, "owner", named=collection_id)
 
     # BOTH guards sit AFTER the owner gate, deliberately: a 409 that fires for a
     # caller who cannot read the collection would be an existence oracle for a

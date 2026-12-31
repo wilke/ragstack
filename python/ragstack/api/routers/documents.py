@@ -51,6 +51,7 @@ from ragstack.api.deps import (
     single_inflight_ingest,
 )
 from ragstack.api.job_lifecycle import job_lifecycle
+from ragstack.api.lifecycle import enforce_lifecycle
 from ragstack.api.scope import count_scope
 from ragstack.api.security import (
     ROLE_ADMIN,
@@ -59,6 +60,7 @@ from ragstack.api.security import (
     resolve_principal,
     resolve_tenant,
 )
+from ragstack.authz import Action
 from ragstack.collection_store import CollectionRecord, CollectionStore
 from ragstack.config import settings
 from ragstack.embed_input import resolve_policy
@@ -464,7 +466,8 @@ async def _authorize_ingest_target(
     ``qdrant_collection_explicit`` keeps its name across a settings change, so
     that collection is precisely where a swapped embedder or chunker would
     quietly append incoherent data to a 25M-point index. It runs after the
-    access check, so only a caller allowed to write there ever sees its 409.
+    access decision, so only a caller allowed to write there ever sees its 409,
+    and before the lifecycle step, so a write it refuses starts no restore.
     """
     named: str | None
     if not collection_id or is_reserved_collection_id(collection_id):
@@ -483,20 +486,21 @@ async def _authorize_ingest_target(
             target = collections.resolve(collection_id)
         except KeyError:
             raise unknown_collection(collection_id, reason="miss") from None
-    # Enforcement runs after BOTH branches. On the implicit one it cannot
-    # contradict the pick (resolve_write_many and resolve_access's write branch
-    # are the same policy, in the same file) — what it adds is the collection
-    # LIFECYCLE gate, which no filter in default_collection.py runs.
-    await enforce_access(
-        principal,
-        target.id,
-        "read" if target.is_shared_surface else "write",
-        named=named,
-    )
-    # The build-spec guard runs only AFTER the access check (#1029): its 409
-    # names the physical collection and its model/dim/chunk fields, so running
-    # it first told a stranger that a private id exists and how it was built.
+    # Three steps after BOTH branches, in this order: the access decision, the
+    # build-spec check, the collection LIFECYCLE step (#1029).
+    #
+    # The decision comes first, so the two later answers are only ever given to
+    # a caller who may write here. On the implicit branch it cannot contradict
+    # the pick (resolve_write_many and resolve_access's write branch are the
+    # same policy, in the same file).
+    action: Action = "read" if target.is_shared_surface else "write"
+    await enforce_access(principal, target.id, action, named=named, lifecycle=False)
+    # The build-spec check comes before the lifecycle step: a write it refuses
+    # is refused whatever state the collection is in, so no restore is
+    # submitted for it.
     _guard(target)
+    # The lifecycle gate, which no filter in default_collection.py runs.
+    await enforce_lifecycle(principal, target.id, action)
     return target
 
 

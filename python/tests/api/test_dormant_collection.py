@@ -354,6 +354,81 @@ async def test_ingest_into_a_dormant_collection_is_503_too(client, identity, wor
     assert resp.headers["Retry-After"] == "30"
 
 
+def _record_build_spec(monkeypatch, tmp_path, *, model: str) -> None:
+    """Turn the build-spec check on and record a manifest for ``lib``'s
+    physical collection that names ``model`` as its embedder (the entry's own
+    is ``test-model``)."""
+    from ragstack.api import deps
+    from ragstack.provenance import make_ingest_manifest, write_manifest
+
+    d = str(tmp_path / "manifests")
+    monkeypatch.setattr(deps.settings, "collection_manifest_dir", d)
+    monkeypatch.setattr(deps.settings, "collection_spec_guard", True)
+    entry = app.state.collections.resolve(CID)
+    write_manifest(
+        d,
+        make_ingest_manifest(
+            collection=entry.collection, model=model, dim=entry.dim,
+            chunk_method=entry.chunk_method, chunk_size=entry.chunk_size,
+            chunk_overlap=entry.chunk_overlap, chunk_params=entry.chunk_params,
+        ),
+    )
+
+
+async def test_ingest_into_a_dormant_collection_with_a_matching_build_spec_restores(
+    client, identity, world, tmp_path, monkeypatch,
+):
+    """Access decision, build-spec check, lifecycle step: with the check on and
+    the recorded spec matching, an authorized write reaches the lifecycle step,
+    which submits one restore and answers 503."""
+    store, gate, engine = world["store"], world["gate"], world["engine"]
+    _record_build_spec(monkeypatch, tmp_path, model="test-model")
+    await store.set_state(CID, DORMANT, reason="evicted")
+    gate.invalidate(CID)
+    engine.hold = True
+
+    resp = await upload_text(client, "hello", collection=CID, headers=_auth(ALICE_TOKEN))
+    assert resp.status_code == 503, resp.text
+    assert resp.headers["Retry-After"] == "30"
+    assert f"collection {CID!r} is restoring" in resp.json()["detail"]
+    while gate._pending and len(engine.submissions) == 0:
+        await asyncio.sleep(0.01)
+    assert len(engine.submissions) == 1
+    assert engine.tokens == [ALICE_TOKEN]
+    assert (await store.get(CID)).state == RESTORING
+
+
+async def test_drifted_build_spec_answers_before_the_lifecycle_step(
+    client, identity, world, tmp_path, monkeypatch,
+):
+    """An authorized ingest into a dormant collection whose recorded build spec
+    contradicts the entry is refused with the build-spec 409: the access
+    decision, then the build-spec check, then the lifecycle step. No restore
+    is submitted for a write that is refused anyway."""
+    store, gate, engine = world["store"], world["gate"], world["engine"]
+    _record_build_spec(monkeypatch, tmp_path, model="other-model")
+    await store.set_state(CID, DORMANT, reason="evicted")
+    gate.invalidate(CID)
+    engine.hold = True  # a submission, if one were made, would stay visible
+
+    resp = await upload_text(client, "hello", collection=CID, headers=_auth(ALICE_TOKEN))
+    assert resp.status_code == 409, resp.text
+    assert "embedding_model" in resp.text
+    assert "Retry-After" not in resp.headers
+    assert not gate._pending
+    assert engine.submissions == []
+    assert (await store.get(CID)).state == DORMANT
+
+    # A caller who may not write there gets the unknown-collection answer,
+    # whatever the collection's state and recorded spec.
+    stranger = await upload_text(client, "hello", collection=CID, headers=_auth(BOB_TOKEN))
+    assert stranger.status_code == 404, stranger.text
+    assert stranger.json() == {"detail": f"unknown collection {CID!r}; see GET /v1/collections"}
+    assert not gate._pending
+    assert engine.submissions == []
+    assert (await store.get(CID)).state == DORMANT
+
+
 async def test_keyless_caller_cannot_trigger_a_restore(client, world):
     """No identity provider: the caller has no user token. 503 says so, the
     row stays dormant and nothing is submitted."""

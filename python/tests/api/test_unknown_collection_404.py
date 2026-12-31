@@ -1,12 +1,9 @@
 """One 404 body for an unknown collection and an unreadable one (#1029).
 
 ``api/access.enforce_access`` answers a collection the caller may not read with
-the same 404 an unknown id gets, so collection existence cannot be probed. That
-promise holds only if the two 404s have the same BODY too: the registry-miss
-branches in ``routers/collections.py`` used to answer ``unknown collection 'x'``
-while the deny path answered ``unknown collection 'x'; see GET /v1/collections``
-— same status, different text, and the difference told a stranger which private
-ids exist.
+the 404 an unknown id gets: same status, same body. Both are built in one place
+(``api/access.unknown_collection``), and every route that answers "no such
+collection" for a caller-named id raises it.
 
 Each case below asks the same route twice as a non-owner who cannot read the
 private collection: once naming it, once naming an id that is not registered.
@@ -25,7 +22,7 @@ from ragstack.api.access import unknown_collection
 from ragstack.api.collections import CollectionEntry, CollectionRegistry
 from ragstack.api.main import app
 from ragstack.api.security import ROLE_ADMIN, ROLE_USER
-from tests.api.conftest import SHARED_ID
+from tests.api.conftest import SHARED_ID, upload_text
 
 pytestmark = pytest.mark.asyncio
 
@@ -78,6 +75,8 @@ async def _private_collection(client):
     )
 
 
+UPLOAD_PATH = "/v1/ingest/upload"
+
 # (label, method, path template, json body). ``{cid}`` is the collection id.
 # Every route here has a registry-miss branch AND a deny branch for a caller who
 # cannot read the collection.
@@ -92,20 +91,36 @@ ROUTES = [
     ("query", "POST", "/v1/query", {"query": "x", "collection": "{cid}"}),
     ("retrieve", "POST", "/v1/retrieve", {"query": "x", "collection": "{cid}"}),
     ("chunks", "GET", "/v1/chunks?ids=c1&collection={cid}", None),
-    ("ingest", "POST", "/v1/ingest", {"source": "nothing.txt", "collection": "{cid}"}),
+    # Multipart: ``_ask`` sends this row through ``upload_text``. It is how a
+    # non-admin caller ingests, so it is the ingest route that looks the
+    # collection up for one.
+    ("ingest-upload", "POST", UPLOAD_PATH, {"collection": "{cid}"}),
 ]
 
+# ``POST /v1/ingest`` with a server-path source takes the admin role and
+# answers a non-admin before it looks at ``collection``. It is not a ROUTES row
+# (its answer is not the 404); it is held to the same rule separately: one
+# answer whatever id is named.
+PATH_INGEST = (
+    "ingest-path", "POST", "/v1/ingest",
+    {"source": "nothing.txt", "collection": "{cid}"},
+)
 
-async def _ask(client, method: str, path: str, body: dict | None, cid: str):
+
+async def _ask(
+    client, method: str, path: str, body: dict | None, cid: str, who: str = "stranger"
+):
     url = path.format(cid=cid)
     payload = (
         {k: (v.format(cid=cid) if isinstance(v, str) else v) for k, v in body.items()}
         if body is not None
         else None
     )
-    return await client.request(
-        method, url, json=payload, headers={"X-API-Key": KEYS["stranger"]}
-    )
+    headers = {"X-API-Key": KEYS[who]}
+    if path == UPLOAD_PATH:
+        assert payload is not None
+        return await upload_text(client, collection=payload["collection"], headers=headers)
+    return await client.request(method, url, json=payload, headers=headers)
 
 
 @pytest.mark.parametrize(
@@ -122,13 +137,28 @@ async def test_unknown_and_unreadable_give_the_same_404_body(
     masked_unreadable = unreadable.content.replace(PRIVATE.encode(), MASK)
     masked_unknown = unknown.content.replace(UNKNOWN.encode(), MASK)
     assert masked_unreadable == masked_unknown, (
-        f"{label}: an existing collection the caller cannot read answered "
-        f"{unreadable.content!r}, an unknown id answered {unknown.content!r} — "
-        "the difference tells the caller the private id exists"
+        f"{label}: the two bodies must be identical once the id is masked; "
+        f"got {unreadable.content!r} and {unknown.content!r}"
     )
     assert unknown.json() == {
         "detail": f"unknown collection {UNKNOWN!r}; see GET /v1/collections"
     }
+
+
+async def test_path_ingest_answers_alike_for_an_unknown_and_an_unreadable_id(
+    client, _private_collection
+):
+    """Whatever ``POST /v1/ingest`` answers a non-admin naming a server path,
+    it answers it for both ids: same status, same body."""
+    _, method, path, body = PATH_INGEST
+    unreadable = await _ask(client, method, path, body, PRIVATE)
+    unknown = await _ask(client, method, path, body, UNKNOWN)
+    assert unreadable.status_code == unknown.status_code, (
+        f"{unreadable.status_code} {unreadable.text} / {unknown.status_code} {unknown.text}"
+    )
+    assert unreadable.content.replace(PRIVATE.encode(), MASK) == (
+        unknown.content.replace(UNKNOWN.encode(), MASK)
+    )
 
 
 async def test_graph_extract_unknown_and_unreadable_give_the_same_404_body(
@@ -208,17 +238,18 @@ async def _private_pointer_target(_private_collection):
 
 
 @pytest.mark.parametrize(
-    "label,method,path,body", ROUTES, ids=[r[0] for r in ROUTES]
+    "label,method,path,body",
+    [*ROUTES, PATH_INGEST],
+    ids=[r[0] for r in [*ROUTES, PATH_INGEST]],
 )
 async def test_pointer_name_never_names_the_pointer_target(
     client, _private_pointer_target, label, method, path, body
 ):
-    """Naming ``default`` on any route must not put the real id of a pointer
-    target the caller cannot read into the body. The owner routes refuse the
-    pointer name (409, names no id); ``GET .../default/shares`` used to resolve
-    it and answer ``unknown collection 'priv-coll'; ...``. The query/ingest rows
-    treat ``default`` as an omitted ``collection`` and serve the caller's own
-    default."""
+    """Naming ``default`` on any route never puts the pointer target's real id
+    into the body. The owner routes refuse the pointer name before resolving it
+    (409, names no id). The query and upload rows treat ``default`` as an
+    omitted ``collection`` and serve the caller's own default; the path-ingest
+    row answers a non-admin before it looks at ``collection``."""
     resp = await _ask(client, method, path, body, "default")
     if path.startswith("/v1/collections/"):
         # Every owner route refuses the pointer name before resolving it.
@@ -244,6 +275,94 @@ async def test_graph_extract_pointer_name_never_names_the_pointer_target(
 
 
 # --------------------------------------------------------------------------- #
+# delete: the owner check runs before the pointer-target and shared-collection
+# guards
+# --------------------------------------------------------------------------- #
+
+DELETES = [r for r in ROUTES if r[0] in ("delete", "delete-purge")]
+#: Not registered; the same length as SHARED_ID.
+UNKNOWN_SHARED_LEN = "n" * len(SHARED_ID)
+POINTER_TARGET_409 = (
+    f"{PRIVATE!r} is the collection requests resolve to when they omit "
+    "'collection'; repoint DEFAULT_COLLECTION_ID before deleting it"
+)
+SHARED_409 = (
+    "cannot delete the shared collection: it is the settings-derived corpus "
+    "this server was configured to serve, not a collection this API created"
+)
+
+
+@pytest.mark.parametrize("label,method,path,body", DELETES, ids=[r[0] for r in DELETES])
+async def test_delete_pointer_target_answers_a_non_reader_as_it_does_an_unknown_id(
+    client, _private_pointer_target, label, method, path, body
+):
+    unreadable = await _ask(client, method, path, body, PRIVATE)
+    unknown = await _ask(client, method, path, body, UNKNOWN)
+    assert unreadable.status_code == unknown.status_code == 404, (
+        f"{label}: {unreadable.status_code} {unreadable.text} / "
+        f"{unknown.status_code} {unknown.text}"
+    )
+    assert unreadable.content.replace(PRIVATE.encode(), MASK) == (
+        unknown.content.replace(UNKNOWN.encode(), MASK)
+    )
+
+
+@pytest.fixture
+async def _shared_not_public(_private_collection):
+    """Withdraw the shared collection's ``public`` read grant: ``stranger`` then
+    holds no grant on it at all."""
+    store = get_acl_store()
+    for share in await store.shares_for(SHARED_ID):
+        if share.permission != PERM_OWNER:
+            await store.revoke(share.id, revoked_by="legacy:admin")
+
+
+@pytest.mark.parametrize("label,method,path,body", DELETES, ids=[r[0] for r in DELETES])
+async def test_delete_shared_collection_answers_a_non_reader_as_it_does_an_unknown_id(
+    client, _shared_not_public, monkeypatch, label, method, path, body
+):
+    """The caller is a tenant whose allowlist does not include the shared
+    collection and who holds no grant on it."""
+    monkeypatch.setattr(
+        security.settings, "tenant_collections", {"stranger": ["some-other-coll"]}
+    )
+    unreadable = await _ask(client, method, path, body, SHARED_ID)
+    unknown = await _ask(client, method, path, body, UNKNOWN_SHARED_LEN)
+    assert unreadable.status_code == unknown.status_code == 404, (
+        f"{label}: {unreadable.status_code} {unreadable.text} / "
+        f"{unknown.status_code} {unknown.text}"
+    )
+    assert unreadable.content.replace(SHARED_ID.encode(), MASK) == (
+        unknown.content.replace(UNKNOWN_SHARED_LEN.encode(), MASK)
+    )
+
+
+@pytest.mark.parametrize("who", ["owner", "admin"])
+@pytest.mark.parametrize("label,method,path,body", DELETES, ids=[r[0] for r in DELETES])
+async def test_delete_pointer_target_is_409_for_its_owner_and_an_admin(
+    client, _private_pointer_target, who, label, method, path, body
+):
+    resp = await _ask(client, method, path, body, PRIVATE, who)
+    assert resp.status_code == 409, f"{label}/{who}: {resp.text}"
+    assert resp.json() == {"detail": POINTER_TARGET_409}
+    assert app.state.collections.has(PRIVATE)
+
+
+@pytest.mark.parametrize("who", ["owner", "admin"])
+@pytest.mark.parametrize("label,method,path,body", DELETES, ids=[r[0] for r in DELETES])
+async def test_delete_shared_collection_is_409_for_its_owner_and_an_admin(
+    client, _private_pointer_target, who, label, method, path, body
+):
+    """The pointer aims at PRIVATE here, so the shared-collection guard is the
+    one that answers. ``owner`` is given the shared collection's owner row."""
+    await get_acl_store().transfer_owner(SHARED_ID, "owner", "legacy:admin")
+    resp = await _ask(client, method, path, body, SHARED_ID, who)
+    assert resp.status_code == 409, f"{label}/{who}: {resp.text}"
+    assert resp.json() == {"detail": SHARED_409}
+    assert app.state.collections.has(SHARED_ID)
+
+
+# --------------------------------------------------------------------------- #
 # ingest: the build-spec 409 runs only after the access check
 # --------------------------------------------------------------------------- #
 
@@ -251,10 +370,9 @@ async def test_graph_extract_pointer_name_never_names_the_pointer_target(
 async def test_ingest_build_spec_409_is_only_for_a_caller_who_may_write(
     client, _private_collection, tmp_path, monkeypatch
 ):
-    """``check_ingest_build_spec``'s 409 names the physical collection and its
-    model/dim/chunk fields. It used to run before ``enforce_access``, so a
-    stranger ingesting into a private collection whose build spec had drifted
-    got that 409 instead of the unknown-collection 404."""
+    """The build-spec check runs after the access decision: its 409 is an
+    answer for a caller who may write to the collection, and any other caller
+    gets the unknown-collection 404, whatever the recorded build spec says."""
     from ragstack.api import deps
     from ragstack.provenance import make_ingest_manifest, write_manifest
 
@@ -270,16 +388,16 @@ async def test_ingest_build_spec_409_is_only_for_a_caller_who_may_write(
             chunk_overlap=entry.chunk_overlap, chunk_params=entry.chunk_params,
         ),
     )
-    payload = {"source": "nothing.txt", "collection": PRIVATE}
-
-    stranger = await client.post(
-        "/v1/ingest", json=payload, headers={"X-API-Key": KEYS["stranger"]}
+    # Through the upload route: it is the ingest a non-admin caller has, so it
+    # is where a ``user`` reaches the access check and the guard at all.
+    stranger = await upload_text(
+        client, collection=PRIVATE, headers={"X-API-Key": KEYS["stranger"]}
     )
     assert stranger.status_code == 404, stranger.text
     assert stranger.json() == {"detail": unknown_collection(PRIVATE, reason="deny").detail}
 
-    owner = await client.post(
-        "/v1/ingest", json=payload, headers={"X-API-Key": KEYS["owner"]}
+    owner = await upload_text(
+        client, collection=PRIVATE, headers={"X-API-Key": KEYS["owner"]}
     )
     assert owner.status_code == 409, owner.text
     assert "embedding_model" in owner.text
@@ -307,3 +425,4 @@ async def test_404_logs_miss_or_deny_server_side_only(client, _private_collectio
     assert "request_id=" in deny_lines[0] and "request_id=-" not in deny_lines[0]
     for resp in (unreadable, unknown):
         assert "reason" not in resp.text and "deny" not in resp.text and "miss" not in resp.text
+

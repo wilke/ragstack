@@ -325,7 +325,7 @@ async def ask_read(registry: CollectionRegistry, target: str | None, p: Principa
 
 async def ask_enforce(cid: str, action: str, p: Principal, tb: Tables) -> list[int]:
     try:
-        await access.enforce_access(p, cid, action)
+        await access.enforce_access(p, cid, action, named=cid)
     except HTTPException as e:
         return [e.status_code, tb.s(e.detail)]
     return [200, -1]
