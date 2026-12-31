@@ -666,15 +666,21 @@ if want stores; then
   if [[ -n $TENANT ]]; then
   say "  (--tenant $TENANT: the shared stores are not this tenant's and are left alone)"
   else
+  # The three shared stores listen on loopback only (owner 2026-12-31). Every
+  # client is on this host and uses localhost/127.0.0.1. For ES the command-line
+  # -Enetwork.host wins over the seeded elasticsearch.yml (network.host: 0.0.0.0).
+  # Takes effect at each store's next start; this script never restarts a live one.
   start_instance qdrant "$IMG/qdrant.sif" \
     --bind "$SHARED_QDRANT_DIR/storage:/qdrant/storage" --bind "$SHARED_QDRANT_DIR/snapshots:/qdrant/snapshots" \
     --bind "/rag/cache/load3corpus:/rag/cache/load3corpus" \
+    --env QDRANT__SERVICE__HOST=127.0.0.1 \
     --env QDRANT__STORAGE__PERFORMANCE__OPTIMIZER_CPU_BUDGET=12 \
     --env QDRANT__STORAGE__OPTIMIZERS__MAX_OPTIMIZATION_THREADS=1 \
     -- /bin/sh -c 'cd /qdrant && exec ./entrypoint.sh'
   start_instance qdrant2 "$IMG/qdrant.sif" \
     --bind "$SHARED_QDRANT2_DIR/storage:/qdrant/storage" --bind "$SHARED_QDRANT2_DIR/snapshots:/qdrant/snapshots" \
     --env QDRANT__SERVICE__HTTP_PORT=6343 --env QDRANT__SERVICE__GRPC_PORT=6344 \
+    --env QDRANT__SERVICE__HOST=127.0.0.1 \
     --env QDRANT__STORAGE__PERFORMANCE__OPTIMIZER_CPU_BUDGET=12 \
     --env QDRANT__STORAGE__OPTIMIZERS__MAX_OPTIMIZATION_THREADS=1 \
     -- /bin/sh -c 'cd /qdrant && exec ./entrypoint.sh'
@@ -687,7 +693,7 @@ if want stores; then
   start_instance elasticsearch "$IMG/elasticsearch.sif" \
     --bind "$DATA/elasticsearch/data:/usr/share/elasticsearch/data" --bind "$DATA/elasticsearch/logs:/usr/share/elasticsearch/logs" \
     --bind "$DATA/elasticsearch/config:/usr/share/elasticsearch/config" --env ES_JAVA_OPTS="-Xms16g -Xmx16g" \
-    -- /usr/local/bin/docker-entrypoint.sh eswrapper -Ediscovery.type=single-node -Expack.security.enabled=false
+    -- /usr/local/bin/docker-entrypoint.sh eswrapper -Ediscovery.type=single-node -Expack.security.enabled=false -Enetwork.host=127.0.0.1
 
   # neo4j-dev: password comes from dev's secrets.env (never printed). Binds as live: /data, /logs, conf.
   if ! instance_up neo4j-dev; then
