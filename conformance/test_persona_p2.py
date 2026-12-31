@@ -236,6 +236,7 @@ _COLLECTION_404_ROUTES = [
 ]
 
 
+@pytest.mark.needs_write
 @pytest.mark.parametrize(
     "label,method,path,body",
     _COLLECTION_404_ROUTES,
@@ -294,6 +295,7 @@ _POINTER_NAME_OWNER_ROUTES = [
 ]
 
 
+@pytest.mark.needs_write
 @pytest.mark.parametrize(
     "label,method,path,body",
     _POINTER_NAME_OWNER_ROUTES,
