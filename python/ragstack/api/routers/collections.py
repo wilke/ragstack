@@ -34,6 +34,7 @@ from ragstack.api.access import (
     enforce_access,
     owner_quota_exceeded_response,
     revoke_collection_acl,
+    unknown_collection,
     write_owner_row,
 )
 from ragstack.api.collections import (
@@ -1653,8 +1654,8 @@ async def restore_collection(
     try:
         entry = registry.resolve(collection_id)
     except KeyError:
-        raise HTTPException(404, f"unknown collection {collection_id!r}") from None
-    await enforce_access(principal, entry.id, "owner")
+        raise unknown_collection(collection_id, reason="miss") from None
+    await enforce_access(principal, entry.id, "owner", named=collection_id)
 
     caller = gowe_caller(principal)  # the one caller rule (api/security.py)
     if caller is None:
@@ -1812,8 +1813,8 @@ async def extract_collection_graph(
     try:
         entry = registry.resolve(collection_id)
     except KeyError:
-        raise HTTPException(404, f"unknown collection {collection_id!r}") from None
-    await enforce_access(principal, entry.id, "owner")
+        raise unknown_collection(collection_id, reason="miss") from None
+    await enforce_access(principal, entry.id, "owner", named=collection_id)
     rec = await store.get(entry.id)
     if rec is None:
         raise HTTPException(
@@ -2126,13 +2127,24 @@ async def delete_collection(
             "name the collection id explicitly (GET /v1/collections lists your "
             "collections and the id an omitted 'collection' resolves to for you)",
         )
+    # Resolve, then the owner check, then every 409 guard below: a guard's
+    # answer is for a caller who may administer the collection, and every
+    # other caller gets the one unknown-collection answer (#1029).
+    try:
+        entry = registry.resolve(collection_id)
+    except KeyError:
+        raise unknown_collection(collection_id, reason="miss") from None
+
+    # Owner-or-admin: 403 for a non-owner, 503 if the ACL store can't answer.
+    await enforce_access(principal, entry.id, "owner", named=collection_id)
+
     # TWO guards, because this used to be one by accident. The pointer target and
     # the legacy shared surface were always the same entry, so `== default_id`
     # incidentally protected the flagship corpus. Repoint the pointer and that
     # protection moves with it — leaving the shared surface deletable (and
     # purgeable: drop_collection on a multi-million-point Qdrant collection and
     # its ES index).
-    if registry.has(collection_id) and registry.resolve(collection_id).is_shared_surface:
+    if entry.is_shared_surface:
         raise HTTPException(
             409,
             "cannot delete the shared collection: it is the settings-derived "
@@ -2148,13 +2160,6 @@ async def delete_collection(
             f"{collection_id!r} is the collection requests resolve to when they "
             "omit 'collection'; repoint DEFAULT_COLLECTION_ID before deleting it",
         )
-    try:
-        entry = registry.resolve(collection_id)
-    except KeyError:
-        raise HTTPException(404, f"unknown collection {collection_id!r}") from None
-
-    # Owner-or-admin: 403 for a non-owner, 503 if the ACL store can't answer.
-    await enforce_access(principal, entry.id, "owner")
 
     # BOTH guards sit AFTER the owner gate, deliberately: a 409 that fires for a
     # caller who cannot read the collection would be an existence oracle for a
@@ -2222,7 +2227,7 @@ async def delete_collection(
     await revoke_collection_acl(get_acl_store(), entry.id, principal.tenant)
 
     if not registry.remove(collection_id):  # pragma: no cover — resolve() just succeeded
-        raise HTTPException(404, f"unknown collection {collection_id!r}")
+        raise unknown_collection(collection_id, reason="miss")
     await store.delete(collection_id)
 
     if not purge:
@@ -2470,12 +2475,13 @@ async def list_shares(
     share list never leaks who a private collection is shared with. A non-owner
     who can read it gets 403; one who cannot gets 404 (existence not leaked); a
     store outage is 503 (fail closed)."""
+    _refuse_pointer_name(collection_id)
     try:
         entry = registry.resolve(collection_id)
     except KeyError:
-        raise HTTPException(404, f"unknown collection {collection_id!r}") from None
+        raise unknown_collection(collection_id, reason="miss") from None
 
-    await enforce_access(principal, entry.id, "owner")
+    await enforce_access(principal, entry.id, "owner", named=collection_id)
 
     store = get_acl_store()
     try:
@@ -2529,9 +2535,9 @@ async def create_share(
     try:
         entry = registry.resolve(collection_id)
     except KeyError:
-        raise HTTPException(404, f"unknown collection {collection_id!r}") from None
+        raise unknown_collection(collection_id, reason="miss") from None
 
-    await enforce_access(principal, entry.id, "owner")
+    await enforce_access(principal, entry.id, "owner", named=collection_id)
 
     perm = (req.permission or PERM_READ).strip()
     if perm == PERM_OWNER:
@@ -2649,9 +2655,9 @@ async def revoke_share(
     try:
         entry = registry.resolve(collection_id)
     except KeyError:
-        raise HTTPException(404, f"unknown collection {collection_id!r}") from None
+        raise unknown_collection(collection_id, reason="miss") from None
 
-    await enforce_access(principal, entry.id, "owner")
+    await enforce_access(principal, entry.id, "owner", named=collection_id)
 
     store = get_acl_store()
     try:
@@ -2817,12 +2823,12 @@ async def transfer_collection_owner(
     try:
         entry = registry.resolve(collection_id)
     except KeyError:
-        raise HTTPException(404, f"unknown collection {collection_id!r}") from None
+        raise unknown_collection(collection_id, reason="miss") from None
 
     # Current-owner OR admin. enforce_access already admits admin (the logged
     # bypass in resolve_access) and already maps a denial to 403-if-readable /
     # 404-otherwise, so an unknown id and an unreadable one are indistinguishable.
-    await enforce_access(principal, entry.id, "owner")
+    await enforce_access(principal, entry.id, "owner", named=collection_id)
 
     # Same resolution as a share grantee — '@service:', 'issuer:subject', bare
     # username, and every reserved-subject/degenerate-form 422 — so the two

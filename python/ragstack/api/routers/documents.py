@@ -26,7 +26,7 @@ from fastapi import (
 )
 from pydantic import BaseModel, Field
 
-from ragstack.api.access import enforce_access, is_user_created
+from ragstack.api.access import enforce_access, is_user_created, unknown_collection
 from ragstack.api.collections import (
     CollectionEntry,
     CollectionRegistry,
@@ -51,6 +51,7 @@ from ragstack.api.deps import (
     single_inflight_ingest,
 )
 from ragstack.api.job_lifecycle import job_lifecycle
+from ragstack.api.lifecycle import enforce_lifecycle
 from ragstack.api.scope import count_scope
 from ragstack.api.security import (
     ROLE_ADMIN,
@@ -59,6 +60,7 @@ from ragstack.api.security import (
     resolve_principal,
     resolve_tenant,
 )
+from ragstack.authz import Action
 from ragstack.collection_store import CollectionRecord, CollectionStore
 from ragstack.config import settings
 from ragstack.embed_input import resolve_policy
@@ -463,35 +465,42 @@ async def _authorize_ingest_target(
     write will land in, including the shared surface: a pinned
     ``qdrant_collection_explicit`` keeps its name across a settings change, so
     that collection is precisely where a swapped embedder or chunker would
-    quietly append incoherent data to a 25M-point index.
+    quietly append incoherent data to a 25M-point index. It runs after the
+    access decision, so only a caller allowed to write there ever sees its 409,
+    and before the lifecycle step, so a write it refuses starts no restore.
     """
+    named: str | None
     if not collection_id or is_reserved_collection_id(collection_id):
-        # Naming the pointer == omitting it (#276).
+        # Naming the pointer == omitting it (#276). The server picked the id, so
+        # a 404 must not echo it (`named=None`, #1029).
+        named = None
         target = await resolve_ingest_default_entry(collections, principal)
     else:
+        named = collection_id
         allowed = collections.permitted(
             allowed_collection_ids(principal.tenant, settings.tenant_collections)
         )
         if allowed is not None and collection_id not in allowed:
-            raise HTTPException(
-                status_code=404,
-                detail=f"unknown collection {collection_id!r}; see GET /v1/collections",
-            )
+            raise unknown_collection(collection_id, reason="deny")
         try:
             target = collections.resolve(collection_id)
         except KeyError:
-            raise HTTPException(
-                status_code=404,
-                detail=f"unknown collection {collection_id!r}; see GET /v1/collections",
-            ) from None
+            raise unknown_collection(collection_id, reason="miss") from None
+    # Three steps after BOTH branches, in this order: the access decision, the
+    # build-spec check, the collection LIFECYCLE step (#1029).
+    #
+    # The decision comes first, so the two later answers are only ever given to
+    # a caller who may write here. On the implicit branch it cannot contradict
+    # the pick (resolve_write_many and resolve_access's write branch are the
+    # same policy, in the same file).
+    action: Action = "read" if target.is_shared_surface else "write"
+    await enforce_access(principal, target.id, action, named=named, lifecycle=False)
+    # The build-spec check comes before the lifecycle step: a write it refuses
+    # is refused whatever state the collection is in, so no restore is
+    # submitted for it.
     _guard(target)
-    # Enforcement runs after BOTH branches. On the implicit one it cannot
-    # contradict the pick (resolve_write_many and resolve_access's write branch
-    # are the same policy, in the same file) — what it adds is the collection
-    # LIFECYCLE gate, which no filter in default_collection.py runs.
-    await enforce_access(
-        principal, target.id, "read" if target.is_shared_surface else "write"
-    )
+    # The lifecycle gate, which no filter in default_collection.py runs.
+    await enforce_lifecycle(principal, target.id, action)
     return target
 
 
@@ -2535,7 +2544,7 @@ async def list_documents(
     # because the collection LIFECYCLE gate lives inside it and `filter_readable`
     # does not run it (see api/default_collection.py's module docstring).
     default = await resolve_default_entry(registry, principal)
-    await enforce_access(principal, default.id, "read")
+    await enforce_access(principal, default.id, "read", named=None)
     try:
         docs, next_cursor = await default.text_index.list_documents(
             readable_tenants(tenant), limit=limit, cursor=cursor
@@ -2591,7 +2600,10 @@ async def delete_document(
     taken from the same entry that was authorized, never from ``app.state``."""
     default = await resolve_default_entry(registry, principal)
     await enforce_access(
-        principal, default.id, "read" if default.is_shared_surface else "write"
+        principal,
+        default.id,
+        "read" if default.is_shared_surface else "write",
+        named=None,
     )
     await default.vector_store.delete(doc_id, tenant_id=tenant)
     await default.text_index.delete(doc_id, tenant_id=tenant)
