@@ -109,7 +109,7 @@ async def test_store_503_detail_names_store_and_kind_only():
 
     exc = ResponseHandlingException(httpx.ReadTimeout("timed out"))
     with pytest.raises(StoreUnavailable) as ei:
-        await _store(exc).search([0.1, 0.2], top_k=3)
+        await _store(exc).search([0.1, 0.2], top_k=3, filters=SCOPE)
     detail = store_unavailable_detail(ei.value, "sfr_tok256")
     assert detail == 'qdrant unavailable: qdrant search on "sfr_tok256" failed: timeout'
     assert store_unavailable_detail(ei.value, None) == "qdrant unavailable: qdrant search failed: timeout"
