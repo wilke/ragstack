@@ -292,6 +292,8 @@ var configWithheld = map[string]string{
 	"QDRANT_UPSERT_MAX_BYTES":                    withheldNotEchoed,
 	"QDRANT_VECTOR_DATATYPE":                     withheldNotEchoed,
 	"QDRANT_SEARCH_HNSW_EF":                      withheldNotEchoed,
+	"QDRANT_SEARCH_QUANTIZATION_RESCORE":         withheldNotEchoed,
+	"QDRANT_SEARCH_QUANTIZATION_OVERSAMPLING":    withheldNotEchoed,
 	"QDRANT_COLLECTION_ROUTES":                   withheldNotEchoed,
 	"COLLECTIONS_FILE":                           withheldNotEchoed,
 	"COLLECTIONS_JSON":                           withheldNotEchoed,
