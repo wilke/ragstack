@@ -24,7 +24,10 @@ def _spy_method(monkeypatch, method):
     # collection, which follows chunk_method only when it is CONFIGURED — the
     # unconfigured default (fixed_token since 2026-10-06) is for new collections
     # and leaves it on `fixed` (Settings.unrecorded_chunk_method).
-    monkeypatch.setattr(deps.settings, "_chunk_method_configured", True)
+    # A pydantic private attribute lives in __pydantic_private__, not the instance
+    # __dict__: pytest >= 9.2 setattr() would record it as absent and its undo
+    # would DELETE it from the shared settings object, so patch the dict entry.
+    monkeypatch.setitem(deps.settings.__pydantic_private__, "_chunk_method_configured", True)
     monkeypatch.setattr(deps.settings, "embedding_model", "some/model")
     # The API builds through the shared factory (#647); intercept it there.
     monkeypatch.setattr(chunker_config, "make_chunker", fake_make_chunker)

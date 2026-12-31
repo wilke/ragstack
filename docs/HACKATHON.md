@@ -1,5 +1,9 @@
 # Hackathon — start here
 
+> **Archived.** The hackathon deployment was decommissioned on 2026-12-23 and the
+> URLs below no longer serve. This page is kept as a record. If you are using a
+> current deployment, go to **[USER-GUIDE.md](USER-GUIDE.md)**.
+
 Everything you need to use the RAGStack hackathon deployment. You do not need to
 clone this repository, install anything, or run a server. If a guide in `docs/`
 tells you to run `make` or `uvicorn`, you are in the wrong document — that is for

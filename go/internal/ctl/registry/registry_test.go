@@ -1032,23 +1032,53 @@ func TestValidateRefusesAMixedUpSandboxRow(t *testing.T) {
 // test: the member arrived in this PR, and a reader that required it would
 // refuse every registry on disk the day it shipped, WHOLE, over one row.
 //
-// It is built from the live registry when there is one (that is the document
-// that actually has to survive the upgrade) and from the fixture otherwise.
+// It runs on the fixture everywhere and, when there is one, on the live
+// registry too (that is the document that actually has to survive the
+// upgrade). The fixture case used to run only where no live registry exists,
+// so on the host that has one it never ran at all.
 func TestARegistryWrittenBeforeScopeExistedStillLoads(t *testing.T) {
-	var doc map[string]any
-	if src, err := os.ReadFile("/rag/data/tenants/registry.json"); err == nil {
-		if err := json.Unmarshal(src, &doc); err != nil {
-			t.Fatalf("the live registry is not JSON: %v", err)
-		}
-	} else {
-		b, err := json.Marshal(LiveFixture())
+	t.Run("fixture", func(t *testing.T) {
+		// LiveFixture is an in-memory fleet, not a written one: Save stamps
+		// the required updated_at/updated_by on the way to disk, and a raw
+		// marshal does not. Stamp them as Save would, or the loader refuses
+		// the document for a reason that has nothing to do with `scope`.
+		fx := LiveFixture()
+		fx.UpdatedAt, fx.UpdatedBy = "2026-09-16T16:33:34Z", "test"
+		b, err := json.Marshal(fx)
 		if err != nil {
 			t.Fatal(err)
 		}
+		var doc map[string]any
 		if err := json.Unmarshal(b, &doc); err != nil {
 			t.Fatal(err)
 		}
+		checkAPreScopeRegistryLoads(t, doc)
+	})
+	if src, err := os.ReadFile("/rag/data/tenants/registry.json"); err == nil {
+		t.Run("live", func(t *testing.T) {
+			var doc map[string]any
+			if err := json.Unmarshal(src, &doc); err != nil {
+				t.Fatalf("the live registry is not JSON: %v", err)
+			}
+			checkAPreScopeRegistryLoads(t, doc)
+		})
 	}
+	// A record with NO scope at all marshals without the member, which is what
+	// the contract allows — `"scope": null` would be refused by the schema.
+	bare, err := json.Marshal(&BackupRecord{Bundle: "/b", At: "2026-01-01T00:00:00Z", Kind: "backup"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(bare), "scope") {
+		t.Errorf("an empty scope must be ABSENT, not null: %s", bare)
+	}
+}
+
+// checkAPreScopeRegistryLoads strips `scope` from doc's first tenant's
+// last_backup (giving it one if it has none), writes it, and requires it to
+// load with the full-bundle scope backfilled.
+func checkAPreScopeRegistryLoads(t *testing.T, doc map[string]any) {
+	t.Helper()
 	tenants, ok := doc["tenants"].(map[string]any)
 	if !ok || len(tenants) == 0 {
 		t.Fatal("no tenants to put a backup record on")
@@ -1095,15 +1125,6 @@ func TestARegistryWrittenBeforeScopeExistedStillLoads(t *testing.T) {
 	}
 	if !strings.Contains(string(out), `"scope":["config","state","stores"]`) {
 		t.Errorf("the backfilled record does not marshal its scope: %s", out)
-	}
-	// A record with NO scope at all marshals without the member, which is what
-	// the contract allows — `"scope": null` would be refused by the schema.
-	bare, err := json.Marshal(&BackupRecord{Bundle: "/b", At: "2026-01-01T00:00:00Z", Kind: "backup"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(bare), "scope") {
-		t.Errorf("an empty scope must be ABSENT, not null: %s", bare)
 	}
 }
 

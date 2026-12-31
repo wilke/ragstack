@@ -56,6 +56,7 @@ start qdrant-sandbox "$IMG/qdrant.sif" \
     --bind "$TDIR/qdrant/snapshots:/qdrant/snapshots" \
     --env QDRANT__SERVICE__HTTP_PORT=24081 \
     --env QDRANT__SERVICE__GRPC_PORT=24082 \
+    --env QDRANT__SERVICE__HOST=127.0.0.1 \
     -- /bin/sh -c 'cd /qdrant && exec ./entrypoint.sh'
 
 # ES config must carry the image's files before first start (an empty bind
@@ -75,7 +76,8 @@ start elasticsearch-sandbox "$IMG/elasticsearch.sif" \
         -Ediscovery.type=single-node \
         -Expack.security.enabled=false \
         -Ehttp.port=24083 \
-        -Etransport.port=24084
+        -Etransport.port=24084 \
+        -Enetwork.host=_local_
 
 echo
 apptainer instance list

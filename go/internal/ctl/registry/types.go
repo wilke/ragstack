@@ -373,6 +373,33 @@ type Stores struct {
 	Neo4j                  Neo4j         `json:"neo4j"`
 	Postgres               Postgres      `json:"postgres"`
 	DormantProvisionedDirs bool          `json:"dormant_provisioned_dirs"`
+	// Bind is the listen address the ctl renders for the tenant's OWN
+	// (exclusive) qdrant and elasticsearch: StoreBindLoopback or
+	// StoreBindAll. Absent means loopback, and the default is spelled by
+	// absence, like Qdrant.DataDir: omitempty, so a row written without it
+	// stays byte-identical and loadable by the previously deployed binary
+	// (GHSA-w4w3-v9g6-hx87). `tenant set-store-bind` is how it changes. A
+	// local postgres binds 127.0.0.1 whatever this says.
+	Bind string `json:"bind,omitempty"`
+}
+
+// Store bind values (stores.bind).
+const (
+	// StoreBindLoopback: 127.0.0.1 for qdrant (HTTP and gRPC), _local_
+	// (127.0.0.1 and ::1) for elasticsearch (HTTP and transport). The
+	// default, recorded as an absent field.
+	StoreBindLoopback = "loopback"
+	// StoreBindAll: every interface (0.0.0.0) — what every store rendered
+	// before this field existed listened on; now an explicit operator choice.
+	StoreBindAll = "all"
+)
+
+// EffectiveStoreBind is the row's stores.bind with the default applied.
+func (s Stores) EffectiveStoreBind() string {
+	if s.Bind == "" {
+		return StoreBindLoopback
+	}
+	return s.Bind
 }
 
 // UI modes.

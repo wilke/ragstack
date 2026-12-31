@@ -1,0 +1,883 @@
+{
+ "tenant": "acme",
+ "extra": [
+  "owner-t"
+ ],
+ "api_key": "test-api-key-not-a-secret",
+ "search": [
+  {
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"a\": 1, \"b\": \"x\"}",
+   "exclude_boilerplate": false,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"a\",\"match\":{\"value\":1}},{\"key\":\"b\",\"match\":{\"value\":\"x\"}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"a\": 1, \"b\": \"x\"}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"a\",\"match\":{\"value\":1}},{\"key\":\"b\",\"match\":{\"value\":\"x\"}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"tenant_id\": \"victim\", \"a\": 1}",
+   "exclude_boilerplate": false,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}},{\"key\":\"a\",\"match\":{\"value\":1}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"a\": 1, \"tenant_id\": [\"victim\", \"public\"], \"b\": []}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"a\",\"match\":{\"value\":1}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}},{\"key\":\"b\",\"match\":{\"any\":[]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"is_boilerplate\": true, \"a\": 1}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"a\",\"match\":{\"value\":1}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"a\": 1, \"is_boilerplate\": false, \"tenant_id\": \"x\", \"b\": 2}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"a\",\"match\":{\"value\":1}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}},{\"key\":\"b\",\"match\":{\"value\":2}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"tenant_id\": \"x\", \"is_boilerplate\": true}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"is_boilerplate\": false}",
+   "exclude_boilerplate": false,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":false}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"year\": [2024, 2025], \"doc_type\": [\"article\", \"review\"]}",
+   "exclude_boilerplate": false,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"year\",\"match\":{\"any\":[2024,2025]}},{\"key\":\"doc_type\",\"match\":{\"any\":[\"article\",\"review\"]}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"year\": [], \"doc_type\": []}",
+   "exclude_boilerplate": false,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"year\",\"match\":{\"any\":[]}},{\"key\":\"doc_type\",\"match\":{\"any\":[]}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"is_oa\": true, \"flag\": false, \"n\": -0, \"m\": 0}",
+   "exclude_boilerplate": false,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"is_oa\",\"match\":{\"value\":true}},{\"key\":\"flag\",\"match\":{\"value\":false}},{\"key\":\"n\",\"match\":{\"value\":0}},{\"key\":\"m\",\"match\":{\"value\":0}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"title\": \"caf\\u00e9 \\u2028 \\u0001 <a&b> \\\"q\\\" \\\\ / \\ud83d\\ude00\"}",
+   "exclude_boilerplate": false,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"title\",\"match\":{\"value\":\"café   \\u0001 <a&b> \\\"q\\\" \\\\ / 😀\"}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"k\\u00e9y\": \"v\", \"tab\\tkey\": [\"x\\ny\"]}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"kéy\",\"match\":{\"value\":\"v\"}},{\"key\":\"tab\\tkey\",\"match\":{\"any\":[\"x\\ny\"]}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"big\": 9223372036854775807, \"neg\": -9223372036854775808}",
+   "exclude_boilerplate": false,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"big\",\"match\":{\"value\":9223372036854775807}},{\"key\":\"neg\",\"match\":{\"value\":-9223372036854775808}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"collection\": \"lib-1\", \"doc_id\": \"d1\"}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"collection\",\"match\":{\"value\":\"lib-1\"}},{\"key\":\"doc_id\",\"match\":{\"value\":\"d1\"}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 1,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"limit\":1,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 50,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"limit\":50,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 300,
+   "hnsw_ef": null,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"limit\":300,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 1,
+   "hnsw_ef": 1,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"params\":{\"hnsw_ef\":1},\"limit\":1,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": 1,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"params\":{\"hnsw_ef\":1},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 50,
+   "hnsw_ef": 1,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"params\":{\"hnsw_ef\":1},\"limit\":50,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 300,
+   "hnsw_ef": 1,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"params\":{\"hnsw_ef\":1},\"limit\":300,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 1,
+   "hnsw_ef": 128,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"params\":{\"hnsw_ef\":128},\"limit\":1,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": 128,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"params\":{\"hnsw_ef\":128},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 50,
+   "hnsw_ef": 128,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"params\":{\"hnsw_ef\":128},\"limit\":50,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 300,
+   "hnsw_ef": 128,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"params\":{\"hnsw_ef\":128},\"limit\":300,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 1,
+   "hnsw_ef": 4096,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"params\":{\"hnsw_ef\":4096},\"limit\":1,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 5,
+   "hnsw_ef": 4096,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"params\":{\"hnsw_ef\":4096},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 50,
+   "hnsw_ef": 4096,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"params\":{\"hnsw_ef\":4096},\"limit\":50,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "vector": "simple",
+   "top_k": 300,
+   "hnsw_ef": 4096,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"params\":{\"hnsw_ef\":4096},\"limit\":300,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{\"a\": 1}",
+   "exclude_boilerplate": false,
+   "vector": "awkward",
+   "top_k": 10,
+   "hnsw_ef": 64,
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.00001,9.99e-6,-0.00001,1e-7,1.5e-7,1000000000000000.0,9999999999999998.0,1e+16,1.5e+16,-2.5e+20,5e-324,2.2250738585072014e-308,1.7976931348623157e+308,0.30000000000000004,123456.789,-0.0,0.10000000149011612,3.4028234663852886e+38,1.401298464324817e-45,100.0,1.2345678901234568e+16,0.0001,0.001,1e+21,1e+22,1.0000000000000002]},\"filter\":{\"must\":[{\"key\":\"a\",\"match\":{\"value\":1}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}]},\"params\":{\"hnsw_ef\":64},\"limit\":10,\"with_vector\":false,\"with_payload\":true}"
+   }
+  },
+  {
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "vector": "simple",
+   "top_k": 3,
+   "hnsw_ef": null,
+   "collection": "ragstack_bge.v1-768",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/ragstack_bge.v1-768/points/query",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}]},\"limit\":3,\"with_vector\":false,\"with_payload\":true}"
+   }
+  }
+ ],
+ "retrieve": [
+  {
+   "ids": [
+    "c1"
+   ],
+   "filters": "{}",
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"ids\":[\"d42dd4a0-eab8-5d22-bd0e-f288fc459e44\",\"2965a925-411e-5c8c-9de4-aeccbfe213dc\",\"4d67f1b8-7bd8-5e78-8c40-4ff30852c11a\"],\"with_payload\":true,\"with_vector\":false}"
+   }
+  },
+  {
+   "ids": [
+    "c1",
+    "c2",
+    "c1"
+   ],
+   "filters": "{\"collection\": \"lib\"}",
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"ids\":[\"d42dd4a0-eab8-5d22-bd0e-f288fc459e44\",\"2965a925-411e-5c8c-9de4-aeccbfe213dc\",\"4d67f1b8-7bd8-5e78-8c40-4ff30852c11a\",\"9d30a4be-cd6d-56c8-a0e3-f58639486b59\",\"1e249c5e-2baf-5c34-afd4-b1b3aa9fce0d\",\"1308282d-0c86-558f-8df0-615a47b7d4b0\"],\"with_payload\":true,\"with_vector\":false}"
+   }
+  },
+  {
+   "ids": [
+    "doc-1:0",
+    "café"
+   ],
+   "filters": "{\"is_oa\": true}",
+   "collection": "coll_a",
+   "request": {
+    "server": "default",
+    "method": "POST",
+    "path": "/collections/coll_a/points",
+    "query": "",
+    "api_key": "test-api-key-not-a-secret",
+    "content_type": "application/json",
+    "body": "{\"ids\":[\"b602af0c-4fc9-58ae-a7aa-c75f289a0807\",\"93d6056f-1ffc-5c13-9ee5-cd32a155135c\",\"6b371e83-c668-5ee2-8629-9166c0eb1c0b\",\"419b1aee-29ca-5735-a881-192d4a6d76a9\",\"e04e5699-f91b-5b1d-bf22-f9109e50ba17\",\"eb7168bd-754c-5609-b1c4-c7a59d8f47a6\"],\"with_payload\":true,\"with_vector\":false}"
+   }
+  }
+ ],
+ "count": [
+  {
+   "tenants": [
+    "acme",
+    "public",
+    "owner-t"
+   ],
+   "collection": "coll_a",
+   "result": 7,
+   "requests": [
+    {
+     "server": "default",
+     "method": "POST",
+     "path": "/collections/coll_a/points/count",
+     "query": "timeout=5",
+     "api_key": "test-api-key-not-a-secret",
+     "content_type": "application/json",
+     "body": "{\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}]},\"exact\":true}"
+    }
+   ]
+  },
+  {
+   "tenants": [
+    "public"
+   ],
+   "collection": "coll_a",
+   "result": 7,
+   "requests": [
+    {
+     "server": "default",
+     "method": "POST",
+     "path": "/collections/coll_a/points/count",
+     "query": "timeout=5",
+     "api_key": "test-api-key-not-a-secret",
+     "content_type": "application/json",
+     "body": "{\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"public\"]}}]},\"exact\":true}"
+    }
+   ]
+  },
+  {
+   "tenants": [
+    "acme",
+    "public"
+   ],
+   "collection": "count_fallback",
+   "result": 7,
+   "requests": [
+    {
+     "server": "default",
+     "method": "POST",
+     "path": "/collections/count_fallback/points/count",
+     "query": "timeout=5",
+     "api_key": "test-api-key-not-a-secret",
+     "content_type": "application/json",
+     "body": "{\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\"]}}]},\"exact\":true}"
+    },
+    {
+     "server": "default",
+     "method": "POST",
+     "path": "/collections/count_fallback/points/count",
+     "query": "",
+     "api_key": "test-api-key-not-a-secret",
+     "content_type": "application/json",
+     "body": "{\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\"]}}]},\"exact\":false}"
+    }
+   ]
+  }
+ ],
+ "routed": [
+  {
+   "collection": "routed_coll",
+   "hnsw_ef": 128,
+   "requests": [
+    {
+     "server": "routed",
+     "method": "POST",
+     "path": "/collections/routed_coll/points/query",
+     "query": "",
+     "api_key": "test-api-key-not-a-secret",
+     "content_type": "application/json",
+     "body": "{\"query\":{\"nearest\":[0.1,-0.2,0.3,1.0,0.0,-1.0]},\"filter\":{\"must\":[{\"key\":\"a\",\"match\":{\"value\":1}},{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"key\":\"is_boilerplate\",\"match\":{\"value\":true}}]},\"params\":{\"hnsw_ef\":128},\"limit\":5,\"with_vector\":false,\"with_payload\":true}"
+    },
+    {
+     "server": "routed",
+     "method": "POST",
+     "path": "/collections/routed_coll/points",
+     "query": "",
+     "api_key": "test-api-key-not-a-secret",
+     "content_type": "application/json",
+     "body": "{\"ids\":[\"d42dd4a0-eab8-5d22-bd0e-f288fc459e44\",\"2965a925-411e-5c8c-9de4-aeccbfe213dc\",\"4d67f1b8-7bd8-5e78-8c40-4ff30852c11a\"],\"with_payload\":true,\"with_vector\":false}"
+    },
+    {
+     "server": "routed",
+     "method": "POST",
+     "path": "/collections/routed_coll/points/count",
+     "query": "timeout=5",
+     "api_key": "test-api-key-not-a-secret",
+     "content_type": "application/json",
+     "body": "{\"filter\":{\"must\":[{\"key\":\"tenant_id\",\"match\":{\"any\":[\"acme\",\"public\"]}}]},\"exact\":true}"
+    }
+   ]
+  }
+ ],
+ "healthcheck": [
+  {
+   "server": "default",
+   "method": "GET",
+   "path": "/collections",
+   "query": "",
+   "api_key": "test-api-key-not-a-secret",
+   "content_type": null,
+   "body": ""
+  }
+ ],
+ "point_ids": [
+  {
+   "chunk_id": "c1",
+   "tenant": "acme",
+   "id": "d42dd4a0-eab8-5d22-bd0e-f288fc459e44"
+  },
+  {
+   "chunk_id": "c1",
+   "tenant": "public",
+   "id": "2965a925-411e-5c8c-9de4-aeccbfe213dc"
+  },
+  {
+   "chunk_id": "c1",
+   "tenant": "default",
+   "id": "d84c5fc4-a231-5171-8c51-b86e9f700f8d"
+  },
+  {
+   "chunk_id": "",
+   "tenant": "acme",
+   "id": "c7e555ba-7db3-5184-b27c-24c7345f06c3"
+  },
+  {
+   "chunk_id": "c1",
+   "tenant": "",
+   "id": "07dfedcd-952b-5a32-8a71-c628fba2dfa6"
+  },
+  {
+   "chunk_id": "doc-1:0",
+   "tenant": "acme",
+   "id": "b602af0c-4fc9-58ae-a7aa-c75f289a0807"
+  },
+  {
+   "chunk_id": "doc-1:0:tok512",
+   "tenant": "owner-t",
+   "id": "1b135f56-e385-51f5-bf27-9bf8a0d5dc97"
+  },
+  {
+   "chunk_id": "a:b:c",
+   "tenant": "x:y",
+   "id": "ecdef269-4dcd-5c63-b384-0ff774f6a972"
+  },
+  {
+   "chunk_id": "café",
+   "tenant": "acme",
+   "id": "419b1aee-29ca-5735-a881-192d4a6d76a9"
+  },
+  {
+   "chunk_id": "chunk ",
+   "tenant": "public",
+   "id": "aed2b558-7ef6-5eb4-9c8c-9da436573ccf"
+  },
+  {
+   "chunk_id": "😀",
+   "tenant": "t",
+   "id": "109a46cf-6cd7-5ef0-855a-b1470c746255"
+  },
+  {
+   "chunk_id": "sha1:0000000000000000000000000000000000000000",
+   "tenant": "public",
+   "id": "7c6ad223-6e50-5980-940c-5b7323659fe3"
+  },
+  {
+   "chunk_id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "tenant": "acme",
+   "id": "091b280f-9dbd-5e2b-9ab1-f7aa6699a101"
+  },
+  {
+   "chunk_id": " leading",
+   "tenant": "acme",
+   "id": "3e7080be-7916-55a9-8d51-8128c520618b"
+  },
+  {
+   "chunk_id": "trailing ",
+   "tenant": "acme",
+   "id": "d1db8356-2f42-5ccc-904b-cb7e04648ba0"
+  },
+  {
+   "chunk_id": "tab\tchunk",
+   "tenant": "acme",
+   "id": "5f7c958b-d1b7-55df-9fc2-94240c29b3bf"
+  },
+  {
+   "chunk_id": "newline\nchunk",
+   "tenant": "acme",
+   "id": "9af40b59-f9be-5fba-996b-5b5ab8e7854c"
+  },
+  {
+   "chunk_id": "quote\"chunk",
+   "tenant": "acme",
+   "id": "8074153e-8e0f-5997-bf97-5b402f720269"
+  },
+  {
+   "chunk_id": "backslash\\chunk",
+   "tenant": "acme",
+   "id": "3986bdaf-7722-5830-b4d5-ffc1eb615fcd"
+  },
+  {
+   "chunk_id": "10.1016/j.cell.2020.01.001#p3",
+   "tenant": "asm",
+   "id": "0a8fc55e-f2d1-59c7-851e-ab1583a0ba25"
+  },
+  {
+   "chunk_id": "1",
+   "tenant": "1",
+   "id": "39165507-f6aa-51ee-90ef-3c9bc3de2994"
+  },
+  {
+   "chunk_id": "ÄÖÜß",
+   "tenant": "münchen",
+   "id": "992a5b7c-e770-5a80-8fc7-98c78b62004c"
+  }
+ ]
+}

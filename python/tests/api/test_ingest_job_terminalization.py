@@ -53,7 +53,7 @@ from tests.api.test_ingest_gowe_path import (  # noqa: F401 — the `gowe` fixtu
     gowe,
 )
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures("path_ingest_admin")]
 
 documents = routers.documents  # the module the routes live in
 

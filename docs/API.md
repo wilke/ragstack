@@ -52,8 +52,10 @@ identity that an admin source names reaches every admin route (see
 
 - **Reads** (`/v1/query`, `/v1/retrieve`, `/v1/documents`, graph) return the
   caller's own tenant **plus** the shared world-readable **`public`** tenant.
-- **Writes/deletes** (`/v1/ingest`, `DELETE /v1/documents/...`) affect only the
-  caller's own tenant.
+- **Writes/deletes** (`/v1/ingest/upload`, `/v1/ingest`, `DELETE /v1/documents/...`)
+  affect only the caller's own tenant. Naming a server-side path on
+  `/v1/ingest` additionally takes the `admin` role — see
+  [POST /v1/ingest](#post-v1ingest).
 
 **Collection ownership** (ADR-0003 §2, ADR-0004). On top of the per-chunk tenant
 filter above, every collection carries an owner and is gated at resolution by the
@@ -178,8 +180,8 @@ admin](#operations--admin).
 | PUT | [`/v1/grading/tasks/{id}/verdict`](#grading) | reader (admin non-reader 403, else 404); batch `open` | Save/overwrite the caller's own verdict |
 | GET | [`/v1/grading/tasks/{id}/verdicts/{reader}`](#grading) | own row; any row for an admin once not `open`; else 404 | One reader's verdict row |
 | PUT | [`/v1/grading/tasks/{id}/adjudication`](#grading) | **admin** (reader 403, else 404); batch `adjudicating` | Save/overwrite the joint-read verdict |
-| POST | [`/v1/ingest`](#post-v1ingest) | authenticated; owner-or-admin on a named collection; **bearer** under `INGEST_BACKEND=gowe` | Ingest a path or Workspace reference (async job) |
-| POST | [`/v1/ingest/upload`](#post-v1ingestupload) | same as `/v1/ingest` | Upload files for ingestion (multipart, async job) |
+| POST | [`/v1/ingest`](#post-v1ingest) | **admin** for a server-side path (`INGEST_BACKEND=local`); under `INGEST_BACKEND=gowe` a **bearer**, owner-or-admin on the named collection | Ingest a path or Workspace reference (async job) |
+| POST | [`/v1/ingest/upload`](#post-v1ingestupload) | authenticated; owner-or-admin on a named collection; **bearer** under `INGEST_BACKEND=gowe` | Upload files for ingestion (multipart, async job) |
 | GET | [`/v1/ingest/{job_id}`](#get-v1ingestjob_id) | authenticated | Poll ingest job status |
 | GET | [`/v1/documents`](#get-v1documents--delete-v1documentsdoc_id) | authenticated | List indexed documents (paginated) |
 | DELETE | [`/v1/documents/{doc_id}`](#get-v1documents--delete-v1documentsdoc_id) | `write` on the resolved collection — `read` on the legacy shared surface | Delete a document + its chunks |
@@ -248,6 +250,7 @@ gracefully** (HTTP 200 with sources) rather than erroring.
 | `exclude_boilerplate` | bool | false | drop chunks the ingester stamped `metadata.is_boilerplate` — reference lists, licence footers, acknowledgements — from retrieval (#597). See [Excluding boilerplate](#excluding-boilerplate-exclude_boilerplate) |
 | `llm` | string \| null | null | registered model id to generate with, this request only (`GET /v1/models/available`); unknown → 404, wrong task → 400 |
 | `reranker` | string \| null | null | registered model id to rerank with, this request only |
+| `rerank_required` | bool | false | strict rerank for evaluation runs: only the first-choice reranker may rank this response (the configured primary — never its sidecar fallback — or the `reranker` override). It waits through the reranker's `429`/`503` (`Retry-After`, default 5 s, clamped 1–30 s, at most `RERANKER_STRICT_MAX_WAIT` in total) and otherwise fails with **`503`** `reason: rerank_unavailable`; nothing is served from the fused order. With no active reranker (disabled on the server, or `rerank: false`) → `400`. See [Which reranker answered](#which-reranker-answered-reranker_model-rerank_required) |
 
 **Response** (`QueryResponse`): `{ answer, sources[], rewritten_queries[] }`. Each
 source is `{ doc_id, chunk_id, content, score, metadata, context?, collection? }`; on API-ingested and
@@ -260,7 +263,8 @@ source came from.
 
 `degraded` (#748, #751) is present **only when a stage fell back**: an array of
 `{ component, reason }` with `component` one of `rerank`, `generation`,
-`rewrite` (`graph` and `context` are reserved) and `reason` the exception class
+`rewrite`, `embedding` (`graph` and `context` are reserved; `vector` and `text` are
+the Go API's opt-in partial retrieval legs, below) and `reason` the exception class
 plus the first line of its message (≤ 200 chars, URL credentials removed). It
 is omitted — never an empty array — when nothing degraded, so an undegraded
 response is byte-identical to one from a server that predates the field. The
@@ -270,10 +274,38 @@ fused (RRF) order and each `score` is an RRF score (≈0.01–0.1) rather than a
 cross-encoder relevance (≈0–1) — the #748 signature a caller could previously
 only guess from the score range; with `generation` the `answer` is the
 `[answer generation failed]` placeholder; with `rewrite` a strategy that raised
-was skipped (named in `reason`) so fewer variants were retrieved. Treat it as a
+was skipped (named in `reason`) so fewer variants were retrieved; with
+`embedding` the query was longer than the collection's embedding input limit
+under `EMBEDDING_INPUT_OVERFLOW=warn` — it was embedded unchanged and the
+embedding service will have cut it, so the vector leg ranked a truncated query
+(`reason` = `embedding_input_too_long: chars=<N> limit=<M>[ collection=<id>]; …`,
+see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard)). Treat it as a
 quality signal, not an error: an eval harness should not compare a degraded run
 against an undegraded one. No LLM configured is the server's normal, not a
 fallback, and is not reported here.
+
+**Partial retrieval legs (`vector`, `text`).** Two more `component` values exist
+in the contract since go-api-phase1 step P21. A server started with
+`QUERY_PARTIAL_LEGS=true` — a Go API setting, default `false`; the Python API has
+no such mode and never emits either value — answers a `hybrid` request that lost
+exactly one of its two legs (`vector`: the query embedding or the vector-store
+search; `text`: the BM25 search) with `200`, the `sources` built from the
+surviving leg alone, and `degraded: [{component: "vector" | "text", reason}]`
+where `reason` is exactly `timeout`, `unreachable` or `error`. One entry per
+component at most; both can appear when different collections lost different
+legs. With the setting off, when both legs fail, or when `retrieval_mode` is
+`vector` or `bm25`, a failed leg is the store-unavailable `503` as before.
+
+**Capacity `503` (tenant concurrency limit).** `POST /v1/query`,
+`POST /v1/retrieve` and `GET /v1/chunks` share a per-tenant concurrency limit
+(`TENANT_MAX_CONCURRENCY`). A server that also bounds the wait for a slot
+(`TENANT_QUEUE_WAIT_SECONDS`, Go API) refuses a request that waited that long
+with `503`, body `{"detail": "tenant concurrency limit reached; retry later"}`
+(no `reason`, no `request_id`) and `Retry-After` of at least 1 second. The
+Python API queues without bound and never answers it.
+
+`reranker_model` names the model that actually reranked the response — see
+[Which reranker answered](#which-reranker-answered-reranker_model-rerank_required).
 
 ```bash
 curl -s "$BASE"/v1/query \
@@ -289,15 +321,17 @@ generation — `/v1/retrieve` never writes an answer.
 **Request** (`RetrieveRequest`): `query` (required), `top_k` (5), `filters` (`{}`),
 `use_graph` (true), plus the same `rewrite_strategies`, `collection`, `collections`,
 `retrieval_mode`, `rerank`, `rerank_candidates`, `context_window`,
-`exclude_boilerplate` and `reranker` fields as `/v1/query`, and one of its own:
+`exclude_boilerplate`, `reranker` and `rerank_required` fields as `/v1/query`,
+and one of its own:
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
 | `include_symbol_glossary` | bool | false | return each source's [symbol glossary](#symbol-glossary-include_symbol_glossary) as `symbol_glossary` — on **every** source, `""` when the chunk has none. `false` = response unchanged (no key). `/v1/retrieve` only |
 
 **Response**
-(`RetrieveResponse`): `{ sources[], degraded? }` — `degraded` exactly as on
-`/v1/query` (no `generation` entry, since nothing generates here).
+(`RetrieveResponse`): `{ sources[], reranker_model?, degraded? }` — `degraded`
+and `reranker_model` exactly as on `/v1/query` (no `generation` entry, since
+nothing generates here).
 
 `rewrite_strategies` (#750) runs exactly what `/v1/query` runs before generation:
 expand the query (`multiquery` paraphrases, a `hyde` hypothetical passage),
@@ -332,6 +366,39 @@ curl -s "$BASE"/v1/retrieve \
   -d '{"query": "mean droplet radius", "top_k": 10,
        "rewrite_strategies": ["hyde"]}'
 ```
+
+### Which reranker answered (`reranker_model`, `rerank_required`)
+
+A server can run a **chain** of rerankers (`RERANKER_PROVIDER=vllm`): the model
+router's reranker first (e.g. Nemotron), the local bge sidecar second, the fused
+(RRF) order last. Every reranked response says which model ranked it:
+
+* `reranker_model` — the configured primary's served model id, the fallback's
+  model when it stood in, or the registry reranker's `model` for a `reranker`
+  override. **Omitted** when no rerank happened (reranking disabled,
+  `rerank: false`, an empty pool, or the fused order after every reranker
+  failed), so a response without reranking is byte-identical to before.
+  *Release note:* a response that **was** reranked now carries this key.
+* `degraded` — a fallback to the second reranker **is** a degradation:
+  `{component: "rerank", reason: "<primary's error>; reranked by <fallback model>"}`,
+  or `"primary reranker skipped (circuit open); reranked by <fallback model>"`
+  while the primary's circuit breaker is open. Both failing is the usual
+  fused-order entry. An evaluation that stops on `degraded` stops on either.
+
+`rerank_required: true` is for evaluation runs that must be ranked by the
+primary and nothing else. It bypasses the circuit breaker, waits through the
+primary's `429`/`503` (`Retry-After`) up to `RERANKER_STRICT_MAX_WAIT` seconds
+in total, and otherwise answers:
+
+```json
+HTTP/1.1 503
+{"detail": "reranker nvidia/Nemotron-3.5-Rerank-8B-BF16 unavailable: RerankerHTTPError: reranker answered HTTP 401 (authentication_error) request_id=…",
+ "reason": "rerank_unavailable", "request_id": "3f9c…"}
+```
+
+A strict success carries no `degraded` rerank entry and its `reranker_model` is
+the primary. Operators: see [docs/model-registry.md § Nemotron as the default
+reranker](model-registry.md#nemotron-as-the-default-reranker).
 
 ### Multi-collection retrieval (`collections`)
 
@@ -675,6 +742,10 @@ the rest are optional:
 | `versions` | int[] \| null | ordered archive version numbers on the registry row; a restore replays them in this order |
 | `count`, `text_count` | int \| null | tenant-scoped vector and BM25 chunk counts (own + `public`, widened by a read share); null when unavailable — compare the two for a vector↔text parity check |
 | `provenance` | object \| null | build lineage from the collection's manifest; `source` is `ingest` (verified) or `config` (declared). Deliberately omits `embedding_endpoints` — internal infra URLs are not exposed here |
+| `vector_datatype` | string \| null | the storage type of the collection's vectors in Qdrant, `float32` \| `float16`, as **recorded** in the registry at creation (#1059; see [Vector storage type](#vector-storage-type-vector_datatype)). `null` when the registry row records none — a collection created before the field existed, or the settings-derived default — such a collection has whatever type it was created with, and the server does not guess it from the current `QDRANT_VECTOR_DATATYPE` |
+| `embedding_query_prefix`, `embedding_passage_prefix` | string | the role prefixes this collection applies (#1061; `""` = none) — see [Role-aware embedding and output dimension](#role-aware-embedding-and-output-dimension) |
+| `embedding_query_extra_body` | object | extra fields merged over `embedding_extra_body` for query embeddings only (`{}` = none) |
+| `embedding_output_dim` | int \| null | the stored vector size when the collection cuts its vectors (`null` = the model's full `dim`) |
 
 ```bash
 curl -s "$BASE"/v1/collections -H 'X-API-Key: kp'
@@ -694,8 +765,175 @@ Schemas: `contracts/schemas/collections_response.json`, `collection_info.json`.
 Create a collection. `id` and `label` are optional; omitting `embedding` and `chunk`
 builds from the **server-default build spec** (resolved to concrete values at create
 time, so later default changes never re-identify an existing collection). Supplying
-`embedding` or `chunk` is an **admin-only** override → `403` otherwise.
+`embedding` or `chunk` is an **admin-only** override → `403` otherwise. So are the
+four optional [embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard)
+fields `embedding_extra_body`, `embedding_input_normalize`,
+`embedding_max_input_chars`, `embedding_input_overflow` (omitted or `null` = inherit):
+a non-admin who sends a well-formed non-null value gets `403`; a wrongly typed value
+is a `422` from request validation, whoever sends it.
+On `INGEST_BACKEND=gowe` a collection with such a policy is still created (`201`): it
+can be queried and loaded from precomputed embeddings, but API ingest into it
+(`POST /v1/ingest`, uploads) answers `422` until the GoWe worker carries the policy.
+The optional `vector_datatype` (`float32` | `float16`) chooses how the collection's
+vectors are stored and is **open to every caller who may create** — see
+[Vector storage type](#vector-storage-type-vector_datatype).
+The four optional role-aware embedding fields `embedding_query_prefix`,
+`embedding_passage_prefix`, `embedding_query_extra_body` and `embedding_output_dim`
+are **admin-only** and part of the collection's identity — see
+[Role-aware embedding and output dimension](#role-aware-embedding-and-output-dimension).
 Full schema: `contracts/schemas/collection_create_request.json`.
+
+#### Role-aware embedding and output dimension
+
+Some embedders want a different input for a query than for a stored passage
+(Nemotron-3-Embed: `query: ` / `passage: `; SFR: an instruction before the query
+only), or a backend field for queries only (`input_type: "query"`); a Matryoshka
+model can be stored at a fraction of its dimension. Four optional create fields
+(#1061) cover this, per collection:
+
+| Field | Type | Effect |
+|---|---|---|
+| `embedding_query_prefix` | string, ≤ 2000 chars | prepended to a query's text before it is embedded (`/v1/query`, `/v1/retrieve`) |
+| `embedding_passage_prefix` | string, ≤ 2000 chars | prepended to each chunk's text before it is embedded at ingest — **not stored**: content, BM25 text and offsets are unchanged, and chunk sizing does **not** count it: a chunk that fills the model's input window gets the prefix's tokens on top and may be cut by the embedding service, so size chunks (`CHUNK_MAX_TOKENS` / the chunk size) with room for the prefix |
+| `embedding_query_extra_body` | object | merged (top-level keys) over the effective `embedding_extra_body` for query calls only; same rules as `embedding_extra_body` |
+| `embedding_output_dim` | int, 1 ≤ n ≤ the model's dim | every returned vector — query and passage — is cut to its first n components and re-normalised to unit length; the collection's vector size is n |
+
+- **Order for one text:** normalise (`embedding_input_normalize`) → length guard on the
+  text **including** the prefix → prefix → send. Prefixes are sent verbatim (no trimming).
+  A prefix may contain no control character except tab and newline (U+0000–U+001F
+  otherwise, and U+007F, are a `422`; the newline is there for instruction prefixes
+  such as `Instruct: …\nQuery: `).
+- **Identity.** All four change the vectors, so all four are identity: a set field enters
+  `spec_hash` and the physical name, and there is no route that changes it later. A
+  collection that sets none of them (every collection created before they existed)
+  keeps exactly its hash and physical name. An empty prefix or `{}` counts as none.
+- **Tenant defaults.** An omitted prefix / query extra body takes the tenant's
+  `EMBEDDING_QUERY_PREFIX` / `EMBEDDING_PASSAGE_PREFIX` / `EMBEDDING_QUERY_EXTRA_BODY`
+  when the collection embeds with the tenant's embedding api **and** model (the
+  inheritance rule of the input policy), and the **resolved** value is recorded on the
+  spec; on another backend it is none. A later change of a tenant setting never
+  changes an existing collection. The settings-derived default collection applies the
+  tenant values directly — so setting one re-points its derived Qdrant name at a new,
+  empty store (as changing the model does) while its Elasticsearch index name stays the
+  same: set them before the first ingest. They are refused together with
+  `QDRANT_COLLECTION_EXPLICIT` (the API and the offline tools do not start): a pinned
+  name keeps its existing, unprefixed vectors.
+  There is no tenant default for the output dimension. An env file drops a plain
+  value's surrounding whitespace: write `EMBEDDING_QUERY_PREFIX='"query: "'` (a JSON
+  string) to keep the trailing space.
+- **Output dimension:** the API slices itself and never sends `dimensions`; a backend
+  that should reduce instead keeps using `embedding_extra_body`. Setting both
+  `embedding_output_dim` and a `dimensions` key in either extra body is a `422`. A
+  collection with an output dimension but **no own `embedding_extra_body`** inherits the
+  tenant's `EMBEDDING_EXTRA_BODY` at run time (the input-policy rule), so adding
+  `dimensions` there later breaks or changes it; set `embedding_extra_body` explicitly
+  (`{}` is enough) on such a collection. A
+  service answer shorter than n is a **`502`** on query/retrieve (and a failed ingest),
+  never padded.
+- **Sidecar:** `embedding_query_extra_body` cannot be sent to the embedding sidecar
+  (`422`, as for `embedding_extra_body`); the prefixes and the output dimension work
+  with any backend.
+- **Bulk tools and GoWe.** `ingest_shard`, `ingest_jsonl`, `ingest_chunks` and
+  `embed_shard --collection-id` read the passage prefix and output dimension from the
+  **registry entry** (never their own environment), apply them, and create the store at
+  the stored size; `embed_shard` records them in the embedding file's header, and
+  `load_embeddings` refuses a file whose header does not show the entry's values (or
+  shows values the entry does not set), and vectors that are not the stored size — a
+  load applies nothing. Every shipped workflow binds `collection_id` to the step that
+  embeds (`ingest_shard` / `embed_shard --collection-id`), so on `INGEST_BACKEND=gowe`
+  `POST /v1/ingest` / uploads into a collection with a passage prefix or an output
+  dimension are dispatched when the registered workflow names a stamped tools image
+  **`ragstack-tools-v1.6.27` or later** (the first whose tools apply the fields), and
+  answer `422` before anything is reserved or written otherwise — an older image would
+  store unprefixed, full-size vectors with no error, and an unstamped
+  `ragstack-worker.sif` may be any build. A workflow whose `embed_shard` step does not
+  bind `collection_id` is refused the same way. `gowe_batch_ingest.py` applies the same
+  two checks to the workflow text it submits (exit 2). The submission carries no new
+  input, and the chunk budget does not count the prefix on either path. The query-side
+  fields never block ingest.
+- **Provenance:** the manifest records the set fields under `embedding` (part of its
+  `spec_hash`); the ingest guard refuses an ingest whose entry's fields differ from the
+  manifest's.
+
+```bash
+curl -s -X POST "$BASE"/v1/collections -H 'X-API-Key: kadmin' -H 'Content-Type: application/json' \
+  -d '{"id": "nemo", "embedding": "nemotron-3-embed", "embedding_query_prefix": "query: ",
+       "embedding_passage_prefix": "passage: ", "embedding_output_dim": 1024}'
+# {"id":"nemo", ..., "dim":4096, "embedding_query_prefix":"query: ",
+#  "embedding_passage_prefix":"passage: ", "embedding_output_dim":1024}
+```
+
+#### Vector storage type (`vector_datatype`)
+
+`vector_datatype` is the storage type of the collection's vectors in Qdrant:
+exactly `float32` or `float16` (no case folding, no surrounding whitespace;
+`uint8` is not offered — it needs uint8-valued vectors). Omitted or `null` takes
+the tenant's `QDRANT_VECTOR_DATATYPE` at creation, which defaults to **`float16`**
+(a tenant that sets nothing records `float16`). Either way the **resolved**
+value is recorded in the registry row (never "inherit") and reported as
+`vector_datatype` on `CollectionInfo`.
+
+- **Fixed at creation.** Qdrant cannot convert a collection's vectors in place,
+  and there is no route that changes the type afterwards: changing it means
+  creating a new collection and reloading. A later change of
+  `QDRANT_VECTOR_DATATYPE` does not change a collection that recorded its type.
+- **`float16` is the deliberate default.** The embedders in use compute in half
+  precision (GenSLM bf16, SFR float16, Nemotron bf16), so storing their vectors
+  as `float16` loses nothing and halves vector storage and page cache. For a
+  true float32 model it rounds every vector; the measured ranking effect is
+  negligible but not zero. To opt out, send `"vector_datatype": "float32"` on
+  the create, or set `QDRANT_VECTOR_DATATYPE=float32` for the tenant.
+- **Every creator of the physical collection uses the recorded type**: the
+  API (`POST /v1/collections`, a registry entry at startup), a restore after
+  eviction (`load_embeddings.py --replay` in a GoWe worker), and a bulk or
+  GoWe load that is the first to create it (e.g. after the API's best-effort
+  create failed). Those loaders read it from the registry entry they resolve,
+  so a worker whose environment carries none of the tenant's settings still
+  creates the right type, and writes into a `float16` collection without a
+  mismatch warning. The worker needs a tools image built from this change to
+  read the field.
+- **Open to every creator**, unlike the admin-only build-spec and embedding
+  policy fields: it is a storage choice inside the caller's own collection.
+- **Not identity.** It is not part of the content address (`spec_hash`) and
+  never changes the id or physical store name (same vectors, different
+  width). A create naming an existing id — or, without `id`, the same build
+  spec — is `409` by the usual rule whatever type it names, and the recorded
+  type is unchanged.
+- **The stored type wins.** If the physical collection already exists when
+  the create ensures it (pre-created by an operator, or left behind under the
+  same name) and stores the other type, the create still succeeds, but the
+  registry row and the response carry the type Qdrant **stores**, and the
+  server logs one warning naming both types.
+- **Collections created before the field** have a `null` row value. Such a row
+  is treated as `float32` — the type every collection had before the field —
+  whenever its physical collection has to be **created** (the API at startup,
+  a restore after eviction, a loader that is first to create it), never as the
+  tenant's `QDRANT_VECTOR_DATATYPE`. An existing collection is used as it is,
+  whatever it stores, with one INFO line and no warning. At the next API start
+  the row is **backfilled**: the type Qdrant actually stores is written to it
+  (one registry write per such row, best-effort — a failed write is a warning
+  and is retried at the following start; one INFO summary line names the rows
+  and types). Loaders and GoWe workers never write the registry. A warning is
+  reserved for a collection whose **recorded** type differs from what Qdrant
+  stores.
+
+**Upgrading to the `float16` default.** Existing collections are untouched:
+nothing is converted, and rows that record no type are treated as `float32` if
+their collection ever has to be re-created, then backfilled from what Qdrant
+stores at the first API start after the upgrade. New collections get the
+tenant's default (`float16` unless `QDRANT_VECTOR_DATATYPE=float32` is set)
+unless the create request names a type. The tenant setting also governs the
+tenant's default (non-registry) collection when it is first created. **Restart
+the API before rolling out a newer tools image**: the API's start adds the
+`vector_datatype` column to the registry and backfills it, and a worker that
+opens the registry may need that column.
+
+```bash
+curl -s "$BASE"/v1/collections \
+  -H 'X-API-Key: kp' -H 'Content-Type: application/json' \
+  -d '{"id": "genslm-lib", "vector_datatype": "float16"}'
+# {"id":"genslm-lib", ..., "vector_datatype":"float16"}
+```
 
 The default chunk strategy is **`fixed_token`, 512 tokens, overlap 64** (`CHUNK_METHOD` /
 `CHUNK_SIZE` / `CHUNK_OVERLAP`; `fixed_token` since 2026-10-06, `fixed` before). It sizes
@@ -709,10 +947,11 @@ the remediation. Existing collections are never re-chunked by a default change.
 | Status | When |
 |---|---|
 | `400` | the referenced model is not an **embedding** model; or the chunk config cannot chunk — an unknown `chunk.method` (the message lists the valid ones), a negative overlap, or an overlap ≥ the effective chunk size (both would loop forever) |
-| `403` | the admin-only `embedding`/`chunk` override without the admin role; or `ALLOW_USER_COLLECTION_CREATE=false` and the caller is not an admin; or the deployment's effective cap is zero |
+| `403` | the admin-only `embedding`/`chunk` override without the admin role; or a well-formed non-null embedding input policy value or role-aware embedding field without the admin role (the detail names the fields); or `ALLOW_USER_COLLECTION_CREATE=false` and the caller is not an admin; or the deployment's effective cap is zero |
 | `404` | the referenced embedding model is not registered (`GET /v1/admin/models/registry`) |
 | `409` | the resolved spec collides with an existing collection; or the id is the reserved pointer name `default`; or the id carries residual ACL state owned by another subject (the create is rolled back rather than inheriting it); or the caller already owns `MAX_COLLECTIONS_PER_OWNER` collections — a structured `{owned, limit}` `detail` |
 | `413` | the JSON body exceeds `max_json_body_bytes` (default 1 MB) |
+| `422` | a malformed body (including a wrongly typed policy field, e.g. `5.0` for `embedding_max_input_chars`, even from a non-admin); a `vector_datatype` other than exactly `float32` / `float16` / `null` (the `detail` names the field and the allowed values; nothing is reserved or built); an embedding input policy value the validators refuse (see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard)), including a non-empty `embedding_extra_body` on a collection that would embed through the `sidecar` — nothing is reserved or built; a role-aware embedding value the validators refuse (a prefix over 2000 characters, an `embedding_query_extra_body` the extra-body rules refuse, an `embedding_output_dim` outside 1..the model's dim or sent with a `dimensions` extra-body key); or a resolved chunk method this deployment's ingest backend cannot run |
 | `429` | `rate_limit_collections_create_per_hour` exceeded (default **5**/h; `Retry-After` in seconds; admins exempt) — see [Rate limits](#rate-limits-issue-87) |
 | `503` | the authorization store could not record ownership — the create is rolled back (fail closed); or the request named no `chunk`, `CHUNK_METHOD=fixed_token` is set explicitly, and the embedding model's tokenizer cannot load on this server (`detail` names the remediation; nothing is created) |
 | `507` | the `max_collections` bound on **active** collections is met and nothing can be evicted to make room (see below) |
@@ -1065,9 +1304,10 @@ Schemas: `contracts/schemas/group_record.json`, `group_member_record.json`,
 (SPEC-confirmation-run.md §6.6; [docs/plans/grading-ui.md](plans/grading-ui.md))
 from RAGStack instead of a session artifact, so that reader independence is
 enforced by the server rather than by the honour system. **Implemented in
-Python** (grading-ui.md phase 2); the Go scaffold does not mount these paths yet,
-so `conformance/test_grading.py` skips against it with *grading not implemented
-on this server* — the 404 from `GET /v1/grading/batches` is the probe.
+Python** (grading-ui.md phase 2); the Go tenant API does not serve these paths
+(grading is not in its phase 1), so `conformance/test_grading.py` skips against
+an implementation without them with *grading not implemented on this server*;
+the 404 from `GET /v1/grading/batches` is the probe.
 
 Three resources. A **batch** is one read (the R-dev pilot, R-dev, R-conf, a
 pointed read): its `kind`, the frozen rubric's `rubric_sha256`, the `readers` in
@@ -1269,6 +1509,10 @@ account can never collide with — or be impersonated by — a federated identit
 > key AND its tenant mapping must go in the same edit** — startup fails in
 > production if `API_KEY_TENANTS` is set and any configured key is unmapped. No
 > response here ever carries key material, a key prefix, or a key count.
+> A tenant served by the Go API may also carry the key in digest form
+> (`API_KEY_DIGESTS`, `API_KEY_DIGEST_TENANTS`, `API_KEY_DIGEST_ROLES`, see
+> [Configuration (server)](#configuration-server)); retiring a key by hand then means removing
+> it from those three settings as well.
 
 **Disabling is what makes a leaked key stoppable without that restart.** Once an
 account is disabled, its key is rejected with **401** on the API-key path. Two
@@ -1396,6 +1640,7 @@ with a `job_id`. What a `source` *is*, and which gates run, depend on
 |---|---|---|
 | `source` | a file or directory path, resolved within `INGEST_ROOT` | a **Workspace reference** — `ws:///<user>/home/…` or `/<user>/home/…`; anything else is **400** |
 | Credential | API key or bearer | **bearer BV-BRC identity required** — the job is submitted to the engine *as the caller*; an API-key or keyless principal is **401** |
+| Role | **`admin` required** — anyone else is **403** | none (owner-or-admin on the target collection, as for uploads) |
 | `INGEST_ROOT` | **must be configured** — unset, every request is `503` | **never consulted**; nothing is read on the API host, the engine pre-stages the `ws://` source with the caller's token |
 | Where the work runs | in-process background task | the GoWe workflow engine |
 
@@ -1405,6 +1650,26 @@ whose text is retrievable back through `/v1/retrieve`. It is checked at request
 time (so it closes keyless deployments too, and cannot brick a running
 deployment that never ingests) and **only on the local path** — under `gowe`
 control never reaches it.
+
+**A server-side path is an admin's source** (GHSA-62h2-c8fv-hj87). The files
+under `INGEST_ROOT` are not scoped to any caller, so on the local backend
+`POST /v1/ingest` takes the `admin` role: any other principal gets **403**
+before anything else about the request is evaluated — the same body whatever
+`source` and `collection` name, with or without an `INGEST_ROOT` — and no job is
+created. Write access to a collection decides where documents may land, never
+which host files may be read. Everyone else ingests their own files with
+[`POST /v1/ingest/upload`](#post-v1ingestupload), which is unchanged. A keyless
+deployment's caller has `DEFAULT_ROLE` (default `user`), so path ingest there
+needs `DEFAULT_ROLE=admin`; a bearer principal never inherits `DEFAULT_ROLE`.
+Under `gowe` the `source` is a Workspace reference the engine fetches with the
+caller's own token — nothing on the API host is read — so no role is required
+there.
+
+For an admin too, **the upload staging area (`{INGEST_ROOT}/uploads`) is never
+part of a path ingest**: a `source` that resolves inside it fails the job
+(`UploadStagingError`, nothing ingested), and a directory walk — of
+`INGEST_ROOT` itself, say — skips everything under it. Symlinks are resolved
+before the check, on both sides.
 
 On the local backend a directory is ingested recursively
 (`.pdf`/`.txt`/`.md`/`.jsonl`), one document per item. Re-ingesting the same
@@ -1432,6 +1697,7 @@ own `GET /v1/collections`, so echoing it discloses nothing.
 **Poll `GET /v1/ingest/{job_id}`** with the returned `job_id` for progress; any principal of the submitter's tenant (and an admin) can read it — a foreign or unknown id answers **200** with `status: "unknown"`.
 
 ```bash
+# local backend: the key must carry the admin role (a server-side path source)
 curl -s "$BASE"/v1/ingest \
   -H 'X-API-Key: kp' -H 'Content-Type: application/json' \
   -d '{"source": "papers/2024_review.pdf", "collection": "my-papers"}'
@@ -1461,6 +1727,9 @@ of naming a server-side path. Each file is staged under a per-tenant, per-job
 directory below `INGEST_ROOT` with a sanitized, traversal-confined filename, then
 the same background ingest path runs over it — **202** with a `job_id`, polled at
 [`GET /v1/ingest/{job_id}`](#get-v1ingestjob_id) exactly as a path ingest is.
+The staged files are removed when the job reaches a terminal status (completed
+or failed), as they already were on a rejected upload; no path ingest can read
+them in between.
 Under `INGEST_BACKEND=gowe` the files go to the caller's Workspace and
 `INGEST_ROOT` is not used.
 
@@ -1949,6 +2218,72 @@ loader (`ingest_jsonl.py`) stamps:
 
 ---
 
+## Embedding input policy (extra body, normalisation, length guard)
+
+Three generic, off-by-default knobs for an embedding service that is not quite
+the OpenAI API (`python/ragstack/embed_input.py`). Each is a tenant setting and
+an optional field of a collection's registry entry (`collections_file` row or
+registry table column): absent/`null` on the entry **inherits** the tenant
+value; a value **replaces** it (no deep merge). Inheritance follows the
+embedding backend: an entry inherits the tenant's values only when it uses the
+tenant's embedding api **and** model (an empty entry value means the
+tenant's); an entry on another api or model gets the defaults (`{}` / `[]` /
+`0` / `warn`) for every field it does not set itself.
+
+**Setting the per-collection values.** `POST /v1/collections` accepts the four
+entry fields at creation (admin-only: a non-admin sending a well-formed non-null
+value gets `403`, while a wrongly typed one is a `422` from request validation
+first; omitted or `null` = inherit, and the stored entry is exactly what it was
+before these fields existed). They are checked by the same validators as a
+registry entry, and more strictly: `embedding_input_overflow` must be exactly
+`warn` or `refuse`, each `embedding_input_normalize` item exactly one of the ops
+(no case folding or trimming; duplicates collapse), and
+`embedding_max_input_chars` a JSON integer in 0..2147483647 (`5.0` is refused).
+An invalid value is `422` with the reason in `detail`, and nothing is reserved
+or built. The values are persisted on the entry, and reported (as
+effective values) by the create response and the listing. They are not part of
+the collection's content address, so a create naming an existing id is `409`
+whatever policy it sends, and a create never changes the stored values. There
+is no route that changes them afterwards: edit the registry entry, as for
+`max_chunks`.
+
+On `INGEST_BACKEND=gowe` such a collection is created all the same: it can be
+queried (this API embeds the query under the policy) and loaded from
+precomputed embeddings, but API ingest into it answers `422` (below) until the
+GoWe worker carries the policy.
+
+```bash
+curl -s "$BASE"/v1/collections \
+  -H 'X-API-Key: kadmin' -H 'Content-Type: application/json' \
+  -d '{"id": "dna-lib", "embedding": "genslm-emb",
+       "embedding_input_normalize": ["strip_whitespace", "uppercase"],
+       "embedding_max_input_chars": 10000, "embedding_input_overflow": "refuse"}'
+```
+
+| Setting / entry field | Default | Meaning |
+|---|---|---|
+| `EMBEDDING_EXTRA_BODY` / `embedding_extra_body` | `{}` | JSON object merged into every OpenAI-style `/v1/embeddings` request body: `{**extra, "model": …, "input": …}` — `model` and `input` always win and are refused as keys. Values must be JSON (no NaN/inf), no credential-like keys, ≤ 4 KiB (UTF-8 bytes of compact, unescaped JSON). An entry with `embedding_api: "sidecar"` that sets a non-empty one is invalid; a tenant on `EMBEDDING_API=sidecar` with it set still boots, logs one ERROR and sends nothing (the effective value, shown by `/v1/config`, is `{}`). On an entry, `{}` sends no extra field. |
+| `EMBEDDING_INPUT_NORMALIZE` / `embedding_input_normalize` | `[]` | `strip_whitespace` (remove **every** whitespace character) and/or `uppercase`, comma list or JSON array, always applied in that order. Applied only to the text **sent to the embedder** (query embedding, API ingest embedding, semantic-chunking breakpoints); stored chunk content, the BM25 text and every response are untouched. |
+| `EMBEDDING_MAX_INPUT_CHARS` / `embedding_max_input_chars` | `0` (off) | The length guard, in non-whitespace characters of the normalised text; an integer 0..2147483647. ragstack never cuts. |
+| `EMBEDDING_INPUT_OVERFLOW` / `embedding_input_overflow` | `warn` | Over the limit: `refuse` → a query gets **`400`** `{"detail": …, "reason": "embedding_input_too_long"}` (length and limit in `detail`, nothing retrieved), an ingest chunk is quarantined like a poison input; `warn` → the query runs unchanged with a `degraded` entry `{component: "embedding", reason: "embedding_input_too_long: chars=N limit=M; …"}`, and ingest logs one warning per document with counts. `retrieval_mode: bm25` embeds nothing and is never checked. Rewrite variants (HyDE / multi-query) are not checked. |
+
+The effective values are reported by `GET /v1/config` (tenant) and on every
+`CollectionInfo` of `GET /v1/collections` (`embedding_extra_body`,
+`embedding_input_normalize`, `embedding_max_input_chars`,
+`embedding_input_overflow`). Two collections that differ only in these values
+never share an embedding client.
+
+Changing the extra body or the normalisation changes the vectors the service
+returns, so a collection built under the old values no longer matches its
+queries until re-ingested. Changing a **tenant-level** value changes what is
+sent for every collection that inherits it from the next API restart, with no
+re-embedding and no change to any spec hash or collection name — treat it like
+changing the embedding model. A `gowe` ingest (`INGEST_BACKEND=gowe`) into a
+collection whose effective extra body or normalisation is set, or whose length
+limit is set with `overflow: refuse`, is refused with **`422`**: the worker
+builds its own embedder and would produce different vectors (or embed what a
+local ingest quarantines). A `warn`-only limit does not block it. Offline CLI tools (`scripts/`) do not read these settings.
+
 ## Configuration (server)
 
 Key environment variables (see `python/ragstack/config.py` for the full set):
@@ -1959,11 +2294,16 @@ Key environment variables (see `python/ragstack/config.py` for the full set):
 | `EMBEDDING_API` | `sidecar` \| `openai` |
 | `EMBEDDING_SIDECAR_URL` / `EMBEDDING_ENDPOINTS` | embedding endpoint(s); multiple → load-balanced pool |
 | `EMBEDDING_MODEL`, `EMBEDDING_MODEL_DIM` | must match the ingested corpus |
+| `EMBEDDING_EXTRA_BODY`, `EMBEDDING_INPUT_NORMALIZE`, `EMBEDDING_MAX_INPUT_CHARS`, `EMBEDDING_INPUT_OVERFLOW` | what each embedding request carries and is checked against — see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-length-guard) |
+| `EMBEDDING_QUERY_PREFIX`, `EMBEDDING_PASSAGE_PREFIX`, `EMBEDDING_QUERY_EXTRA_BODY` | tenant defaults of the role-aware embedding fields (#1061), recorded into a new collection on the tenant's embedding api and model and applied to the settings-derived default collection — see [Role-aware embedding and output dimension](#role-aware-embedding-and-output-dimension) |
 | `VECTOR_BACKEND` | `qdrant` \| `memory` (**test-only**: refused unless `REQUIRE_DURABLE_BACKENDS=false`) |
 | `QDRANT_URL`, `QDRANT_TIMEOUT` | Qdrant instance; per-request bound in seconds (default **30**). Unset before #346 the client fell back to httpx's 5 s and a slow-but-healthy search surfaced as a bare 500; now a search that exceeds it is a **503** `qdrant unavailable: …` naming the collection, instance, cause and this knob |
+| `QDRANT_VECTOR_DATATYPE` | `float16` (default) \| `float32` (the opt-out), case-insensitive (#1059): now only the **default** storage type of a new collection's vectors — `float16` deliberately, see [Vector storage type](#vector-storage-type-vector_datatype) for the precision note and the upgrade note. `POST /v1/collections` takes a per-collection [`vector_datatype`](#vector-storage-type-vector_datatype) and records the resolved type (this setting when omitted) in the registry row; the API, a restore after eviction and a bulk or GoWe loader (`ingest_shard`, `load_embeddings`, `ingest_jsonl`, `ingest_chunks`) then create the physical collection with the **recorded** type. The setting applies directly only to a create that omits the field and to the tenant's default (non-registry) collection. A registry row that records no type (created before the field existed) is **not** governed by it: it is re-created `float32`, and the API backfills the row from what Qdrant stores at its next start. `float16` halves vector storage and page cache and loses nothing for a half-precision embedding model/source (GenSLM, SFR, Nemotron); for a true float32 model the ranking effect is negligible but not zero. **Applies only at creation**: an existing collection keeps its type (Qdrant cannot convert in place — switching means re-create and reload); a collection whose stored type differs is used as it is — one **warning** per store when the type was recorded for it, one **INFO** line when none is recorded (the default collection, or a pre-#1059 row before its backfill). `uint8` is not offered (it needs uint8-valued vectors). With `float32` the create request is unchanged from before the setting existed |
+| `QDRANT_SEARCH_HNSW_EF` | integer **1..4096**, default unset: the query-time HNSW search depth (`hnsw_ef`) sent with every Qdrant vector search, for the default collection and every registry / user-created collection alike. Unset or empty sends no search params, so Qdrant's own default applies — the request is unchanged from before the setting existed. 0, negative, above 4096 or non-integer refuses boot (the bound is ragstack's, against a typo; Qdrant has none). Query-time only: no reindex, nothing stored changes; applies at the next API restart. The effective value is logged in the startup line `qdrant collection ready: … search_hnsw_ef=…`. See [Search depth](#qdrant-search-depth-qdrant_search_hnsw_ef) |
 | `TEXT_BACKEND`, `ELASTICSEARCH_INDEX` | `elasticsearch` \| `memory` (**test-only**, as above) for BM25 |
 | `GRAPH_BACKEND`, `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` | `neo4j` (durable property graph) \| `disabled` (no graph) \| `memory` (default, in-process, lost on restart — **test-only**, as above). `neo4j` requires the `neo4j` driver — the `graph` extra (`pip install ragstack[graph]`) — installed in **both** the API's environment **and** the worker image (`load_graph.py`, and `load_embeddings.py`'s graph replay, both construct `Neo4jGraphStore`; `extract_graph.py` does not — it only writes the extraction delta); it is not bundled by default. Constructing the store happens at API startup (`lifespan`), so a selected-but-missing driver is a **fatal boot-time error**, not a lazy failure on the first graph call (#404) |
 | `RERANK_ENABLED`, `RERANK_CANDIDATES`, `CROSSENCODER_SIDECAR_URL` | cross-encoder rerank stage |
+| `RERANKER_TIMEOUT`, `RERANKER_API_KEY` | a registered reranker with provider `vllm` (`POST <base>/v1/rerank`): whole-call bound in seconds (default **30**; connect 2 s) and its bearer key (secret; empty = no `Authorization` header; never stored in the registry) |
 | `LLM_ENDPOINT`, `LLM_MODEL` | OpenAI-compatible chat endpoint for generation (empty → retrieval-only) |
 | `INGEST_BACKEND` | `local` (default) \| `gowe`. Selects what a `POST /v1/ingest` `source` means and which gates run — see [POST /v1/ingest](#post-v1ingest). Under `gowe` the job is submitted to the workflow engine as the caller, so a **bearer BV-BRC identity is required** and `INGEST_ROOT` is never consulted |
 | `INGEST_ROOT`, `MAX_DOCUMENT_BYTES` | ingest path confinement + size guard. **On `INGEST_BACKEND=local` only**, `INGEST_ROOT` unset → `POST /v1/ingest` and `POST /v1/ingest/upload` return **503** (an unset root would make ingest an arbitrary server-side file read); logged as a warning at startup. Under `gowe` nothing is read on this host and the gate is never reached. `INGEST_ROOT=/`, or a path that is not an existing directory, is **refused at startup**. Additionally required non-empty when `REQUIRE_DURABLE_BACKENDS=true` |
@@ -1974,6 +2314,7 @@ Key environment variables (see `python/ragstack/config.py` for the full set):
 | `ALLOW_USER_COLLECTION_CREATE` | capability gate (default **true**, ADR-0003 behaviour) on whether a non-admin may call `POST /v1/collections` at all (#287). `false` makes creation admin-only — for a deployment that must close that plane entirely, e.g. a read-only service account where every other write already 403s a non-owner. Admins are never subject to it; reported in `GET /v1/config` |
 | `MAX_COLLECTIONS_PER_OWNER` | per-**owner** collection quota (default **5**, issue #290) — counts active `owner` rows for the principal (`AclStore.count_owned`), distinct from `MAX_COLLECTIONS` above (per-tenant, physical). Enforced on **acquisition**: both `POST /v1/collections` (create) and `POST /v1/collections/{id}/owner` (transfer) 409 with a structured `{owned, limit}` detail when the acquiring subject is already at the limit, checked atomically with the owner-row write so a race yields exactly one winner. Checking transfer too is what closes the create-at-limit/transfer-away/create-again evasion and the quota-poisoning attack (transferring junk onto a colleague to fill their quota). Admins are **exempt** from this quota (logged) — unlike `MAX_COLLECTIONS`, which stays admin-inclusive (ADR-0005 decision 5). `backfill_collection_owners` never refuses over this quota; it only logs a WARNING when repairing/assigning ownership at boot pushes an owner over it. `0` disables the cap; reported in `GET /v1/config` |
 | `DEFAULT_ROLE` | role for keyless/unmapped callers (default **`user`**). `researcher` is a deprecated alias for `user`; `engineer`/`manager` are rejected at startup (ADR-0003). **Never applies to a bearer identity** — see `ADMIN_SUBJECTS` |
+| `API_KEY_DIGESTS`, `API_KEY_DIGEST_TENANTS`, `API_KEY_DIGEST_ROLES` | **Go API only** (secret; the Python API does not read them). The digest form of `API_KEYS` / `API_KEY_TENANTS` / `API_KEY_ROLES`: `API_KEY_DIGESTS` is a JSON list whose elements are `sha256:` followed by the 64 lower-case hex characters of a key's SHA-256, and the two maps give each element its tenant and its role. The Go API accepts a key configured in either form. A digest entry never takes the default tenant or `DEFAULT_ROLE`: it needs an entry in **both** maps. The Go API refuses to start on an element in any other spelling, an element listed twice, an element missing from either map, a map entry for a digest that is not listed, or a key present in both forms with a different tenant or role; the message names the key by fingerprint (`sha256:` + 16 hex) or the element by position. `ragstack-ctl key mint` and `tenant create` write both forms and `key revoke` removes both. **A key removed by hand must be removed from all six settings**, or the Go API keeps accepting it. Default empty: a tenant without them behaves as before |
 | `ADMIN_SUBJECTS` | **bearer** subjects that are admin by operator fiat, as `issuer:subject` strings (a colon-free entry is refused at startup: it would name an API-key tenant — use `API_KEY_ROLES`). The break-glass admin source: checked first, no store read, works on an empty users table, survives a store outage, and no database write can revoke it. Only the count is logged |
 | `ADMIN_ROLE_CACHE_TTL_SECONDS` | how long the bearer path memoizes the stored `users.role` (default **30**, capped at **300**, `0` disables). **This TTL is the demotion lag** — a revoked admin keeps admin for that long per worker; the granting process flushes its own cache. The lookup **fails closed** (a store outage withholds elevation) |
 | `COLLECTION_STORE_BACKEND`, `COLLECTION_STORE_PATH` | collection registry (`memory` \| `json` \| `sqlite` \| `postgres`). **There is no `*_SQLITE_PATH` variant** — a wrong name silently falls back to a *relative* default that resolves against the working directory, so two servers in one checkout share one registry. `REQUIRE_DURABLE_BACKENDS=true` refuses a relative path |
@@ -1984,6 +2325,17 @@ Key environment variables (see `python/ragstack/config.py` for the full set):
 | `WORKSPACE_URL`, `WORKSPACE_TIMEOUT` | the BV-BRC Workspace JSON-RPC endpoint the API writes a user's collection folder (`/<user>/home/.ragstack/collections/<id>/`) and uploaded sources to, and the per-request bound in seconds (default **60**). Every call carries the **caller's** token — there is no service identity — and bytes go to Shock at the upload-node URL the Workspace returns, so no Shock endpoint is configured (#356) |
 | `GRAPH_MAX_TRIPLES_PER_COLLECTION`, `GRAPH_EXTRACTION_JOBS_PER_OWNER`, `GRAPH_EXTRACTION_MAX_FAILED_FRACTION` | the graph leg's budgets (#350, #291's siblings): one collection's graph may hold at most **200,000** triples (checked once per extraction by the load tool with one live count; a load that would cross it is refused whole — job error `graph_cap_exceeded`, nothing loaded, nothing archived; `0` disables); one owner may have **1** extraction in flight (a second `POST /v1/collections/{id}/graph` is `429` + `Retry-After`; admins exempt — but a *collection* never has more than one in flight, whoever calls); and the share of a version's attempted chunks whose LLM call may fail (default **0.5**) before the extract step refuses the run as an outage — exit 1, retryable, nothing archived — so an outage never becomes a delivered empty leg |
 | `GRAPH_EXTRACT_CONCURRENCY`, `GRAPH_EXTRACT_CWL`, `GRAPH_EXTRACT_WORKFLOW_NAME`, `GRAPH_EXTRACT_INPUTS_JSON` | how the extraction runs on the engine: LLM calls in flight per job (default **8**), the absolute path of `graph-extract.cwl` (empty = the repo copy), the name it registers under, and a JSON object merged over the static workflow inputs — the LLM endpoint/model and the graph store URI default to `LLM_ENDPOINT` / `LLM_MODEL` / `NEO4J_URI` *as the worker sees them*, so override them here when the worker's view differs. Neo4j credentials are never inputs: the worker reads `NEO4J_USER` / `NEO4J_PASSWORD` from its own environment; the LLM API key, if any, from its `OPENAI_API_KEY` |
+
+### Qdrant search depth (`QDRANT_SEARCH_HNSW_EF`)
+
+`hnsw_ef` is how many candidates Qdrant's HNSW graph search keeps while it walks the graph: higher finds more of the
+true nearest neighbours at the cost of latency. Measured on the GenSLM collections (1 M vectors, float16, HNSW
+`m=16` / `ef_construct=100`), recall@10 against exact search was 0.960 at Qdrant's default, 0.967 at 128,
+0.978 at 256 and 0.987 at 512, with median search latency 3.1 / 3.3 / 4.4 / 6.2 ms. It is a pure query-time
+knob — no reindex, no change to stored data — so it can be raised or reverted with an API restart. It is
+tenant-wide (no per-collection or per-request override) and does not touch quantization search params.
+The offline tools under `python/scripts` (`search.py`, `scripts/eval/*`) do not read it: an offline evaluation
+against a tenant that sets it measures Qdrant's default depth unless the tool sets its own.
 
 ---
 
@@ -2036,7 +2388,7 @@ request produced, and the `Reference:` a user reads off an error screen; see
 | `204` | deleted: a document, a share, a group, a group member, a service-account state change, an unregistered collection, a grading batch |
 | `400` | a `filters` value outside the [supported grammar](#value-grammar-471) on `POST /v1/query` / `POST /v1/retrieve` (an object such as `{"gte": 2025}`, a float, `null`, a nested list, a boolean inside a list, a list mixing strings and integers, or a string for the integer field `year`); a malformed `?cursor=` on `GET /v1/documents` (generic on purpose — the supplied value is never reflected back); a `filters` key `GET /v1/chunks` refuses while `context_window > 0`; an invalid chunk config or a non-embedding model on `POST /v1/collections`; a `permission: owner` share; a group form (`@public`, `@group:`) as an ownership-transfer `subject`; a colon-free subject on `PATCH …/role`; both an API key and an `Authorization` credential in one request; a non-Workspace `source` under `INGEST_BACKEND=gowe`; a restore without a bearer credential |
 | `401` | missing, unknown or invalid credential; a disabled service account's key; or `POST /v1/collections/{id}/graph` reached with an API-key or keyless principal — the submission is made *as the user*, so there is no identity to submit with. Note the deliberate asymmetry with `POST /v1/collections/{id}/restore`, which answers **400** in that same situation: the credential there is valid and authenticated, it merely carries no Workspace token |
-| `403` | authenticated but not permitted — an admin-only route or build-spec override without the role; writing or deleting a collection you don't own (only when you *can* read it; otherwise `404`); or, on an ingest that **omitted `collection`**, `no collection accepts your uploads: name a collection you own explicitly in 'collection', or create your own (POST /v1/collections)` — which names no id |
+| `403` | authenticated but not permitted — an admin-only route or build-spec override without the role; `POST /v1/ingest` with a server-side path `source` without the admin role (`INGEST_BACKEND=local`); writing or deleting a collection you don't own (only when you *can* read it; otherwise `404`); or, on an ingest that **omitted `collection`**, `no collection accepts your uploads: name a collection you own explicitly in 'collection', or create your own (POST /v1/collections)` — which names no id |
 | `404` | collection not found **or** not readable by the caller (the two are deliberately indistinguishable, so access can't be probed); an unknown share/group/job/model id; or, on any implicit-target route, `no collection is accessible to this caller` — which also names no id, and is the same state as `default: ""` from `GET /v1/collections` |
 | `409` | one of the busiest codes here, and always a **state** conflict, never a permission one: a duplicate active share grant, or one to the current owner; an ownership transfer replayed (it is not idempotent) or one with no active owner row; a `lost` collection; a colliding collection spec, the reserved id `default`, or residual ACL state under the id; the owner quota (`MAX_COLLECTIONS_PER_OWNER`) — the one **object** `detail`; a service-account subject that already exists as a **human** account; revoking the last stored admin of a deployment with no other admin source; deleting the built-in `public` group or revoking an active owner row; the graph/purge/unregister lifecycle guards; a grading batch's status refusing a write (a verdict after adjudication, an adjudication or export while `open`, a replayed adjudicate) |
 | `413` | the JSON body exceeds `max_json_body_bytes` (default 1 MB) on `POST /v1/ingest`, `POST /v1/collections` or `POST /v1/collections/{id}/shares`; or `POST /v1/ingest/upload` breaks a bound — a file over `max_document_bytes`, more than `max_upload_files` files, or files totalling more than `max_upload_bytes_per_request` (#202) |

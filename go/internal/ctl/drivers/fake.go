@@ -1001,6 +1001,35 @@ func (p *FakeProc) SetParent(pid, ppid int) {
 	p.parents[pid] = ppid
 }
 
+// instancePortOf reads the port an instance spec makes its service bind, by
+// the spelling render.StoreArgv / render.APIInstanceArgv give each kind.
+func instancePortOf(spec jobs.InstanceSpec) (int, bool) {
+	switch {
+	case strings.HasPrefix(spec.Name, "api-"):
+		return portFromArgs(spec.Args)
+	case strings.HasPrefix(spec.Name, "qdrant-"):
+		n, err := strconv.Atoi(spec.Env["QDRANT__SERVICE__HTTP_PORT"])
+		return n, err == nil
+	case strings.HasPrefix(spec.Name, "elasticsearch-"):
+		return prefixedPortFromArgs(spec.Args, "-Ehttp.port=")
+	case strings.HasPrefix(spec.Name, "postgres-"):
+		return prefixedPortFromArgs(spec.Args, "port=")
+	}
+	return 0, false
+}
+
+// prefixedPortFromArgs reads the first `<prefix><n>` argument.
+func prefixedPortFromArgs(args []string, prefix string) (int, bool) {
+	for _, a := range args {
+		if v, ok := strings.CutPrefix(a, prefix); ok {
+			if n, err := strconv.Atoi(v); err == nil {
+				return n, true
+			}
+		}
+	}
+	return 0, false
+}
+
 // portFromArgs reads the `--port <n>` an api command line carries.
 func portFromArgs(args []string) (int, bool) {
 	for i, a := range args {
@@ -1233,14 +1262,19 @@ func (i *FakeInstances) Run(_ context.Context, spec jobs.InstanceSpec) error {
 	// uvicorn argument), exactly as a spawned API's is: reading it there means
 	// a test never states twice which port the tenant is on. A port the
 	// fixture already bound for the name (BindInstancePort) wins.
-	if strings.HasPrefix(spec.Name, "api-") {
-		if _, bound := i.ports[spec.Name]; !bound {
-			if port, ok := portFromArgs(spec.Args); ok {
-				if i.ports == nil {
-					i.ports = map[string]int{}
-				}
-				i.ports[spec.Name] = port
+	//
+	// A STORE instance's port is on its spec too (render.StoreArgv): qdrant's
+	// in QDRANT__SERVICE__HTTP_PORT, elasticsearch's as `-Ehttp.port=<n>`,
+	// postgres's as `-c port=<n>`. Reading it there is what lets a tenant
+	// created AFTER the driver set was built — every `tenant create` a
+	// `serve --fake-drivers` daemon runs — start stores that answer, now that
+	// a store start waits for its port (#770).
+	if _, bound := i.ports[spec.Name]; !bound {
+		if port, ok := instancePortOf(spec); ok {
+			if i.ports == nil {
+				i.ports = map[string]int{}
 			}
+			i.ports[spec.Name] = port
 		}
 	}
 	// apptainer's own refusal, modelled exactly: a name that is taken is an

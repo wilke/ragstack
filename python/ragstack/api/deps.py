@@ -28,7 +28,7 @@ from ragstack.api.collections import (
     CollectionSpec,
 )
 from ragstack.api.lifecycle import LifecycleGate, reset_lifecycle_gate, set_lifecycle_gate
-from ragstack.api.model_registry import ModelEntry, ModelRegistry
+from ragstack.api.model_registry import ModelEntry, ModelRegistry, RegistryError
 from ragstack.api.security import ROLE_ADMIN, Principal, resolve_principal
 from ragstack.collection_store import (
     CollectionStore,
@@ -36,7 +36,19 @@ from ragstack.collection_store import (
     make_collection_store,
     seed_from_json,
 )
-from ragstack.config import LEGACY_CHUNK_METHOD, settings
+from ragstack.config import (
+    LEGACY_CHUNK_METHOD,
+    LEGACY_VECTOR_DATATYPE,
+    QDRANT_VECTOR_DATATYPES,
+    settings,
+)
+from ragstack.embed_input import (
+    EmbedInputPolicy,
+    canonical_extra_body,
+    resolve_policy,
+    role_identity,
+    set_role_fields,
+)
 from ragstack.embed_pool import make_pooled_embedder
 from ragstack.embedders import BatchingEmbedder, make_embedder
 from ragstack.grading.store import make_grading_store
@@ -81,7 +93,13 @@ from ragstack.rewriting.rewriters import (
     MultiQueryRewriter,
     PassthroughRewriter,
 )
-from ragstack.scoring.scorers import RRFScorer, SidecarReranker
+from ragstack.scoring.scorers import (
+    ChainReranker,
+    CircuitBreaker,
+    RRFScorer,
+    SidecarReranker,
+    VllmReranker,
+)
 from ragstack.store_routing import es_url_for, qdrant_url_for
 from ragstack.stores import InMemoryGraphStore, InMemoryTextIndex, InMemoryVectorStore
 from ragstack.stores.errors import VectorDimMismatch
@@ -137,11 +155,16 @@ def _derived_collection_name() -> str:
         if settings.collection_name_include_chunk
         else None
     )
+    # #1061: the tenant's role prefixes / query extra body are part of the
+    # default collection's identity like the model is: setting one re-points
+    # the derived name at a new store (embedded under them) instead of mixing
+    # vector spaces in the old one. None set = the name is unchanged.
     return collection_name(
         settings.qdrant_collection,
         settings.embedding_model,
         settings.embedding_model_dim,
         chunk=chunk,
+        embed=role_identity(resolve_policy(settings).role_fields()) or None,
     )
 
 
@@ -167,6 +190,7 @@ def write_ingest_manifest(
             chunk_overlap=settings.chunk_overlap,
             corpus=source, chunk_count=chunk_count,
             enrichment=enrichment,
+            embedding=resolve_policy(settings).role_fields(),
         )
         write_manifest(settings.collection_manifest_dir, manifest)
     except Exception:  # noqa: BLE001 — provenance must never fail an ingest
@@ -214,6 +238,12 @@ def _build_vector_store():
             upsert_concurrency=settings.qdrant_upsert_concurrency,
             upsert_max_bytes=settings.qdrant_upsert_max_bytes,
             postmortem_probe=settings.qdrant_postmortem_probe,
+            vector_datatype=settings.qdrant_vector_datatype,
+            # The settings-derived default collection has no registry row, so
+            # its type is never recorded: the setting is a fallback here, and a
+            # pre-existing collection of another type is an INFO, not a warning.
+            vector_datatype_explicit=False,
+            search_hnsw_ef=settings.qdrant_search_hnsw_ef,
         )
 
     if settings.require_durable_backends:
@@ -231,16 +261,33 @@ class _CommonEmbedderKwargs(TypedDict):
     http: httpx.AsyncClient
     model: str | None
     api_key: str | None
+    extra_body: dict[str, Any]
 
 
-def _make_embedder(http: httpx.AsyncClient, *, api: str, model: str, urls: list[str]):
+def _make_embedder(
+    http: httpx.AsyncClient,
+    *,
+    api: str,
+    model: str,
+    urls: list[str],
+    policy: EmbedInputPolicy | None = None,
+):
     """Build a BatchingEmbedder over ``urls`` for the given api/model — the shared
-    core of both the default embedder and each registry collection's embedder."""
+    core of both the default embedder and each registry collection's embedder.
+
+    ``policy`` is the backend's input policy (extra body, normalisation, length
+    guard — :mod:`ragstack.embed_input`); ``None`` = the tenant settings. The
+    extra body goes to every endpoint client (single or pooled); the policy
+    itself rides on the returned embedder (``input_policy``), which is where the
+    routes and the ingest pipeline read the guard from."""
+    if policy is None:
+        policy = resolve_policy(settings)
     common: _CommonEmbedderKwargs = {
         "api": api,
         "http": http,
         "model": model or None,
         "api_key": settings.openai_api_key or None,
+        "extra_body": dict(policy.extra_body),
     }
     if len(urls) > 1:
         base = make_pooled_embedder(
@@ -257,6 +304,7 @@ def _make_embedder(http: httpx.AsyncClient, *, api: str, model: str, urls: list[
         max_batch_items=settings.embedding_max_batch_items,
         max_batch_tokens=settings.embedding_max_batch_tokens,
         chars_per_token=settings.embedding_chars_per_token,
+        input_policy=policy,
     )
 
 
@@ -283,18 +331,24 @@ async def probe_tenant_count(store: Any, tenants: list[str]) -> int | None:
 def _build_embedder(http: httpx.AsyncClient):
     """The default embedder from top-level settings (single-collection path)."""
     return _make_embedder(http, api=settings.embedding_api,
-                          model=settings.embedding_model, urls=embedding_urls())
+                          model=settings.embedding_model, urls=embedding_urls(),
+                          policy=resolve_policy(settings))
 
 
 def _default_emb_signature() -> tuple:
+    """The settings-derived backend's identity — same shape as
+    ``CollectionSpec.emb_signature`` (which a spec's is compared against), so it
+    carries the tenant's input policy (extra body as canonical JSON, ops, guard)."""
     eps = tuple(sorted(settings.embedding_endpoints)) or (settings.embedding_sidecar_url,)
-    return (settings.embedding_api, settings.embedding_model, eps, str(settings.embedding_model_dim))
+    return (settings.embedding_api, settings.embedding_model, eps,
+            str(settings.embedding_model_dim), resolve_policy(settings).signature())
 
 
 def _materialize_config_manifest(
     collection: str, *, model: str, dim: int, api: str, endpoints: list[str],
     chunk_method: str, chunk_size: int | None, chunk_overlap: int | None,
     chunk_params: dict[str, Any] | None = None,
+    embedding: dict[str, Any] | None = None,
 ) -> None:
     """Write a source='config' manifest for a registry collection that has none,
     so pre-existing corpora (ingested before manifests, or out-of-band) still
@@ -321,16 +375,18 @@ def _materialize_config_manifest(
         collection=collection, model=model, dim=dim, embedding_api=api,
         embedding_endpoints=endpoints, chunk_method=chunk_method, chunk_size=chunk_size,
         chunk_overlap=chunk_overlap, chunk_params=params,
-        spec_hash=spec_hash(model or "", dim, desc),
+        spec_hash=spec_hash(model or "", dim, desc, role_identity(embedding)),
         ragstack_version=ragstack_version(),
         source="config",
+        embedding=set_role_fields(embedding),
     ))
 
 
 def _embedder_for_spec(http: httpx.AsyncClient, spec: CollectionSpec) -> Any:
     """The embedder a spec needs (fan-out endpoints or the single sidecar URL)."""
     urls = spec.embedding_endpoints or [spec.embedding_sidecar_url or settings.embedding_sidecar_url]
-    return _make_embedder(http, api=spec.embedding_api, model=spec.embedding_model, urls=urls)
+    return _make_embedder(http, api=spec.embedding_api, model=spec.embedding_model, urls=urls,
+                          policy=resolve_policy(settings, spec))
 
 
 def _hybrid_retriever(
@@ -364,6 +420,7 @@ def _vector_store_for(
     *,
     dim: int,
     memory_vector_stores: dict[str, InMemoryVectorStore] | None = None,
+    vector_datatype: str | None = None,
 ) -> Any:
     """The vector store bound to one physical ``collection`` — the per-collection
     twin of :func:`_build_vector_store`, and the ONLY place a non-default
@@ -382,6 +439,11 @@ def _vector_store_for(
     ``qdrant`` → a ``QdrantVectorStore`` at the collection's routed URL, built
     exactly as before (no fallback to memory: a misconfigured production must
     still fail loudly, at ``ensure_collection`` or the first write).
+    ``vector_datatype`` is the registry entry's recorded storage type (#1059);
+    ``None`` (a row that records none, i.e. from before the field) falls back
+    to :data:`LEGACY_VECTOR_DATATYPE` (``float32``), never to
+    ``QDRANT_VECTOR_DATATYPE``. It decides the type only when this store
+    CREATES the collection, and is what the mismatch warning compares against.
 
     ``memory`` → one ``InMemoryVectorStore`` PER PHYSICAL COLLECTION, looked up
     in ``memory_vector_stores`` (``app.state.memory_vector_stores``, created at
@@ -409,6 +471,19 @@ def _vector_store_for(
             # though batch size/concurrency still are not (#445): registry and
             # user-created collections must honour a lowered server limit (#177).
             upsert_max_bytes=settings.qdrant_upsert_max_bytes,
+            # #1059: the type a collection created here (POST /v1/collections,
+            # a registry entry at startup) gets: the entry's recorded type, else
+            # float32 — a row that records none predates the field, and every
+            # such collection was created float32, so a re-create (after an
+            # eviction or a loss) must not silently become the float16 tenant
+            # default. An existing collection is unchanged.
+            vector_datatype=vector_datatype or LEGACY_VECTOR_DATATYPE,
+            # Explicit only when the row recorded it; a NULL row's fallback that
+            # differs from the stored type is logged at INFO, and the startup
+            # loop then records the stored type on the row (backfill).
+            vector_datatype_explicit=vector_datatype is not None,
+            # Query-time search depth: every collection's searches honour it.
+            search_hnsw_ef=settings.qdrant_search_hnsw_ef,
         )
 
     if settings.require_durable_backends:
@@ -435,6 +510,54 @@ def _vector_store_for(
     return store
 
 
+#: Registry ids whose missing ``vector_datatype`` this process has already
+#: tried to backfill (#1059): at most one registry write per row per process,
+#: whether it succeeded or not.
+_vector_datatype_backfill_tried: set[str] = set()
+
+
+async def backfill_vector_datatype(store: Any, entry: CollectionEntry) -> str | None:
+    """Record on ``entry``'s registry row the type its Qdrant collection
+    actually stores, when the row records none (#1059). Returns the recorded
+    type, else ``None``.
+
+    Such a row is from before the field existed. ``build_collection_entry``
+    has just ensured its store with the legacy fallback (float32, created only
+    if the collection was missing), so ``stored_vector_datatype`` is what
+    Qdrant holds either way; once recorded, a later re-create (restore after
+    eviction, a GoWe loader) uses exactly that type, and the listing shows it.
+
+    Best-effort: a failed or refused write is logged at WARNING and never
+    raised — it must not stop startup. Only the API writes here; loaders never
+    write the registry. A type ragstack does not create (uint8) is left
+    unrecorded."""
+    if entry.vector_datatype is not None or entry.id in _vector_datatype_backfill_tried:
+        return None
+    stored = getattr(entry.vector_store, "stored_vector_datatype", None)
+    if stored not in QDRANT_VECTOR_DATATYPES:
+        return None
+    setter = getattr(store, "set_vector_datatype", None)
+    if setter is None:
+        return None
+    _vector_datatype_backfill_tried.add(entry.id)
+    try:
+        ok = await setter(entry.id, stored)
+    except Exception as e:  # noqa: BLE001 — best-effort; the next start retries
+        log.warning(
+            "collection %r: recording its stored vector type %s in the registry "
+            "failed (%s); the row still records none — a re-create would use "
+            "%s. Retried at the next API start.",
+            entry.id, stored, e, LEGACY_VECTOR_DATATYPE,
+        )
+        return None
+    if not ok:
+        # Inline/unset JSON registry (nothing to persist) or a row that went
+        # away meanwhile: nothing to record, nothing wrong.
+        return None
+    entry.vector_datatype = stored
+    return stored
+
+
 async def build_collection_entry(
     http: httpx.AsyncClient,
     *,
@@ -456,8 +579,10 @@ async def build_collection_entry(
     emb = embedder if embedder is not None else _embedder_for_spec(http, spec)
     vs = _vector_store_for(
         spec.collection,
-        dim=spec.embedding_model_dim,
+        # #1061: the stored vector size (embedding_output_dim when set).
+        dim=spec.vector_dim(),
         memory_vector_stores=memory_vector_stores,
+        vector_datatype=spec.vector_datatype,
     )
     ti = _build_text_index_for(spec.es_index())
     # Best-effort readiness — a collection that isn't reachable yet shouldn't abort
@@ -493,6 +618,8 @@ async def build_collection_entry(
             or ([spec.embedding_sidecar_url] if spec.embedding_sidecar_url else [])
         ),
         owner=spec.owner,
+        input_policy=resolve_policy(settings, spec),
+        vector_datatype=spec.vector_datatype,
     )
 
 
@@ -765,7 +892,12 @@ def _embed_bridge_for(app_state: Any, entry: CollectionEntry) -> SyncEmbedBridge
         # (a spec with neither `embedding_endpoints` nor `embedding_sidecar_url`);
         # the collection's own endpoints always win.
         urls = list(entry.embedding_endpoints) or embedding_urls()
-        bridge = SyncEmbedBridge(lambda http: _make_embedder(http, api=api, model=model, urls=urls))
+        # The collection's own input policy (extra body / normalisation): the
+        # boundary-detection embedder must send what the storing one sends.
+        policy = entry.input_policy or resolve_policy(settings)
+        bridge = SyncEmbedBridge(
+            lambda http: _make_embedder(http, api=api, model=model, urls=urls, policy=policy)
+        )
         bridges[entry.id] = bridge
     return bridge
 
@@ -777,6 +909,20 @@ def _embed_fn_for(app_state: Any, entry: CollectionEntry) -> Any:
     if not needs_embed_fn(method):
         return None
     return _embed_bridge_for(app_state, entry)
+
+
+def warn_ignored_sidecar_extra_body() -> None:
+    """EMBEDDING_API=sidecar with EMBEDDING_EXTRA_BODY set: the sidecar's
+    ``/embed`` cannot carry extra fields, so the value is ignored (the effective
+    extra body is ``{}``, :func:`ragstack.embed_input.resolve_policy`). One
+    ERROR at startup instead of a refused boot."""
+    if settings.embedding_api == "sidecar" and settings.embedding_extra_body:
+        log.error(
+            "EMBEDDING_EXTRA_BODY=%s is IGNORED: EMBEDDING_API=sidecar cannot carry extra "
+            "request fields. Nothing extra is sent (GET /v1/config shows {}). Use "
+            "EMBEDDING_API=openai or unset EMBEDDING_EXTRA_BODY.",
+            canonical_extra_body(settings.embedding_extra_body),
+        )
 
 
 def _warn_missing_structure_backend() -> None:
@@ -870,6 +1016,7 @@ def write_ingest_manifest_for(
             chunk_overlap=entry.chunk_overlap, chunk_params=entry.chunk_params,
             corpus=source, chunk_count=chunk_count,
             enrichment=enrichment,
+            embedding=_entry_role_fields(entry),
         )
         write_manifest(settings.collection_manifest_dir, manifest)
     except Exception:  # noqa: BLE001 — provenance must never fail an ingest
@@ -897,6 +1044,13 @@ class BuildSpecMismatch(Exception):
             f"new collection instead of mixing specs (set COLLECTION_SPEC_GUARD=false to "
             f"override)."
         )
+
+
+def _entry_role_fields(entry: CollectionEntry) -> dict[str, Any]:
+    """The role fields (#1061) ``entry`` embeds with: its policy's (``None`` —
+    a test double, or a duck-typed entry without the attribute — is the
+    tenant's)."""
+    return (getattr(entry, "input_policy", None) or resolve_policy(settings)).role_fields()
 
 
 def _differs(field: str, recorded: Any, requested: Any) -> str | None:
@@ -942,6 +1096,16 @@ def check_ingest_build_spec(entry: CollectionEntry) -> None:
             _differs("chunk_params", recorded.chunk_params, entry.chunk_params),
         ) if d is not None
     ]
+    # #1061: the role fields are compared STRICTLY (absent = none, not "not
+    # stated"): a manifest written before they existed records none, and so
+    # does every collection that cannot have them, so the two agree; a
+    # difference means the registry entry was edited under an existing store.
+    role = _entry_role_fields(entry)
+    if dict(recorded.embedding or {}) != role:
+        diffs.append(
+            f"embedding role fields={dict(recorded.embedding or {})!r} but this ingest "
+            f"would use {role!r}"
+        )
     if not diffs:
         return
     requested = spec_hash(
@@ -950,6 +1114,7 @@ def check_ingest_build_spec(entry: CollectionEntry) -> None:
             entry.chunk_method, entry.chunk_size, entry.chunk_overlap,
             entry.chunk_params or None,
         ),
+        role_identity(role),
     )
     raise BuildSpecMismatch(entry.id, entry.collection, diffs, recorded.spec_hash, requested)
 
@@ -964,6 +1129,7 @@ def materialize_config_manifest_for_spec(spec: CollectionSpec) -> None:
         or ([spec.embedding_sidecar_url] if spec.embedding_sidecar_url else []),
         chunk_method=spec.chunk_method, chunk_size=spec.chunk_size,
         chunk_overlap=spec.chunk_overlap, chunk_params=spec.chunk_params,
+        embedding=spec.role_fields(),
     )
 
 
@@ -1020,12 +1186,15 @@ async def _build_collection_registry(
         embedder=default_embedder,
         embedding_api=settings.embedding_api,
         embedding_endpoints=list(embedding_urls()),
+        input_policy=resolve_policy(settings),
     )
 
     # Specs FIRST, so we can tell whether one already claims the physical store
     # the settings-derived entry would serve.
-    specs = await (store or JsonFileCollectionStore(settings)).list_specs()
+    registry_store: Any = store or JsonFileCollectionStore(settings)
+    specs = await registry_store.list_specs()
     entries: list[CollectionEntry] = []
+    backfilled: dict[str, str] = {}
 
     # Reuse the default embedder for specs that share its backend signature.
     emb_cache: dict[tuple, Any] = {_default_emb_signature(): default_embedder}
@@ -1070,17 +1239,20 @@ async def _build_collection_registry(
                     "leaves the same bytes readable through the other."
                 )
             seen_physical[leg] = spec.id
-        sig = spec.emb_signature()
+        sig = spec.emb_signature(settings)
         emb = emb_cache.get(sig)
         if emb is None:
             emb = _embedder_for_spec(http, spec)
             emb_cache[sig] = emb
-        entries.append(
-            await build_collection_entry(
-                http, graph_store=graph_store, spec=spec, embedder=emb,
-                memory_vector_stores=memory_vector_stores,
-            )
+        entry = await build_collection_entry(
+            http, graph_store=graph_store, spec=spec, embedder=emb,
+            memory_vector_stores=memory_vector_stores,
         )
+        entries.append(entry)
+        # #1059: a row that records no type gets the type Qdrant stores.
+        recorded = await backfill_vector_datatype(registry_store, entry)
+        if recorded is not None:
+            backfilled[entry.id] = recorded
         # Materialized BEFORE the derived entry's manifest below, deliberately:
         # manifests are keyed by PHYSICAL collection, and
         # `_materialize_config_manifest` early-returns when one already exists.
@@ -1088,6 +1260,17 @@ async def _build_collection_registry(
         # spec's real build spec was never recorded and the ADR-0002 409 guard was
         # armed with a value describing a different entry (#273).
         materialize_config_manifest_for_spec(spec)
+    if backfilled:
+        by_type: dict[str, int] = {}
+        for dt in backfilled.values():
+            by_type[dt] = by_type.get(dt, 0) + 1
+        log.info(
+            "collection registry: recorded the stored Qdrant vector type on %d "
+            "row(s) that recorded none (%s): %s",
+            len(backfilled),
+            ", ".join(f"{dt}={n}" for dt, n in sorted(by_type.items())),
+            ", ".join(f"{cid}={dt}" for cid, dt in backfilled.items()),
+        )
 
     # THE #275 FIX. Access control is asserted at the collection (ADR-0003), so
     # two registry ids over one physical store are two INDEPENDENT ACLs over one
@@ -1127,6 +1310,7 @@ async def _build_collection_registry(
             api=settings.embedding_api, endpoints=settings.embedding_endpoints,
             chunk_method=settings.unrecorded_chunk_method(), chunk_size=settings.chunk_size,
             chunk_overlap=settings.chunk_overlap,
+            embedding=resolve_policy(settings).role_fields(),
         )
     else:
         log.info(
@@ -1506,19 +1690,78 @@ def _build_rewriters(llm: OpenAILLM | None) -> dict[str, QueryRewriter]:
     return rewriters
 
 
-def _build_reranker(http: httpx.AsyncClient) -> SidecarReranker | None:
-    """The cross-encoder reranker (sidecar HTTP client), or None when disabled.
+def _build_reranker(
+    http: httpx.AsyncClient,
+) -> SidecarReranker | VllmReranker | ChainReranker | None:
+    """The configured default reranker, or None when disabled.
 
-    Opt-in via ``rerank_enabled``; an unreachable sidecar is *not* fatal here —
+    Opt-in via ``rerank_enabled``; an unreachable reranker is *not* fatal here —
     the query path catches rerank failures and falls back to the fused order, so
-    a reranker outage degrades quality rather than availability."""
+    a reranker outage degrades quality rather than availability.
+
+    ``RERANKER_PROVIDER=sidecar`` (default): the crossencoder sidecar, exactly
+    as before the setting existed. ``vllm``: a :class:`VllmReranker` at
+    ``RERANKER_BASE_URL`` asking for ``RERANKER_MODEL``, wrapped in a
+    :class:`ChainReranker` whose fallback is the sidecar (expected to serve
+    ``RERANKER_FALLBACK_MODEL``) — or the bare client with
+    ``RERANKER_FALLBACK=none``. Only this configured default is a chain: a
+    hot-swapped or per-request registry reranker is a single client
+    (:func:`_reranker_from_entry`)."""
     if not settings.rerank_enabled:
         return None
-    log.info("reranker enabled: %s @ %s", settings.reranker_model, settings.crossencoder_sidecar_url)
-    return SidecarReranker(
+    if settings.reranker_provider != "vllm":
+        log.info(
+            "reranker enabled: %s @ %s", settings.reranker_model, settings.crossencoder_sidecar_url
+        )
+        return SidecarReranker(
+            base_url=settings.crossencoder_sidecar_url,
+            http=http,
+            include_symbol_glossary=settings.rerank_include_symbol_glossary,
+            model=settings.reranker_model,
+        )
+    if not settings.reranker_api_key:
+        log.warning(
+            "RERANKER_API_KEY is unset: the vllm reranker at %s is called without an "
+            "Authorization header (fine for a router without auth; a keyed router answers 401)",
+            settings.reranker_base_url,
+        )
+    primary = VllmReranker(
+        base_url=settings.reranker_base_url,
+        http=http,
+        model=settings.reranker_model,
+        api_key=settings.reranker_api_key or None,
+        timeout=settings.reranker_timeout,
+        include_symbol_glossary=settings.rerank_include_symbol_glossary,
+    )
+    if settings.reranker_fallback == "none":
+        log.info(
+            "reranker enabled: vllm %s @ %s, no fallback (RERANKER_FALLBACK=none)",
+            settings.reranker_model, settings.reranker_base_url,
+        )
+        return primary
+    fallback = SidecarReranker(
         base_url=settings.crossencoder_sidecar_url,
         http=http,
         include_symbol_glossary=settings.rerank_include_symbol_glossary,
+        model=settings.reranker_fallback_model,
+    )
+    log.info(
+        "reranker enabled: vllm %s @ %s, fallback %s @ %s, breaker %d failures / %gs",
+        settings.reranker_model, settings.reranker_base_url,
+        settings.reranker_fallback_model, settings.crossencoder_sidecar_url,
+        settings.reranker_breaker_threshold, settings.reranker_breaker_cooldown,
+    )
+    return ChainReranker(
+        primary,
+        fallback,
+        primary_id=settings.reranker_model,
+        fallback_id=settings.reranker_fallback_model,
+        breaker=CircuitBreaker(
+            settings.reranker_breaker_threshold,
+            settings.reranker_breaker_cooldown,
+            name=f"{settings.reranker_model} @ {settings.reranker_base_url}",
+        ),
+        strict_max_wait=settings.reranker_strict_max_wait,
     )
 
 
@@ -1534,13 +1777,44 @@ def _llm_from_entry(entry: Any, http: httpx.AsyncClient) -> OpenAILLM:
     )
 
 
-def _reranker_from_entry(entry: Any, http: httpx.AsyncClient) -> SidecarReranker:
-    # A registered reranker (hot swap or per-request override) reads the
-    # glossary under the same setting as the default one.
+def _reranker_from_entry(
+    entry: Any, http: httpx.AsyncClient
+) -> SidecarReranker | VllmReranker:
+    """The reranker client a registered entry describes (hot swap or
+    per-request override), dispatched on ``entry.provider``: ``vllm`` → vLLM's
+    ``/v1/rerank`` (e.g. through the model router) with ``entry.model``;
+    anything else → the crossencoder sidecar's ``/rerank``, as before. Both
+    read the glossary under the same setting as the default reranker.
+
+    The vllm key is ``settings.reranker_api_key`` — never ``entry.params``,
+    because the registry is served by ``GET /v1/admin/models/registry``. An
+    entry without a model is refused by ``ModelRegistry._validate``; the
+    ``RegistryError`` here catches one that bypassed it (a hand-edited
+    registry file is loaded without validation).
+
+    Always ONE client, never a :class:`ChainReranker`: choosing a registry
+    reranker is an operator's explicit choice, so it is not silently replaced
+    by the sidecar when it fails (the request degrades to the fused order and
+    says so). ``model`` is the entry's served model id, else its id — what a
+    response it reranked echoes as ``reranker_model``."""
+    if getattr(entry, "provider", None) == "vllm":
+        if not (entry.model or "").strip():
+            raise RegistryError(
+                f"model {entry.id!r}: a vllm reranker needs 'model' (the served model id)"
+            )
+        return VllmReranker(
+            base_url=entry.base_urls[0],
+            http=http,
+            model=entry.model,
+            api_key=settings.reranker_api_key or None,
+            timeout=settings.reranker_timeout,
+            include_symbol_glossary=settings.rerank_include_symbol_glossary,
+        )
     return SidecarReranker(
         base_url=entry.base_urls[0],
         http=http,
         include_symbol_glossary=settings.rerank_include_symbol_glossary,
+        model=(getattr(entry, "model", "") or "").strip() or getattr(entry, "id", None),
     )
 
 
@@ -1548,7 +1822,8 @@ def apply_assignment(app: Any, task: str, entry: ModelEntry | None) -> None:
     """Rebuild and atomically swap the ``app.state`` singleton for a hot-swappable
     task (llm / reranker). ``entry`` is a ``ModelEntry`` to apply, or ``None`` to
     revert the task to its settings-configured default (which may itself be None →
-    the task disabled). Attribute assignment is atomic in CPython; in-flight
+    the task disabled; for the reranker with ``RERANKER_PROVIDER=vllm`` it is the
+    configured chain, with a fresh breaker). Attribute assignment is atomic in CPython; in-flight
     requests already captured the prior object via Depends, so the swap needs no
     lock.
 
@@ -1601,9 +1876,10 @@ def build_generator_for(
 
 def build_reranker_for(
     registry: ModelRegistry, http: httpx.AsyncClient, model_id: str
-) -> SidecarReranker:
+) -> SidecarReranker | VllmReranker:
     """A one-off reranker for a per-request ``reranker`` override. Raises
-    ``RegistryError`` (unknown id → 404, non-reranker model → 400)."""
+    ``RegistryError`` (unknown id → 404, non-reranker model or a vllm entry
+    without a model → 400)."""
     entry = registry.resolve_assignment("reranker", model_id)
     assert entry is not None  # non-None model_id → resolve returns the entry or raises
     return _reranker_from_entry(entry, http)
@@ -2313,13 +2589,15 @@ async def lifespan(app: FastAPI):
         try:
             await vector_store.ensure_collection()
             log.info(
-                "qdrant collection ready: %s (vector_size=%d)",
+                "qdrant collection ready: %s (vector_size=%d, search_hnsw_ef=%s)",
                 getattr(
                     vector_store,
                     "_collection",
                     settings.qdrant_collection_explicit or settings.qdrant_collection,
                 ),
                 settings.embedding_model_dim,
+                # None = no search params sent; Qdrant's own default applies.
+                settings.qdrant_search_hnsw_ef or "qdrant-default",
             )
         except VectorDimMismatch:
             # Fatal misconfiguration — refuse to start rather than write mixed
@@ -2381,6 +2659,7 @@ async def lifespan(app: FastAPI):
         structure_metadata=structure_metadata_enabled(settings.structure_metadata),
     )
     _warn_missing_structure_backend()
+    warn_ignored_sidecar_extra_body()
 
     job_store = make_job_store(
         settings.job_store_backend, settings.job_store_path, settings.postgres_dsn
@@ -2628,7 +2907,9 @@ async def lifespan(app: FastAPI):
     # deploy would silently rerank with a different model than config advertises.
     # Probe /health at startup and warn loudly on a mismatch (don't fail — the
     # sidecar may still be warming up).
-    if app.state.reranker is not None:
+    if app.state.reranker is not None and settings.reranker_provider == "vllm":
+        await _check_vllm_reranker_at_startup(app.state.reranker, http_client)
+    elif app.state.reranker is not None:
         try:
             resp = await http_client.get(
                 f"{settings.crossencoder_sidecar_url.rstrip('/')}/health", timeout=5.0
@@ -2832,6 +3113,50 @@ def get_workspace(request: Request) -> WorkspaceClient:
 
 def get_model_registry(request: Request) -> ModelRegistry:
     return request.app.state.model_registry
+
+
+async def _check_vllm_reranker_at_startup(reranker: Any, http: httpx.AsyncClient) -> None:
+    """Startup check for ``RERANKER_PROVIDER=vllm``. Never fatal.
+
+    One readiness call to the primary (``VllmReranker.ready``: is the model
+    RUNNING behind the router) and one log line saying so; then — when the
+    chain has the sidecar fallback — the sidecar's ``/health`` model compared
+    with ``RERANKER_FALLBACK_MODEL``, as the sidecar provider's check does
+    with ``RERANKER_MODEL``. A persisted registry assignment may have replaced
+    the chain already; whatever is wired is what gets checked."""
+    primary = getattr(reranker, "primary", reranker)
+    ready = getattr(primary, "ready", None)
+    if callable(ready):
+        try:
+            result = await ready()
+            log.info(
+                "reranker primary %s: %s @ %s%s",
+                "ready" if result.ready else "not ready",
+                getattr(primary, "model", "?"),
+                getattr(primary, "base_url", "?"),
+                "" if result.ready else f" ({result.detail})",
+            )
+        except Exception as e:  # ready() does not raise; belt and braces
+            log.warning("could not check the reranker primary at startup: %s", e)
+    fallback = getattr(reranker, "fallback", None)
+    base = getattr(fallback, "base_url", None)
+    if fallback is None or not base:
+        return
+    try:
+        resp = await http.get(f"{base.rstrip('/')}/health", timeout=5.0)
+        actual = resp.json().get("model")
+        if actual and actual != settings.reranker_fallback_model:
+            log.warning(
+                "reranker fallback model mismatch: sidecar loaded %r but "
+                "RERANKER_FALLBACK_MODEL is %r — fallback scores will not reflect the "
+                "advertised model",
+                actual,
+                settings.reranker_fallback_model,
+            )
+        else:
+            log.info("reranker fallback model confirmed: %s", actual)
+    except Exception as e:
+        log.warning("could not verify the reranker fallback model at startup: %s", e)
 
 
 def get_http_client(request: Request) -> httpx.AsyncClient:

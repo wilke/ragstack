@@ -1072,14 +1072,17 @@ func composeEnv(spec createSpec, tp paths.Tenant, secrets render.Secrets) (publi
 // setLedger writes the API_KEYS / API_KEY_TENANTS / API_KEY_ROLES triple for
 // every minted key. The three are one unit: a key in API_KEYS with no row in
 // API_KEY_ROLES is a key with the default role, which is not what anybody asked
-// for.
+// for. The same keys are written in digest form beside it (keydigests.go), so
+// a created tenant starts with both forms of every key.
 func setLedger(f *envfile.File, tenant string, keys []mintedKey) error {
 	values := make([]string, 0, len(keys))
 	tenants := map[string]string{}
 	roles := map[string]string{}
+	entries := make([]ledgerEntry, 0, len(keys))
 	for _, k := range keys {
 		values = append(values, k.Value)
 		tenants[k.Value], roles[k.Value] = tenant, k.Role
+		entries = append(entries, ledgerEntry{Key: k.Value, Tenant: tenant, Role: k.Role})
 	}
 	if err := setJSON(f, keyAPIKeys, values); err != nil {
 		return err
@@ -1087,7 +1090,14 @@ func setLedger(f *envfile.File, tenant string, keys []mintedKey) error {
 	if err := setJSON(f, keyAPITenant, tenants); err != nil {
 		return err
 	}
-	return setJSON(f, keyAPIRoles, roles)
+	if err := setJSON(f, keyAPIRoles, roles); err != nil {
+		return err
+	}
+	// A new file: the digest form is exactly these keys, nothing inherited.
+	for _, k := range digestLedgerKeys {
+		f.Unset(k)
+	}
+	return addKeyDigests(f, entries...)
 }
 
 // renderProvision is new-tenant.sh's render_provision, byte-compatible in the
@@ -1237,6 +1247,9 @@ func secretRefsFor(spec createSpec) []registry.SecretRef {
 		{Key: keyAPIKeys, File: "secrets.env"},
 		{Key: keyAPITenant, File: "secrets.env"},
 		{Key: keyAPIRoles, File: "secrets.env"},
+		{Key: keyAPIDigests, File: "secrets.env"},
+		{Key: keyAPIDigestTenants, File: "secrets.env"},
+		{Key: keyAPIDigestRoles, File: "secrets.env"},
 	}
 	if spec.postgresLocal() {
 		refs = append(refs,

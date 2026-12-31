@@ -1,0 +1,1 @@
+{"jobs":[{"job_id":"3f6b1c2e9a7d4e0f","status":"failed","source":"/data/in/a.pdf","error":"loader: bad xref","chunks":0,"items":{"pending":0,"completed":0,"failed":1},"warnings":[]},{"job_id":"aa11bb22cc33dd44","status":"completed","source":"upload","error":"","chunks":310,"items":{"pending":0,"completed":3,"failed":0},"warnings":["note"]}]}

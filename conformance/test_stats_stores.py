@@ -18,14 +18,6 @@ from conftest import skip_no_credential
 pytestmark = pytest.mark.asyncio
 
 
-@pytest.fixture(autouse=True)
-def _python_only(impl: str) -> None:
-    # These read endpoints are Python-first in phase 1; the Go scaffold registers
-    # no route, so it returns 404 (not 501) — skip rather than fail its run.
-    if impl != "python":
-        pytest.skip("/v1/stats/stores is python-only in phase 1")
-
-
 def _build_resolver(schemas: dict[str, dict]) -> jsonschema.RefResolver:
     store = {s.get("$id", name): s for name, s in schemas.items()}
     return jsonschema.RefResolver.from_schema({}, store=store)

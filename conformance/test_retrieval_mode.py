@@ -3,7 +3,7 @@
 `retrieval_mode` (hybrid | vector | bm25) is a contract field both impls must
 accept. `bm25` needs no embedding, so it's the fast, infra-independent acceptance
 check; the dense modes are bounded + skip-on-timeout. Invalid-value → 422 is
-python-first (the Go scaffold accepts any string and ignores it).
+asserted on both.
 """
 from __future__ import annotations
 
@@ -55,9 +55,7 @@ async def test_query_accepts_retrieval_mode(client: httpx.AsyncClient) -> None:
     assert resp.status_code == 200, resp.text
 
 
-async def test_invalid_mode_is_422(client: httpx.AsyncClient, impl: str) -> None:
-    if impl != "python":
-        pytest.skip("enum validation is python-first (Go accepts any string, ignores it)")
+async def test_invalid_mode_is_422(client: httpx.AsyncClient) -> None:
     resp = await client.post(
         "/v1/retrieve", json={"query": "x", "retrieval_mode": "nonsense"}, headers=_headers(), timeout=15.0
     )
