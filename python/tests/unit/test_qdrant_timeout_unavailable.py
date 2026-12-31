@@ -96,3 +96,18 @@ def test_settings_default_and_wiring():
 
     src = inspect.getsource(deps)
     assert src.count("timeout=settings.qdrant_timeout") == 2
+
+
+@pytest.mark.asyncio
+async def test_store_503_detail_names_store_and_kind_only():
+    """The 503 body is composed from the store name, operation, collection id
+    and kind; the store's own sentence (endpoint, client text, timeout knob)
+    stays for the log."""
+    from ragstack.api.main import store_unavailable_detail
+
+    exc = ResponseHandlingException(httpx.ReadTimeout("timed out"))
+    with pytest.raises(StoreUnavailable) as ei:
+        await _store(exc).search([0.1, 0.2], top_k=3)
+    detail = store_unavailable_detail(ei.value, "sfr_tok256")
+    assert detail == 'qdrant unavailable: qdrant search on "sfr_tok256" failed: timeout'
+    assert store_unavailable_detail(ei.value, None) == "qdrant unavailable: qdrant search failed: timeout"

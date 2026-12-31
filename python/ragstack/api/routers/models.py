@@ -2,8 +2,14 @@
 
 Included under the ``require_role(ROLE_ADMIN)`` group in ``api/main.py``, so —
 like ``/health/deep`` — the whole surface is admin-only *by construction*. That
-gate is load-bearing: the responses carry internal endpoint URLs (GPU hostnames,
-tunnel ports) and backend error text, which must never reach a non-admin.
+gate is load-bearing: the responses name internal endpoints (GPU hostnames,
+tunnel ports), which must never reach a non-admin. Even here an endpoint is
+shown in its public form only (``scheme://host[:port]/path``, never userinfo
+or a query), a failure is described by the server's own words (class and
+status, see :func:`~ragstack.observability.fallbacks.degraded_reason`), and
+text taken from an upstream answer passes
+:func:`~ragstack.observability.redact.upstream_text`. The full error goes to
+the server log.
 
 Two endpoints, split by cost so the dashboard can poll one cheaply and trigger
 the other explicitly:
@@ -29,6 +35,8 @@ from pydantic import BaseModel, Field
 from ragstack.api.deps import embedding_urls
 from ragstack.config import settings
 from ragstack.embedders import embed_as
+from ragstack.observability.fallbacks import degraded_reason, rate_limited
+from ragstack.observability.redact import public_url, upstream_text
 
 log = logging.getLogger(__name__)
 
@@ -81,21 +89,29 @@ class ModelsStatusResponse(BaseModel):
 
 async def _probe(http: httpx.AsyncClient, base: str, path: str) -> EndpointStatus:
     """Cheap liveness GET. Reachable = the server answered without a transport
-    error and didn't 5xx. A 404 still counts as reachable (the host is up)."""
+    error and didn't 5xx. A 404 still counts as reachable (the host is up).
+
+    ``url`` is the endpoint's public form; a transport error is reported as
+    its class and the server's fixed text, and logged in full."""
     url = base.rstrip("/") + path
+    shown = public_url(base)
     start = perf_counter()
     try:
         r = await http.get(url, timeout=4.0)
         latency = round((perf_counter() - start) * 1000, 1)
         if r.status_code >= 500:
-            return EndpointStatus(url=base, reachable=False, latency_ms=latency,
+            return EndpointStatus(url=shown, reachable=False, latency_ms=latency,
                                   detail=f"HTTP {r.status_code}")
         detail = None if r.status_code < 400 else f"HTTP {r.status_code}"
-        return EndpointStatus(url=base, reachable=True, latency_ms=latency, detail=detail)
+        return EndpointStatus(url=shown, reachable=True, latency_ms=latency, detail=detail)
     except Exception as e:  # transport error — host/tunnel down
         latency = round((perf_counter() - start) * 1000, 1)
-        return EndpointStatus(url=base, reachable=False, latency_ms=latency,
-                              detail=f"{type(e).__name__}: {e}")
+        rate_limited.warning(
+            log, f"stats.models.probe:{base}", "model status probe of %s failed: %s: %s",
+            url, type(e).__name__, e,
+        )
+        return EndpointStatus(url=shown, reachable=False, latency_ms=latency,
+                              detail=degraded_reason(e))
 
 
 def _embedding_urls() -> list[str]:
@@ -128,9 +144,9 @@ async def stats_models(request: Request) -> ModelsStatusResponse:
     ))
     # Overlay the pool's live in-flight/health view onto each probed endpoint.
     load = _pool_load(request.app.state.embedder)
-    for ep in emb_probes:
-        if ep.url.rstrip("/") in load:
-            ep.in_flight, ep.pool_healthy = load[ep.url.rstrip("/")]
+    for raw, ep in zip(emb_urls, emb_probes, strict=True):
+        if raw.rstrip("/") in load:
+            ep.in_flight, ep.pool_healthy = load[raw.rstrip("/")]
     out.append(ModelStatus(
         role="embedding",
         model=settings.embedding_model,
@@ -185,8 +201,9 @@ async def _reranker_status(http: httpx.AsyncClient, reranker: Any) -> ModelStatu
     start = perf_counter()
     r = await primary.ready()
     endpoints = [EndpointStatus(
-        url=desc.get("base_url") or "", reachable=r.ready,
-        latency_ms=round((perf_counter() - start) * 1000, 1), detail=r.detail,
+        url=public_url(str(desc.get("base_url") or "")), reachable=r.ready,
+        latency_ms=round((perf_counter() - start) * 1000, 1),
+        detail=upstream_text(r.detail) if r.detail else r.detail,
     )]
     fallback = getattr(reranker, "fallback", None)
     fb_base = getattr(fallback, "base_url", None)
@@ -230,8 +247,9 @@ async def _bench_embedding(embedder: Any, batch: int) -> BenchResult:
     try:
         await embed_as(embedder, texts, role="passage")
     except Exception as e:
+        log.warning("embedding benchmark failed: %s: %s", type(e).__name__, e)
         return BenchResult(model=settings.embedding_model, ok=False,
-                           detail=f"{type(e).__name__}: {e}")
+                           detail=degraded_reason(e))
     secs = perf_counter() - start
     return BenchResult(
         model=settings.embedding_model, ok=True, seconds=round(secs, 3),
@@ -247,8 +265,9 @@ async def _bench_llm(generator: Any, max_tokens: int) -> BenchResult:
     try:
         answer = await generator.llm.complete_text(_LLM_PROMPT, max_tokens=max_tokens)
     except Exception as e:
+        log.warning("llm benchmark failed: %s: %s", type(e).__name__, e)
         return BenchResult(model=settings.llm_model, ok=False,
-                           detail=f"{type(e).__name__}: {e}")
+                           detail=degraded_reason(e))
     secs = perf_counter() - start
     out_tok = _est_tokens(answer)
     return BenchResult(

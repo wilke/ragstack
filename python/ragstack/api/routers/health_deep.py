@@ -2,10 +2,25 @@
 
 Included under the ``require_role(ROLE_ADMIN)`` group in ``api/main.py``, so the
 whole surface is admin-only *by construction* — a wiring slip can't expose it.
-That gate is load-bearing: each check's ``detail`` carries backend
-identity/error text (hostnames, driver versions, exception messages), which must
-never reach a non-admin. There is deliberately no non-admin "shallow-but-detailed"
-variant; ``GET /health`` stays the coarse public liveness probe.
+That gate is load-bearing: each check's ``detail`` names backends and
+endpoints (hostnames, ports), which must never reach a non-admin. There is
+deliberately no non-admin "shallow-but-detailed" variant; ``GET /health`` stays
+the coarse public liveness probe.
+
+What a ``detail`` may say, even to an admin:
+
+* an endpoint in its public form only (``scheme://host[:port]/path``: never
+  userinfo, a query or a fragment — :func:`~ragstack.observability.redact.public_url`);
+* a failed store probe as a fixed classification — backend, exception class,
+  failure kind (``timeout`` / ``unreachable`` / ``error``) — never the
+  exception's text;
+* a transport failure of a dependency probe in the server's own words
+  (:func:`~ragstack.observability.fallbacks.degraded_reason`);
+* text taken from a dependency's answer only after
+  :func:`~ragstack.observability.redact.upstream_text` (printable, every
+  configured credential replaced, URLs reduced, bounded).
+
+The full error goes to the server log.
 
 Two kinds of check (#751):
 
@@ -32,6 +47,7 @@ not a failure. Nothing here provisions anything.
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from time import perf_counter
 from typing import Any
@@ -57,6 +73,17 @@ from ragstack.observability.dependencies import (
     Verdict,
     dependency_health,
 )
+from ragstack.observability.fallbacks import degraded_reason, rate_limited
+from ragstack.observability.redact import public_url, upstream_text
+from ragstack.stores.errors import (
+    KIND_ERROR,
+    KIND_TIMEOUT,
+    KIND_UNREACHABLE,
+    STORE_FAILURE_KINDS,
+    StoreUnavailable,
+)
+
+log = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -77,15 +104,42 @@ class DeepHealthResponse(BaseModel):
     checks: list[DeepCheck]
 
 
+def store_failure_kind(exc: BaseException) -> str:
+    """The failure kind of a store probe's exception: one of
+    ``STORE_FAILURE_KINDS``, read from the exception's type, never its text."""
+    if isinstance(exc, StoreUnavailable) and exc.kind in STORE_FAILURE_KINDS:
+        return exc.kind
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if isinstance(cur, (TimeoutError, httpx.TimeoutException)):
+            return KIND_TIMEOUT
+        if isinstance(cur, (httpx.ConnectError, ConnectionError)):
+            return KIND_UNREACHABLE
+        cur = cur.__cause__ or cur.__context__
+    return KIND_ERROR
+
+
+def store_failure_detail(backend: str, exc: BaseException) -> str:
+    """``<backend>: <ExceptionClass>: <kind>`` — the fixed classification a
+    failed store probe reports."""
+    return f"{backend}: {type(exc).__name__}: {store_failure_kind(exc)}"
+
+
 async def _probe(name: str, backend: str, op: Callable[[], Awaitable[Any]]) -> DeepCheck:
-    """Run a store liveness ``op`` and time it. Admin-only endpoint, so
-    ``detail`` may carry backend identity/error text."""
+    """Run a store liveness ``op`` and time it. A failure is reported as
+    :func:`store_failure_detail`; the exception itself goes to the log."""
     start = perf_counter()
     try:
         await op()
         ok, detail = True, backend
-    except Exception as e:  # surface the backend error (admin-only)
-        ok, detail = False, f"{backend}: {type(e).__name__}: {e}"
+    except Exception as e:
+        rate_limited.warning(
+            log, f"health.deep.{name}", "deep health: %s probe (%s) failed: %s: %s",
+            name, backend, type(e).__name__, e,
+        )
+        ok, detail = False, store_failure_detail(backend, e)
     latency_ms = round((perf_counter() - start) * 1000, 2)
     return DeepCheck(
         name=name, ok=ok, state=STATE_OK if ok else STATE_DOWN, detail=detail,
@@ -104,8 +158,13 @@ def _disabled(name: str, why: str) -> DeepCheck:
     return DeepCheck(name=name, ok=True, state=STATE_DISABLED, detail=why)
 
 
+#: Bound on a verdict's detail as shown: a chain's readiness line names two
+#: endpoints and the breaker, so it is allowed more than one upstream string.
+VERDICT_DETAIL_MAX_CHARS = 400
+
+
 def _from_verdict(v: Verdict) -> DeepCheck:
-    detail = v.detail
+    detail = upstream_text(v.detail, max_chars=VERDICT_DETAIL_MAX_CHARS) if v.detail else v.detail
     if v.source == "request" and detail:
         # Say WHICH side learned it: "the last real rerank failed" is a
         # different fact from "the probe failed".
@@ -115,7 +174,10 @@ def _from_verdict(v: Verdict) -> DeepCheck:
 
 def _ready_verdict(url: str, resp: httpx.Response) -> tuple[str, str]:
     """Map a sidecar ``/ready`` answer (#760: 200 ok / 503 ``fail``|``loading``)
-    or an OpenAI-style ``/v1/models`` answer onto a state."""
+    or an OpenAI-style ``/v1/models`` answer onto a state. ``url`` is shown in
+    its public form; every string read from the answer passes
+    :func:`upstream_text`."""
+    url = public_url(url)
     code = resp.status_code
     try:
         body = resp.json()
@@ -125,12 +187,12 @@ def _ready_verdict(url: str, resp: httpx.Response) -> tuple[str, str]:
         body = {}
     if 200 <= code < 300:
         model = body.get("model")
-        return STATE_OK, f"{url}: {model}" if model else f"{url}: HTTP {code}"
+        return STATE_OK, f"{url}: {upstream_text(model)}" if model else f"{url}: HTTP {code}"
     status = body.get("status")
     if code == 503 and status == "loading":
         return STATE_DEGRADED, f"{url}: loading (model not ready yet)"
     if code == 503 and status == "fail":
-        what = ": ".join(str(body[k]) for k in ("error", "detail") if body.get(k))
+        what = ": ".join(upstream_text(body[k]) for k in ("error", "detail") if body.get(k))
         return STATE_DOWN, f"{url}: fail: {what or 'no detail'}"
     return STATE_DOWN, f"{url}: HTTP {code}"
 
@@ -138,12 +200,20 @@ def _ready_verdict(url: str, resp: httpx.Response) -> tuple[str, str]:
 def _http_check(
     http: httpx.AsyncClient, url: str, *, api_key: str | None = None
 ) -> Callable[[], Awaitable[tuple[str, str]]]:
-    """A bounded GET of ``url`` as a dependency-health probe op. Transport
-    errors raise and become ``down`` with the exception class."""
+    """A bounded GET of ``url`` as a dependency-health probe op. A transport
+    error is ``down``, described as the endpoint's public form and
+    :func:`degraded_reason`; the full error goes to the log."""
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else None
 
     async def op() -> tuple[str, str]:
-        resp = await http.get(url, headers=headers, timeout=PROBE_TIMEOUT_S)
+        try:
+            resp = await http.get(url, headers=headers, timeout=PROBE_TIMEOUT_S)
+        except Exception as e:
+            rate_limited.warning(
+                log, f"health.deep.http:{url}", "deep health: GET %s failed: %s: %s",
+                url, type(e).__name__, e,
+            )
+            return STATE_DOWN, f"{public_url(url)}: {degraded_reason(e)}"
         return _ready_verdict(url, resp)
 
     return op
@@ -163,11 +233,16 @@ def _in_process(name: str, what: str) -> DeepCheck:
 
 def describe_reranker(desc: dict[str, Any]) -> str:
     """One admin-facing line from a reranker's ``describe()``: provider,
-    primary model and base URL, fallback model, breaker state, timeout and
-    whether a key is set — never the key."""
-    parts = [f"provider={desc.get('provider', '?')}", f"model={desc.get('model')} @ {desc.get('base_url')}"]
+    primary model and base URL (public form), fallback model, breaker state,
+    timeout and whether a key is set — never the key."""
+
+    def where(key: str) -> str:
+        value = desc.get(key)
+        return public_url(value) if isinstance(value, str) else str(value)
+
+    parts = [f"provider={desc.get('provider', '?')}", f"model={desc.get('model')} @ {where('base_url')}"]
     if "fallback_model" in desc:
-        parts.append(f"fallback={desc['fallback_model']} @ {desc.get('fallback_base_url')}")
+        parts.append(f"fallback={desc['fallback_model']} @ {where('fallback_base_url')}")
         parts.append(
             f"breaker={desc.get('breaker')} ({desc.get('breaker_threshold')} failures / "
             f"{desc.get('breaker_cooldown')}s)"
@@ -187,7 +262,14 @@ def _ready_op(reranker: Any) -> Callable[[], Awaitable[tuple[str, str]]]:
     primary or the fallback is, and which)."""
 
     async def op() -> tuple[str, str]:
-        r = await reranker.ready()
+        try:
+            r = await reranker.ready()
+        except Exception as e:
+            rate_limited.warning(
+                log, "health.deep.reranker.ready", "deep health: reranker ready() failed: %s: %s",
+                type(e).__name__, e,
+            )
+            return STATE_DOWN, degraded_reason(e)
         if not r.ready:
             return STATE_DOWN, r.detail
         return (STATE_DEGRADED if r.degraded else STATE_OK), r.detail
