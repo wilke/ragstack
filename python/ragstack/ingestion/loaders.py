@@ -154,6 +154,35 @@ def confine_to_root(source: str, root: str | Path | None) -> Path:
     return path
 
 
+class UploadStagingError(LoaderError):
+    """A by-reference source names something in the upload staging tree."""
+
+
+#: The directory under the ingest root that ``POST /v1/ingest/upload`` stages
+#: into, one sub-directory per job. It belongs to the upload jobs alone.
+UPLOAD_STAGING_DIRNAME = "uploads"
+
+
+def upload_staging_root(root: str | Path) -> Path:
+    """``{root}/uploads`` — where upload jobs stage their files (not resolved)."""
+    return Path(root) / UPLOAD_STAGING_DIRNAME
+
+
+def confine_path_source(source: str, root: str | Path | None) -> Path:
+    """:func:`confine_to_root` for a by-reference (server-path) source, which
+    additionally may not name anything in the upload staging tree: staged files
+    belong to the upload job that wrote them and are never a path-ingest source
+    (GHSA-62h2-c8fv-hj87). Both sides are resolved, so a link that leads into
+    the staging tree is refused like the tree itself. With no ``root`` there is
+    no staging tree and this is ``confine_to_root``."""
+    path = confine_to_root(source, root)
+    if root is not None:
+        staging = upload_staging_root(root).resolve()
+        if path == staging or path.is_relative_to(staging):
+            raise UploadStagingError("source is inside the upload staging area")
+    return path
+
+
 class TextFileLoader:
     """Load plain-text or Markdown files from disk, as raw text.
 

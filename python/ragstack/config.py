@@ -3,9 +3,69 @@ from __future__ import annotations
 
 import json
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
-from pydantic import Field, PrivateAttr, field_validator
+from pydantic import Field, PrivateAttr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode
+
+from ragstack.embed_input import MAX_INPUT_CHARS_LIMIT
+
+#: Accepted values of ``QDRANT_VECTOR_DATATYPE`` (#1059), default first. Kept
+#: dependency-free (plain strings, not qdrant-client's ``Datatype``) so config
+#: imports without the ``vector`` extra. uint8 is deliberately absent: it needs
+#: uint8-valued vectors, which no ragstack embedder produces.
+QDRANT_VECTOR_DATATYPES: tuple[str, ...] = ("float32", "float16")
+
+#: The storage type of every Qdrant collection created before a registry row
+#: recorded one (#1059). A row whose ``vector_datatype`` is NULL is re-created
+#: with THIS type (never the tenant's ``QDRANT_VECTOR_DATATYPE``), so an evicted
+#: or lost legacy collection does not come back float16 by accident.
+LEGACY_VECTOR_DATATYPE = "float32"
+
+#: Upper bound of ``QDRANT_SEARCH_HNSW_EF``. Qdrant itself has no hard cap; the
+#: bound is ours, so a typo (an extra digit) cannot make every query crawl.
+QDRANT_SEARCH_HNSW_EF_MAX = 4096
+
+
+def url_allowed(url: str, allowlist: list[str]) -> bool:
+    """Whether ``url`` passes the ``MODEL_URL_ALLOWLIST`` SSRF gate.
+
+    The one rule for every URL the server is configured to *call* through the
+    model machinery: registry entries (``ModelRegistry._url_allowed``) and the
+    configured default reranker (``RERANKER_BASE_URL``). Fail closed: with no
+    allowlist, nothing is permitted.
+
+    Match on parsed (scheme, host[, port]) rather than a raw string prefix: a
+    prefix check lets ``http://localhost.evil.com`` slip past an allowed
+    ``http://localhost`` prefix. An allowlist entry with no explicit port
+    permits any port on that host (so ``http://localhost`` allows
+    ``http://localhost:9005``); an entry that pins a port requires a match."""
+    if not allowlist:
+        return False
+    try:
+        u = urlsplit(url)
+        if not u.scheme or not u.hostname:
+            return False
+        u_port = u.port
+        for prefix in allowlist:
+            p = urlsplit(prefix)
+            if u.scheme != p.scheme or u.hostname != p.hostname:
+                continue
+            if p.port is not None and u_port != p.port:
+                continue
+            return True
+    except ValueError:
+        # Malformed URL / out-of-range port → reject.
+        return False
+    return False
+
+
+#: ``RERANKER_PROVIDER`` values: ``sidecar`` (the crossencoder sidecar, the
+#: behaviour before the setting existed) or ``vllm`` (vLLM's ``/v1/rerank``,
+#: e.g. the model router, with the sidecar as fallback).
+RERANKER_PROVIDERS = ("sidecar", "vllm")
+#: ``RERANKER_FALLBACK`` values (read only with provider ``vllm``).
+RERANKER_FALLBACKS = ("sidecar", "none")
 
 
 def _split_list_env(value: object) -> object:
@@ -34,6 +94,11 @@ _DEFAULT_CHUNK_METHOD = "fixed_token"
 class Settings(BaseSettings):
     # LLM / Embeddings
     openai_api_key: str = ""
+    # Bearer key for a registered `vllm` reranker (the model router's
+    # /v1/rerank). A secret: kept here, never in a registry entry or its params
+    # (GET /v1/admin/models/registry returns those). Empty → no Authorization
+    # header.
+    reranker_api_key: str = ""
     embedding_model: str = "text-embedding-3-small"
     llm_model: str = "gpt-4o-mini"  # must name the model the llm_endpoint serves
     # OpenAI-compatible chat endpoint for answer generation (e.g. vLLM serving
@@ -93,6 +158,52 @@ class Settings(BaseSettings):
         # every point in a request of its own.
         if value <= 0:
             raise ValueError(f"qdrant_upsert_max_bytes must be > 0, got {value}")
+        return value
+    # DEFAULT storage type of the vectors in a new Qdrant collection (#1059):
+    # float16 (default: half the vector storage and page cache; the embedders in
+    # use compute in half precision — GenSLM bf16, SFR float16, Nemotron bf16 —
+    # so it loses nothing for them) | float32 (the opt-out, Qdrant's own
+    # default). POST /v1/collections records the resolved type per collection;
+    # this value applies directly to the default collection and to registry rows
+    # that record none. Applies at creation only — an existing collection keeps
+    # its type (Qdrant cannot convert in place; switching means re-create and
+    # reload), and a difference is logged, never refused. uint8 is deliberately
+    # not offered: it needs uint8-valued vectors.
+    qdrant_vector_datatype: str = "float16"
+
+    @field_validator("qdrant_vector_datatype")
+    @classmethod
+    def _validate_qdrant_vector_datatype(cls, value: str) -> str:
+        # Case-insensitive; normalised to the lower-case spelling Qdrant uses.
+        normalised = value.strip().lower()
+        if normalised not in QDRANT_VECTOR_DATATYPES:
+            raise ValueError(
+                f"QDRANT_VECTOR_DATATYPE={value!r} is not one of "
+                f"{'|'.join(QDRANT_VECTOR_DATATYPES)}"
+            )
+        return normalised
+    # Query-time HNSW search depth (`hnsw_ef`) sent with every vector search.
+    # Unset (default, or an empty string) = no search params on the request, so
+    # Qdrant's own default applies — exactly the behaviour before the setting
+    # existed. Higher buys recall for latency; it changes nothing stored and
+    # needs no reindex. Integer 1..QDRANT_SEARCH_HNSW_EF_MAX.
+    qdrant_search_hnsw_ef: int | None = None
+
+    @field_validator("qdrant_search_hnsw_ef", mode="before")
+    @classmethod
+    def _empty_qdrant_search_hnsw_ef_is_unset(cls, value: Any) -> Any:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("qdrant_search_hnsw_ef")
+    @classmethod
+    def _validate_qdrant_search_hnsw_ef(cls, value: int | None) -> int | None:
+        if value is not None and not 1 <= value <= QDRANT_SEARCH_HNSW_EF_MAX:
+            raise ValueError(
+                f"QDRANT_SEARCH_HNSW_EF={value} must be an integer in "
+                f"1..{QDRANT_SEARCH_HNSW_EF_MAX} (unset = Qdrant's default)"
+            )
         return value
     # Explicit Qdrant collection override. When set (env QDRANT_COLLECTION_EXPLICIT),
     # the API serves this literal collection name verbatim instead of deriving one
@@ -374,6 +485,112 @@ class Settings(BaseSettings):
     # embedding_model_dim is the vector dimension; defaults to BGE-base.
     # When embedding_api == "openai", set embedding_model to the OpenAI/vLLM model name.
     embedding_model_dim: int = 768
+    # Extra JSON fields merged into every OpenAI-style /v1/embeddings request
+    # body (ragstack/embed_input.py). For an embedding service that requires a
+    # field the OpenAI API does not have; ragstack does not interpret it.
+    # `model` and `input` are refused (the client sets them and always wins),
+    # as are non-JSON values, NaN/inf, credential-like keys (the value is shown
+    # by GET /v1/config) and more than 4 KiB of JSON. With
+    # EMBEDDING_API=sidecar it is IGNORED (one ERROR at startup; the effective
+    # value is {}). A collection's `embedding_extra_body` replaces it; a
+    # collection on another embedding api/model does not inherit it (nor the
+    # three settings below).
+    #   EMBEDDING_EXTRA_BODY='{"modality":"codon"}'
+    embedding_extra_body: Annotated[dict[str, Any], NoDecode] = Field(default_factory=dict)
+    # Normalisation of the text SENT to the embedder (never the stored chunk,
+    # the BM25 text or a response): `strip_whitespace` (remove ALL whitespace)
+    # and/or `uppercase`, applied in that order. Comma list or JSON array;
+    # empty (default) = unchanged. A collection's list replaces it.
+    embedding_input_normalize: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    # Input length guard: an input whose (normalised) text has more than this
+    # many non-whitespace characters is refused or warned about, per
+    # embedding_input_overflow (warn | refuse). ragstack never cuts the text; a
+    # service with a fixed input length does. 0 (default) = off.
+    embedding_max_input_chars: int = Field(default=0, ge=0, le=MAX_INPUT_CHARS_LIMIT)
+    embedding_input_overflow: str = "warn"
+    # Role-aware embedding (#1061), the tenant DEFAULTS of the per-collection
+    # fields of the same name. EMBEDDING_QUERY_PREFIX is prepended to a query
+    # before it is embedded, EMBEDDING_PASSAGE_PREFIX to each chunk at ingest
+    # (the stored text is unchanged), both at most 2,000 characters and sent
+    # verbatim; EMBEDDING_QUERY_EXTRA_BODY is merged over the extra body for
+    # query calls only (same rules as EMBEDDING_EXTRA_BODY). They apply to the
+    # settings-derived default collection and are RECORDED into a collection
+    # POST /v1/collections creates on the tenant's embedding api and model; an
+    # existing collection never picks up a later change (they are part of its
+    # identity, spec_hash). Refused together with QDRANT_COLLECTION_EXPLICIT
+    # (_refuse_role_defaults_with_explicit_collection). Default empty = today's behaviour. An env file
+    # drops a plain value's surrounding whitespace, so write a prefix that
+    # needs it as a JSON string: EMBEDDING_QUERY_PREFIX='"query: "'.
+    embedding_query_prefix: str = ""
+    embedding_passage_prefix: str = ""
+    embedding_query_extra_body: Annotated[dict[str, Any], NoDecode] = Field(
+        default_factory=dict)
+
+    @field_validator("embedding_query_prefix", "embedding_passage_prefix", mode="before")
+    @classmethod
+    def _validate_embedding_prefix(cls, value: object, info: Any) -> object:
+        from ragstack.embed_input import decode_prefix_setting, validate_prefix
+
+        return validate_prefix(decode_prefix_setting(value), info.field_name.upper())
+
+    @field_validator("embedding_query_extra_body", mode="before")
+    @classmethod
+    def _validate_embedding_query_extra_body(cls, value: object) -> object:
+        from ragstack.embed_input import validate_extra_body
+
+        try:
+            return validate_extra_body(value)
+        except ValueError as e:
+            raise ValueError(str(e).replace("embedding_extra_body",
+                                            "EMBEDDING_QUERY_EXTRA_BODY")) from None
+
+    @model_validator(mode="after")
+    def _refuse_role_defaults_with_explicit_collection(self) -> Settings:
+        """The tenant role defaults (#1061) re-point the DERIVED default
+        collection at a new store embedded under them; a pinned
+        ``QDRANT_COLLECTION_EXPLICIT`` keeps its name, so the defaults would
+        silently embed queries with a prefix against vectors stored without
+        one. Refused at load, so the API and every offline tool that reads
+        these settings fail the same way."""
+        if not self.qdrant_collection_explicit:
+            return self
+        role = [
+            name for name, value in (
+                ("EMBEDDING_QUERY_PREFIX", self.embedding_query_prefix),
+                ("EMBEDDING_PASSAGE_PREFIX", self.embedding_passage_prefix),
+                ("EMBEDDING_QUERY_EXTRA_BODY", self.embedding_query_extra_body),
+            ) if value
+        ]
+        if role:
+            raise ValueError(
+                f"{', '.join(role)} cannot be set together with QDRANT_COLLECTION_EXPLICIT="
+                f"{self.qdrant_collection_explicit!r}: the role defaults change how the "
+                "default collection is embedded, but a pinned collection keeps its "
+                "existing vectors. Unset them, or create a collection that sets its own "
+                "embedding_*_prefix fields (POST /v1/collections)."
+            )
+        return self
+
+    @field_validator("embedding_extra_body", mode="before")
+    @classmethod
+    def _validate_embedding_extra_body(cls, value: object) -> object:
+        from ragstack.embed_input import validate_extra_body
+
+        return validate_extra_body(value)
+
+    @field_validator("embedding_input_normalize", mode="before")
+    @classmethod
+    def _validate_embedding_input_normalize(cls, value: object) -> object:
+        from ragstack.embed_input import validate_normalize
+
+        return validate_normalize(value)
+
+    @field_validator("embedding_input_overflow", mode="before")
+    @classmethod
+    def _validate_embedding_input_overflow(cls, value: object) -> object:
+        from ragstack.embed_input import validate_overflow
+
+        return validate_overflow(value)
 
     # Ingestion: publisher profile driving scholarly-metadata enrichment (DOI
     # prefix, filename->DOI rule, front-matter name set). "asm" is the default,
@@ -1201,6 +1418,83 @@ class Settings(BaseSettings):
     # already, are scored with it.
     rerank_glossary_timeout: float = 2.0
     crossencoder_sidecar_url: str = "http://localhost:50052"
+    # Whole-call bound, in seconds, on one rerank through a registered `vllm`
+    # reranker (connect is bounded at 2 s on its own). The crossencoder
+    # sidecar client keeps its 120 s. On timeout the query degrades to the
+    # fused order.
+    reranker_timeout: float = Field(default=30.0, gt=0)
+    # Which client the DEFAULT reranker is (docs/model-registry.md, "Nemotron
+    # as the default reranker"):
+    #   sidecar (default)  the crossencoder sidecar at CROSSENCODER_SIDECAR_URL,
+    #                      byte for byte the behaviour before this setting.
+    #   vllm               vLLM's /v1/rerank at RERANKER_BASE_URL (the model
+    #                      router) asking for RERANKER_MODEL, chained to the
+    #                      sidecar per RERANKER_FALLBACK, then the fused order.
+    reranker_provider: str = "sidecar"
+    # Router base for provider vllm (e.g. http://mango.cels.anl.gov:8100).
+    # Required with vllm, and held to MODEL_URL_ALLOWLIST like a registry
+    # entry's base_urls. Executable surface in the ctl: CLI-only.
+    reranker_base_url: str = ""
+    # With provider vllm: `sidecar` chains to the crossencoder sidecar when the
+    # primary fails; `none` has no second reranker (straight to fused order).
+    reranker_fallback: str = "sidecar"
+    # The model the fallback sidecar is expected to serve: checked against the
+    # sidecar's /health at startup and echoed as `reranker_model` on a response
+    # the fallback reranked.
+    reranker_fallback_model: str = "BAAI/bge-reranker-v2-m3"
+    # Circuit breaker on the vllm primary: this many CONSECUTIVE failures open
+    # it (every failure counts, 429 included; a success resets). 0 disables it.
+    reranker_breaker_threshold: int = Field(default=3, ge=0)
+    # Seconds the breaker stays open (primary skipped, fallback answers) before
+    # one trial call goes to the primary.
+    reranker_breaker_cooldown: float = Field(default=60.0, ge=0, allow_inf_nan=False)
+    # Upper bound, seconds, on the total time a `rerank_required` request waits
+    # through the primary's 429/503 (Retry-After) before failing with 503.
+    reranker_strict_max_wait: float = Field(default=120.0, ge=0, allow_inf_nan=False)
+
+    @field_validator("reranker_provider", "reranker_fallback", mode="before")
+    @classmethod
+    def _lower_reranker_choice(cls, value: object) -> object:
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("reranker_provider")
+    @classmethod
+    def _validate_reranker_provider(cls, value: str) -> str:
+        if value not in RERANKER_PROVIDERS:
+            raise ValueError(
+                f"RERANKER_PROVIDER={value!r} is not one of {'|'.join(RERANKER_PROVIDERS)}"
+            )
+        return value
+
+    @field_validator("reranker_fallback")
+    @classmethod
+    def _validate_reranker_fallback(cls, value: str) -> str:
+        if value not in RERANKER_FALLBACKS:
+            raise ValueError(
+                f"RERANKER_FALLBACK={value!r} is not one of {'|'.join(RERANKER_FALLBACKS)}"
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _validate_vllm_reranker(self) -> Settings:
+        """Provider ``vllm`` needs a router base and a served model id, and the
+        base must pass the same allow-list a registry entry does. A missing
+        ``RERANKER_API_KEY`` is NOT an error here (a router without auth is
+        legal); ``api/deps.py`` warns about it at startup."""
+        if self.reranker_provider != "vllm":
+            return self
+        if not self.reranker_base_url.strip():
+            raise ValueError("RERANKER_PROVIDER=vllm requires RERANKER_BASE_URL (the router base)")
+        if not self.reranker_model.strip():
+            raise ValueError(
+                "RERANKER_PROVIDER=vllm requires RERANKER_MODEL (the served model id)"
+            )
+        if not url_allowed(self.reranker_base_url, self.model_url_allowlist):
+            raise ValueError(
+                f"RERANKER_BASE_URL {self.reranker_base_url!r} is not permitted by "
+                f"MODEL_URL_ALLOWLIST (configured prefixes: {self.model_url_allowlist or '<none>'})"
+            )
+        return self
 
     # Observability
     # Honoured since #427 — before that this was echoed by GET /v1/config and
@@ -1309,7 +1603,14 @@ class Settings(BaseSettings):
     # The worker group comes from `gowe_worker_group`.
     collection_restore_inputs_json: str = "{}"
 
-    model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+    # hide_input_in_errors: a model-level validator's error would otherwise
+    # print the head of the whole input dict — whose first fields are API keys
+    # — into the startup log.
+    model_config = {
+        "env_file": ".env",
+        "env_file_encoding": "utf-8",
+        "hide_input_in_errors": True,
+    }
 
 
 settings = Settings()

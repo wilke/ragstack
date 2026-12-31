@@ -113,6 +113,12 @@ func newFixtureSelftestRecipients(t *testing.T, supervisor, recipients string) (
 		Mirror:      filepath.Join(root, "repos", "ragstack.git"),
 		MountPoint:  "/rag",
 		Now:         now,
+		// The account the ctl "runs as", injected. Left empty it is the OS
+		// user running `go test`, and `create` refuses any account the
+		// registry's owner enum does not admit: green as wilke on coconut,
+		// refused as `runner` on a CI host. The selftest is the daemon's
+		// verb, so the fixture runs as the daemon's account.
+		Owner: string(model.OwnerSvc),
 		// A GREEN doctor, injected — except for `purge`. BuildEngine's
 		// default doctor reads THIS host's facts — real listeners, real
 		// /proc, real mounts — which is right for a daemon and meaningless

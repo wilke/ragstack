@@ -29,8 +29,12 @@ PY = REPO / "python"
 
 
 def _git(repo: Path, *args: str) -> str:
+    # -c: the user's own git config (tag.gpgsign / commit.gpgsign) must not decide
+    # whether a throwaway test repository can be tagged.
     return subprocess.run(
-        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
+        ["git", "-c", "tag.gpgsign=false", "-c", "commit.gpgsign=false",
+         "-C", str(repo), *args],
+        check=True, capture_output=True, text=True,
     ).stdout.strip()
 
 

@@ -46,7 +46,7 @@ from ragstack.restore import DEFAULT_CWL, CollectionRestorer, classify_failure
 from ragstack.retrieval.retriever import HybridRetriever
 from ragstack.stores import InMemoryTextIndex, InMemoryVectorStore
 from ragstack.workspace import WorkspaceNotFound, collection_folder, ws_uri
-from tests.api.conftest import SHARED_ID
+from tests.api.conftest import SHARED_ID, upload_text
 from tests.archive_support import chunk_version, tamper_manifest, tombstone_version
 
 pytestmark = pytest.mark.asyncio
@@ -348,10 +348,8 @@ async def test_ingest_into_a_dormant_collection_is_503_too(client, identity, wor
     await world["store"].set_state(CID, DORMANT)
     world["gate"].invalidate(CID)
     world["engine"].hold = True
-    doc = tmp_path / "doc.txt"
-    doc.write_text("hello")
-    resp = await client.post("/v1/ingest", json={"source": str(doc), "collection": CID},
-                             headers=_auth(ALICE_TOKEN))
+    # by upload: alice is a `user` (a server-path source takes the admin role)
+    resp = await upload_text(client, "hello", collection=CID, headers=_auth(ALICE_TOKEN))
     assert resp.status_code == 503, resp.text
     assert resp.headers["Retry-After"] == "30"
 

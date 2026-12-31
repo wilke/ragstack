@@ -1,0 +1,950 @@
+{
+ "schema": "sent1024s-h2h-frozen-inputs/1",
+ "status": "FROZEN 2026-12-09: every pin computed 2026-12-09 from the pre-freeze steps P1 to P4 (in-image census, sentinel pass on scratch collections, read-only live reads); nothing is null; the owner's freeze statement pins this file by sha256 in the tag message (PREREG §9)",
+ "cost_order": "B",
+ "hb_role": "qualifier",
+ "owner_decisions": {
+  "date": "2026-12-08",
+  "Q1_hb_role": "qualifier",
+  "Q2_min_piece": 256,
+  "Q3_S": "rebuilt; the h2h's S collection re-retrieved as S-prev",
+  "Q4_budget_match": "k* with the nominal ten-deep figure printed beside it",
+  "Q5_cost_order": "B (stored chunks)",
+  "Q6_reranker_window": "established by the probe; proceed and state truncation over 1 point",
+  "Q7_image_and_builds": "tools image v1.6.24-b1 for every build; each arm built twice, build 1 primary",
+  "Q9_power": "run; a failed H1 at a discordance above 0.15 is reported as unresolved",
+  "P1_ruling_2026_12_09": "proceed with the sidecar's installed sentence-transformers 5.6.0, outside the repository pin >=3.0,<4 (PREREG §3.3, a departure recorded before the freeze)",
+  "drafter_settled": "Q8, Q10, Q11, Q12, Q13 as PREREG §10 states",
+  "build2_at_freeze": "stated in the owner's freeze statement (disk and collection room for four builds: yes)"
+ },
+ "versions": {
+  "server": {
+   "tag": "v1.6.25",
+   "commit": "67e53fd4d5dd552eb3d22fa4c8554bff1748d738",
+   "source": "dev GET /v1/version, 2026-12-09 (P3 and P4 agree)"
+  },
+  "tools_tag": {
+   "tag": "v1.6.24",
+   "commit": "5d65bead84e65e5fb96f46c3a0d95cd73fa6cad7"
+  },
+  "gowe": {
+   "server": "0.35.0+e7e4649",
+   "sentinel_passes_client": "0.35.0+e7e4649",
+   "dev_workers": 10,
+   "dev_worker_versions": {
+    "0.32.0+5406296": 2,
+    "0.26.1+be35a2f": 8
+   },
+   "read": "2026-12-09, P4, GoWe health and fleet endpoints"
+  }
+ },
+ "images": {
+  "S": {
+   "name": "ragstack-tools-v1.6.24-b1.sif",
+   "sha256": "ecf81440e64f9be88834e5b6911555f718ad71084f983ad41d962e962170cbf8",
+   "version": "v1.6.24",
+   "commit": "5d65bead84e65e5fb96f46c3a0d95cd73fa6cad7",
+   "build": "1",
+   "segmenter_version": "punkt-abbrev-v1",
+   "note": "the h2h's S image; present in the dev worker group's image directory at P4, sha256 equal"
+  },
+  "sent1024s": {
+   "name": "ragstack-tools-v1.6.24-b1.sif",
+   "sha256": "ecf81440e64f9be88834e5b6911555f718ad71084f983ad41d962e962170cbf8",
+   "version": "v1.6.24",
+   "commit": "5d65bead84e65e5fb96f46c3a0d95cd73fa6cad7",
+   "build": "1",
+   "segmenter_version": "punkt-abbrev-v1",
+   "note": "the h2h's S image; present in the dev worker group's image directory at P4, sha256 equal"
+  }
+ },
+ "workflow_texts": {
+  "S": {
+   "file": "../adopted-spec-h2h-2026-11/ingest-bulk-h2h.cwl (referenced, not copied)",
+   "sha256": "b3df95911dc19bfb2491c2569fd43b4a1f9660b2afe053fe61b869b5134f0ecc",
+   "image": "ragstack-tools-v1.6.24-b1.sif"
+  },
+  "sent1024s": {
+   "file": "../adopted-spec-h2h-2026-11/ingest-bulk-h2h.cwl (referenced, not copied)",
+   "sha256": "b3df95911dc19bfb2491c2569fd43b4a1f9660b2afe053fe61b869b5134f0ecc",
+   "image": "ragstack-tools-v1.6.24-b1.sif"
+  }
+ },
+ "shards": {
+  "main-00": "aa61ef293e96c1602d28c1c38770d1ef1880d64d2094b519572211afa8bea8cd",
+  "main-01": "53ee5b6104e8784946d555161cbc0e4b99e151a25424bf45250a522677811c3b",
+  "main-02": "81ba7ab9b4ef1c7cd7620763ab9a0a73eabe61e10f3fb194ecb8366185bd7fce",
+  "main-03": "932967df1da0b28fba4758466f7e5ac19aac51a00b3258e5c7973ac75bb39b38",
+  "main-04": "42dc0e52a6e48fb190e97e7f1b20dbef89903c2faa6442353f15ee598cfd0500",
+  "main-05": "302ef8743ad2aa61e33c76784392d3480a9042c201acd20b209996e267b05617",
+  "main-06": "1e88865152545443f4a9060c242246d3695ccd8aebbc376249208f623ae02d89",
+  "main-07": "e2de3f96647665aed62b04015892fbbf7f4f0b74a012b03a3091f8c3e64c463c",
+  "main-08": "385ab23d29808063cf8c5cf0ff6f92b9d92e6b84d5c1e718f10ef66f7bd1ec41",
+  "main-09": "9c4b6a1d94ad37007ebd37173e03ab4c6db65c25fbba4b24a94fd49d185abb2c",
+  "main-10": "bfc29cbf31321da42f4006b2718a8d6f48c37a7607a8c15c6e5407281eaa61b6",
+  "main-11": "69ae53f9a435ac6617b6a1049306f19376817c8cf937e321d76aa6e3af19381b",
+  "main-12": "739cbafa493c68d2e18d1ae1911dc77a43825b2dcee191cc23fa6a00f4ecf425",
+  "main-13": "11a30d14a6458bf72e80f18d2b6a2a06b8a89d5af9eeaceb8341c11c942d723e",
+  "main-14": "b22c14485b18d95bac1ab0895a7e6be10904e284a4a0e18e10171bcc66559884",
+  "main-15": "b3b3ccc377576667bef2680f4180129cf12290201704f3d0195b9aa6d17537d5",
+  "sentinel": "70f1fe71a771a4e52987fabee834af5a4e0904302bb70e51727a5bafff78fb86"
+ },
+ "shard_records": {
+  "main-00": 16461,
+  "main-01": 17445,
+  "main-02": 16443,
+  "main-03": 17207,
+  "main-04": 13831,
+  "main-05": 12292,
+  "main-06": 13293,
+  "main-07": 13325,
+  "main-08": 14044,
+  "main-09": 14882,
+  "main-10": 15222,
+  "main-11": 15091,
+  "main-12": 14015,
+  "main-13": 14995,
+  "main-14": 16539,
+  "main-15": 16845,
+  "sentinel": 40
+ },
+ "n_main_records": 241930,
+ "shards_verified": {
+  "census_p2": true,
+  "sentinel_p3_sha256": "70f1fe71a771a4e52987fabee834af5a4e0904302bb70e51727a5bafff78fb86"
+ },
+ "sets": {
+  "decision": {
+   "n": 2035,
+   "sha256": "971bae6f48164bbc0797b2d110b2baa99d1fd3715ce8945540a7e8b230ac8674",
+   "canonical_form": "sorted question ids, one per line, LF-terminated, UTF-8"
+  },
+  "sensitivity": {
+   "n": 2335,
+   "sha256": "d2b0f550cd6251b8ea807e603b834ca2965a5ab2b6004762bb06f774de6af943",
+   "canonical_form": "sorted question ids, one per line, LF-terminated, UTF-8"
+  },
+  "all_rows": 2437,
+  "source": "Addendum C setting (a) per_question rows: decision = ambiguous_gold false and noise_subset false; sensitivity = ambiguous_gold false"
+ },
+ "noise_json": {
+  "a": "1fd3e8e381dcd953c07c162294227a29792fc5f85ca8cda95a6b0e8f47f5153d",
+  "d": "67c7cca65a1b65deefbb5a6a53dee0e817155a4bb212e3c5310f49287c342fda",
+  "b": "6ea62cd574f779fee6a0431cca4cb0e5e2c3b8fba095b45113704e7611742abe",
+  "c": "f62c250c6c0ad9af60432dbdf4f3a0e178a05c868e2b590107611bbc04a94204"
+ },
+ "frozen_request": {
+  "a": {
+   "rerank": true,
+   "use_graph": false,
+   "retrieval_mode": "hybrid",
+   "top_k": 10
+  },
+  "d": {
+   "rerank": false,
+   "use_graph": false,
+   "retrieval_mode": "hybrid",
+   "top_k": 10
+  },
+  "b": {
+   "rerank": false,
+   "use_graph": false,
+   "retrieval_mode": "vector",
+   "top_k": 10
+  },
+  "c": {
+   "rerank": false,
+   "use_graph": false,
+   "retrieval_mode": "bm25",
+   "top_k": 10
+  }
+ },
+ "passages_segmenter": "punkt-abbrev-v1",
+ "passages_summary_sha256": "8d90bf82bc0d1a6aa454277e2b47e8843d522be760cfa58d16d5afe20cd973e4",
+ "configs": {
+  "a": {
+   "retrieval": "b12bf9e43ec455fc86e9c4953337c49b771bbaba8597edbce7788af57afa418b",
+   "decision": "ad2ff4e54bfeb14bfa18b6b93e19c097eb0f6eba24e80c4a243fef7cc7b182f9",
+   "reporting": "742368b716644197e0ebf0fe8a867eec9daca9fae476b04d496d6dccb472b1b0",
+   "b2-pair": "2a3b773ef56e37dcf10004f71948bc15f28fd74d868072167264f4479dcca820",
+   "b2-s": "7c772af25842d8deaa32362d67dfdc67f985122d9a8ae0844273b418b0498602",
+   "b2-sent1024s": "bdc335e166f2e5b6799196957d52ba1bd5f2145e8a23315b490c91f2ae50c874"
+  },
+  "d": {
+   "retrieval": "736de821558112a2381998b4d0a12acea83f0c2a57bf20311cd191fd4cf12388",
+   "decision": "a9cab28c960e7ff1f23005bc802abe1a3a4b6ad289466bcac23076998cc3c7ce",
+   "reporting": "58ea17204c6b41b2ed5e841f1a9d6f453dad2ffe5152029157e69704d4915c7a"
+  },
+  "b": {
+   "retrieval": "a02b394dabaa7174888048c9584dfdd063905d4d36d6fa6ed2769e5a0b190c4b",
+   "decision": "ca27c3e5c3392099f11cfbd07e052a0694134f8770ebaef37675cc656c09c266",
+   "reporting": "e251aac2371dfcdf4af8b81158c2e922cbc78609fb6a0aae497b11cc5935deab"
+  },
+  "c": {
+   "retrieval": "6c52eb207ffaaedf5bef65d9aee7f85422deb541a12f1d2e3aa44bbf281bee41",
+   "decision": "f604027acb79e9ebf6b19441c886e65f276c4b15da1588c0a68615bd32aa7043",
+   "reporting": "1b25e0b5d7890804cab725ad579ca3926585aa6d592ffcb0aa02cf75b04d46c0"
+  }
+ },
+ "configs_note": "15 configs (PLAN P4), private; sha256 of each file as written by make_configs.py",
+ "config_diff": {
+  "file": "config-diff.json",
+  "sha256": "67e0b5c7dec7190918c89b825245321941ff8bda8008f4af41fae0bdf51a354c"
+ },
+ "collections": {
+  "S_build1": "oa-eval-s-r2",
+  "sent1024s_build1": "oa-eval-sent1024s",
+  "S_build2": "oa-eval-s-r3",
+  "sent1024s_build2": "oa-eval-sent1024s-r2"
+ },
+ "chunk_spec": {
+  "S": {
+   "create_body_chunk": {
+    "method": "sentence",
+    "size": 512,
+    "overlap": 0,
+    "params": {
+     "size_unit": "tokens",
+     "size_tolerance": 0.25,
+     "min_piece": 128,
+     "structure_cuts": "sections/1"
+    }
+   },
+   "create_body_has_embedding_key": false
+  },
+  "sent1024s": {
+   "create_body_chunk": {
+    "method": "sentence",
+    "size": 1024,
+    "overlap": 0,
+    "params": {
+     "size_unit": "tokens",
+     "size_tolerance": 0.25,
+     "min_piece": 256,
+     "structure_cuts": "sections/1"
+    }
+   },
+   "create_body_has_embedding_key": false
+  },
+  "chunk_object_sha256": {
+   "S": "42fae39b86d877b67d9dd10cb19abdeff6833bc536aa37e2761dd0503629e14b",
+   "sent1024s": "86448e4c1b8bdebce65cfc59d6db085c104cb7efcc4bd3e3adccbe5b7d3b83ee"
+  },
+  "chunk_object_rule": "sha256 of the create body's chunk object as canonical JSON (sorted keys, no spaces)",
+  "receipt_chunking": {
+   "S": {
+    "ceiling": 640,
+    "chunk_size": 512,
+    "method": "sentence",
+    "min_piece": 128,
+    "size_tolerance": 0.25,
+    "structure_cuts": "sections/1",
+    "v": 1,
+    "window_budget": 4080
+   },
+   "sent1024s": {
+    "ceiling": 1280,
+    "chunk_size": 1024,
+    "method": "sentence",
+    "min_piece": 256,
+    "size_tolerance": 0.25,
+    "structure_cuts": "sections/1",
+    "v": 1,
+    "window_budget": 4080
+   },
+   "source": "the P3 sentinel receipts (2026-12-09), equal to PREREG §6"
+  }
+ },
+ "spec": {
+  "S": {
+   "spec_hash": "29236085",
+   "chunk_params": {
+    "size_unit": "tokens",
+    "size_tolerance": 0.25,
+    "min_piece": 128,
+    "structure_cuts": "sections/1"
+   }
+  },
+  "sent1024s": {
+   "spec_hash": "334fc35d",
+   "chunk_params": {
+    "size_unit": "tokens",
+    "size_tolerance": 0.25,
+    "min_piece": 256,
+    "structure_cuts": "sections/1"
+   }
+  }
+ },
+ "spec_check": {
+  "main_clean_tree": {
+   "ok": true,
+   "model": "Salesforce/SFR-Embedding-Mistral",
+   "dim": 4096,
+   "window_budget": 4080,
+   "hash_rule": "spec_hash = sha1('<model>|<dim>|<chunk descriptor>')[:8] (ragstack.provenance.spec_hash)",
+   "segmenter_version": "punkt-abbrev-v1",
+   "ragstack_imported_from": "python/ragstack/__init__.py",
+   "specs": {
+    "S": {
+     "descriptor": "sentence/512/0/{\"min_piece\":128,\"size_tolerance\":0.25,\"size_unit\":\"tokens\",\"structure_cuts\":\"sections/1\"}",
+     "spec_hash": "29236085",
+     "chunker_provenance": {
+      "ceiling": 640,
+      "chunk_size": 512,
+      "method": "sentence",
+      "min_piece": 128,
+      "size_tolerance": 0.25,
+      "v": 1,
+      "window_budget": 4080
+     },
+     "token_counter": "EstimatingTokenCounter (stand-in; enters neither the hash nor the provenance)"
+    },
+    "sent1024s": {
+     "descriptor": "sentence/1024/0/{\"min_piece\":256,\"size_tolerance\":0.25,\"size_unit\":\"tokens\",\"structure_cuts\":\"sections/1\"}",
+     "spec_hash": "334fc35d",
+     "chunker_provenance": {
+      "ceiling": 1280,
+      "chunk_size": 1024,
+      "method": "sentence",
+      "min_piece": 256,
+      "size_tolerance": 0.25,
+      "v": 1,
+      "window_budget": 4080
+     },
+     "token_counter": "EstimatingTokenCounter (stand-in; enters neither the hash nor the provenance)"
+    },
+    "sent1024s-mp128": {
+     "descriptor": "sentence/1024/0/{\"min_piece\":128,\"size_tolerance\":0.25,\"size_unit\":\"tokens\",\"structure_cuts\":\"sections/1\"}",
+     "spec_hash": "7a4f09a3",
+     "chunker_provenance": {
+      "ceiling": 1280,
+      "chunk_size": 1024,
+      "method": "sentence",
+      "min_piece": 128,
+      "size_tolerance": 0.25,
+      "v": 1,
+      "window_budget": 4080
+     },
+     "token_counter": "EstimatingTokenCounter (stand-in; enters neither the hash nor the provenance)"
+    }
+   },
+   "experiment_provenance": {
+    "version": "v1.6.26+fcd803c6",
+    "commit": "fcd803c67982296e94c31e6bfe6d5e1eb560a41f",
+    "dirty": false,
+    "untracked": 0,
+    "citable": true,
+    "source": "git",
+    "describe": "v1.6.26-144-gfcd803c6",
+    "schema": 1
+   }
+  },
+  "tools_commit_clean_tree": {
+   "ok": true,
+   "model": "Salesforce/SFR-Embedding-Mistral",
+   "dim": 4096,
+   "window_budget": 4080,
+   "hash_rule": "spec_hash = sha1('<model>|<dim>|<chunk descriptor>')[:8] (ragstack.provenance.spec_hash)",
+   "segmenter_version": "punkt-abbrev-v1",
+   "ragstack_imported_from": "python/ragstack/__init__.py",
+   "specs": {
+    "S": {
+     "descriptor": "sentence/512/0/{\"min_piece\":128,\"size_tolerance\":0.25,\"size_unit\":\"tokens\",\"structure_cuts\":\"sections/1\"}",
+     "spec_hash": "29236085",
+     "chunker_provenance": {
+      "ceiling": 640,
+      "chunk_size": 512,
+      "method": "sentence",
+      "min_piece": 128,
+      "size_tolerance": 0.25,
+      "v": 1,
+      "window_budget": 4080
+     },
+     "token_counter": "EstimatingTokenCounter (stand-in; enters neither the hash nor the provenance)"
+    },
+    "sent1024s": {
+     "descriptor": "sentence/1024/0/{\"min_piece\":256,\"size_tolerance\":0.25,\"size_unit\":\"tokens\",\"structure_cuts\":\"sections/1\"}",
+     "spec_hash": "334fc35d",
+     "chunker_provenance": {
+      "ceiling": 1280,
+      "chunk_size": 1024,
+      "method": "sentence",
+      "min_piece": 256,
+      "size_tolerance": 0.25,
+      "v": 1,
+      "window_budget": 4080
+     },
+     "token_counter": "EstimatingTokenCounter (stand-in; enters neither the hash nor the provenance)"
+    },
+    "sent1024s-mp128": {
+     "descriptor": "sentence/1024/0/{\"min_piece\":128,\"size_tolerance\":0.25,\"size_unit\":\"tokens\",\"structure_cuts\":\"sections/1\"}",
+     "spec_hash": "7a4f09a3",
+     "chunker_provenance": {
+      "ceiling": 1280,
+      "chunk_size": 1024,
+      "method": "sentence",
+      "min_piece": 128,
+      "size_tolerance": 0.25,
+      "v": 1,
+      "window_budget": 4080
+     },
+     "token_counter": "EstimatingTokenCounter (stand-in; enters neither the hash nor the provenance)"
+    }
+   },
+   "experiment_provenance": {
+    "version": "v1.6.24",
+    "commit": "5d65bead84e65e5fb96f46c3a0d95cd73fa6cad7",
+    "dirty": false,
+    "untracked": 0,
+    "citable": true,
+    "source": "git",
+    "describe": "v1.6.24-0-g5d65bead",
+    "schema": 1
+   }
+  },
+  "recorded_at": {
+   "main_clean_tree": "fcd803c67982296e94c31e6bfe6d5e1eb560a41f",
+   "tools_commit_clean_tree": "5d65bead84e65e5fb96f46c3a0d95cd73fa6cad7"
+  },
+  "command": "git worktree add --detach <dir> fcd803c6 && cd <dir> && PYTHONPATH=python python3 -B docs/plans/results/sent1024s-h2h-2026-12/spec_check.py --repo . --out <file> (no -I)",
+  "note": "main_clean_tree recorded at fcd803c6 from a clean detached worktree of that commit, the script and ragstack both from it (ragstack_imported_from); tools_commit_clean_tree recorded at the tools commit 5d65bead with the same script"
+ },
+ "sentinel_chunks": {
+  "S": 168,
+  "sent1024s": 120
+ },
+ "sentinel": {
+  "n_docs": 40,
+  "S": {
+   "n_chunks": 168,
+   "ids_sha256": "bdd7ba095929bd1113d78b08576aaabd026c61beeba00aa837cdbd676517fb54",
+   "equals_h2h_ids": true
+  },
+  "sent1024s": {
+   "n_chunks": 120,
+   "ids_sha256": "4e086c41577f9405597bce7a7335e44135fff9f6723dbe416617796b30f2a379",
+   "equals_census_prediction": true
+  }
+ },
+ "census": {
+  "S": {
+   "n_ids": 767984,
+   "ids_sha256": "7ff92244abda972e44472618b085b3cb43217680202a79d354456064edee9fac",
+   "includes_sentinel": true,
+   "main_chunks": 767816,
+   "sentinel_chunks": 168,
+   "cuts": {
+    "cuts:short_pieces": 60124,
+    "cuts:sibling_merges": 27656
+   },
+   "emb_tokens_main": {
+    "median": 362.0,
+    "p90": 507.0,
+    "max": 640,
+    "mean": 347.2137725705117,
+    "share_over_640": 0.0,
+    "share_over_1024": 0.0
+   },
+   "embedded_tokens_total_incl_sentinel": 266656242,
+   "spec_hash": "29236085"
+  },
+  "sent1024s": {
+   "n_ids": 561979,
+   "ids_sha256": "0de8ba6f306a3424406bc9ff0cc94041228584062ead96695ddf6ce7ce43410c",
+   "includes_sentinel": true,
+   "main_chunks": 561859,
+   "sentinel_chunks": 120,
+   "cuts": {
+    "cuts:short_pieces": 126629,
+    "cuts:sibling_merges": 65793
+   },
+   "emb_tokens_main": {
+    "median": 388.0,
+    "p90": 994.0,
+    "max": 1280,
+    "mean": 474.2660845514622,
+    "share_over_640": 0.2542541812091646,
+    "share_over_1024": 0.04327598205243664
+   },
+   "embedded_tokens_total_incl_sentinel": 266530585,
+   "spec_hash": "334fc35d"
+  },
+  "sent1024s-mp128": {
+   "n_ids": 611800,
+   "ids_sha256": "b11d79cae2685c48dd36e237bd0e6fd26e6dfa68978e173135a9dd7929275d75",
+   "includes_sentinel": true,
+   "main_chunks": 611670,
+   "sentinel_chunks": 130,
+   "cuts": {
+    "cuts:short_pieces": 56456,
+    "cuts:sibling_merges": 30983
+   },
+   "emb_tokens_main": {
+    "median": 347.0,
+    "p90": 984.0,
+    "max": 1280,
+    "mean": 435.6467654127226,
+    "share_over_640": 0.22103748753412789,
+    "share_over_1024": 0.03335131688655648
+   },
+   "embedded_tokens_total_incl_sentinel": 266531975,
+   "spec_hash": "7a4f09a3"
+  },
+  "cross_spec": {
+   "mean_emb_tokens_ratio_sent1024s-mp128_over_S": 1.2546932173442285,
+   "mean_emb_tokens_ratio_sent1024s_over_S": 1.3659195631565821,
+   "mean_emb_tokens_ratio_sent1024s_over_sent1024s-mp128": 1.0886482402828184,
+   "share_of_S_ids_in_sent1024s": 0.48661300235421573,
+   "share_of_S_ids_in_sent1024s-mp128": 0.6027977145357195,
+   "share_of_sent1024s-mp128_ids_in_S": 0.7566835567178817,
+   "share_of_sent1024s-mp128_ids_in_sent1024s": 0.8403497875122589,
+   "share_of_sent1024s_ids_in_S": 0.6649910405904847,
+   "share_of_sent1024s_ids_in_sent1024s-mp128": 0.9148491313732363
+  },
+  "shared_flag": {
+   "flag": false,
+   "share_of_sent1024s_ids_in_S": 0.6649910405904847,
+   "threshold": 0.9
+  },
+  "s_reproduction": {
+   "expected_main": 767816,
+   "expected_sentinel": 168,
+   "observed_main": 767816,
+   "observed_sentinel": 168,
+   "pass": true,
+   "id_set_equals_h2h_receipts": true,
+   "h2h_receipts_population_sha256": "7ff92244abda972e44472618b085b3cb43217680202a79d354456064edee9fac"
+  },
+  "chunker": {
+   "built_by": "scripts/ingest_shard.py _build_chunker + _structure_markers (tools commit), IngestionPipeline.prepare_documents",
+   "token_counter": "hf",
+   "window_budget": 4080,
+   "segmenter": "punkt-abbrev-v1",
+   "spec_hashes_reproduced": {
+    "S": "29236085",
+    "sent1024s": "334fc35d",
+    "sent1024s-mp128": "7a4f09a3"
+   }
+  },
+  "experiment_provenance": {
+   "version": "v1.6.24",
+   "commit": "5d65bead84e65e5fb96f46c3a0d95cd73fa6cad7",
+   "dirty": false,
+   "citable": true,
+   "source": "image",
+   "schema": 1,
+   "in_image": true,
+   "image": {
+    "build": "1",
+    "build_date": "2026-11-05",
+    "commit": "5d65bead84e65e5fb96f46c3a0d95cd73fa6cad7",
+    "version": "v1.6.24"
+   }
+  },
+  "ran_in": "the tools image ragstack-tools-v1.6.24-b1.sif (apptainer, hub offline); an earlier host run with nltk 3.9.4 differed from the h2h receipts by 8 ids in one document and is superseded",
+  "runtime_versions": {
+   "nltk": "3.10.4",
+   "python": "3.12.16",
+   "tokenizers": "0.23.3",
+   "transformers": "5.22.1"
+  },
+  "id_set_rule": "sha256 of the sorted distinct chunk ids (16 main shards + sentinel), one per line, LF-terminated"
+ },
+ "reranker": {
+  "W": 4096,
+  "W_definition": "total tokens of the [query, passage] pair as one sequence, special tokens included (<s> q </s></s> p </s> = 4 specials); passage budget = 4096 - query_tokens - 4 (4078 for the 14-token probe query)",
+  "established_by": "behavioural probe of 10 pairs (P1, 2026-12-09) and the management session's statement, which agree",
+  "statement": {
+   "MAX_LENGTH": "unset, code default 4096",
+   "RERANK_INCLUDE_SYMBOL_GLOSSARY": "unset, default on",
+   "routing": "the dev API reaches the reranker through the crossencoder sidecar",
+   "by": "the management session",
+   "date": "2026-12-09",
+   "statements_file_sha256": "74184a2394513e57e0f34030393b5b97e4da343a703fb815a0dd7f5d667e605b"
+  },
+  "model": "BAAI/bge-reranker-v2-m3",
+  "model_snapshot": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+  "library": {
+   "sentence_transformers": "5.6.0",
+   "transformers": "5.12.1",
+   "torch": "2.12.1",
+   "repository_pin": ">=3.0,<4",
+   "departure": "outside the pin; owner ruled proceed 2026-12-09 (PREREG §3.3)"
+  },
+  "truncation_side": "longest_first: the passage tail is cut, the query kept whole while it is the shorter member",
+  "truncation": {
+   "corpus": {
+    "t1": 0.0,
+    "t0": 0.0,
+    "t1_minus_t0": 0.0,
+    "query_allowance": "decision-set median (35 tokens)",
+    "lower_bound": true,
+    "per_window": {
+     "S": {
+      "512": {
+       "n_pairs": 767816,
+       "n_over": 134165,
+       "share_over": 0.17473587421986517,
+       "cut_share_of_passage_median": 0.05776892430278884,
+       "cut_share_of_passage_max": 0.5508072174738842
+      },
+      "1024": {
+       "n_pairs": 767816,
+       "n_over": 1,
+       "share_over": 1.3023953655563313e-06,
+       "cut_share_of_passage_median": 0.06457739791073125,
+       "cut_share_of_passage_max": 0.06457739791073125
+      },
+      "2048": {
+       "n_pairs": 767816,
+       "n_over": 0,
+       "share_over": 0.0,
+       "cut_share_of_passage_median": 0.0,
+       "cut_share_of_passage_max": 0.0
+      },
+      "4096": {
+       "n_pairs": 767816,
+       "n_over": 0,
+       "share_over": 0.0,
+       "cut_share_of_passage_median": 0.0,
+       "cut_share_of_passage_max": 0.0
+      }
+     },
+     "sent1024s": {
+      "512": {
+       "n_pairs": 561859,
+       "n_over": 194159,
+       "share_over": 0.3455653464659283,
+       "cut_share_of_passage_median": 0.4005069708491762,
+       "cut_share_of_passage_max": 0.8031627132750728
+      },
+      "1024": {
+       "n_pairs": 561859,
+       "n_over": 38149,
+       "share_over": 0.06789781777990564,
+       "cut_share_of_passage_median": 0.058317399617590825,
+       "cut_share_of_passage_max": 0.5900957136912193
+      },
+      "2048": {
+       "n_pairs": 561859,
+       "n_over": 1,
+       "share_over": 1.7798059655536354e-06,
+       "cut_share_of_passage_median": 0.16396171452351227,
+       "cut_share_of_passage_max": 0.16396171452351227
+      },
+      "4096": {
+       "n_pairs": 561859,
+       "n_over": 0,
+       "share_over": 0.0,
+       "cut_share_of_passage_median": 0.0,
+       "cut_share_of_passage_max": 0.0
+      }
+     },
+     "sent1024s-mp128": {
+      "512": {
+       "n_pairs": 611670,
+       "n_over": 178229,
+       "share_over": 0.2913809734006899,
+       "cut_share_of_passage_median": 0.42105263157894735,
+       "cut_share_of_passage_max": 0.7791783380018674
+      },
+      "1024": {
+       "n_pairs": 611670,
+       "n_over": 35429,
+       "share_over": 0.05792175519479458,
+       "cut_share_of_passage_median": 0.051059730250481696,
+       "cut_share_of_passage_max": 0.5401493930905695
+      },
+      "2048": {
+       "n_pairs": 611670,
+       "n_over": 1,
+       "share_over": 1.6348684748311998e-06,
+       "cut_share_of_passage_median": 0.06209150326797386,
+       "cut_share_of_passage_max": 0.06209150326797386
+      },
+      "4096": {
+       "n_pairs": 611670,
+       "n_over": 0,
+       "share_over": 0.0,
+       "cut_share_of_passage_median": 0.0,
+       "cut_share_of_passage_max": 0.0
+      }
+     }
+    },
+    "query_allowances_tokens": {
+     "all_2437_max": 80,
+     "all_2437_median": 35.0,
+     "decision_max": 80,
+     "decision_median": 35.0
+    },
+    "by_allowance": {
+     "all_2437_median": {
+      "S": {
+       "512": {
+        "n_pairs": 767816,
+        "n_over": 134165,
+        "share_over": 0.17473587421986517,
+        "cut_share_of_passage_median": 0.05776892430278884,
+        "cut_share_of_passage_max": 0.5508072174738842
+       },
+       "1024": {
+        "n_pairs": 767816,
+        "n_over": 1,
+        "share_over": 1.3023953655563313e-06,
+        "cut_share_of_passage_median": 0.06457739791073125,
+        "cut_share_of_passage_max": 0.06457739791073125
+       },
+       "2048": {
+        "n_pairs": 767816,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       },
+       "4096": {
+        "n_pairs": 767816,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       }
+      },
+      "sent1024s": {
+       "512": {
+        "n_pairs": 561859,
+        "n_over": 194159,
+        "share_over": 0.3455653464659283,
+        "cut_share_of_passage_median": 0.4005069708491762,
+        "cut_share_of_passage_max": 0.8031627132750728
+       },
+       "1024": {
+        "n_pairs": 561859,
+        "n_over": 38149,
+        "share_over": 0.06789781777990564,
+        "cut_share_of_passage_median": 0.058317399617590825,
+        "cut_share_of_passage_max": 0.5900957136912193
+       },
+       "2048": {
+        "n_pairs": 561859,
+        "n_over": 1,
+        "share_over": 1.7798059655536354e-06,
+        "cut_share_of_passage_median": 0.16396171452351227,
+        "cut_share_of_passage_max": 0.16396171452351227
+       },
+       "4096": {
+        "n_pairs": 561859,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       }
+      },
+      "sent1024s-mp128": {
+       "512": {
+        "n_pairs": 611670,
+        "n_over": 178229,
+        "share_over": 0.2913809734006899,
+        "cut_share_of_passage_median": 0.42105263157894735,
+        "cut_share_of_passage_max": 0.7791783380018674
+       },
+       "1024": {
+        "n_pairs": 611670,
+        "n_over": 35429,
+        "share_over": 0.05792175519479458,
+        "cut_share_of_passage_median": 0.051059730250481696,
+        "cut_share_of_passage_max": 0.5401493930905695
+       },
+       "2048": {
+        "n_pairs": 611670,
+        "n_over": 1,
+        "share_over": 1.6348684748311998e-06,
+        "cut_share_of_passage_median": 0.06209150326797386,
+        "cut_share_of_passage_max": 0.06209150326797386
+       },
+       "4096": {
+        "n_pairs": 611670,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       }
+      }
+     },
+     "all_2437_max": {
+      "S": {
+       "512": {
+        "n_pairs": 767816,
+        "n_over": 241134,
+        "share_over": 0.3140518040780604,
+        "cut_share_of_passage_median": 0.10647181628392484,
+        "cut_share_of_passage_max": 0.5935422602089269
+       },
+       "1024": {
+        "n_pairs": 767816,
+        "n_over": 1,
+        "share_over": 1.3023953655563313e-06,
+        "cut_share_of_passage_median": 0.10731244064577398,
+        "cut_share_of_passage_max": 0.10731244064577398
+       },
+       "2048": {
+        "n_pairs": 767816,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       },
+       "4096": {
+        "n_pairs": 767816,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       }
+      },
+      "sent1024s": {
+       "512": {
+        "n_pairs": 561859,
+        "n_over": 220795,
+        "share_over": 0.3929722581644149,
+        "cut_share_of_passage_median": 0.4088397790055249,
+        "cut_share_of_passage_max": 0.8218893050353725
+       },
+       "1024": {
+        "n_pairs": 561859,
+        "n_over": 58375,
+        "share_over": 0.10389617323919347,
+        "cut_share_of_passage_median": 0.06746031746031746,
+        "cut_share_of_passage_max": 0.6088223054515189
+       },
+       "2048": {
+        "n_pairs": 561859,
+        "n_over": 1,
+        "share_over": 1.7798059655536354e-06,
+        "cut_share_of_passage_median": 0.1826883062838119,
+        "cut_share_of_passage_max": 0.1826883062838119
+       },
+       "4096": {
+        "n_pairs": 561859,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       }
+      },
+      "sent1024s-mp128": {
+       "512": {
+        "n_pairs": 611670,
+        "n_over": 200906,
+        "share_over": 0.32845488580443705,
+        "cut_share_of_passage_median": 0.433112582781457,
+        "cut_share_of_passage_max": 0.800186741363212
+       },
+       "1024": {
+        "n_pairs": 611670,
+        "n_over": 56138,
+        "share_over": 0.0917782464400739,
+        "cut_share_of_passage_median": 0.06281156530408774,
+        "cut_share_of_passage_max": 0.5611577964519141
+       },
+       "2048": {
+        "n_pairs": 611670,
+        "n_over": 1,
+        "share_over": 1.6348684748311998e-06,
+        "cut_share_of_passage_median": 0.08309990662931839,
+        "cut_share_of_passage_max": 0.08309990662931839
+       },
+       "4096": {
+        "n_pairs": 611670,
+        "n_over": 0,
+        "share_over": 0.0,
+        "cut_share_of_passage_median": 0.0,
+        "cut_share_of_passage_max": 0.0
+       }
+      }
+     }
+    },
+    "allowance_note": "PREREG §3.3: the median and the longest question of the 2,437; decision_median kept beside them as the census's rule input"
+   },
+   "sentinel": {
+    "t1": 0.0,
+    "t0": 0.0,
+    "chunks_with_glossary": {
+     "S": 0,
+     "sent1024s": 0
+    },
+    "max_pair_len": {
+     "S": 610,
+     "sent1024s": 1271
+    }
+   },
+   "rule_row": "both shares 0: truncation ruled out as a mechanism on the corpus figure (PREREG §3.3)",
+   "tokenizer_revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
+  }
+ },
+ "reused_census": {
+  "S-prev": {
+   "collection_id": "oa-eval-s",
+   "qdrant": 767984,
+   "es": 767984,
+   "registry": 767984
+  },
+  "ft1024o0": {
+   "collection_id": "oa-eval-ft1024o0",
+   "qdrant": 439153,
+   "es": 439153,
+   "registry": 439153
+  },
+  "ft512o0": {
+   "collection_id": "oa-eval-ft512o0",
+   "qdrant": 648801,
+   "es": 648801,
+   "registry": 648801
+  },
+  "read": "2026-12-09, P4, read-only; registry = qdrant = es for each arm",
+  "note": "ft counts are store counts incl. the OA eval's test chunks (receipt sums 439,064 / 648,660 without them)"
+ },
+ "g1a": {
+  "n": 767984,
+  "h2h_S_receipts": 17,
+  "population_sha256": "7ff92244abda972e44472618b085b3cb43217680202a79d354456064edee9fac"
+ },
+ "model_ids": {
+  "embedding_model": "Salesforce/SFR-Embedding-Mistral",
+  "embedding_dim": 4096,
+  "reranker_model": "BAAI/bge-reranker-v2-m3",
+  "rerank_candidates": 50,
+  "read": "2026-12-09, P4, dev config and model stats endpoints"
+ },
+ "reembed": {
+  "arm": "S-prev",
+  "n": 200,
+  "seed": 20261111,
+  "cosine_threshold": 0.999,
+  "ids_sha256": "b2ce936779a92346d04243bfd027d9b8e73df3f856e16ca593c8abdb0216a356",
+  "population_distinct": 767984,
+  "population_sha256": "7ff92244abda972e44472618b085b3cb43217680202a79d354456064edee9fac",
+  "rule": "h2h_report.py reembed select: sorted distinct chunk ids of S-prev's 17 receipts, random.Random(seed).sample(ids, 200)"
+ },
+ "capacity": {
+  "collections_listed": 46,
+  "max_collections_tenant": 150,
+  "room": 103,
+  "room_for_four": true,
+  "disk": "the management session stated 2026-12-09: about 740 GB free on the shared volume; need about 150 GB"
+ },
+ "harness": {
+  "location": "python/scripts/eval/oa_chunk_eval/",
+  "changes_since_h2h_freeze": "none (git diff prereg-adopted-spec-h2h-2026-11..HEAD empty for that directory)"
+ },
+ "tooling": {
+  "report": "report.py",
+  "tests": "test_report.py",
+  "configs": "make_configs.py",
+  "spec_check": "spec_check.py",
+  "census": "census.py",
+  "power": {
+   "file": "power.py",
+   "json_sha256": "9d362ba6d3fea2de77074e5c4763dc4364095f671064e12d8eb3227d8cef7288"
+  }
+ }
+}

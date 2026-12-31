@@ -43,6 +43,50 @@
       "description": "Tenant-scoped text-index (BM25) chunk count; compare against `count` for a vector<->text parity check. Null when unavailable.",
       "type": ["integer", "null"]
     },
+    "embedding_extra_body": {
+      "description": "The EFFECTIVE extra JSON fields this collection's embedding requests carry: the registry entry's `embedding_extra_body` when set (it replaces the tenant's; `{}` sends none), else the tenant's EMBEDDING_EXTRA_BODY. Not a secret. Optional so older servers stay conformant.",
+      "type": "object"
+    },
+    "embedding_input_normalize": {
+      "description": "The EFFECTIVE normalisation ops applied, in this order, to the text this collection sends to its embedder (never to stored content or responses). Entry value when set, else EMBEDDING_INPUT_NORMALIZE. Optional.",
+      "type": "array",
+      "items": { "type": "string", "enum": ["strip_whitespace", "uppercase"] }
+    },
+    "embedding_max_input_chars": {
+      "description": "The EFFECTIVE embedding input length limit in non-whitespace characters of the normalised text; 0 = off. Optional.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "embedding_input_overflow": {
+      "description": "The EFFECTIVE over-limit behaviour: `refuse` (query 400 `embedding_input_too_long`; ingest chunk quarantined) or `warn` (proceed unchanged; the service cuts). Optional.",
+      "type": "string",
+      "enum": ["warn", "refuse"]
+    },
+    "vector_datatype": {
+      "description": "The storage type of this collection's vectors in Qdrant as RECORDED in the registry when the collection was created (#1059): `float32` or `float16`. Fixed at creation (Qdrant cannot convert a collection in place). Null when the registry row records none (a collection created before the field existed, or the settings-derived default entry): such a collection has whatever type it was created with, and the server does not guess it from the current QDRANT_VECTOR_DATATYPE. Optional so older servers stay conformant.",
+      "type": ["string", "null"],
+      "enum": ["float32", "float16", null]
+    },
+    "embedding_query_prefix": {
+      "description": "Role-aware embedding (#1061): the text this collection prepends to a query before embedding it; empty = none. Part of the collection's identity (spec_hash), fixed at creation. Optional so older servers stay conformant.",
+      "type": "string",
+      "maxLength": 2000
+    },
+    "embedding_passage_prefix": {
+      "description": "Role-aware embedding (#1061): the text this collection prepends to each chunk's text before embedding it at ingest (the stored chunk is unchanged); empty = none. Part of the collection's identity, fixed at creation. Optional.",
+      "type": "string",
+      "maxLength": 2000
+    },
+    "embedding_query_extra_body": {
+      "description": "Role-aware embedding (#1061): extra JSON fields merged over `embedding_extra_body` for this collection's query embeddings only; `{}` = none (queries send `embedding_extra_body` alone). Part of the collection's identity, fixed at creation. Not a secret. Optional.",
+      "type": "object"
+    },
+    "embedding_output_dim": {
+      "description": "Output dimension (#1061): this collection keeps the first n components of every vector its embedding service returns, re-normalised to unit length, for queries and passages alike; n is the collection's vector size and is at most `dim` (the model's dimension). Null = the full model dimension. Part of the collection's identity, fixed at creation. Optional.",
+      "type": ["integer", "null"],
+      "minimum": 1
+    },
     "provenance": {
       "description": "Build lineage from the collection's manifest; null when no manifest exists (e.g. COLLECTION_MANIFEST_DIR unset). `source` distinguishes a verified ingest record from lineage declared by the registry. Deliberately omits embedding_endpoints — internal infra URLs are not exposed on this principal-readable endpoint.",
       "type": ["object", "null"],
