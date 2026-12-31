@@ -69,7 +69,6 @@ from typing import Any, Protocol, runtime_checkable
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ragstack.embed_input import MAX_INPUT_CHARS_LIMIT
-
 from ragstack.sqlstore import LazyPool, sqlite_connect
 
 try:  # POSIX only; Windows has no flock and the JSON path degrades to unlocked.
