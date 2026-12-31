@@ -19,7 +19,7 @@ from pydantic import (
 )
 from pydantic.json_schema import SkipJsonSchema
 
-from ragstack.api.access import enforce_access, unknown_collection
+from ragstack.api.access import check_collection_set, enforce_access, unknown_collection
 from ragstack.api.collections import (
     CollectionEntry,
     CollectionRegistry,
@@ -76,7 +76,7 @@ from ragstack.stores.filters import (
     UnknownFilterKey,
     validate_filter_values,
 )
-from ragstack.tenancy import allowed_collection_ids, scope_filters
+from ragstack.tenancy import scope_filters
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -909,26 +909,6 @@ async def tenant_slot(
         yield tenant
 
 
-def _check_allowlist(
-    registry: CollectionRegistry, collection: str, tenant: str
-) -> None:
-    """The per-tenant ``TENANT_COLLECTIONS`` gate for an EXPLICITLY NAMED id.
-
-    Unrestricted tenants pass. A restricted tenant may only name a collection in
-    its set — else 404, the same body an unknown id gets, so membership isn't
-    leaked.
-
-    Explicit only: the implicit default is not this function's business any more.
-    It used to be, and the copy of the rule it kept here (registry default if
-    permitted, else ``sorted(allowed)[0]``) drifted from the listing's on TWO
-    axes — visibility (this one never consulted the readable set) and order
-    (lexicographic vs. the listing's insertion order). That drift is #419. The
-    one remaining rule lives in :mod:`ragstack.api.default_collection`."""
-    allowed = registry.permitted(allowed_collection_ids(tenant, settings.tenant_collections))
-    if allowed is not None and collection not in allowed:
-        raise unknown_collection(collection, reason="deny")
-
-
 # `_resolve_entry` is the ONLY place /v1/query, /v1/retrieve, /v1/chunks and
 # every member of the multi-collection path decide which collection to serve —
 # and, for an omitted `collection`, it must agree with what GET /v1/collections
@@ -965,7 +945,7 @@ async def _resolve_entry(
     if collection is None:
         entry = await resolve_default_entry(registry, principal)
     else:
-        _check_allowlist(registry, collection, principal.tenant)
+        check_collection_set(registry, collection, principal.tenant)
         try:
             entry = registry.resolve(collection)
         except KeyError:

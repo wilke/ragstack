@@ -566,6 +566,19 @@ exclusive, at most 5 unique (`api/routers/query.py:239-317`). PROPOSAL: ported i
 preserved statement by statement, because the 404-versus-403-versus-400 outcome
 depends on it.
 
+The collection set comes before the ACL on every route that takes a collection
+id, management routes included. FACT: `api/access.py` holds the one gate
+(`check_collection_set`) and the one resolver of the owner-gated routes
+(`resolve_managed`: restore, graph extraction, delete, list/create/revoke share,
+owner transfer), in the order pointer-name refusal → collection set (the
+unknown-collection 404) → registry → `owner` decision; a listed tenant also
+creates only ids in its set (403), and `POST /v1/collections` words a taken id by
+`can_read` (set ∩ ACL). The rule follows the tenant, whatever role its key
+carries. PROPOSAL: Go serves the read path only today, and its authorizer already
+takes the confinement into every decision (`authz/restriction.go`, `permitted`);
+when Go grows management or create routes they use the same resolver order, so
+ownership intersects the set and never widens it.
+
 **4.3.12 The registry is not refreshed in Python.** FACT:
 `_build_collection_registry` (`api/deps.py:1136-1334`) builds the in-process
 registry once at startup; a collection created through one process is known to

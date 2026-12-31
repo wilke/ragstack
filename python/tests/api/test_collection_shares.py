@@ -712,3 +712,172 @@ async def test_grant_store_outage_is_503(client, monkeypatch):
         "/v1/collections/priv/shares", json={"grantee": "ivan"}, headers=_h("owner")
     )
     assert r.status_code == 503, r.text
+
+
+# --------------------------------------------------------------------------- #
+# The tenant collection set (TENANT_COLLECTIONS) comes before the ACL on every
+# management route: a listed tenant manages only ids inside its set.
+# --------------------------------------------------------------------------- #
+
+MASK = b"<ID>"
+
+#: Four ids of equal length, so masking the echoed id is the only difference
+#: allowed between two answers. All are OUTSIDE the listed tenant's set.
+OUTSIDE = {
+    "public": "pub-coll",    # someone else's, read-granted to the public group
+    "private": "prv-coll",   # someone else's, shared with nobody
+    "owned": "own-coll",     # owned by the listed tenant itself
+    "missing": "nil-coll",   # not registered
+}
+#: Not registered and not in anybody's set: the reference "unknown" answer.
+REFERENCE = "ref-coll"
+
+# (label, method, path template, json body) — the owner-gated management routes.
+MANAGEMENT_ROUTES = [
+    ("restore", "POST", "/v1/collections/{cid}/restore", None),
+    ("graph-extract", "POST", "/v1/collections/{cid}/graph", None),
+    ("delete", "DELETE", "/v1/collections/{cid}", None),
+    ("list-shares", "GET", "/v1/collections/{cid}/shares", None),
+    ("create-share", "POST", "/v1/collections/{cid}/shares", {"grantee": "@public"}),
+    ("revoke-share", "DELETE", "/v1/collections/{cid}/shares/some-share-id", None),
+    ("transfer-owner", "POST", "/v1/collections/{cid}/owner", {"subject": "@service:owner"}),
+]
+
+
+async def _arrange_outside_collections() -> None:
+    _register(*(_entry(OUTSIDE[k]) for k in ("public", "private", "owned")))
+    await _own(OUTSIDE["public"], "owner")
+    await get_acl_store().grant(
+        OUTSIDE["public"], GRANTEE_GROUP, PUBLIC_GROUP, PERM_READ, granted_by="owner"
+    )
+    await _own(OUTSIDE["private"], "owner")
+    await _own(OUTSIDE["owned"], "stranger")
+
+
+@pytest.fixture
+def _workspace_identity(monkeypatch):
+    """Graph extraction answers a caller without a Workspace identity before it
+    looks the id up; stand one in so the route reaches its resolver."""
+    from ragstack.api.routers import collections as collections_router
+
+    monkeypatch.setattr(
+        collections_router, "gowe_caller", lambda principal: ("tok", principal.tenant)
+    )
+
+
+@pytest.mark.parametrize("kind", list(OUTSIDE))
+@pytest.mark.parametrize(
+    "label,method,path,body", MANAGEMENT_ROUTES, ids=[r[0] for r in MANAGEMENT_ROUTES]
+)
+async def test_confined_tenant_gets_the_unknown_answer_on_every_management_route(
+    client, monkeypatch, _workspace_identity, label, method, path, body, kind
+):
+    """A tenant listed in TENANT_COLLECTIONS gets, for an id outside its set,
+    the answer an unknown id gets — same status, same body — whether the
+    collection is public, private, its own, or not registered."""
+    await _arrange_outside_collections()
+    monkeypatch.setattr(
+        security.settings, "tenant_collections", {"stranger": [SHARED_ID]}
+    )
+    cid = OUTSIDE[kind]
+    before = await get_acl_store().shares_for(cid, include_revoked=True)
+
+    got = await client.request(
+        method, path.format(cid=cid), json=body, headers=_h("stranger")
+    )
+    ref = await client.request(
+        method, path.format(cid=REFERENCE), json=body, headers=_h("stranger")
+    )
+
+    assert got.status_code == ref.status_code == 404, (
+        f"{label}/{kind}: {got.status_code} {got.text} / {ref.status_code} {ref.text}"
+    )
+    assert got.content.replace(cid.encode(), MASK) == (
+        ref.content.replace(REFERENCE.encode(), MASK)
+    )
+    # Nothing was changed on the way to the answer.
+    assert await get_acl_store().shares_for(cid, include_revoked=True) == before
+    if kind != "missing":
+        assert app.state.collections.has(cid)
+
+
+@pytest.mark.parametrize("listing", [{}, {"somebody-else": [SHARED_ID]}])
+async def test_unlisted_tenant_is_unaffected(client, monkeypatch, listing):
+    """A tenant TENANT_COLLECTIONS does not list is decided by the ACL alone:
+    it manages what it owns, gets 403 on what it can read but does not own, and
+    404 on what it cannot read."""
+    await _arrange_outside_collections()
+    monkeypatch.setattr(security.settings, "tenant_collections", listing)
+
+    mine = await client.get(
+        f"/v1/collections/{OUTSIDE['owned']}/shares", headers=_h("stranger")
+    )
+    assert mine.status_code == 200, mine.text
+    publish = await client.post(
+        f"/v1/collections/{OUTSIDE['owned']}/shares",
+        json={"grantee": "@public"},
+        headers=_h("stranger"),
+    )
+    assert publish.status_code == 201, publish.text
+
+    readable = await client.get(
+        f"/v1/collections/{OUTSIDE['public']}/shares", headers=_h("stranger")
+    )
+    assert readable.status_code == 403, readable.text
+    unreadable = await client.get(
+        f"/v1/collections/{OUTSIDE['private']}/shares", headers=_h("stranger")
+    )
+    assert unreadable.status_code == 404, unreadable.text
+
+
+async def test_listed_collection_stays_manageable_by_its_owner(client, monkeypatch):
+    """Inside its set a listed tenant is decided by the ACL as anyone else is:
+    the owner lists, grants and revokes shares; a listed id it can read but
+    does not own is 403; a listed id it cannot read is 404."""
+    await _arrange_outside_collections()
+    monkeypatch.setattr(
+        security.settings,
+        "tenant_collections",
+        {"stranger": [OUTSIDE["owned"], OUTSIDE["public"], OUTSIDE["private"]]},
+    )
+    base = f"/v1/collections/{OUTSIDE['owned']}/shares"
+
+    listed = await client.get(base, headers=_h("stranger"))
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["owner"] == "stranger"
+    granted = await client.post(base, json={"grantee": "@public"}, headers=_h("stranger"))
+    assert granted.status_code == 201, granted.text
+    revoked = await client.delete(
+        f"{base}/{granted.json()['id']}", headers=_h("stranger")
+    )
+    assert revoked.status_code == 204, revoked.text
+
+    readable = await client.get(
+        f"/v1/collections/{OUTSIDE['public']}/shares", headers=_h("stranger")
+    )
+    assert readable.status_code == 403, readable.text
+    unreadable = await client.get(
+        f"/v1/collections/{OUTSIDE['private']}/shares", headers=_h("stranger")
+    )
+    assert unreadable.status_code == 404, unreadable.text
+
+
+async def test_the_collection_set_follows_the_tenant_whatever_its_role(
+    client, monkeypatch
+):
+    """The set is a property of the tenant: a listed tenant whose key carries
+    the admin role is confined to it on the management routes too, and an
+    unlisted admin keeps its access to every collection."""
+    await _arrange_outside_collections()
+    path = f"/v1/collections/{OUTSIDE['private']}/shares"
+
+    unlisted = await client.get(path, headers=_h("admin"))
+    assert unlisted.status_code == 200, unlisted.text
+
+    monkeypatch.setattr(security.settings, "tenant_collections", {"admin": [SHARED_ID]})
+    listed = await client.get(path, headers=_h("admin"))
+    assert listed.status_code == 404, listed.text
+    inside = await client.get(
+        f"/v1/collections/{SHARED_ID}/shares", headers=_h("admin")
+    )
+    assert inside.status_code == 200, inside.text

@@ -19,13 +19,13 @@ import pytest
 from fastapi import HTTPException
 
 from ragstack.api import security
+from ragstack.api.access import check_collection_set as _check_allowlist
 from ragstack.api.default_collection import (
     NO_ACCESSIBLE_COLLECTION,
     pick_default,
     resolve_default_entry,
     visible_entries,
 )
-from ragstack.api.routers.query import _check_allowlist
 from ragstack.api.security import ROLE_USER, Principal
 from ragstack.config import settings
 

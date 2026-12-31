@@ -1827,6 +1827,10 @@ paths:
             Non-admin caller and the deployment has closed collection creation
             entirely (`ALLOW_USER_COLLECTION_CREATE=false`, default true — a
             capability gate, e.g. for a read-only service account); or the
+            caller's tenant is listed in `TENANT_COLLECTIONS` and the resolved
+            id is not in the tenant's collection set (a listed tenant creates
+            only the ids assigned to it; the answer is the same whether or not
+            the id is in use); or the
             caller supplied the admin-only `embedding`/`chunk` build-spec
             overrides without the admin role (omit both to create from the
             server-default build spec); or the caller set one of the admin-only

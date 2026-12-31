@@ -685,3 +685,47 @@ async def test_a_mutual_grant_cycle_is_still_revoked(client):
     assert not any(s.grantee_id == "carol" and s.active for s in active)
     # ...and the owner is of course still there.
     assert len(await _active_owner_rows("priv")) == 1
+
+
+# --------------------------------------------------------------------------- #
+# The tenant collection set (TENANT_COLLECTIONS) comes before ownership
+# --------------------------------------------------------------------------- #
+
+
+async def test_listed_owner_transfers_only_collections_in_its_set(client, monkeypatch):
+    """A tenant listed in TENANT_COLLECTIONS transfers a collection it owns
+    when the id is in its set; for an owned id outside the set it gets the
+    unknown-collection answer and ownership stays where it was."""
+    _register(_entry("in-set"), _entry("outset"))
+    await _own("in-set", "owner")
+    await _own("outset", "owner")
+    monkeypatch.setattr(security.settings, "tenant_collections", {"owner": ["in-set"]})
+    body = {"subject": "@service:stranger"}
+
+    outside = await client.post("/v1/collections/outset/owner", json=body, headers=_h("owner"))
+    unknown = await client.post("/v1/collections/nosuch/owner", json=body, headers=_h("owner"))
+    assert outside.status_code == unknown.status_code == 404, outside.text
+    assert outside.content.replace(b"outset", b"<ID>") == (
+        unknown.content.replace(b"nosuch", b"<ID>")
+    )
+    assert await get_acl_store().owner_of("outset") == "owner"
+
+    inside = await client.post("/v1/collections/in-set/owner", json=body, headers=_h("owner"))
+    assert inside.status_code == 200, inside.text
+    assert await get_acl_store().owner_of("in-set") == "stranger"
+
+
+async def test_unlisted_owner_transfer_is_unaffected_by_other_tenants_sets(
+    client, monkeypatch
+):
+    """Listing some OTHER tenant changes nothing for an unlisted owner."""
+    _register(_entry("priv"))
+    await _own("priv", "owner")
+    monkeypatch.setattr(security.settings, "tenant_collections", {"stranger": [SHARED_ID]})
+    r = await client.post(
+        "/v1/collections/priv/owner",
+        json={"subject": "@service:admin"},
+        headers=_h("owner"),
+    )
+    assert r.status_code == 200, r.text
+    assert await get_acl_store().owner_of("priv") == "admin"

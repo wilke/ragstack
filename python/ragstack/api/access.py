@@ -27,6 +27,14 @@ it replaced a route-level ``require_role(admin)`` that already gated keyless
 callers, so dropping the gate there would be a regression. The per-chunk
 ``tenant_id`` filter and the ``TENANT_COLLECTIONS`` allowlist stay in force
 underneath, unchanged — defence in depth (ADR-0003 decision 3).
+
+The tenant collection set (``TENANT_COLLECTIONS``) comes BEFORE the ACL on every
+route that takes a collection id, read or management: ownership and grants
+INTERSECT the set, they never widen it. :func:`check_collection_set` is the one
+gate for a caller-named id, and :func:`resolve_managed` is the one resolver of
+the owner-gated management routes (set → registry → owner decision), so a
+listed tenant gets the unknown-collection answer for every id outside its set
+whatever the ACL says about that id.
 """
 from __future__ import annotations
 
@@ -46,6 +54,7 @@ from ragstack.acl_store import (
     ShareInvariantError,
     get_acl_store,
 )
+from ragstack.api.collections import CollectionEntry, CollectionRegistry
 from ragstack.api.lifecycle import enforce_lifecycle
 from ragstack.api.security import Principal
 from ragstack.authz import (
@@ -59,6 +68,7 @@ from ragstack.collection_store import RESERVED_COLLECTION_ID
 from ragstack.config import settings
 from ragstack.identity import get_identity_provider
 from ragstack.observability.context import current_context
+from ragstack.tenancy import allowed_collection_ids
 
 log = logging.getLogger(__name__)
 
@@ -127,6 +137,40 @@ def _unavailable() -> HTTPException:
         status_code=503,
         detail="authorization store unavailable; refusing to serve (fail closed)",
     )
+
+
+def in_collection_set(
+    registry: CollectionRegistry, collection_id: str, tenant: str
+) -> bool:
+    """Is ``collection_id`` inside ``tenant``'s collection set?
+
+    Always true for a tenant ``TENANT_COLLECTIONS`` does not list (and when the
+    mapping is empty). A listed tenant's set is its listed ids, with the pointer
+    name expanded to the id it currently points at
+    (:meth:`CollectionRegistry.permitted`). The rule is about the TENANT, not
+    its role: a listed tenant is confined whatever role its key carries."""
+    allowed = registry.permitted(
+        allowed_collection_ids(tenant, settings.tenant_collections)
+    )
+    return allowed is None or collection_id in allowed
+
+
+def check_collection_set(
+    registry: CollectionRegistry, collection: str, tenant: str
+) -> None:
+    """The per-tenant ``TENANT_COLLECTIONS`` gate for an EXPLICITLY NAMED id.
+
+    Unrestricted tenants pass. A restricted tenant may only name a collection in
+    its set — else 404, the same body an unknown id gets, so membership isn't
+    leaked. It runs BEFORE the registry lookup and the ACL decision on every
+    route that takes a collection id, so an id outside the set answers the same
+    whether or not it exists and whoever owns it.
+
+    Explicit only: the implicit default is not this function's business. The
+    one rule for an omitted ``collection`` lives in
+    :mod:`ragstack.api.default_collection`."""
+    if not in_collection_set(registry, collection, tenant):
+        raise unknown_collection(collection, reason="deny")
 
 
 def owner_quota_exceeded_response(e: OwnerQuotaExceededError) -> HTTPException:
@@ -232,6 +276,54 @@ async def enforce_access(
         _log_not_found("deny", None, collection_id)
         raise HTTPException(status_code=404, detail=NO_ACCESSIBLE_COLLECTION)
     raise unknown_collection(named, reason="deny", resolved=collection_id)
+
+
+async def resolve_managed(
+    registry: CollectionRegistry,
+    principal: Principal,
+    collection_id: str,
+    store: AclStore | None = None,
+) -> CollectionEntry:
+    """The registry entry a MANAGEMENT route (restore, graph extraction, delete,
+    list/create/revoke share, owner transfer) acts on, or raise.
+
+    One order for all of them, applied to the id the caller named:
+
+    1. the tenant collection set (:func:`check_collection_set`) — outside it,
+       the unknown-collection 404;
+    2. the registry — an unregistered id, the same 404;
+    3. the ``owner`` decision (:func:`enforce_access`) — 404 when the caller
+       cannot read the collection, 403 when it can read but does not own it,
+       503 when the store cannot answer.
+
+    Ownership INTERSECTS the collection set (ADR-0003 decision 3): a listed
+    tenant manages only collections that are both in its set and owned by it.
+    The pointer name is the route's own refusal and is expected to have been
+    made before this call — this function is given a real id."""
+    check_collection_set(registry, collection_id, principal.tenant)
+    try:
+        entry = registry.resolve(collection_id)
+    except KeyError:
+        raise unknown_collection(collection_id, reason="miss") from None
+    await enforce_access(principal, entry.id, "owner", store, named=collection_id)
+    return entry
+
+
+async def can_read(
+    registry: CollectionRegistry,
+    principal: Principal,
+    collection_id: str,
+    store: AclStore | None = None,
+) -> bool:
+    """May ``principal`` READ ``collection_id`` — inside its tenant collection
+    set AND allowed by the ACL? The yes/no form of the read path's rule, for a
+    route that words an answer by what the caller may already know instead of
+    refusing. An id outside the set is not readable and costs no store round
+    trip; a store that cannot answer is the one 503."""
+    if not in_collection_set(registry, collection_id, principal.tenant):
+        return False
+    store = store if store is not None else get_acl_store()
+    return (await _decide(principal, collection_id, "read", store)).allowed
 
 
 async def filter_readable(
