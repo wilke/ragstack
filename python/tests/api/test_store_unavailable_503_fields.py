@@ -72,9 +72,9 @@ async def test_503_body_carries_reason_and_request_id(client):
     assert body["request_id"] == resp.headers["x-request-id"]
     assert body["request_id"]
 
-    # The sentence is still there, unchanged. `reason` is added alongside it,
-    # not instead of it.
-    assert "ReadTimeout" in body["detail"] and "QDRANT_TIMEOUT" in body["detail"]
+    # The detail is the server's own sentence: store, operation, kind.
+    assert body["detail"].startswith("qdrant unavailable: qdrant search")
+    assert body["detail"].endswith(" failed: timeout")
 
 
 @pytest.mark.asyncio
@@ -92,8 +92,23 @@ async def test_the_503_log_line_carries_the_structured_fields(client, caplog):
     assert record.store == "qdrant"
     assert record.reason == KIND_TIMEOUT
     assert record.elapsed_ms == 30400
-    # The sentence is still the message — this is what one greps.
+    # The store's full sentence is the message — this is what one greps.
     assert "QDRANT_TIMEOUT" in record.getMessage()
+
+
+@pytest.mark.asyncio
+async def test_store_503_log_line_keeps_the_endpoint(client, caplog):
+    """The endpoint, the client's error text and the timeout knob go to the
+    log line; the response body carries none of them."""
+    with caplog.at_level("WARNING", logger="ragstack.api.main"):
+        resp = await _query_with_retriever(client, _UnavailableRetriever(KIND_TIMEOUT))
+
+    record = next(r for r in caplog.records if "unavailable" in r.getMessage())
+    message = record.getMessage()
+    for kept in ("http://localhost:6333", "ReadTimeout: timed out", "30s (QDRANT_TIMEOUT)"):
+        assert kept in message
+        assert kept not in resp.text
+    assert "localhost" not in resp.text and "6333" not in resp.text
 
 
 # --------------------------------------------------------------------------- #
@@ -132,7 +147,9 @@ async def test_a_query_whose_es_leg_times_out_is_a_503_not_a_bare_500(client):
     body = resp.json()
     assert body["reason"] == KIND_TIMEOUT
     assert body["request_id"] == resp.headers["x-request-id"]
-    # Same shape as the Qdrant sentence: index, instance, cause, and the knob.
-    assert "ragstack_lib_open_access" in body["detail"]
-    assert "es.test:9200" in body["detail"]
-    assert "ELASTICSEARCH_TIMEOUT" in body["detail"]
+    # Same shape as the Qdrant body: store, operation, kind — never the
+    # instance, the physical index, the client text or the knob.
+    assert body["detail"].startswith("elasticsearch unavailable: elasticsearch search")
+    assert body["detail"].endswith(" failed: timeout")
+    for absent in ("es.test", "9200", "ragstack_lib_open_access", "ELASTICSEARCH_TIMEOUT"):
+        assert absent not in body["detail"]

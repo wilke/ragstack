@@ -29,5 +29,6 @@ async def test_query_reports_503_when_the_vector_store_times_out(client):
     assert resp.status_code == 503
     assert resp.headers.get("retry-after") == "5"
     detail = resp.json()["detail"]
-    assert detail.startswith("qdrant unavailable: ")
-    assert "ReadTimeout" in detail and "QDRANT_TIMEOUT" in detail
+    assert detail.startswith("qdrant unavailable: qdrant search")
+    assert detail.endswith(" failed: timeout")
+    assert "localhost" not in detail and "QDRANT_TIMEOUT" not in detail

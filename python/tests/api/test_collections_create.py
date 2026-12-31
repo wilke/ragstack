@@ -697,3 +697,245 @@ async def test_one_method_can_be_admitted_without_the_other(client, monkeypatch)
     assert pooled.status_code == 201, pooled.text
     legacy = await client.post("/v1/collections", json={"embedding": "emb-sfr", "chunk": SEMANTIC})
     assert legacy.status_code == 422, legacy.text
+
+
+# --- the tenant collection set and the "taken" answers ---------------------- #
+#
+# Keyed principals (the rest of this file is keyless-admin): `owner` and
+# `stranger` are users, `admin` is an admin. A tenant listed in
+# TENANT_COLLECTIONS creates only ids in its set, and every "this id is taken"
+# answer is worded by what the caller can read — its set AND the ACL.
+
+KEYS = {"owner": "k-owner", "stranger": "k-stranger", "admin": "k-admin"}
+ACL_503 = "authorization store unavailable; refusing to serve (fail closed)"
+
+
+@pytest.fixture
+def _keyed(monkeypatch):
+    from ragstack.api.security import ROLE_USER
+
+    monkeypatch.setattr(security.settings, "api_keys", list(KEYS.values()))
+    monkeypatch.setattr(
+        security.settings,
+        "api_key_tenants",
+        {"k-owner": "owner", "k-stranger": "stranger", "k-admin": "admin"},
+    )
+    monkeypatch.setattr(security.settings, "api_key_roles", {"k-admin": ROLE_ADMIN})
+    monkeypatch.setattr(security.settings, "default_role", ROLE_USER)
+    monkeypatch.setattr(security.settings, "allow_user_collection_create", True)
+    monkeypatch.setattr(security.settings, "tenant_collections", {})
+
+
+def _h(who: str) -> dict:
+    return {"X-API-Key": KEYS[who]}
+
+
+def _bare_entry(cid: str, collection: str | None = None):
+    from ragstack.api.collections import CollectionEntry
+    from ragstack.api.main import app
+    from tests.api.conftest import _StateRetriever
+
+    return CollectionEntry(
+        id=cid, label=cid, collection=collection or cid, model="test-model", dim=4,
+        chunk_method="fixed", chunk_size=None, chunk_overlap=None, chunk_params={},
+        is_shared_surface=False, retriever=_StateRetriever(),
+        vector_store=app.state.vector_store, text_index=app.state.text_index,
+    )
+
+
+async def _owned_by(cid: str, subject: str, *, public: bool = False) -> None:
+    from ragstack.acl_store import (
+        GRANTEE_GROUP,
+        GRANTEE_USER,
+        PERM_OWNER,
+        PERM_READ,
+        PUBLIC_GROUP,
+        get_acl_store,
+    )
+
+    store = get_acl_store()
+    await store.grant(cid, GRANTEE_USER, subject, PERM_OWNER, granted_by=subject)
+    if public:
+        await store.grant(cid, GRANTEE_GROUP, PUBLIC_GROUP, PERM_READ, granted_by=subject)
+
+
+async def test_confined_tenant_creates_only_ids_in_its_set(client, _keyed, monkeypatch):
+    """A listed tenant is refused (403, the creation switch's status) for every
+    id outside its set — the same body whether the id is free, taken by a
+    public collection, or derived from the build spec — and creates an id in
+    its set as anyone else would."""
+    from ragstack.acl_store import get_acl_store
+    from ragstack.api.main import app
+
+    app.state.collections.add(_bare_entry("taken-lib"))
+    await _owned_by("taken-lib", "owner", public=True)
+    monkeypatch.setattr(
+        security.settings, "tenant_collections", {"stranger": ["mine-lib"]}
+    )
+
+    free = await client.post("/v1/collections", json={"id": "other-lib"}, headers=_h("stranger"))
+    taken = await client.post("/v1/collections", json={"id": "taken-lib"}, headers=_h("stranger"))
+    derived = await client.post("/v1/collections", json={}, headers=_h("stranger"))
+    for resp in (free, taken, derived):
+        assert resp.status_code == 403, resp.text
+        assert "TENANT_COLLECTIONS" in resp.json()["detail"]
+    assert free.content == taken.content == derived.content
+    assert not app.state.collections.has("other-lib")
+    assert await get_acl_store().owner_of("other-lib") is None
+    assert await get_acl_store().owner_of("taken-lib") == "owner"
+
+    inside = await client.post("/v1/collections", json={"id": "mine-lib"}, headers=_h("stranger"))
+    assert inside.status_code == 201, inside.text
+    assert await get_acl_store().owner_of("mine-lib") == "stranger"
+
+    # The set follows the tenant, not the role; an unlisted tenant is unaffected.
+    unlisted = await client.post("/v1/collections", json={"id": "free-lib"}, headers=_h("owner"))
+    assert unlisted.status_code == 201, unlisted.text
+    monkeypatch.setattr(security.settings, "tenant_collections", {"admin": ["adm-lib"]})
+    listed_admin = await client.post(
+        "/v1/collections", json={"id": "else-lib"}, headers=_h("admin")
+    )
+    assert listed_admin.status_code == 403, listed_admin.text
+
+
+async def test_taken_id_wording_follows_what_the_caller_can_read(client, _keyed, monkeypatch):
+    """"already exists" is said only to a caller who can read the collection:
+    inside its tenant collection set AND allowed by the ACL. Everyone else is
+    told the id is unavailable."""
+    from fastapi import HTTPException
+
+    from ragstack.api.main import app
+    from ragstack.api.routers.collections import _raise_id_taken
+    from ragstack.api.security import ROLE_USER, Principal
+
+    app.state.collections.add(_bare_entry("open-lib"))
+    await _owned_by("open-lib", "owner", public=True)
+    app.state.collections.add(_bare_entry("shut-lib"))
+    await _owned_by("shut-lib", "owner")
+
+    async def answer(who: str, cid: str) -> str:
+        r = await client.post("/v1/collections", json={"id": cid}, headers=_h(who))
+        assert r.status_code == 409, r.text
+        return r.json()["detail"]
+
+    assert "already exists" in await answer("stranger", "open-lib")  # public
+    assert "already exists" in await answer("owner", "shut-lib")  # its owner
+    assert "already exists" in await answer("admin", "shut-lib")
+    private = await answer("stranger", "shut-lib")
+    assert "already exists" not in private and "is unavailable" in private
+
+    # Listed, with both ids in the set: the ACL decides, as above.
+    monkeypatch.setattr(
+        security.settings, "tenant_collections", {"stranger": ["open-lib", "shut-lib"]}
+    )
+    assert "already exists" in await answer("stranger", "open-lib")
+    assert "is unavailable" in await answer("stranger", "shut-lib")
+
+    # Listed, with the public id outside the set: not readable, so the shared
+    # "taken" answer words it as unavailable.
+    monkeypatch.setattr(security.settings, "tenant_collections", {"stranger": ["shut-lib"]})
+    with pytest.raises(HTTPException) as exc:
+        await _raise_id_taken(
+            app.state.collections, Principal(tenant="stranger", role=ROLE_USER), "open-lib"
+        )
+    assert exc.value.status_code == 409
+    assert "already exists" not in exc.value.detail
+    assert "is unavailable" in exc.value.detail
+
+
+async def test_registry_collision_uses_the_same_answer(client, _keyed, monkeypatch):
+    """An id that turns out to be registered only when the built entry is added
+    gets the pre-flight check's answer: "already exists" for a caller who can
+    read it, "unavailable" for one who cannot."""
+    from ragstack.api.main import app
+
+    def collide(_entry):
+        raise KeyError("racy-lib")
+
+    monkeypatch.setattr(app.state.collections, "add", collide)
+
+    user = await client.post("/v1/collections", json={"id": "racy-lib"}, headers=_h("stranger"))
+    assert user.status_code == 409, user.text
+    assert "already exists" not in user.text
+    assert "is unavailable" in user.json()["detail"]
+
+    admin = await client.post("/v1/collections", json={"id": "racy-lib"}, headers=_h("admin"))
+    assert admin.status_code == 409, admin.text
+    assert "already exists" in admin.json()["detail"]
+
+
+async def test_same_spec_refusal_names_only_readable_collections(client, _keyed, monkeypatch):
+    """A content-addressed create whose physical store is already served is
+    refused; the refusal names the serving collections the caller can see and
+    names none when it can see none of them."""
+    from ragstack.api.main import app
+    from ragstack.api.routers import collections as collections_router
+
+    # Learn the physical name the server-default build spec derives (recorded
+    # on a create that a tenant with an empty set is refused), then serve that
+    # store under a private named id.
+    derived: list[str] = []
+    real_name = collections_router.collection_name
+
+    def recording_name(*args, **kwargs):
+        derived.append(real_name(*args, **kwargs))
+        return derived[-1]
+
+    monkeypatch.setattr(collections_router, "collection_name", recording_name)
+    monkeypatch.setattr(security.settings, "tenant_collections", {"stranger": []})
+    probe = await client.post("/v1/collections", json={}, headers=_h("stranger"))
+    assert probe.status_code == 403, probe.text
+    monkeypatch.setattr(security.settings, "tenant_collections", {})
+    physical = derived[-1]
+    app.state.collections.add(_bare_entry("hidden-lib", collection=physical))
+    await _owned_by("hidden-lib", "owner")
+
+    seen = await client.post("/v1/collections", json={}, headers=_h("owner"))
+    assert seen.status_code == 409, seen.text
+    assert "'hidden-lib'" in seen.json()["detail"]
+
+    unseen = await client.post("/v1/collections", json={}, headers=_h("stranger"))
+    assert unseen.status_code == 409, unseen.text
+    detail = unseen.json()["detail"]
+    assert "hidden-lib" not in detail
+    assert "already served" in detail and "explicit 'id'" in detail
+
+    # A listed tenant whose set holds the derived id but not the serving
+    # collection sees none of them either, even when that collection is public.
+    from ragstack.acl_store import GRANTEE_GROUP, PERM_READ, PUBLIC_GROUP, get_acl_store
+
+    await get_acl_store().grant(
+        "hidden-lib", GRANTEE_GROUP, PUBLIC_GROUP, PERM_READ, granted_by="owner"
+    )
+    public = await client.post("/v1/collections", json={}, headers=_h("stranger"))
+    assert "'hidden-lib'" in public.json()["detail"]
+    monkeypatch.setattr(security.settings, "tenant_collections", {"stranger": [physical]})
+    confined = await client.post("/v1/collections", json={}, headers=_h("stranger"))
+    assert confined.status_code == 409, confined.text
+    assert "hidden-lib" not in confined.json()["detail"]
+    assert "already served" in confined.json()["detail"]
+
+
+async def test_taken_id_answers_503_when_the_acl_store_cannot_answer(
+    client, _keyed, monkeypatch
+):
+    """A store that cannot answer is the one authorization 503, with the text
+    every other route uses; an admin's answer needs no store."""
+    from ragstack.acl_store import get_acl_store
+    from ragstack.api.main import app
+
+    app.state.collections.add(_bare_entry("shut-lib"))
+    await _owned_by("shut-lib", "owner")
+
+    async def boom(*_a, **_k):
+        raise ConnectionError("acl db down")
+
+    monkeypatch.setattr(get_acl_store(), "owner_of", boom)
+    monkeypatch.setattr(get_acl_store(), "grants_for_subject", boom)
+
+    user = await client.post("/v1/collections", json={"id": "shut-lib"}, headers=_h("stranger"))
+    assert user.status_code == 503, user.text
+    assert user.json()["detail"] == ACL_503
+    admin = await client.post("/v1/collections", json={"id": "shut-lib"}, headers=_h("admin"))
+    assert admin.status_code == 409, admin.text
+    assert "already exists" in admin.json()["detail"]

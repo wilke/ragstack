@@ -21,7 +21,7 @@ from tests.api.conftest import SHARED_ID
 # is gone: it held a SECOND copy of "the default for this caller" that drifted
 # from the listing's on two axes — it never consulted the readable set, and it
 # broke ties with `sorted()` where the listing used insertion order. The
-# explicit-allowlist half it also owned is now `query.py::_check_allowlist` and
+# explicit-allowlist half it also owned is now `access.py::check_collection_set` and
 # is tested there; the implicit half is `default_collection.pick_default`.
 #
 # One case changed MEANING in the move and did not just relocate:
@@ -102,3 +102,20 @@ async def test_ingest_disallowed_collection_is_404(client, monkeypatch):
         "/v1/ingest", json={"source": "x.txt", "collection": "col_b"}
     )
     assert resp.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_management_routes_follow_the_collection_set(client, monkeypatch):
+    """The set is applied before the ACL on the management routes as on reads:
+    a listed tenant gets the unknown-collection answer for a registered id
+    outside its set, and is decided by the ACL for an id inside it."""
+    _install_registry()
+    monkeypatch.setattr(settings, "tenant_collections", {"default": ["col_a"]})
+    outside = await client.get("/v1/collections/col_b/shares")
+    unknown = await client.get("/v1/collections/col_z/shares")
+    assert outside.status_code == unknown.status_code == 404
+    assert outside.content.replace(b"col_b", b"<ID>") == (
+        unknown.content.replace(b"col_z", b"<ID>")
+    )
+    inside = await client.get("/v1/collections/col_a/shares")
+    assert inside.status_code == 200, inside.text

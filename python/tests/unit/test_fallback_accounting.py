@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 
+import httpx
 import pytest
 
 from ragstack.observability.dependencies import (
@@ -71,10 +73,103 @@ def test_reason_is_class_plus_first_line_bounded_and_scrubbed():
     long = RuntimeError("x" * 500)
     out = degraded_reason(long)
     assert len(out) == REASON_MAX_CHARS and out.endswith("…")
-    creds = ConnectionError("GET http://user:s3cret@host:9200/x failed")
-    assert "s3cret" not in degraded_reason(creds)
-    assert "http://***@host:9200/x" in degraded_reason(creds)
+    creds = RuntimeError("GET http://user:s3cret@host:9200/x failed")
+    assert degraded_reason(creds) == "RuntimeError: GET <url> failed"
     assert degraded_reason(ValueError("")) == "ValueError:"
+
+
+def _status_error(code: int, phrase: str = "Whatever The Upstream Says") -> httpx.HTTPStatusError:
+    url = "http://user:pw@model-host.internal:9005/v1/chat/completions?api_key=FAKEKEY123"
+    request = httpx.Request("POST", url)
+    response = httpx.Response(code, request=request, extensions={"reason_phrase": phrase.encode()})
+    try:
+        response.raise_for_status()
+    except httpx.HTTPStatusError as e:
+        return e
+    raise AssertionError("raise_for_status did not raise")  # pragma: no cover
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        (500, "HTTPStatusError: Server error '500 Internal Server Error'"),
+        (503, "HTTPStatusError: Server error '503 Service Unavailable'"),
+        (404, "HTTPStatusError: Client error '404 Not Found'"),
+        (429, "HTTPStatusError: Client error '429 Too Many Requests'"),
+        (302, "HTTPStatusError: Redirect response '302 Found'"),
+        (599, "HTTPStatusError: Server error '599'"),
+    ],
+)
+def test_reason_of_an_http_error_is_class_and_status(code, expected):
+    assert degraded_reason(_status_error(code)) == expected
+
+
+def test_reason_carries_no_url():
+    reasons = [
+        degraded_reason(_status_error(500)),
+        degraded_reason(httpx.ConnectError("connect to http://model-host.internal:9005 failed")),
+        degraded_reason(httpx.ReadTimeout("read from model-host.internal:9005 timed out")),
+        degraded_reason(httpx.InvalidURL("bad url http://model-host.internal:9005/?k=v")),
+        degraded_reason(RuntimeError("calling http://u:p@model-host.internal:9005/x?api_key=FAKEKEY123")),
+        degraded_reason(ConnectionRefusedError(111, "Connect call failed ('10.1.2.3', 9005)")),
+    ]
+    for reason in reasons:
+        for leaked in ("model-host", "9005", "FAKEKEY123", "api_key", "10.1.2.3", "u:p@", "://"):
+            assert leaked not in reason, reason
+
+
+def test_reason_of_a_transport_error_is_the_fixed_text_for_its_class():
+    assert degraded_reason(httpx.ConnectError("x")) == "ConnectError: All connection attempts failed"
+    assert degraded_reason(httpx.ReadTimeout("x")) == "ReadTimeout:"
+    assert degraded_reason(httpx.RemoteProtocolError("x")) == "RemoteProtocolError:"
+    assert degraded_reason(ConnectionRefusedError(111, "x")) == "ConnectionRefusedError: Connection refused"
+
+
+def test_reason_carries_no_upstream_reason_phrase():
+    reason = degraded_reason(_status_error(500, "Injected Text From Upstream"))
+    assert "Injected" not in reason
+    assert reason == "HTTPStatusError: Server error '500 Internal Server Error'"
+
+
+def test_reason_is_bounded_and_single_line():
+    exc = RuntimeError("a\x1b[31m red \u202e flipped " + "y" * 400 + "\nsecond line")
+    reason = degraded_reason(exc)
+    assert len(reason) <= REASON_MAX_CHARS
+    assert reason.isprintable() and "\n" not in reason
+    assert "\x1b" not in reason and "\u202e" not in reason
+
+
+def test_reason_replaces_a_configured_credential(monkeypatch):
+    from ragstack.config import settings
+
+    monkeypatch.setattr(settings, "openai_api_key", "sk-fake-credential-value")
+    reason = degraded_reason(RuntimeError("auth sk-fake-credential-value refused"))
+    assert reason == "RuntimeError: auth <REDACTED> refused"
+
+
+#: The closed set of reason shapes for HTTP and transport failures, shared
+#: with the Go tenant API (generate/sanitize.go, rerank/errors.go).
+CLOSED_REASON_SHAPES = re.compile(
+    r"^(HTTPStatusError: (Informational response|Client error|Redirect response|Server error|Error)"
+    r" '\d{3}( [A-Za-z' -]+)?'"
+    r"|ConnectError: All connection attempts failed"
+    r"|(ReadTimeout|ConnectTimeout|WriteTimeout|PoolTimeout|RemoteProtocolError|ReadError|"
+    r"WriteError|LocalProtocolError|ProxyError|UnsupportedProtocol|TooManyRedirects|"
+    r"DecodingError|InvalidURL):)$"
+)
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        _status_error(500), _status_error(401), _status_error(503), _status_error(418),
+        httpx.ConnectError("x"), httpx.ConnectTimeout("x"), httpx.ReadTimeout("x"),
+        httpx.WriteTimeout("x"), httpx.PoolTimeout("x"), httpx.RemoteProtocolError("x"),
+        httpx.ReadError("x"), httpx.UnsupportedProtocol("x"), httpx.InvalidURL("x"),
+    ],
+)
+def test_http_and_transport_reasons_are_in_the_closed_set(exc):
+    assert CLOSED_REASON_SHAPES.match(degraded_reason(exc)), degraded_reason(exc)
 
 
 # --------------------------------------------------------------------------- #

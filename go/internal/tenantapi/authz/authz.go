@@ -320,7 +320,7 @@ func (a *Authorizer) decide(w who, v *view, id string, row aclstore.OwnerRow, fo
 	if !ok {
 		return d
 	}
-	// query._check_allowlist (query.py:927-932) / visible_entries
+	// access.check_collection_set (api/access.py) / visible_entries
 	// (default_collection.py:119-122).
 	if set, confined := permitted(a.cfg.TenantCollections, w.subject, v); confined && !set[id] {
 		return d

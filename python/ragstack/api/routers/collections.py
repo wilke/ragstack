@@ -31,8 +31,10 @@ from ragstack.acl_store import (
 )
 from ragstack.api.access import (
     _subject_is_admin,
-    enforce_access,
+    can_read,
+    in_collection_set,
     owner_quota_exceeded_response,
+    resolve_managed,
     revoke_collection_acl,
     unknown_collection,
     write_owner_row,
@@ -75,7 +77,7 @@ from ragstack.api.security import (
     gowe_caller,
     resolve_principal,
 )
-from ragstack.authz import AuthzUnavailable, resolve_access
+from ragstack.authz import resolve_access
 from ragstack.collection_store import CollectionRecord, CollectionStore, CreateOutcome
 from ragstack.config import QDRANT_VECTOR_DATATYPES, settings
 from ragstack.embed_input import (
@@ -1042,25 +1044,24 @@ def _refuse_sidecar_extra_body(emb_api: str, policy: dict[str, Any]) -> None:
         )
 
 
-async def _raise_id_taken(principal: Principal, cid: str) -> NoReturn:
+async def _raise_id_taken(
+    registry: CollectionRegistry, principal: Principal, cid: str
+) -> NoReturn:
     """409 for an id that is already taken, worded by what the caller may know.
 
-    "already exists" confirms the id to the caller — an enumeration oracle for a
-    stranger's private, unreadable named library. Only say so to a caller who can
-    already read it (owner / grant / public / admin); to everyone else the id is
-    merely "unavailable", matching the read path's leak-safe posture and the
-    residual-ACL message in ``write_owner_row``.
+    "already exists" confirms the id to the caller. Only a caller who can
+    already READ the collection is told so — the read path's own rule
+    (:func:`~ragstack.api.access.can_read`: inside the caller's tenant
+    collection set AND owner / grant / public / admin); to everyone else the id
+    is merely "unavailable", matching the read path's leak-safe posture and the
+    residual-ACL message in ``write_owner_row``. A store that cannot answer is
+    the one authorization 503.
 
-    Shared by the pre-flight registry check and the durable ``create``'s
-    DUPLICATE outcome, so the two cannot drift into leaking different amounts.
+    Shared by the pre-flight registry check, the durable ``create``'s DUPLICATE
+    outcome and the in-process registry collision, so every "taken" answer
+    says the same thing to the same caller.
     """
-    try:
-        decision = await resolve_access(
-            principal.tenant, principal.role, cid, "read", get_acl_store()
-        )
-    except AuthzUnavailable:
-        raise HTTPException(503, "authorization store unavailable") from None
-    if decision.allowed:
+    if await can_read(registry, principal, cid):
         raise HTTPException(409, f"collection {cid!r} already exists")
     raise HTTPException(409, f"collection id {cid!r} is unavailable; choose a different id")
 
@@ -1304,6 +1305,22 @@ async def create_collection(
         embed=role_identity(role_fields) or None,
     )
     cid = body.id or physical
+    # A tenant listed in TENANT_COLLECTIONS creates only ids in its set: the
+    # set is the tenant's whole surface on this API, so a collection outside it
+    # could be neither read, ingested into nor managed by its creator. An id in
+    # the set is one the operator assigned to the tenant, and is created as for
+    # anyone else. Decided before the id is looked up anywhere, so the answer is
+    # the same for a free id and a taken one. The same 403 family as the
+    # creation switch above; like every use of the set it follows the TENANT,
+    # whatever role its key carries.
+    if not in_collection_set(registry, cid, principal.tenant):
+        raise HTTPException(
+            403,
+            "collection creation is limited to the collection ids assigned to "
+            "this tenant (TENANT_COLLECTIONS); supply one of them as 'id', or "
+            "ask an operator to create the collection or to add its id to the "
+            "tenant's set",
+        )
     if is_reserved_collection_id(cid):
         # `default` names the POINTER, not a collection (#276). It used to be
         # unmintable only by accident — a synthetic entry occupied the id, so
@@ -1318,7 +1335,7 @@ async def create_collection(
             "another id.",
         )
     if registry.has(cid):
-        await _raise_id_taken(principal, cid)
+        await _raise_id_taken(registry, principal, cid)
     if not body.id:
         # `not body.id`, NOT `body.id is None`: an empty-string id is treated as
         # omitted everywhere else (`cid = body.id or physical` above,
@@ -1329,14 +1346,28 @@ async def create_collection(
         # another registry id (e.g. the default collection, whose derived name
         # folds in the same server defaults) would silently alias that entry's
         # data — refuse instead, and name the way out.
-        sharers = sorted(e.id for e in registry.entries() if e.collection == physical)
-        if sharers:
+        if any(e.collection == physical for e in registry.entries()):
+            # The refusal names only collections the caller already sees — the
+            # listing's own rule (collection set ∩ readable). When it sees none
+            # of them the answer says the spec is served and names no id.
+            sharers = sorted(
+                e.id
+                for e in await visible_entries(registry, principal)
+                if e.collection == physical
+            )
+            if sharers:
+                raise HTTPException(
+                    409,
+                    f"a collection with this exact build spec already exists as "
+                    f"{', '.join(repr(s) for s in sharers)} (content-addressed creates share "
+                    f"one physical store per spec); supply an explicit 'id' to mint a "
+                    f"separate named library",
+                )
             raise HTTPException(
                 409,
-                f"a collection with this exact build spec already exists as "
-                f"{', '.join(repr(s) for s in sharers)} (content-addressed creates share "
-                f"one physical store per spec); supply an explicit 'id' to mint a "
-                f"separate named library",
+                "a collection with this exact build spec is already served "
+                "(content-addressed creates share one physical store per spec); "
+                "supply an explicit 'id' to mint a separate named library",
             )
 
     # 4. Build the spec from the RESOLVED values (never None for an omitted
@@ -1425,7 +1456,7 @@ async def create_collection(
     if outcome is CreateOutcome.DUPLICATE:
         # A sibling process (or the CLI, or a hand-edited file) already holds this
         # id; registry.has(cid) above could not see it. Same leak-safe wording.
-        await _raise_id_taken(principal, cid)
+        await _raise_id_taken(registry, principal, cid)
 
     # ...then build the live entry (stores + retriever), register it, and
     # materialize its config manifest.
@@ -1488,7 +1519,7 @@ async def create_collection(
                     "reservation failed; the spec is orphaned until the next "
                     "startup rebuilds from it", cid, exc_info=True,
                 )
-        raise HTTPException(409, f"collection {cid!r} already exists") from None
+        await _raise_id_taken(registry, principal, cid)
     if outcome is CreateOutcome.UNSUPPORTED:
         log.warning(
             "collection %r created in-memory only (no durable collection store); "
@@ -1651,11 +1682,7 @@ async def restore_collection(
     )
     from ragstack.restore import RestoreError
 
-    try:
-        entry = registry.resolve(collection_id)
-    except KeyError:
-        raise unknown_collection(collection_id, reason="miss") from None
-    await enforce_access(principal, entry.id, "owner", named=collection_id)
+    entry = await resolve_managed(registry, principal, collection_id)
 
     caller = gowe_caller(principal)  # the one caller rule (api/security.py)
     if caller is None:
@@ -1810,11 +1837,7 @@ async def extract_collection_graph(
             "(bearer); API-key / keyless callers and other issuers have no Workspace identity",
         )
     token, _subject = caller
-    try:
-        entry = registry.resolve(collection_id)
-    except KeyError:
-        raise unknown_collection(collection_id, reason="miss") from None
-    await enforce_access(principal, entry.id, "owner", named=collection_id)
+    entry = await resolve_managed(registry, principal, collection_id)
     rec = await store.get(entry.id)
     if rec is None:
         raise HTTPException(
@@ -2130,13 +2153,8 @@ async def delete_collection(
     # Resolve, then the owner check, then every 409 guard below: a guard's
     # answer is for a caller who may administer the collection, and every
     # other caller gets the one unknown-collection answer (#1029).
-    try:
-        entry = registry.resolve(collection_id)
-    except KeyError:
-        raise unknown_collection(collection_id, reason="miss") from None
-
     # Owner-or-admin: 403 for a non-owner, 503 if the ACL store can't answer.
-    await enforce_access(principal, entry.id, "owner", named=collection_id)
+    entry = await resolve_managed(registry, principal, collection_id)
 
     # TWO guards, because this used to be one by accident. The pointer target and
     # the legacy shared surface were always the same entry, so `== default_id`
@@ -2476,12 +2494,7 @@ async def list_shares(
     who can read it gets 403; one who cannot gets 404 (existence not leaked); a
     store outage is 503 (fail closed)."""
     _refuse_pointer_name(collection_id)
-    try:
-        entry = registry.resolve(collection_id)
-    except KeyError:
-        raise unknown_collection(collection_id, reason="miss") from None
-
-    await enforce_access(principal, entry.id, "owner", named=collection_id)
+    entry = await resolve_managed(registry, principal, collection_id)
 
     store = get_acl_store()
     try:
@@ -2532,12 +2545,7 @@ async def create_share(
     a 409. A 404 hides an unknown/unreadable collection; 403 a readable non-owned
     one; 503 a store outage."""
     _refuse_pointer_name(collection_id)
-    try:
-        entry = registry.resolve(collection_id)
-    except KeyError:
-        raise unknown_collection(collection_id, reason="miss") from None
-
-    await enforce_access(principal, entry.id, "owner", named=collection_id)
+    entry = await resolve_managed(registry, principal, collection_id)
 
     perm = (req.permission or PERM_READ).strip()
     if perm == PERM_OWNER:
@@ -2652,12 +2660,7 @@ async def revoke_share(
     active owner row is not revocable through this endpoint (that would strip
     ownership; use delete/transfer)."""
     _refuse_pointer_name(collection_id)
-    try:
-        entry = registry.resolve(collection_id)
-    except KeyError:
-        raise unknown_collection(collection_id, reason="miss") from None
-
-    await enforce_access(principal, entry.id, "owner", named=collection_id)
+    entry = await resolve_managed(registry, principal, collection_id)
 
     store = get_acl_store()
     try:
@@ -2820,15 +2823,10 @@ async def transfer_collection_owner(
     quota fully evadable; 503 for a store outage (fail closed).
     """
     _refuse_pointer_name(collection_id)
-    try:
-        entry = registry.resolve(collection_id)
-    except KeyError:
-        raise unknown_collection(collection_id, reason="miss") from None
-
     # Current-owner OR admin. enforce_access already admits admin (the logged
     # bypass in resolve_access) and already maps a denial to 403-if-readable /
     # 404-otherwise, so an unknown id and an unreadable one are indistinguishable.
-    await enforce_access(principal, entry.id, "owner", named=collection_id)
+    entry = await resolve_managed(registry, principal, collection_id)
 
     # Same resolution as a share grantee — '@service:', 'issuer:subject', bare
     # username, and every reserved-subject/degenerate-form 422 — so the two

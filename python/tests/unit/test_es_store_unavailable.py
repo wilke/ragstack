@@ -232,3 +232,25 @@ def test_the_named_client_default_is_read_from_the_library_not_hardcoded():
     # If this fails, elastic_transport changed its default: update the fallback
     # constant and the `.env.example` note. The message itself is already right.
     assert _client_default_timeout_s() == _CLIENT_DEFAULT_TIMEOUT_FALLBACK_S
+
+
+@pytest.mark.asyncio
+async def test_store_503_detail_names_store_and_kind_only():
+    """The 503 body is composed from the store name, operation, collection id
+    and kind; the store's own sentence (endpoint, client text, timeout knob)
+    stays for the log."""
+    from ragstack.api.main import store_unavailable_detail
+
+    err = await _fail(ConnectionTimeout("Connection timeout caused by: TimeoutError()"))
+    assert store_unavailable_detail(err, "open-access") == (
+        'elasticsearch unavailable: elasticsearch search on "open-access" failed: timeout'
+    )
+
+    from ragstack.models import Chunk
+
+    chunk = Chunk(id="c1", doc_id="d1", content="hello", start_char=0, end_char=5, metadata={})
+    with pytest.raises(StoreUnavailable) as ei:
+        await _index(EsConnectionError("refused")).index([chunk])
+    assert store_unavailable_detail(ei.value, None) == (
+        "elasticsearch unavailable: elasticsearch bulk index failed: unreachable"
+    )

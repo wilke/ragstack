@@ -193,7 +193,8 @@ async def test_reranker_transport_error_is_down_and_bounded(client, monkeypatch)
         monkeypatch.setattr(app.state, "http_client", http)
         body = (await client.get("/v1/health/deep", headers={"X-API-Key": "adm"})).json()
         rr = _check(body, "reranker")
-        assert rr["state"] == "down" and rr["detail"] == "ConnectError: All connection attempts failed"
+        assert rr["state"] == "down"
+        assert rr["detail"] == "http://reranker.test:50052/ready: ConnectError: All connection attempts failed"
 
 
 async def test_deep_health_reads_the_verdict_the_request_path_wrote(client, monkeypatch):
@@ -366,3 +367,88 @@ async def test_vllm_reranker_is_probed_at_router_setup_with_its_key(client, monk
     assert seen == [("http://router.test:8100/setup?model=m", "Bearer sk-SECRET")]
     assert "sk-SECRET" not in resp.text
     assert "api_key=set" in _check(body, "reranker")["detail"]
+
+
+# --------------------------------------------------------------------------- #
+# What a detail may say: public endpoint form, fixed store classification,
+# sanitised upstream text.
+# --------------------------------------------------------------------------- #
+
+
+class _FailingVectorStore:
+    def __init__(self, exc: BaseException) -> None:
+        self.exc = exc
+
+    async def healthcheck(self) -> None:
+        raise self.exc
+
+
+@pytest.mark.parametrize(
+    ("exc", "kind"),
+    [
+        (httpx.ConnectError("connect to http://u:pw@qdrant.internal:6333/?api_key=FAKE failed"), "unreachable"),
+        (httpx.ReadTimeout("read from qdrant.internal:6333 timed out"), "timeout"),
+        (RuntimeError("qdrant.internal:6333 said: Injected upstream text"), "error"),
+    ],
+)
+async def test_store_probe_detail_is_backend_class_and_kind(client, monkeypatch, caplog, exc, kind):
+    from ragstack.observability.fallbacks import rate_limited
+
+    _configure(monkeypatch, {"adm": ROLE_ADMIN})
+    rate_limited.reset()
+    monkeypatch.setattr(app.state, "vector_store", _FailingVectorStore(exc))
+    with caplog.at_level("WARNING", logger="ragstack.api.routers.health_deep"):
+        resp = await client.get("/v1/health/deep", headers={"X-API-Key": "adm"})
+    vector = _check(resp.json(), "vector")
+    assert vector["state"] == "down"
+    assert vector["detail"] == f"{settings.vector_backend}: {type(exc).__name__}: {kind}"
+    for absent in ("qdrant.internal", "6333", "FAKE", "Injected"):
+        assert absent not in resp.text
+    # The exception's own text goes to the log.
+    assert any(str(exc) in r.getMessage() for r in caplog.records)
+
+
+async def test_endpoint_urls_in_details_have_no_userinfo_or_query(client, monkeypatch):
+    _configure(monkeypatch, {"adm": ROLE_ADMIN})
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"status": "ok", "model": "bge"})
+
+    class _Reranker(_SidecarReranker):
+        base_url = "http://svc:fake-pw@reranker.test:50052"
+        ready_path = "/ready?token=FAKETOKEN"
+
+    monkeypatch.setattr(app.state, "reranker", _Reranker())
+    async with _mock_http(handler) as http:
+        monkeypatch.setattr(app.state, "http_client", http)
+        resp = await client.get("/v1/health/deep", headers={"X-API-Key": "adm"})
+    assert _check(resp.json(), "reranker")["detail"] == "http://reranker.test:50052/ready: bge"
+    for absent in ("fake-pw", "FAKETOKEN", "svc:"):
+        assert absent not in resp.text
+
+
+async def test_upstream_answer_text_is_sanitised(client, monkeypatch):
+    """The sidecar's own error text is shown, but printable, bounded, and with
+    every configured credential and URL query removed."""
+    _configure(monkeypatch, {"adm": ROLE_ADMIN})
+    monkeypatch.setattr(settings, "openai_api_key", "sk-fake-echoed-key")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            503,
+            json={
+                "status": "fail",
+                "error": "RuntimeError\x1b[31m",
+                "detail": "auth sk-fake-echoed-key via http://h:1/x?key=FAKEQ " + "z" * 500,
+            },
+        )
+
+    monkeypatch.setattr(app.state, "reranker", _SidecarReranker())
+    async with _mock_http(handler) as http:
+        monkeypatch.setattr(app.state, "http_client", http)
+        resp = await client.get("/v1/health/deep", headers={"X-API-Key": "adm"})
+    detail = _check(resp.json(), "reranker")["detail"]
+    assert detail.startswith("http://reranker.test:50052/ready: fail: RuntimeError[31m: auth <REDACTED> via http://h:1/x ")
+    assert detail.isprintable()
+    assert "sk-fake-echoed-key" not in resp.text and "FAKEQ" not in resp.text
+    assert len(detail) < 500

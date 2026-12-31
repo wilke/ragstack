@@ -14,19 +14,19 @@ leak even as new settings are added.
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from ragstack.config import settings
 from ragstack.embed_input import resolve_policy
+from ragstack.observability.redact import public_url
 
 router = APIRouter()
 
-# Endpoint URLs are operational config, but a URL can carry inline credentials
-# (e.g. ``bolt://neo4j:secret@host:7687``). Redact userinfo from these before
-# returning so the allowlist can't leak a password via the connection string.
+# Endpoint URLs are operational config, shown in their public form only
+# (``scheme://host[:port]/path``): userinfo (``bolt://neo4j:secret@host:7687``),
+# query string and fragment are removed, as every admin body shows a URL.
 _URL_FIELDS = frozenset(
     {
         "qdrant_url", "elasticsearch_url", "neo4j_uri", "crossencoder_sidecar_url",
@@ -36,16 +36,8 @@ _URL_FIELDS = frozenset(
 
 
 def _redact_url(value: str) -> str:
-    """Strip any ``user:pass@`` userinfo from a URL, keeping scheme/host/port/path."""
-    try:
-        parts = urlsplit(value)
-    except ValueError:
-        return value
-    if not (parts.username or parts.password):
-        return value
-    host = parts.hostname or ""
-    netloc = host if parts.port is None else f"{host}:{parts.port}"
-    return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+    """A configured URL as the config view shows it: :func:`public_url`."""
+    return public_url(value)
 
 
 class ConfigResponse(BaseModel):
@@ -129,8 +121,8 @@ class ConfigResponse(BaseModel):
 
 @router.get("/config", response_model=ConfigResponse)
 async def get_config(request: Request) -> ConfigResponse:
-    """Effective operational config (admin). Allowlisted — no secrets, and any
-    inline credentials in endpoint URLs are redacted."""
+    """Effective operational config (admin). Allowlisted — no secrets, and
+    endpoint URLs in their public form (no userinfo, query or fragment)."""
     values: dict[str, Any] = {}
     for name in ConfigResponse.model_fields:
         if name in _DERIVED_FIELDS:
