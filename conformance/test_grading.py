@@ -213,7 +213,7 @@ def grading_present(base_url: str, auth_headers: dict[str, str], schemas: dict[s
     A 404 here is the resource being absent. The body is checked against the
     error envelope when it is JSON — FastAPI's ``{"detail": "Not Found"}`` — and
     tolerated when it is not, because a router that has no such route may
-    answer with its framework's plain-text 404 (the Go scaffold does), and
+    answer with its framework's plain-text 404, and
     that is still absence, not a contract violation of an endpoint that does
     not exist.
     """
@@ -560,6 +560,7 @@ def _read_csv(text: str) -> dict[str, dict]:
 # --------------------------------------------------------------------------- #
 # Tests
 # --------------------------------------------------------------------------- #
+@pytest.mark.needs_write
 async def test_created_batch_validates_and_echoes_resolved_readers(scenario, schemas) -> None:
     b = scenario.batch
     _validate(b, "grading_batch", schemas)

@@ -20,6 +20,10 @@ Today that list is five: `lucid-next` :24000, `asm-next` :24020, `dev` :24040, `
 through the generated `/rag/data/tenants/hackathon/bin/up.sh`) and a **static** UI that nginx serves
 from `ui/dist` — so it belongs in the stores and apis lists but never in the Vite UI loops.
 
+> **`hackathon` was decommissioned on 2026-12-23** and its data purged (see `STATUS.md`). The
+> lines above, the `ragstack-hackathon` worker group in `compose.yaml` and the `restore.sh`
+> worker counts below describe the layout as of their dates.
+
 Adding a tenant means editing `restore.sh` (stores + both api loops), `pre-reboot.sh` (the API stop
 loop + the store list in step 7) and `snapshot.sh` (the store ports + the health loop).
 `python/tests/unit/test_coconut_reboot_tenants.py` asserts those lists stay in step, so the next

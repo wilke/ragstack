@@ -4,15 +4,16 @@ A click-by-click walkthrough of the tenant web app: sign in, make a collection,
 put documents in it, ask questions, share it. Everything here is doable without a
 terminal.
 
-For the hackathon deployment's URLs and limits, see [HACKATHON.md](HACKATHON.md).
+For picking a deployment and its URLs, see [USER-GUIDE.md](USER-GUIDE.md); the
+hackathon sheet ([HACKATHON.md](HACKATHON.md)) is archived.
 For the same ground as copy-paste API calls, see [cookbook-users.md](cookbook-users.md).
 
-> Screenshots are of the hackathon tenant.
+> Screenshots were taken on the hackathon tenant (decommissioned 2026-12-23).
 
 ## What you are looking at
 
-Open your tenant's UI URL — for the hackathon deployment,
-<https://www.bv-brc.org/ragstack/hackathon/ui/>. The app has a row of tabs:
+Open your tenant's UI URL — it has the form
+`https://<host>/ragstack/<tenant>/ui/`. The app has a row of tabs:
 
 | Tab | What it is for |
 |---|---|
@@ -141,7 +142,7 @@ visible to an operator. Note the time and ask one.
 The API returns a fuller explanation for both; the browser does not currently show
 it.
 
-On deployments that run ingest through BV-BRC (including the hackathon tenant),
+On deployments that run ingest through BV-BRC,
 your uploads are written into **your own BV-BRC Workspace**, not onto the RAGStack
 server, and processed by a workflow running as you. This is also why upload needs
 a BV-BRC token specifically — an API key alone is refused.

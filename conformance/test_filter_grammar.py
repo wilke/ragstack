@@ -8,11 +8,10 @@ retrieval leg**: Elasticsearch coerces a numeric string on a dynamically-mapped
 ``long``, Qdrant compares typed and matched nothing. Neither is something the
 caller can see from the contract, so both become one refusal at the boundary.
 
-**Ungated on purpose.** Go's handlers are stubs that never read ``Filters``, so
-without a decode-level shape check there this file would pass vacuously against
-Go — a stub answering 200 to everything is not agreement with Python, it is the
-absence of a test. The check ships in ``go/internal/api/filters.go`` in the same
-change, so both implementations really answer 400 here.
+**Ungated on purpose.** Both implementations refuse these shapes with 400 at
+the boundary: Python in ``python/ragstack/stores/filters.py``, Go in
+``go/internal/tenantapi/filters/`` (with its own unit and golden tests), so this
+file runs against either.
 
 Read-only: no collection is created, no document ingested, nothing deleted.
 """

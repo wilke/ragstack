@@ -44,7 +44,7 @@ def _uploads_dir(root: Path, tenant: str = "default") -> Path:
 
 
 @pytest.mark.asyncio
-async def test_upload_valid_pdf_returns_202_and_stages(client, rooted):
+async def test_upload_valid_pdf_returns_202_and_stages(client, rooted, staged_at_job_end):
     r = await client.post(
         "/v1/ingest/upload",
         files=[("files", ("paper.pdf", _pdf_bytes(), "application/pdf"))],
@@ -55,14 +55,14 @@ async def test_upload_valid_pdf_returns_202_and_stages(client, rooted):
     assert job_id
     assert body["status"] == "accepted"
 
-    # The staged file lands under the per-tenant/per-job dir and nowhere else.
-    job_dir = _uploads_dir(rooted) / job_id
-    staged = job_dir / "paper.pdf"
-    assert staged.is_file()
-    assert staged.read_bytes().startswith(b"%PDF")
-    # No file escaped the per-job staging dir.
-    all_files = [p for p in rooted.rglob("*") if p.is_file()]
-    assert all_files == [staged]
+    # The staged file landed under the per-tenant/per-job dir and nowhere else
+    # (seen as the job ended: no file escaped the per-job staging dir) ...
+    staged = staged_at_job_end[job_id]
+    assert list(staged) == [f"uploads/default/{job_id}/paper.pdf"]
+    assert staged[f"uploads/default/{job_id}/paper.pdf"].startswith(b"%PDF")
+    # ... and is gone now that the job is terminal.
+    assert not (_uploads_dir(rooted) / job_id).exists()
+    assert [p for p in rooted.rglob("*") if p.is_file()] == []
 
     # Background task ran under ASGITransport → status is terminal + polls cleanly.
     poll = await client.get(f"/v1/ingest/{job_id}")
@@ -122,22 +122,17 @@ async def test_upload_too_many_files_is_413(client, rooted, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_upload_traversal_filename_is_confined(client, rooted):
+async def test_upload_traversal_filename_is_confined(client, rooted, staged_at_job_end):
     r = await client.post(
         "/v1/ingest/upload",
         files=[("files", ("../../../etc/evil.pdf", _pdf_bytes(), "application/pdf"))],
     )
     assert r.status_code == 202, r.text
     job_id = r.json()["job_id"]
-    job_dir = _uploads_dir(rooted) / job_id
-    # Sanitized down to a basename inside the staging dir — did not escape.
-    assert (job_dir / "evil.pdf").is_file()
-    escaped = [
-        p
-        for p in rooted.rglob("*")
-        if p.is_file() and job_dir not in p.parents
-    ]
-    assert escaped == []
+    # Sanitized down to a basename inside the staging dir — did not escape
+    # (every file under the root, as the job ended).
+    assert list(staged_at_job_end[job_id]) == [f"uploads/default/{job_id}/evil.pdf"]
+    assert [p for p in rooted.rglob("*") if p.is_file()] == []
 
 
 @pytest.mark.asyncio

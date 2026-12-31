@@ -45,6 +45,12 @@ func (c Class) String() string {
 // secretExplicit are secret by name regardless of pattern.
 var secretExplicit = set(
 	"API_KEYS", "API_KEY_TENANTS", "API_KEY_ROLES",
+	// The digest form of the same ledger (docs/design/go-api-phase1.md 5.4,
+	// stage B): each entry is the SHA-256 of an API key. Secret class by name,
+	// so the three always live beside API_KEYS in secrets.env, are never
+	// accepted by the env API and are never shown — whatever the pattern
+	// below becomes.
+	"API_KEY_DIGESTS", "API_KEY_DIGEST_TENANTS", "API_KEY_DIGEST_ROLES",
 )
 
 // secretPattern is the key-shaped secret detector shared with the redactors

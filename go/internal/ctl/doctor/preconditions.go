@@ -102,6 +102,10 @@ var preconditions = map[string][]string{
 	// reasoning again. Its own steps ask the host what matters (is the qdrant
 	// stopped, does the target dir hold a store on a mounted volume).
 	"set-store-dir": {RegistryManifestMismatch, ManifestUnknownRow},
+	// set-store-bind writes stores.bind plus restart_pending and touches no
+	// process — set-bind's gate. store_listens_non_loopback is not here: it is
+	// the state the field exists to describe, and a restart is its repair.
+	"set-store-bind": {RegistryManifestMismatch, ManifestUnknownRow},
 	// env-pg-password rewrites secrets.env and touches no process. It is run
 	// on a tenant that is being prepared for a handover — often one whose
 	// findings are exactly what the preparation exists to clear — so nothing

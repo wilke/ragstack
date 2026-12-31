@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -234,12 +235,16 @@ func Hash(findings []model.Finding) string {
 }
 
 type run struct {
-	roots    paths.Roots
-	fleet    *registry.Fleet
-	opts     Options
-	host     hostfacts.Host
-	now      time.Time
-	ports    map[int]hostfacts.Listener
+	roots paths.Roots
+	fleet *registry.Fleet
+	opts  Options
+	host  hostfacts.Host
+	now   time.Time
+	ports map[int]hostfacts.Listener
+	// addrs is every bind address seen listening on a port. ports keeps ONE
+	// listener per port; a store bound to `_local_` holds two sockets
+	// (127.0.0.1 and ::1) on the same port, and a bind check must see all.
+	addrs    map[int][]string
 	findings []model.Finding
 	// storeRoots is CTL_STORE_DATA_ROOTS as this run resolved it (once, in
 	// loadStoreRoots), and storeRootsErr why it is unusable (then storeRoots
@@ -254,6 +259,7 @@ type run struct {
 
 func (d *run) listeners() {
 	d.ports = map[int]hostfacts.Listener{}
+	d.addrs = map[int][]string{}
 	ls, err := d.host.Listeners()
 	if err != nil {
 		d.add(model.LevelWarn, UnexpectedListener, "", "cannot read the listening sockets: "+err.Error())
@@ -261,6 +267,7 @@ func (d *run) listeners() {
 	}
 	for _, l := range ls {
 		d.ports[l.Port] = l
+		d.addrs[l.Port] = append(d.addrs[l.Port], l.Addr)
 	}
 }
 
@@ -450,6 +457,7 @@ func (d *run) tenantChecks(_ context.Context, t *registry.Tenant) {
 		d.add(model.LevelError, PortOwnerMismatch, t.Name, fmt.Sprintf(":%d is held by pid %d running as %s, the registry records owner %s", t.Ports.API, api.Pid, api.User, t.Owner))
 	}
 	d.unexpectedListeners(t)
+	d.storeBindCheck(t)
 	d.postgresCheck(t)
 	d.preHandoverCopyCheck(t)
 	d.uiCheck(t)
@@ -939,6 +947,71 @@ func (d *run) unexpectedListeners(t *registry.Tenant) {
 			d.add(model.LevelWarn, UnexpectedListener, t.Name, fmt.Sprintf(":%d is in %s's block and unused by the registry, but pid %d (%s) listens on it", p, t.Name, l.Pid, firstArg(l.Cmdline)))
 		}
 	}
+}
+
+// storeBindCheck reports a store the tenant owns whose listener is on a
+// non-loopback address while the row asks for loopback (GHSA-w4w3-v9g6-hx87).
+//
+// The facts come from the kernel's socket table (hostfacts.Listeners reads
+// /proc/net/tcp and tcp6); the store is never contacted. A listener whose
+// address was not recorded ("") proves nothing and raises nothing. A port
+// with no listener is store_not_listening's business, not this check's.
+//
+// stores.bind: all is the operator's recorded decision, so the qdrant and
+// elasticsearch legs are not checked then; a local postgres is rendered with
+// listen_addresses=127.0.0.1 whatever stores.bind says, so it always is.
+func (d *run) storeBindCheck(t *registry.Tenant) {
+	type leg struct {
+		what  string
+		ports []int
+	}
+	var legs []leg
+	if t.Stores.EffectiveStoreBind() == registry.StoreBindLoopback {
+		if t.Stores.Qdrant.Ownership == registry.OwnershipExclusive {
+			legs = append(legs, leg{"qdrant", []int{t.Ports.QdrantHTTP, t.Ports.QdrantGRPC}})
+		}
+		if t.Stores.Elasticsearch.Ownership == registry.OwnershipExclusive {
+			legs = append(legs, leg{"elasticsearch", []int{t.Ports.ESHTTP, t.Ports.ESTransport}})
+		}
+	}
+	if t.Stores.Postgres.Kind == registry.PostgresKindLocal {
+		port := int(t.Stores.Postgres.Port)
+		if port == 0 {
+			port = t.Ports.PG
+		}
+		legs = append(legs, leg{"postgres", []int{port}})
+	}
+	for _, l := range legs {
+		var wide []string
+		for _, p := range l.ports {
+			if p == 0 {
+				continue
+			}
+			for _, a := range d.addrs[p] {
+				if a != "" && !LoopbackAddr(a) {
+					wide = append(wide, fmt.Sprintf("%s:%d", a, p))
+				}
+			}
+		}
+		if len(wide) == 0 {
+			continue
+		}
+		d.addRepair(model.LevelWarn, StoreListensNonLoopback, t.Name, fmt.Sprintf(
+			"%s %s listens on %s (from the socket table); the row's stores.bind is %s, so its rendered start "+
+				"command binds loopback — the running process predates that and keeps its address until the "+
+				"store is restarted (GHSA-w4w3-v9g6-hx87)",
+			t.Name, l.what, strings.Join(wide, ", "), t.Stores.EffectiveStoreBind()),
+			"ragstack-ctl tenant restart "+t.Name+" --only "+map[string]string{
+				"qdrant": "qdrant", "elasticsearch": "es", "postgres": "postgres"}[l.what])
+	}
+}
+
+// LoopbackAddr reports whether addr, as hostfacts.Listener.Addr spells it, is
+// a loopback address: 127.0.0.0/8 (IPv4, or IPv4-mapped, which Listeners
+// already prints as dotted quad) or ::1.
+func LoopbackAddr(addr string) bool {
+	ip := net.ParseIP(strings.Trim(addr, "[]"))
+	return ip != nil && ip.IsLoopback()
 }
 
 // envCheck re-parses the env files the unit LOADS against the systemd

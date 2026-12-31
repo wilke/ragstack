@@ -1,0 +1,929 @@
+{
+ "generated_by": "go/internal/tenantapi/authn/testdata/gen_decisions.py",
+ "now": 1757548800,
+ "signing_subject_url": "https://user.patricbrc.org/public_key",
+ "configs": {
+  "keyless_user": {
+   "api_keys": [],
+   "api_key_tenants": {},
+   "api_key_roles": {},
+   "default_role": "user",
+   "identity_provider": "none",
+   "admin_subjects": []
+  },
+  "keyless_admin": {
+   "api_keys": [],
+   "api_key_tenants": {},
+   "api_key_roles": {},
+   "default_role": "admin",
+   "identity_provider": "none",
+   "admin_subjects": [
+    "bvbrc:alice@patricbrc.org"
+   ]
+  },
+  "keyless_researcher": {
+   "api_keys": [],
+   "api_key_tenants": {},
+   "api_key_roles": {},
+   "default_role": "researcher",
+   "identity_provider": "none",
+   "admin_subjects": []
+  },
+  "keyed": {
+   "api_keys": [
+    "test-key-alpha-000001",
+    "test-key-bravo-000002",
+    "test-key-charlie-0003",
+    "test-key-delta-000004",
+    "test-key-alpha-000001"
+   ],
+   "api_key_tenants": {
+    "test-key-alpha-000001": "svc-a",
+    "test-key-bravo-000002": "svc-b",
+    "test-key-delta-000004": "svc-d",
+    "test-key-maponly-0005": "svc-m"
+   },
+   "api_key_roles": {
+    "test-key-alpha-000001": "admin",
+    "test-key-bravo-000002": "researcher",
+    "test-key-maponly-0005": "admin"
+   },
+   "default_role": "user",
+   "identity_provider": "none",
+   "admin_subjects": [
+    "bvbrc:alice@patricbrc.org"
+   ]
+  },
+  "keyed_default_admin": {
+   "api_keys": [
+    "test-key-alpha-000001",
+    "test-key-bravo-000002",
+    "test-key-charlie-0003",
+    "test-key-delta-000004",
+    "test-key-alpha-000001"
+   ],
+   "api_key_tenants": {
+    "test-key-alpha-000001": "svc-a",
+    "test-key-bravo-000002": "svc-b",
+    "test-key-delta-000004": "svc-d",
+    "test-key-maponly-0005": "svc-m"
+   },
+   "api_key_roles": {
+    "test-key-alpha-000001": "admin",
+    "test-key-bravo-000002": "researcher",
+    "test-key-maponly-0005": "admin"
+   },
+   "default_role": "admin",
+   "identity_provider": "none",
+   "admin_subjects": []
+  },
+  "bvbrc_keyed": {
+   "api_keys": [
+    "test-key-alpha-000001",
+    "test-key-bravo-000002",
+    "test-key-charlie-0003",
+    "test-key-delta-000004",
+    "test-key-alpha-000001"
+   ],
+   "api_key_tenants": {
+    "test-key-alpha-000001": "svc-a",
+    "test-key-bravo-000002": "svc-b",
+    "test-key-delta-000004": "svc-d",
+    "test-key-maponly-0005": "svc-m"
+   },
+   "api_key_roles": {
+    "test-key-alpha-000001": "admin",
+    "test-key-bravo-000002": "researcher",
+    "test-key-maponly-0005": "admin"
+   },
+   "default_role": "user",
+   "identity_provider": "bvbrc",
+   "admin_subjects": [
+    "bvbrc:alice@patricbrc.org"
+   ]
+  },
+  "bvbrc_keyed_default_admin": {
+   "api_keys": [
+    "test-key-alpha-000001",
+    "test-key-bravo-000002",
+    "test-key-charlie-0003",
+    "test-key-delta-000004",
+    "test-key-alpha-000001"
+   ],
+   "api_key_tenants": {
+    "test-key-alpha-000001": "svc-a",
+    "test-key-bravo-000002": "svc-b",
+    "test-key-delta-000004": "svc-d",
+    "test-key-maponly-0005": "svc-m"
+   },
+   "api_key_roles": {
+    "test-key-alpha-000001": "admin",
+    "test-key-bravo-000002": "researcher",
+    "test-key-maponly-0005": "admin"
+   },
+   "default_role": "admin",
+   "identity_provider": " BVBRC ",
+   "admin_subjects": [
+    "bvbrc:bob@patricbrc.org",
+    "oidc:alice@patricbrc.org"
+   ]
+  },
+  "bvbrc_keyless": {
+   "api_keys": [],
+   "api_key_tenants": {},
+   "api_key_roles": {},
+   "default_role": "researcher",
+   "identity_provider": "bvbrc",
+   "admin_subjects": []
+  },
+  "bvbrc_keyed_keyserver_down": {
+   "api_keys": [
+    "test-key-alpha-000001",
+    "test-key-bravo-000002",
+    "test-key-charlie-0003",
+    "test-key-delta-000004",
+    "test-key-alpha-000001"
+   ],
+   "api_key_tenants": {
+    "test-key-alpha-000001": "svc-a",
+    "test-key-bravo-000002": "svc-b",
+    "test-key-delta-000004": "svc-d",
+    "test-key-maponly-0005": "svc-m"
+   },
+   "api_key_roles": {
+    "test-key-alpha-000001": "admin",
+    "test-key-bravo-000002": "researcher",
+    "test-key-maponly-0005": "admin"
+   },
+   "default_role": "user",
+   "identity_provider": "bvbrc",
+   "admin_subjects": [
+    "bvbrc:alice@patricbrc.org"
+   ],
+   "key_server": "down"
+  }
+ },
+ "stores": {
+  "empty": [],
+  "accounts_enabled": [
+   {
+    "subject": "svc-a",
+    "kind": "service",
+    "disabled": false
+   },
+   {
+    "subject": "svc-b",
+    "kind": "service",
+    "disabled": false
+   },
+   {
+    "subject": "default",
+    "kind": "human"
+   }
+  ],
+  "svc_a_disabled": [
+   {
+    "subject": "svc-a",
+    "kind": "service",
+    "disabled": true
+   }
+  ],
+  "svc_a_human_disabled": [
+   {
+    "subject": "svc-a",
+    "kind": "human",
+    "disabled": true
+   }
+  ],
+  "default_and_svc_d_disabled": [
+   {
+    "subject": "default",
+    "kind": "service",
+    "disabled": true
+   },
+   {
+    "subject": "svc-d",
+    "kind": "service",
+    "disabled": true
+   },
+   {
+    "subject": "svc-m",
+    "kind": "service",
+    "disabled": true
+   }
+  ],
+  "alice_admin": [
+   {
+    "subject": "bvbrc:alice@patricbrc.org",
+    "issuer": "bvbrc",
+    "role": "admin"
+   }
+  ],
+  "alice_Admin_wrong_case": [
+   {
+    "subject": "bvbrc:alice@patricbrc.org",
+    "issuer": "bvbrc",
+    "role": "Admin"
+   }
+  ],
+  "alice_user_svc_b_disabled": [
+   {
+    "subject": "bvbrc:alice@patricbrc.org",
+    "issuer": "bvbrc",
+    "role": "user"
+   },
+   {
+    "subject": "svc-b",
+    "kind": "service",
+    "disabled": true
+   }
+  ],
+  "alice_admin_row_is_disabled_service": [
+   {
+    "subject": "bvbrc:alice@patricbrc.org",
+    "issuer": "bvbrc",
+    "role": "admin",
+    "kind": "service",
+    "disabled": true
+   }
+  ],
+  "error": "error"
+ },
+ "credentials": {
+  "none": {},
+  "key_A": {
+   "key": "test-key-alpha-000001"
+  },
+  "key_B": {
+   "key": "test-key-bravo-000002"
+  },
+  "key_C": {
+   "key": "test-key-charlie-0003"
+  },
+  "key_D": {
+   "key": "test-key-delta-000004"
+  },
+  "key_M": {
+   "key": "test-key-maponly-0005"
+  },
+  "key_unknown": {
+   "key": "test-key-unknown-9999"
+  },
+  "key_A_truncated": {
+   "key": "test-key-alpha-00000"
+  },
+  "key_A_extended": {
+   "key": "test-key-alpha-000001x"
+  },
+  "key_A_uppercased": {
+   "key": "TEST-KEY-ALPHA-000001"
+  },
+  "key_non_ascii": {
+   "key": "k\u00e9y"
+  },
+  "key_A_non_ascii_suffix": {
+   "key": "test-key-alpha-000001\u00e9"
+  },
+  "auth_raw": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "valid"
+   }
+  },
+  "auth_bearer": {
+   "auth": {
+    "pre": "Bearer ",
+    "post": "",
+    "vector": "valid"
+   }
+  },
+  "auth_bearer_case_spaces": {
+   "auth": {
+    "pre": "bEaReR   ",
+    "post": "",
+    "vector": "valid"
+   }
+  },
+  "auth_bearer_no_space": {
+   "auth": {
+    "pre": "Bearer",
+    "post": "",
+    "vector": "valid"
+   }
+  },
+  "auth_bearer_tab": {
+   "auth": {
+    "pre": "Bearer\t",
+    "post": "",
+    "vector": "valid"
+   }
+  },
+  "auth_nbsp_suffix": {
+   "auth": {
+    "pre": "",
+    "post": "\u00a0",
+    "vector": "valid"
+   }
+  },
+  "auth_word_bearer_only": {
+   "auth": {
+    "pre": "Bearer",
+    "post": ""
+   }
+  },
+  "auth_basic": {
+   "auth": {
+    "pre": "Basic dGVzdDp0ZXN0",
+    "post": ""
+   }
+  },
+  "auth_signed_expiry_inf": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "sign": "un=alice@patricbrc.org|tokenid=11111111-2222-3333-4444-555555555555|expiry=inf|client_id=alice@patricbrc.org|token_type=Bearer|realm=patricbrc.org|SigningSubject=https://user.patricbrc.org/public_key"
+   }
+  },
+  "auth_signed_expiry_1e400": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "sign": "un=alice@patricbrc.org|tokenid=11111111-2222-3333-4444-555555555555|expiry=1e400|client_id=alice@patricbrc.org|token_type=Bearer|realm=patricbrc.org|SigningSubject=https://user.patricbrc.org/public_key"
+   }
+  },
+  "auth_signed_expiry_nan": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "sign": "un=alice@patricbrc.org|tokenid=11111111-2222-3333-4444-555555555555|expiry=nan|client_id=alice@patricbrc.org|token_type=Bearer|realm=patricbrc.org|SigningSubject=https://user.patricbrc.org/public_key"
+   }
+  },
+  "auth_signed_expiry_hex": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "sign": "un=alice@patricbrc.org|tokenid=11111111-2222-3333-4444-555555555555|expiry=0x1p40|client_id=alice@patricbrc.org|token_type=Bearer|realm=patricbrc.org|SigningSubject=https://user.patricbrc.org/public_key"
+   }
+  },
+  "auth_signed_expiry_underscores": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "sign": "un=alice@patricbrc.org|tokenid=11111111-2222-3333-4444-555555555555|expiry=4_102_444_800|client_id=alice@patricbrc.org|token_type=Bearer|realm=patricbrc.org|SigningSubject=https://user.patricbrc.org/public_key"
+   }
+  },
+  "auth_signed_expiry_fraction": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "sign": "un=alice@patricbrc.org|tokenid=11111111-2222-3333-4444-555555555555|expiry=4102444800.75|client_id=alice@patricbrc.org|token_type=Bearer|realm=patricbrc.org|SigningSubject=https://user.patricbrc.org/public_key"
+   }
+  },
+  "auth_signed_expiry_huge": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "sign": "un=alice@patricbrc.org|tokenid=11111111-2222-3333-4444-555555555555|expiry=1e300|client_id=alice@patricbrc.org|token_type=Bearer|realm=patricbrc.org|SigningSubject=https://user.patricbrc.org/public_key"
+   }
+  },
+  "auth_signed_non_ascii_un": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "sign": "un=ren\u00e9e@patricbrc.org|tokenid=11111111-2222-3333-4444-555555555555|expiry=4102444800|client_id=ren\u00e9e@patricbrc.org|token_type=Bearer|realm=patricbrc.org|SigningSubject=https://user.patricbrc.org/public_key"
+   }
+  },
+  "auth_signed_colon_un": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "sign": "un=a:b@patricbrc.org|tokenid=11111111-2222-3333-4444-555555555555|expiry=4102444800|client_id=a:b@patricbrc.org|token_type=Bearer|realm=patricbrc.org|SigningSubject=https://user.patricbrc.org/public_key"
+   }
+  },
+  "both_A_valid": {
+   "key": "test-key-alpha-000001",
+   "auth": {
+    "pre": "Bearer ",
+    "post": "",
+    "vector": "valid"
+   }
+  },
+  "both_unknown_valid": {
+   "key": "test-key-unknown-9999",
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "valid"
+   }
+  },
+  "both_non_ascii_key_valid": {
+   "key": "k\u00e9y",
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "valid"
+   }
+  },
+  "both_A_expired": {
+   "key": "test-key-alpha-000001",
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "expired"
+   }
+  },
+  "both_A_garbage": {
+   "key": "test-key-alpha-000001",
+   "auth": {
+    "pre": "garbage",
+    "post": ""
+   }
+  },
+  "both_A_word_bearer_only": {
+   "key": "test-key-alpha-000001",
+   "auth": {
+    "pre": "Bearer",
+    "post": ""
+   }
+  },
+  "vector_valid": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "valid"
+   }
+  },
+  "vector_valid_other_allowlisted_subject": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "valid_other_allowlisted_subject"
+   }
+  },
+  "vector_expired": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "expired"
+   }
+  },
+  "vector_expires_exactly_now_is_expired": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "expires_exactly_now_is_expired"
+   }
+  },
+  "vector_expires_one_second_from_now_is_valid": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "expires_one_second_from_now_is_valid"
+   }
+  },
+  "vector_no_expiry": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "no_expiry"
+   }
+  },
+  "vector_non_numeric_expiry": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "non_numeric_expiry"
+   }
+  },
+  "vector_tampered_un_after_signing": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "tampered_un_after_signing"
+   }
+  },
+  "vector_signed_by_another_key": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "signed_by_another_key"
+   }
+  },
+  "vector_garbage_hex_signature": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "garbage_hex_signature"
+   }
+  },
+  "vector_empty_signature": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "empty_signature"
+   }
+  },
+  "vector_no_signature_separator": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "no_signature_separator"
+   }
+  },
+  "vector_empty_payload": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "empty_payload"
+   }
+  },
+  "vector_signing_subject_not_in_allowlist": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "signing_subject_not_in_allowlist"
+   }
+  },
+  "vector_missing_signing_subject": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "missing_signing_subject"
+   }
+  },
+  "vector_fields_after_sig_are_ignored": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "fields_after_sig_are_ignored"
+   }
+  },
+  "vector_duplicate_field_first_wins": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "duplicate_field_first_wins"
+   }
+  },
+  "vector_verified_but_no_un": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "verified_but_no_un"
+   }
+  },
+  "vector_verified_but_no_tokenid": {
+   "auth": {
+    "pre": "",
+    "post": "",
+    "vector": "verified_but_no_tokenid"
+   }
+  }
+ },
+ "config_order": [
+  "keyless_user",
+  "keyless_admin",
+  "keyless_researcher",
+  "keyed",
+  "keyed_default_admin",
+  "bvbrc_keyed",
+  "bvbrc_keyed_default_admin",
+  "bvbrc_keyless",
+  "bvbrc_keyed_keyserver_down"
+ ],
+ "store_order": [
+  "empty",
+  "accounts_enabled",
+  "svc_a_disabled",
+  "svc_a_human_disabled",
+  "default_and_svc_d_disabled",
+  "alice_admin",
+  "alice_Admin_wrong_case",
+  "alice_user_svc_b_disabled",
+  "alice_admin_row_is_disabled_service",
+  "error"
+ ],
+ "credential_order": [
+  "none",
+  "key_A",
+  "key_B",
+  "key_C",
+  "key_D",
+  "key_M",
+  "key_unknown",
+  "key_A_truncated",
+  "key_A_extended",
+  "key_A_uppercased",
+  "key_non_ascii",
+  "key_A_non_ascii_suffix",
+  "auth_raw",
+  "auth_bearer",
+  "auth_bearer_case_spaces",
+  "auth_bearer_no_space",
+  "auth_bearer_tab",
+  "auth_nbsp_suffix",
+  "auth_word_bearer_only",
+  "auth_basic",
+  "auth_signed_expiry_inf",
+  "auth_signed_expiry_1e400",
+  "auth_signed_expiry_nan",
+  "auth_signed_expiry_hex",
+  "auth_signed_expiry_underscores",
+  "auth_signed_expiry_fraction",
+  "auth_signed_expiry_huge",
+  "auth_signed_non_ascii_un",
+  "auth_signed_colon_un",
+  "both_A_valid",
+  "both_unknown_valid",
+  "both_non_ascii_key_valid",
+  "both_A_expired",
+  "both_A_garbage",
+  "both_A_word_bearer_only",
+  "vector_valid",
+  "vector_valid_other_allowlisted_subject",
+  "vector_expired",
+  "vector_expires_exactly_now_is_expired",
+  "vector_expires_one_second_from_now_is_valid",
+  "vector_no_expiry",
+  "vector_non_numeric_expiry",
+  "vector_tampered_un_after_signing",
+  "vector_signed_by_another_key",
+  "vector_garbage_hex_signature",
+  "vector_empty_signature",
+  "vector_no_signature_separator",
+  "vector_empty_payload",
+  "vector_signing_subject_not_in_allowlist",
+  "vector_missing_signing_subject",
+  "vector_fields_after_sig_are_ignored",
+  "vector_duplicate_field_first_wins",
+  "vector_verified_but_no_un",
+  "vector_verified_but_no_tokenid"
+ ],
+ "expectations": [
+  {
+   "status": 200,
+   "tenant": "default",
+   "role": "user",
+   "issuer": "",
+   "subject": "",
+   "token_id": "",
+   "token_exp": 0,
+   "has_token": false
+  },
+  {
+   "status": 401,
+   "detail": "service account is disabled"
+  },
+  {
+   "status": 200,
+   "tenant": "default",
+   "role": "admin",
+   "issuer": "",
+   "subject": "",
+   "token_id": "",
+   "token_exp": 0,
+   "has_token": false
+  },
+  {
+   "status": 401,
+   "detail": "missing or invalid API key"
+  },
+  {
+   "status": 200,
+   "tenant": "svc-a",
+   "role": "admin",
+   "issuer": "",
+   "subject": "",
+   "token_id": "",
+   "token_exp": 0,
+   "has_token": false
+  },
+  {
+   "status": 200,
+   "tenant": "svc-b",
+   "role": "user",
+   "issuer": "",
+   "subject": "",
+   "token_id": "",
+   "token_exp": 0,
+   "has_token": false
+  },
+  {
+   "status": 200,
+   "tenant": "svc-d",
+   "role": "user",
+   "issuer": "",
+   "subject": "",
+   "token_id": "",
+   "token_exp": 0,
+   "has_token": false
+  },
+  {
+   "status": 200,
+   "tenant": "svc-d",
+   "role": "admin",
+   "issuer": "",
+   "subject": "",
+   "token_id": "",
+   "token_exp": 0,
+   "has_token": false
+  },
+  {
+   "status": 200,
+   "tenant": "bvbrc:alice@patricbrc.org",
+   "role": "admin",
+   "issuer": "bvbrc",
+   "subject": "alice@patricbrc.org",
+   "token_id": "11111111-2222-3333-4444-555555555555",
+   "token_exp": 4102444800,
+   "has_token": true
+  },
+  {
+   "status": 401,
+   "detail": "invalid or expired bearer credential"
+  },
+  {
+   "status": 500,
+   "detail": "unhandled OverflowError"
+  },
+  {
+   "status": 200,
+   "tenant": "bvbrc:alice@patricbrc.org",
+   "role": "admin",
+   "issuer": "bvbrc",
+   "subject": "alice@patricbrc.org",
+   "token_id": "11111111-2222-3333-4444-555555555555",
+   "token_exp": 1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160,
+   "has_token": true
+  },
+  {
+   "status": 200,
+   "tenant": "bvbrc:a:b@patricbrc.org",
+   "role": "user",
+   "issuer": "bvbrc",
+   "subject": "a:b@patricbrc.org",
+   "token_id": "11111111-2222-3333-4444-555555555555",
+   "token_exp": 4102444800,
+   "has_token": true
+  },
+  {
+   "status": 400,
+   "detail": "present exactly one credential: X-API-Key or Authorization, not both"
+  },
+  {
+   "status": 200,
+   "tenant": "bvbrc:alice@patricbrc.org",
+   "role": "admin",
+   "issuer": "bvbrc",
+   "subject": "alice@patricbrc.org",
+   "token_id": "11111111-2222-3333-4444-555555555555",
+   "token_exp": 1757548801,
+   "has_token": true
+  },
+  {
+   "status": 200,
+   "tenant": "bvbrc:alice@patricbrc.org",
+   "role": "user",
+   "issuer": "bvbrc",
+   "subject": "alice@patricbrc.org",
+   "token_id": "11111111-2222-3333-4444-555555555555",
+   "token_exp": 4102444800,
+   "has_token": true
+  },
+  {
+   "status": 200,
+   "tenant": "bvbrc:alice@patricbrc.org",
+   "role": "user",
+   "issuer": "bvbrc",
+   "subject": "alice@patricbrc.org",
+   "token_id": "11111111-2222-3333-4444-555555555555",
+   "token_exp": 1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160,
+   "has_token": true
+  },
+  {
+   "status": 200,
+   "tenant": "bvbrc:alice@patricbrc.org",
+   "role": "user",
+   "issuer": "bvbrc",
+   "subject": "alice@patricbrc.org",
+   "token_id": "11111111-2222-3333-4444-555555555555",
+   "token_exp": 1757548801,
+   "has_token": true
+  },
+  {
+   "status": 503,
+   "detail": "identity provider unavailable"
+  }
+ ],
+ "table": [
+  [
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+  ],
+  [
+   [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+   [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+   [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+   [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+   [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+   [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+   [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+   [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+   [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+   [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+  ],
+  [
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+  ],
+  [
+   [3,4,5,0,6,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,5,0,6,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,1,5,0,6,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,1,1,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,5,0,6,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,5,1,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,5,0,6,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,5,0,6,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,1,0,6,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,5,0,6,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,5,0,6,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]
+  ],
+  [
+   [3,4,5,2,7,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,5,2,7,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,1,5,2,7,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,1,3,3,1,1,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,5,2,7,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,5,1,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,5,2,7,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,5,2,7,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,1,2,7,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,5,2,7,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+   [3,4,5,2,7,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]
+  ],
+  [
+   [3,4,5,0,6,3,3,3,3,3,3,3,8,8,8,9,9,8,9,9,10,10,9,9,8,8,11,9,12,13,13,13,13,13,13,8,8,9,9,14,9,9,9,9,9,9,9,9,9,9,8,8,9,9],
+   [3,4,5,0,6,3,3,3,3,3,3,3,8,8,8,9,9,8,9,9,10,10,9,9,8,8,11,9,12,13,13,13,13,13,13,8,8,9,9,14,9,9,9,9,9,9,9,9,9,9,8,8,9,9],
+   [3,1,5,0,6,3,3,3,3,3,3,3,8,8,8,9,9,8,9,9,10,10,9,9,8,8,11,9,12,13,13,13,13,13,13,8,8,9,9,14,9,9,9,9,9,9,9,9,9,9,8,8,9,9],
+   [3,4,5,0,6,3,3,3,3,3,3,3,8,8,8,9,9,8,9,9,10,10,9,9,8,8,11,9,12,13,13,13,13,13,13,8,8,9,9,14,9,9,9,9,9,9,9,9,9,9,8,8,9,9],
+   [3,4,5,1,1,3,3,3,3,3,3,3,8,8,8,9,9,8,9,9,10,10,9,9,8,8,11,9,12,13,13,13,13,13,13,8,8,9,9,14,9,9,9,9,9,9,9,9,9,9,8,8,9,9],
+   [3,4,5,0,6,3,3,3,3,3,3,3,8,8,8,9,9,8,9,9,10,10,9,9,8,8,11,9,12,13,13,13,13,13,13,8,8,9,9,14,9,9,9,9,9,9,9,9,9,9,8,8,9,9],
+   [3,4,5,0,6,3,3,3,3,3,3,3,8,8,8,9,9,8,9,9,10,10,9,9,8,8,11,9,12,13,13,13,13,13,13,8,8,9,9,14,9,9,9,9,9,9,9,9,9,9,8,8,9,9],
+   [3,4,1,0,6,3,3,3,3,3,3,3,8,8,8,9,9,8,9,9,10,10,9,9,8,8,11,9,12,13,13,13,13,13,13,8,8,9,9,14,9,9,9,9,9,9,9,9,9,9,8,8,9,9],
+   [3,4,5,0,6,3,3,3,3,3,3,3,8,8,8,9,9,8,9,9,10,10,9,9,8,8,11,9,12,13,13,13,13,13,13,8,8,9,9,14,9,9,9,9,9,9,9,9,9,9,8,8,9,9],
+   [3,4,5,0,6,3,3,3,3,3,3,3,8,8,8,9,9,8,9,9,10,10,9,9,8,8,11,9,12,13,13,13,13,13,13,8,8,9,9,14,9,9,9,9,9,9,9,9,9,9,8,8,9,9]
+  ],
+  [
+   [3,4,5,2,7,3,3,3,3,3,3,3,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9],
+   [3,4,5,2,7,3,3,3,3,3,3,3,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9],
+   [3,1,5,2,7,3,3,3,3,3,3,3,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9],
+   [3,4,5,2,7,3,3,3,3,3,3,3,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9],
+   [3,4,5,1,1,3,3,3,3,3,3,3,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9],
+   [3,4,5,2,7,3,3,3,3,3,3,3,8,8,8,9,9,8,9,9,10,10,9,9,8,8,11,9,12,13,13,13,13,13,13,8,8,9,9,14,9,9,9,9,9,9,9,9,9,9,8,8,9,9],
+   [3,4,5,2,7,3,3,3,3,3,3,3,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9],
+   [3,4,1,2,7,3,3,3,3,3,3,3,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9],
+   [3,4,5,2,7,3,3,3,3,3,3,3,8,8,8,9,9,8,9,9,10,10,9,9,8,8,11,9,12,13,13,13,13,13,13,8,8,9,9,14,9,9,9,9,9,9,9,9,9,9,8,8,9,9],
+   [3,4,5,2,7,3,3,3,3,3,3,3,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9]
+  ],
+  [
+   [0,0,0,0,0,0,0,0,0,0,0,0,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9],
+   [0,0,0,0,0,0,0,0,0,0,0,0,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9],
+   [0,0,0,0,0,0,0,0,0,0,0,0,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9],
+   [0,0,0,0,0,0,0,0,0,0,0,0,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9],
+   [1,1,1,1,1,1,1,1,1,1,1,1,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9],
+   [0,0,0,0,0,0,0,0,0,0,0,0,8,8,8,9,9,8,9,9,10,10,9,9,8,8,11,9,12,13,13,13,13,13,13,8,8,9,9,14,9,9,9,9,9,9,9,9,9,9,8,8,9,9],
+   [0,0,0,0,0,0,0,0,0,0,0,0,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9],
+   [0,0,0,0,0,0,0,0,0,0,0,0,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9],
+   [0,0,0,0,0,0,0,0,0,0,0,0,8,8,8,9,9,8,9,9,10,10,9,9,8,8,11,9,12,13,13,13,13,13,13,8,8,9,9,14,9,9,9,9,9,9,9,9,9,9,8,8,9,9],
+   [0,0,0,0,0,0,0,0,0,0,0,0,15,15,15,9,9,15,9,9,10,10,9,9,15,15,16,9,12,13,13,13,13,13,13,15,15,9,9,17,9,9,9,9,9,9,9,9,9,9,15,15,9,9]
+  ],
+  [
+   [3,4,5,0,6,3,3,3,3,3,3,3,18,18,18,18,18,18,9,9,10,10,9,9,18,18,18,18,18,13,13,13,13,13,13,18,18,9,9,18,9,9,18,18,9,9,9,9,9,9,18,18,18,18],
+   [3,4,5,0,6,3,3,3,3,3,3,3,18,18,18,18,18,18,9,9,10,10,9,9,18,18,18,18,18,13,13,13,13,13,13,18,18,9,9,18,9,9,18,18,9,9,9,9,9,9,18,18,18,18],
+   [3,1,5,0,6,3,3,3,3,3,3,3,18,18,18,18,18,18,9,9,10,10,9,9,18,18,18,18,18,13,13,13,13,13,13,18,18,9,9,18,9,9,18,18,9,9,9,9,9,9,18,18,18,18],
+   [3,4,5,0,6,3,3,3,3,3,3,3,18,18,18,18,18,18,9,9,10,10,9,9,18,18,18,18,18,13,13,13,13,13,13,18,18,9,9,18,9,9,18,18,9,9,9,9,9,9,18,18,18,18],
+   [3,4,5,1,1,3,3,3,3,3,3,3,18,18,18,18,18,18,9,9,10,10,9,9,18,18,18,18,18,13,13,13,13,13,13,18,18,9,9,18,9,9,18,18,9,9,9,9,9,9,18,18,18,18],
+   [3,4,5,0,6,3,3,3,3,3,3,3,18,18,18,18,18,18,9,9,10,10,9,9,18,18,18,18,18,13,13,13,13,13,13,18,18,9,9,18,9,9,18,18,9,9,9,9,9,9,18,18,18,18],
+   [3,4,5,0,6,3,3,3,3,3,3,3,18,18,18,18,18,18,9,9,10,10,9,9,18,18,18,18,18,13,13,13,13,13,13,18,18,9,9,18,9,9,18,18,9,9,9,9,9,9,18,18,18,18],
+   [3,4,1,0,6,3,3,3,3,3,3,3,18,18,18,18,18,18,9,9,10,10,9,9,18,18,18,18,18,13,13,13,13,13,13,18,18,9,9,18,9,9,18,18,9,9,9,9,9,9,18,18,18,18],
+   [3,4,5,0,6,3,3,3,3,3,3,3,18,18,18,18,18,18,9,9,10,10,9,9,18,18,18,18,18,13,13,13,13,13,13,18,18,9,9,18,9,9,18,18,9,9,9,9,9,9,18,18,18,18],
+   [3,4,5,0,6,3,3,3,3,3,3,3,18,18,18,18,18,18,9,9,10,10,9,9,18,18,18,18,18,13,13,13,13,13,13,18,18,9,9,18,9,9,18,18,9,9,9,9,9,9,18,18,18,18]
+  ]
+ ]
+}

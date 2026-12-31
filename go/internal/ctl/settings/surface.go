@@ -29,6 +29,7 @@ import (
 	"strings"
 
 	"github.com/ragstack/ragstack/internal/ctl/paths"
+	shared "github.com/ragstack/ragstack/internal/settings"
 )
 
 // SurfaceClass is how one executable-surface key's value is validated.
@@ -228,7 +229,7 @@ func ValidateSurface(key, value string, c SurfaceContext) (string, error) {
 	case SurfaceURL:
 		return value, checkSurfaceURL(key, value, surfaceURLKeys[key], c.AllowedHosts)
 	case SurfaceURLList:
-		elems, err := splitURLList(key, value)
+		elems, err := shared.SplitURLList(key, value)
 		if err != nil {
 			return "", err
 		}
@@ -310,38 +311,6 @@ func checkSurfaceURL(key, v string, schemes, allowed []string) error {
 	}
 	return fmt.Errorf("%s: host %q is not in CTL_ALLOWED_ENDPOINT_HOSTS [%s]; an operator adds a host to "+
 		"ctl.env deliberately before a tenant may be pointed at it", key, host, strings.Join(allowed, ","))
-}
-
-// splitURLList is _split_list_env (python/ragstack/config.py): a JSON array,
-// or a comma list with the blanks dropped.
-func splitURLList(key, v string) ([]string, error) {
-	var out []string
-	if strings.HasPrefix(v, "[") {
-		var arr []string
-		if err := json.Unmarshal([]byte(v), &arr); err != nil {
-			return nil, fmt.Errorf("%s: %q starts like a JSON array but is not an array of strings: %v", key, v, err)
-		}
-		for _, e := range arr {
-			if e = strings.TrimSpace(e); e != "" {
-				out = append(out, e)
-			}
-		}
-	} else {
-		for _, e := range strings.Split(v, ",") {
-			if e = strings.TrimSpace(e); e != "" {
-				out = append(out, e)
-			}
-		}
-	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("%s: the list is empty; use `env unset-surface` to remove the key", key)
-	}
-	for _, e := range out {
-		if strings.Contains(e, ",") {
-			return nil, fmt.Errorf("%s: element %q contains a comma, which the comma form cannot carry", key, e)
-		}
-	}
-	return out, nil
 }
 
 // pathUnder is p == root or p strictly inside root.
@@ -544,7 +513,7 @@ func SurfaceURLHosts(key, value string) []string {
 	}
 	switch {
 	case surfaceURLListKeys[key]:
-		elems, err := splitURLList(key, value)
+		elems, err := shared.SplitURLList(key, value)
 		if err != nil {
 			return nil
 		}

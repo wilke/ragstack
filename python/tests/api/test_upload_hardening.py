@@ -236,7 +236,9 @@ async def test_wrong_type_and_bad_magic_are_415_before_any_workspace_write(clien
 
 
 @pytest.mark.asyncio
-async def test_text_and_markdown_are_accepted_and_ingested_local(client, rooted):
+async def test_text_and_markdown_are_accepted_and_ingested_local(
+    client, rooted, staged_at_job_end
+):
     r = await client.post(
         "/v1/ingest/upload",
         files=_files(
@@ -250,14 +252,18 @@ async def test_text_and_markdown_are_accepted_and_ingested_local(client, rooted)
     # Staged under suffixes the ingest manifest picks up: a name without one
     # gets the kind's default, a name with an accepted one keeps it (draft.md
     # sent as text/plain stays draft.md — not draft.md.txt).
-    assert sorted(p.name for p in _staged(rooted)) == ["draft.md", "notes.txt", "readme.md"]
+    assert sorted(Path(n).name for n in staged_at_job_end[job_id]) == [
+        "draft.md", "notes.txt", "readme.md"]
+    assert _staged(rooted) == []  # removed with the job's terminal status
     poll = await client.get(f"/v1/ingest/{job_id}")
     assert poll.json()["status"] == "completed"
     assert poll.json()["items"] == {"total": 3, "completed": 3, "failed": 0, "pending": 0}
 
 
 @pytest.mark.asyncio
-async def test_xml_is_accepted_at_the_gate_and_ingested_as_jats(client, rooted):
+async def test_xml_is_accepted_at_the_gate_and_ingested_as_jats(
+    client, rooted, staged_at_job_end
+):
     """JATS XML passes the allowlist, is staged as ``.xml`` and — since #828
     PR 5a — loaded by ``JatsLoader``: one file, the article plus its table and
     figure as separate documents. It used to fail with ``no loader for
@@ -270,8 +276,8 @@ async def test_xml_is_accepted_at_the_gate_and_ingested_as_jats(client, rooted):
         "/v1/ingest/upload", files=_files(("PMC1.xml", xml, "application/xml"))
     )
     assert r.status_code == 202, r.text
-    assert [p.name for p in _staged(rooted)] == ["PMC1.xml"]
     job_id = r.json()["job_id"]
+    assert [Path(n).name for n in staged_at_job_end[job_id]] == ["PMC1.xml"]
     poll = await client.get(f"/v1/ingest/{job_id}")
     assert poll.json()["status"] == "completed"
     assert poll.json()["items"] == {"total": 1, "completed": 1, "failed": 0, "pending": 0}
@@ -295,14 +301,14 @@ async def test_xml_is_accepted_at_the_gate_and_ingested_as_jats(client, rooted):
 
 
 @pytest.mark.asyncio
-async def test_nxml_upload_keeps_its_suffix_and_ingests(client, rooted):
+async def test_nxml_upload_keeps_its_suffix_and_ingests(client, rooted, staged_at_job_end):
     """F9: ``.nxml`` (the PMC OA bulk suffix) is staged as itself."""
     import tests.jats_support as t
 
     r = await client.post("/v1/ingest/upload", files=_files(
         ("PMC3.nxml", t._article("3", "<p>Lead.</p>").encode(), "application/xml")))
     assert r.status_code == 202, r.text
-    assert [p.name for p in _staged(rooted)] == ["PMC3.nxml"]
+    assert [Path(n).name for n in staged_at_job_end[r.json()["job_id"]]] == ["PMC3.nxml"]
     assert (await client.get(f"/v1/ingest/{r.json()['job_id']}")).json()["status"] == "completed"
 
 
@@ -360,6 +366,7 @@ async def test_xml_without_jats_content_fails_with_the_constant(client, rooted):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("path_ingest_admin")
 async def test_by_reference_unknown_suffix_fails_the_item_and_is_never_read(
     client, rooted, caplog
 ):

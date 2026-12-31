@@ -238,7 +238,7 @@ func TestCommandLineQuotesTheWayTheUnitsDo(t *testing.T) {
 	}
 	// EnvOrder is what makes the command reproducible: a map has no order and
 	// the units were written by hand.
-	if strings.Join(q.EnvOrder, ",") != "QDRANT__SERVICE__HTTP_PORT,QDRANT__SERVICE__GRPC_PORT" {
+	if strings.Join(q.EnvOrder, ",") != "QDRANT__SERVICE__HTTP_PORT,QDRANT__SERVICE__GRPC_PORT,QDRANT__SERVICE__HOST" {
 		t.Errorf("EnvOrder = %v, want the order the unit renders", q.EnvOrder)
 	}
 	for _, k := range q.EnvOrder {

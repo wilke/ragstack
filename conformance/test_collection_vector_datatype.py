@@ -8,8 +8,8 @@ RECORDED value (``collection_info.json``).
 Both impls: an accepted value is answered 201 and echoed; a value outside the
 enum, or of the wrong JSON type, is a 422. Python-authoritative: a concrete default
 (one of the two values; exactly CONFORMANCE_EXPECT_VECTOR_DATATYPE when that
-is set) reported back when the field is absent (the Go scaffold reads no tenant
-setting) and the field on the listing (the Go scaffold has no registry).
+is set) reported back when the field is absent and the field on the listing:
+collection creation is a write, which in phase 1 only Python serves.
 """
 from __future__ import annotations
 
@@ -54,10 +54,11 @@ async def _create(client: httpx.AsyncClient, body: dict, headers: dict) -> httpx
     return resp
 
 
+@pytest.mark.needs_write
 @pytest.mark.parametrize("datatype", ["float32", "float16"])
 async def test_accepted_value_is_reported_and_listed(
     client: httpx.AsyncClient, admin_headers: dict[str, str], auth_headers: dict[str, str],
-    impl: str, schemas: dict[str, dict], datatype: str,
+    write_impl: str, schemas: dict[str, dict], datatype: str,
 ) -> None:
     headers = _creator(admin_headers, auth_headers)
     cid = f"{_ID}-{datatype}"
@@ -67,17 +68,18 @@ async def test_accepted_value_is_reported_and_listed(
         info = created.json()
         _validate_info(info, schemas)
         assert info["vector_datatype"] == datatype
-        if impl == "python":
+        if write_impl == "python":
             listed = await _listed(client, headers)
             assert listed[cid]["vector_datatype"] == datatype
     finally:
-        if created.status_code == 201 and impl == "python":
+        if created.status_code == 201 and write_impl == "python":
             await client.delete(f"/v1/collections/{cid}?purge=true", headers=headers)
 
 
+@pytest.mark.needs_write
 async def test_absent_reports_the_resolved_default(
     client: httpx.AsyncClient, admin_headers: dict[str, str], auth_headers: dict[str, str],
-    impl: str, schemas: dict[str, dict],
+    write_impl: str, schemas: dict[str, dict],
 ) -> None:
     """Omitted → the tenant default, RECORDED resolved: the response and the
     listing carry a concrete type, never null, for a collection created now.
@@ -86,9 +88,9 @@ async def test_absent_reports_the_resolved_default(
     out), which this client cannot see — a suite pointed at a deployed tenant
     does not share its environment. So any enum value is accepted, unless
     CONFORMANCE_EXPECT_VECTOR_DATATYPE names the one expected."""
-    if impl != "python":
-        pytest.skip("the resolved default is python-authoritative (the Go scaffold "
-                    "reads no QDRANT_VECTOR_DATATYPE)")
+    if write_impl != "python":
+        pytest.skip("the resolved default is python-authoritative (collection "
+                    "create is not in the Go phase-1 routes)")
     headers = _creator(admin_headers, auth_headers)
     cid = f"{_ID}-default"
     created = await _create(client, {"id": cid}, headers)
@@ -108,19 +110,21 @@ async def test_absent_reports_the_resolved_default(
             await client.delete(f"/v1/collections/{cid}?purge=true", headers=headers)
 
 
+@pytest.mark.needs_write
 @pytest.mark.parametrize("value", ["uint8", "float64", "FLOAT16", " float16", ""])
 async def test_value_outside_the_enum_is_422(
     client: httpx.AsyncClient, admin_headers: dict[str, str], auth_headers: dict[str, str],
-    impl: str, value: str,
+    write_impl: str, value: str,
 ) -> None:
     headers = _creator(admin_headers, auth_headers)
     resp = await _create(client, {"id": _BAD_ID, "vector_datatype": value}, headers)
     assert resp.status_code == 422, resp.text
     assert "vector_datatype" in resp.text, resp.text
-    if impl == "python":
+    if write_impl == "python":
         assert _BAD_ID not in await _listed(client, headers)
 
 
+@pytest.mark.needs_write
 @pytest.mark.parametrize("value", [5, True, ["float16"]])
 async def test_wrong_json_type_is_422(
     client: httpx.AsyncClient, admin_headers: dict[str, str], auth_headers: dict[str, str],

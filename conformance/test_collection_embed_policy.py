@@ -6,9 +6,9 @@ The four optional fields of ``collection_create_request.json``
 collection's policy at creation. Setting any of them is admin-only; a bad value
 is a 422; the create response and the listing report the values.
 
-Python-authoritative except the wrong-JSON-type 422, which both impls answer
-(the Go scaffold decodes the fields but has no registry, roles on this route,
-or validators of its own).
+Python-authoritative except the wrong-JSON-type 422, which is not gated on the
+implementation (collection create is a write, outside the Go tenant API's
+phase-1 routes, so in phase 1 Python answers all of it).
 """
 from __future__ import annotations
 
@@ -66,11 +66,12 @@ async def _listed_ids(client: httpx.AsyncClient, headers: dict) -> dict[str, dic
     return {c["id"]: c for c in resp.json()["collections"]}
 
 
+@pytest.mark.needs_write
 async def test_admin_create_with_policy_is_reported_and_listed(
-    client: httpx.AsyncClient, admin_headers: dict[str, str], impl: str,
+    client: httpx.AsyncClient, admin_headers: dict[str, str], write_impl: str,
     schemas: dict[str, dict],
 ) -> None:
-    if impl != "python":
+    if write_impl != "python":
         pytest.skip("collection creation is python-authoritative")
     if not admin_headers:
         skip_no_credential("needs RAGSTACK_API_KEY_ADMIN to set the admin-only policy fields")
@@ -95,11 +96,12 @@ async def test_admin_create_with_policy_is_reported_and_listed(
             await client.delete(f"/v1/collections/{_ADMIN_ID}?purge=true", headers=admin_headers)
 
 
+@pytest.mark.needs_write
 async def test_non_admin_setting_policy_is_403(
     client: httpx.AsyncClient, admin_headers: dict[str, str],
-    nonadmin_headers: dict[str, str], impl: str,
+    nonadmin_headers: dict[str, str], write_impl: str,
 ) -> None:
-    if impl != "python":
+    if write_impl != "python":
         pytest.skip("the role gate on create is python-authoritative")
     if not nonadmin_headers or not admin_headers:
         skip_no_credential(
@@ -134,11 +136,12 @@ async def test_non_admin_setting_policy_is_403(
     ("embedding_input_overflow", "truncate"),
     ("embedding_input_overflow", "WARN"),          # no case folding
 ])
+@pytest.mark.needs_write
 async def test_bad_policy_value_is_422(
-    client: httpx.AsyncClient, admin_headers: dict[str, str], impl: str,
+    client: httpx.AsyncClient, admin_headers: dict[str, str], write_impl: str,
     field: str, value: object,
 ) -> None:
-    if impl != "python":
+    if write_impl != "python":
         pytest.skip("policy value validation is python-authoritative")
     if not admin_headers:
         skip_no_credential("needs RAGSTACK_API_KEY_ADMIN: a non-admin is refused 403 first")
@@ -159,6 +162,7 @@ async def test_bad_policy_value_is_422(
     ("embedding_max_input_chars", "many"),
     ("embedding_input_overflow", 5),
 ])
+@pytest.mark.needs_write
 async def test_wrong_json_type_is_422(
     client: httpx.AsyncClient, field: str, value: object, auth_headers: dict[str, str],
 ) -> None:

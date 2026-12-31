@@ -13,6 +13,7 @@ import pytest
 from ragstack.api import security
 from ragstack.api.security import ROLE_ADMIN, ROLE_USER
 from ragstack.config import settings
+from tests.api.conftest import upload_text
 
 pytestmark = pytest.mark.asyncio
 
@@ -43,10 +44,10 @@ def _h(who: str) -> dict:
 
 async def test_11th_ingest_in_an_hour_is_429_with_retry_after(client):
     for _ in range(settings.rate_limit_ingest_per_hour):
-        r = await client.post("/v1/ingest", json={"source": "/tmp/does-not-matter.txt"})
-        assert r.status_code == 200, r.text
+        r = await upload_text(client)
+        assert r.status_code == 202, r.text
 
-    r = await client.post("/v1/ingest", json={"source": "/tmp/does-not-matter.txt"})
+    r = await upload_text(client)
     assert r.status_code == 429, r.text
     assert "Retry-After" in r.headers
     assert int(r.headers["Retry-After"]) >= 1
@@ -60,8 +61,10 @@ async def test_ingest_and_upload_share_one_bucket(client, tmp_path):
     pdf.write_bytes(b"%PDF-1.4\n%mock")
 
     for _ in range(settings.rate_limit_ingest_per_hour):
+        # A JSON ingest by a `user` is refused on role (a server-path source
+        # takes admin) — after the limiter has charged the shared bucket.
         r = await client.post("/v1/ingest", json={"source": "/tmp/does-not-matter.txt"})
-        assert r.status_code == 200, r.text
+        assert r.status_code == 403, r.text
 
     with pdf.open("rb") as fh:
         r = await client.post(
@@ -73,16 +76,14 @@ async def test_ingest_and_upload_share_one_bucket(client, tmp_path):
 
 async def test_rate_limit_is_per_principal_not_global(client, _two_principals):
     for _ in range(settings.rate_limit_ingest_per_hour):
-        r = await client.post(
-            "/v1/ingest", json={"source": "/tmp/x.txt"}, headers=_h("alice")
-        )
-        assert r.status_code == 200, r.text
+        r = await upload_text(client, headers=_h("alice"))
+        assert r.status_code == 202, r.text
     # Alice is spent...
-    r = await client.post("/v1/ingest", json={"source": "/tmp/x.txt"}, headers=_h("alice"))
+    r = await upload_text(client, headers=_h("alice"))
     assert r.status_code == 429, r.text
     # ...but bob has his own untouched bucket.
-    r = await client.post("/v1/ingest", json={"source": "/tmp/x.txt"}, headers=_h("bob"))
-    assert r.status_code == 200, r.text
+    r = await upload_text(client, headers=_h("bob"))
+    assert r.status_code == 202, r.text
 
 
 async def test_admin_is_exempt_from_the_bucket_but_not_from_bounds(

@@ -40,7 +40,7 @@ Black-box. The claims, each in a named test:
 **Two different absences, deliberately distinguished.**
 
 ``GET /v1/prompt-templates`` answering **404** means the capability is not
-implemented here (the Go scaffold, or any build before ADR-0008): the tests that
+implemented here (any build before ADR-0008): the tests that
 need the endpoint skip with *prompt templates not implemented on this server*.
 That is NOT a credential skip — ``run_authz_keyed.sh`` fails the run on any
 ``RAGSTACK_CREDENTIAL_SKIP``, and a server that simply lacks a surface is a

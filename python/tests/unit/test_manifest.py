@@ -3,7 +3,12 @@ from pathlib import Path
 
 import pytest
 
-from ragstack.ingestion.loaders import LoaderError, TextFileLoader
+from ragstack.ingestion.loaders import (
+    LoaderError,
+    TextFileLoader,
+    UploadStagingError,
+    confine_path_source,
+)
 from ragstack.ingestion.manifest import build_manifest
 
 
@@ -96,3 +101,91 @@ def test_directory_manifest_drops_symlink_escaping_root(tmp_path: Path):
     m = build_manifest(str(root), ingest_root=str(root))
     names = {Path(i.source).name for i in m.items}
     assert names == {"ok.txt"}  # the escaping symlink is gone
+
+
+# --------------------------------------------------------------------------- #
+# The upload staging tree is never part of a by-reference manifest
+# (GHSA-62h2-c8fv-hj87)
+# --------------------------------------------------------------------------- #
+
+
+def _root_with_staging(tmp_path: Path) -> tuple[Path, Path]:
+    """An ingest root holding one corpus file and one staged upload."""
+    root = tmp_path / "root"
+    (root / "corpus").mkdir(parents=True)
+    (root / "corpus" / "paper.txt").write_text("corpus", encoding="utf-8")
+    job_dir = root / "uploads" / "tenant" / "job-1"
+    job_dir.mkdir(parents=True)
+    (job_dir / "staged.txt").write_text("staged", encoding="utf-8")
+    return root, job_dir
+
+
+def test_a_walk_of_the_root_skips_the_staging_tree(tmp_path: Path, caplog):
+    root, _job_dir = _root_with_staging(tmp_path)
+    with caplog.at_level("INFO", logger="ragstack.ingestion.manifest"):
+        m = build_manifest(str(root), ingest_root=str(root))
+    assert [Path(i.source).name for i in m.items] == ["paper.txt"]
+    # one line for the tree, and it names no staged file
+    (line,) = [r.getMessage() for r in caplog.records if "staging" in r.getMessage()]
+    assert "1 file(s)" in line and "staged.txt" not in line
+
+
+@pytest.mark.parametrize("named", ["uploads", "uploads/tenant", "uploads/tenant/job-1",
+                                   "uploads/tenant/job-1/staged.txt",
+                                   "corpus/../uploads/tenant/job-1"])
+def test_a_source_inside_the_staging_tree_is_refused(tmp_path: Path, named: str):
+    root, _job_dir = _root_with_staging(tmp_path)
+    with pytest.raises(UploadStagingError):
+        build_manifest(str(root / named), ingest_root=str(root))
+
+
+def test_a_link_into_the_staging_tree_is_refused_and_skipped(tmp_path: Path):
+    root, job_dir = _root_with_staging(tmp_path)
+    (root / "corpus" / "dir-link").symlink_to(job_dir, target_is_directory=True)
+    (root / "corpus" / "file-link.txt").symlink_to(job_dir / "staged.txt")
+    for link in ("dir-link", "file-link.txt"):
+        with pytest.raises(UploadStagingError):
+            build_manifest(str(root / "corpus" / link), ingest_root=str(root))
+    m = build_manifest(str(root / "corpus"), ingest_root=str(root))
+    assert [Path(i.source).name for i in m.items] == ["paper.txt"]
+
+
+def test_a_linked_staging_root_is_still_the_staging_tree(tmp_path: Path):
+    """``{root}/uploads`` may itself be a link (staging on another volume
+    under the root): files are matched against where it resolves to."""
+    root = tmp_path / "root"
+    real = root / "volumes" / "staging" / "tenant" / "job-1"
+    real.mkdir(parents=True)
+    (real / "staged.txt").write_text("staged", encoding="utf-8")
+    (root / "uploads").symlink_to(root / "volumes" / "staging", target_is_directory=True)
+    (root / "paper.txt").write_text("corpus", encoding="utf-8")
+    m = build_manifest(str(root), ingest_root=str(root))
+    assert [Path(i.source).name for i in m.items] == ["paper.txt"]
+    with pytest.raises(UploadStagingError):
+        build_manifest(str(real / "staged.txt"), ingest_root=str(root))
+
+
+def test_the_upload_job_enumerates_its_own_staging_dir(tmp_path: Path):
+    """``staged=True`` is the upload job's own manifest: still confined to the
+    root, and not filtered."""
+    root, job_dir = _root_with_staging(tmp_path)
+    m = build_manifest(str(job_dir), ingest_root=str(root), staged=True)
+    assert [Path(i.source).name for i in m.items] == ["staged.txt"]
+    with pytest.raises(LoaderError):
+        build_manifest(str(tmp_path), ingest_root=str(root), staged=True)
+
+
+def test_a_directory_merely_named_like_the_staging_tree_is_not_it(tmp_path: Path):
+    root, _job_dir = _root_with_staging(tmp_path)
+    for name in ("uploads-2024", "corpus/uploads"):
+        (root / name).mkdir(parents=True)
+        (root / name / "doc.txt").write_text("x", encoding="utf-8")
+    m = build_manifest(str(root), ingest_root=str(root))
+    assert sorted(str(Path(i.source).relative_to(root)) for i in m.items) == [
+        "corpus/paper.txt", "corpus/uploads/doc.txt", "uploads-2024/doc.txt"]
+
+
+def test_without_a_root_there_is_no_staging_tree(tmp_path: Path):
+    root, job_dir = _root_with_staging(tmp_path)
+    assert len(build_manifest(str(job_dir))) == 1
+    assert confine_path_source(str(job_dir), None) == job_dir.resolve()

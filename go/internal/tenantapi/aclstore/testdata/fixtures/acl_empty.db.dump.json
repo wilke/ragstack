@@ -1,0 +1,16 @@
+{
+ "group_members": [],
+ "groups": [
+  {
+   "built_in": true,
+   "created_at": "2026-12-24T02:37:05.319959+00:00",
+   "deleted_at": "",
+   "deleted_by": "",
+   "id": "public",
+   "name": "public",
+   "owner_subject": ""
+  }
+ ],
+ "shares": [],
+ "users": []
+}

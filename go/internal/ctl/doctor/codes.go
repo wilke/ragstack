@@ -280,6 +280,18 @@ const (
 	// Warn: the tenant's API is up but half its data path is down.
 	StoreNotListening = "store_not_listening"
 
+	// StoreListensNonLoopback: a store the tenant owns exclusively (qdrant
+	// HTTP/gRPC, elasticsearch HTTP/transport, a local postgres) has a
+	// listener on an address that is not loopback while the row's
+	// stores.bind is loopback (absent or `loopback`; a local postgres is
+	// always loopback). Read from the kernel's socket table — the store is
+	// never contacted. The normal state of a store started before the ctl
+	// rendered a bind, until its next start (GHSA-w4w3-v9g6-hx87): the
+	// rendered command has changed and the running process has not. Warn,
+	// and no op is refused over it — `tenant restart <t> --only qdrant,es` is
+	// the repair, and nothing restarts a store on its own.
+	StoreListensNonLoopback = "store_listens_non_loopback"
+
 	// PostgresPortDrift: provision.env's TENANT_PG_PORT is not the +5 port of
 	// the tenant's block. Ports in the registry are evidence of what was
 	// allocated, and the block is what every other reader computes, so the

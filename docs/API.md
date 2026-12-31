@@ -52,8 +52,10 @@ identity that an admin source names reaches every admin route (see
 
 - **Reads** (`/v1/query`, `/v1/retrieve`, `/v1/documents`, graph) return the
   caller's own tenant **plus** the shared world-readable **`public`** tenant.
-- **Writes/deletes** (`/v1/ingest`, `DELETE /v1/documents/...`) affect only the
-  caller's own tenant.
+- **Writes/deletes** (`/v1/ingest/upload`, `/v1/ingest`, `DELETE /v1/documents/...`)
+  affect only the caller's own tenant. Naming a server-side path on
+  `/v1/ingest` additionally takes the `admin` role — see
+  [POST /v1/ingest](#post-v1ingest).
 
 **Collection ownership** (ADR-0003 §2, ADR-0004). On top of the per-chunk tenant
 filter above, every collection carries an owner and is gated at resolution by the
@@ -178,8 +180,8 @@ admin](#operations--admin).
 | PUT | [`/v1/grading/tasks/{id}/verdict`](#grading) | reader (admin non-reader 403, else 404); batch `open` | Save/overwrite the caller's own verdict |
 | GET | [`/v1/grading/tasks/{id}/verdicts/{reader}`](#grading) | own row; any row for an admin once not `open`; else 404 | One reader's verdict row |
 | PUT | [`/v1/grading/tasks/{id}/adjudication`](#grading) | **admin** (reader 403, else 404); batch `adjudicating` | Save/overwrite the joint-read verdict |
-| POST | [`/v1/ingest`](#post-v1ingest) | authenticated; owner-or-admin on a named collection; **bearer** under `INGEST_BACKEND=gowe` | Ingest a path or Workspace reference (async job) |
-| POST | [`/v1/ingest/upload`](#post-v1ingestupload) | same as `/v1/ingest` | Upload files for ingestion (multipart, async job) |
+| POST | [`/v1/ingest`](#post-v1ingest) | **admin** for a server-side path (`INGEST_BACKEND=local`); under `INGEST_BACKEND=gowe` a **bearer**, owner-or-admin on the named collection | Ingest a path or Workspace reference (async job) |
+| POST | [`/v1/ingest/upload`](#post-v1ingestupload) | authenticated; owner-or-admin on a named collection; **bearer** under `INGEST_BACKEND=gowe` | Upload files for ingestion (multipart, async job) |
 | GET | [`/v1/ingest/{job_id}`](#get-v1ingestjob_id) | authenticated | Poll ingest job status |
 | GET | [`/v1/documents`](#get-v1documents--delete-v1documentsdoc_id) | authenticated | List indexed documents (paginated) |
 | DELETE | [`/v1/documents/{doc_id}`](#get-v1documents--delete-v1documentsdoc_id) | `write` on the resolved collection — `read` on the legacy shared surface | Delete a document + its chunks |
@@ -261,7 +263,8 @@ source came from.
 
 `degraded` (#748, #751) is present **only when a stage fell back**: an array of
 `{ component, reason }` with `component` one of `rerank`, `generation`,
-`rewrite`, `embedding` (`graph` and `context` are reserved) and `reason` the exception class
+`rewrite`, `embedding` (`graph` and `context` are reserved; `vector` and `text` are
+the Go API's opt-in partial retrieval legs, below) and `reason` the exception class
 plus the first line of its message (≤ 200 chars, URL credentials removed). It
 is omitted — never an empty array — when nothing degraded, so an undegraded
 response is byte-identical to one from a server that predates the field. The
@@ -280,6 +283,26 @@ see [Embedding input policy](#embedding-input-policy-extra-body-normalisation-le
 quality signal, not an error: an eval harness should not compare a degraded run
 against an undegraded one. No LLM configured is the server's normal, not a
 fallback, and is not reported here.
+
+**Partial retrieval legs (`vector`, `text`).** Two more `component` values exist
+in the contract since go-api-phase1 step P21. A server started with
+`QUERY_PARTIAL_LEGS=true` — a Go API setting, default `false`; the Python API has
+no such mode and never emits either value — answers a `hybrid` request that lost
+exactly one of its two legs (`vector`: the query embedding or the vector-store
+search; `text`: the BM25 search) with `200`, the `sources` built from the
+surviving leg alone, and `degraded: [{component: "vector" | "text", reason}]`
+where `reason` is exactly `timeout`, `unreachable` or `error`. One entry per
+component at most; both can appear when different collections lost different
+legs. With the setting off, when both legs fail, or when `retrieval_mode` is
+`vector` or `bm25`, a failed leg is the store-unavailable `503` as before.
+
+**Capacity `503` (tenant concurrency limit).** `POST /v1/query`,
+`POST /v1/retrieve` and `GET /v1/chunks` share a per-tenant concurrency limit
+(`TENANT_MAX_CONCURRENCY`). A server that also bounds the wait for a slot
+(`TENANT_QUEUE_WAIT_SECONDS`, Go API) refuses a request that waited that long
+with `503`, body `{"detail": "tenant concurrency limit reached; retry later"}`
+(no `reason`, no `request_id`) and `Retry-After` of at least 1 second. The
+Python API queues without bound and never answers it.
 
 `reranker_model` names the model that actually reranked the response — see
 [Which reranker answered](#which-reranker-answered-reranker_model-rerank_required).
@@ -1281,9 +1304,10 @@ Schemas: `contracts/schemas/group_record.json`, `group_member_record.json`,
 (SPEC-confirmation-run.md §6.6; [docs/plans/grading-ui.md](plans/grading-ui.md))
 from RAGStack instead of a session artifact, so that reader independence is
 enforced by the server rather than by the honour system. **Implemented in
-Python** (grading-ui.md phase 2); the Go scaffold does not mount these paths yet,
-so `conformance/test_grading.py` skips against it with *grading not implemented
-on this server* — the 404 from `GET /v1/grading/batches` is the probe.
+Python** (grading-ui.md phase 2); the Go tenant API does not serve these paths
+(grading is not in its phase 1), so `conformance/test_grading.py` skips against
+an implementation without them with *grading not implemented on this server*;
+the 404 from `GET /v1/grading/batches` is the probe.
 
 Three resources. A **batch** is one read (the R-dev pilot, R-dev, R-conf, a
 pointed read): its `kind`, the frozen rubric's `rubric_sha256`, the `readers` in
@@ -1485,6 +1509,10 @@ account can never collide with — or be impersonated by — a federated identit
 > key AND its tenant mapping must go in the same edit** — startup fails in
 > production if `API_KEY_TENANTS` is set and any configured key is unmapped. No
 > response here ever carries key material, a key prefix, or a key count.
+> A tenant served by the Go API may also carry the key in digest form
+> (`API_KEY_DIGESTS`, `API_KEY_DIGEST_TENANTS`, `API_KEY_DIGEST_ROLES`, see
+> [Configuration (server)](#configuration-server)); retiring a key by hand then means removing
+> it from those three settings as well.
 
 **Disabling is what makes a leaked key stoppable without that restart.** Once an
 account is disabled, its key is rejected with **401** on the API-key path. Two
@@ -1612,6 +1640,7 @@ with a `job_id`. What a `source` *is*, and which gates run, depend on
 |---|---|---|
 | `source` | a file or directory path, resolved within `INGEST_ROOT` | a **Workspace reference** — `ws:///<user>/home/…` or `/<user>/home/…`; anything else is **400** |
 | Credential | API key or bearer | **bearer BV-BRC identity required** — the job is submitted to the engine *as the caller*; an API-key or keyless principal is **401** |
+| Role | **`admin` required** — anyone else is **403** | none (owner-or-admin on the target collection, as for uploads) |
 | `INGEST_ROOT` | **must be configured** — unset, every request is `503` | **never consulted**; nothing is read on the API host, the engine pre-stages the `ws://` source with the caller's token |
 | Where the work runs | in-process background task | the GoWe workflow engine |
 
@@ -1621,6 +1650,26 @@ whose text is retrievable back through `/v1/retrieve`. It is checked at request
 time (so it closes keyless deployments too, and cannot brick a running
 deployment that never ingests) and **only on the local path** — under `gowe`
 control never reaches it.
+
+**A server-side path is an admin's source** (GHSA-62h2-c8fv-hj87). The files
+under `INGEST_ROOT` are not scoped to any caller, so on the local backend
+`POST /v1/ingest` takes the `admin` role: any other principal gets **403**
+before anything else about the request is evaluated — the same body whatever
+`source` and `collection` name, with or without an `INGEST_ROOT` — and no job is
+created. Write access to a collection decides where documents may land, never
+which host files may be read. Everyone else ingests their own files with
+[`POST /v1/ingest/upload`](#post-v1ingestupload), which is unchanged. A keyless
+deployment's caller has `DEFAULT_ROLE` (default `user`), so path ingest there
+needs `DEFAULT_ROLE=admin`; a bearer principal never inherits `DEFAULT_ROLE`.
+Under `gowe` the `source` is a Workspace reference the engine fetches with the
+caller's own token — nothing on the API host is read — so no role is required
+there.
+
+For an admin too, **the upload staging area (`{INGEST_ROOT}/uploads`) is never
+part of a path ingest**: a `source` that resolves inside it fails the job
+(`UploadStagingError`, nothing ingested), and a directory walk — of
+`INGEST_ROOT` itself, say — skips everything under it. Symlinks are resolved
+before the check, on both sides.
 
 On the local backend a directory is ingested recursively
 (`.pdf`/`.txt`/`.md`/`.jsonl`), one document per item. Re-ingesting the same
@@ -1648,6 +1697,7 @@ own `GET /v1/collections`, so echoing it discloses nothing.
 **Poll `GET /v1/ingest/{job_id}`** with the returned `job_id` for progress; any principal of the submitter's tenant (and an admin) can read it — a foreign or unknown id answers **200** with `status: "unknown"`.
 
 ```bash
+# local backend: the key must carry the admin role (a server-side path source)
 curl -s "$BASE"/v1/ingest \
   -H 'X-API-Key: kp' -H 'Content-Type: application/json' \
   -d '{"source": "papers/2024_review.pdf", "collection": "my-papers"}'
@@ -1677,6 +1727,9 @@ of naming a server-side path. Each file is staged under a per-tenant, per-job
 directory below `INGEST_ROOT` with a sanitized, traversal-confined filename, then
 the same background ingest path runs over it — **202** with a `job_id`, polled at
 [`GET /v1/ingest/{job_id}`](#get-v1ingestjob_id) exactly as a path ingest is.
+The staged files are removed when the job reaches a terminal status (completed
+or failed), as they already were on a rejected upload; no path ingest can read
+them in between.
 Under `INGEST_BACKEND=gowe` the files go to the caller's Workspace and
 `INGEST_ROOT` is not used.
 
@@ -2262,6 +2315,7 @@ Key environment variables (see `python/ragstack/config.py` for the full set):
 | `ALLOW_USER_COLLECTION_CREATE` | capability gate (default **true**, ADR-0003 behaviour) on whether a non-admin may call `POST /v1/collections` at all (#287). `false` makes creation admin-only — for a deployment that must close that plane entirely, e.g. a read-only service account where every other write already 403s a non-owner. Admins are never subject to it; reported in `GET /v1/config` |
 | `MAX_COLLECTIONS_PER_OWNER` | per-**owner** collection quota (default **5**, issue #290) — counts active `owner` rows for the principal (`AclStore.count_owned`), distinct from `MAX_COLLECTIONS` above (per-tenant, physical). Enforced on **acquisition**: both `POST /v1/collections` (create) and `POST /v1/collections/{id}/owner` (transfer) 409 with a structured `{owned, limit}` detail when the acquiring subject is already at the limit, checked atomically with the owner-row write so a race yields exactly one winner. Checking transfer too is what closes the create-at-limit/transfer-away/create-again evasion and the quota-poisoning attack (transferring junk onto a colleague to fill their quota). Admins are **exempt** from this quota (logged) — unlike `MAX_COLLECTIONS`, which stays admin-inclusive (ADR-0005 decision 5). `backfill_collection_owners` never refuses over this quota; it only logs a WARNING when repairing/assigning ownership at boot pushes an owner over it. `0` disables the cap; reported in `GET /v1/config` |
 | `DEFAULT_ROLE` | role for keyless/unmapped callers (default **`user`**). `researcher` is a deprecated alias for `user`; `engineer`/`manager` are rejected at startup (ADR-0003). **Never applies to a bearer identity** — see `ADMIN_SUBJECTS` |
+| `API_KEY_DIGESTS`, `API_KEY_DIGEST_TENANTS`, `API_KEY_DIGEST_ROLES` | **Go API only** (secret; the Python API does not read them). The digest form of `API_KEYS` / `API_KEY_TENANTS` / `API_KEY_ROLES`: `API_KEY_DIGESTS` is a JSON list whose elements are `sha256:` followed by the 64 lower-case hex characters of a key's SHA-256, and the two maps give each element its tenant and its role. The Go API accepts a key configured in either form. A digest entry never takes the default tenant or `DEFAULT_ROLE`: it needs an entry in **both** maps. The Go API refuses to start on an element in any other spelling, an element listed twice, an element missing from either map, a map entry for a digest that is not listed, or a key present in both forms with a different tenant or role; the message names the key by fingerprint (`sha256:` + 16 hex) or the element by position. `ragstack-ctl key mint` and `tenant create` write both forms and `key revoke` removes both. **A key removed by hand must be removed from all six settings**, or the Go API keeps accepting it. Default empty: a tenant without them behaves as before |
 | `ADMIN_SUBJECTS` | **bearer** subjects that are admin by operator fiat, as `issuer:subject` strings (a colon-free entry is refused at startup: it would name an API-key tenant — use `API_KEY_ROLES`). The break-glass admin source: checked first, no store read, works on an empty users table, survives a store outage, and no database write can revoke it. Only the count is logged |
 | `ADMIN_ROLE_CACHE_TTL_SECONDS` | how long the bearer path memoizes the stored `users.role` (default **30**, capped at **300**, `0` disables). **This TTL is the demotion lag** — a revoked admin keeps admin for that long per worker; the granting process flushes its own cache. The lookup **fails closed** (a store outage withholds elevation) |
 | `COLLECTION_STORE_BACKEND`, `COLLECTION_STORE_PATH` | collection registry (`memory` \| `json` \| `sqlite` \| `postgres`). **There is no `*_SQLITE_PATH` variant** — a wrong name silently falls back to a *relative* default that resolves against the working directory, so two servers in one checkout share one registry. `REQUIRE_DURABLE_BACKENDS=true` refuses a relative path |
@@ -2365,7 +2419,7 @@ request produced, and the `Reference:` a user reads off an error screen; see
 | `204` | deleted: a document, a share, a group, a group member, a service-account state change, an unregistered collection, a grading batch |
 | `400` | a `filters` value outside the [supported grammar](#value-grammar-471) on `POST /v1/query` / `POST /v1/retrieve` (an object such as `{"gte": 2025}`, a float, `null`, a nested list, a boolean inside a list, a list mixing strings and integers, or a string for the integer field `year`); a malformed `?cursor=` on `GET /v1/documents` (generic on purpose — the supplied value is never reflected back); a `filters` key `GET /v1/chunks` refuses while `context_window > 0`; an invalid chunk config or a non-embedding model on `POST /v1/collections`; a `permission: owner` share; a group form (`@public`, `@group:`) as an ownership-transfer `subject`; a colon-free subject on `PATCH …/role`; both an API key and an `Authorization` credential in one request; a non-Workspace `source` under `INGEST_BACKEND=gowe`; a restore without a bearer credential |
 | `401` | missing, unknown or invalid credential; a disabled service account's key; or `POST /v1/collections/{id}/graph` reached with an API-key or keyless principal — the submission is made *as the user*, so there is no identity to submit with. Note the deliberate asymmetry with `POST /v1/collections/{id}/restore`, which answers **400** in that same situation: the credential there is valid and authenticated, it merely carries no Workspace token |
-| `403` | authenticated but not permitted — an admin-only route or build-spec override without the role; writing or deleting a collection you don't own (only when you *can* read it; otherwise `404`); or, on an ingest that **omitted `collection`**, `no collection accepts your uploads: name a collection you own explicitly in 'collection', or create your own (POST /v1/collections)` — which names no id |
+| `403` | authenticated but not permitted — an admin-only route or build-spec override without the role; `POST /v1/ingest` with a server-side path `source` without the admin role (`INGEST_BACKEND=local`); writing or deleting a collection you don't own (only when you *can* read it; otherwise `404`); or, on an ingest that **omitted `collection`**, `no collection accepts your uploads: name a collection you own explicitly in 'collection', or create your own (POST /v1/collections)` — which names no id |
 | `404` | collection not found **or** not readable by the caller (the two are deliberately indistinguishable, so access can't be probed); an unknown share/group/job/model id; or, on any implicit-target route, `no collection is accessible to this caller` — which also names no id, and is the same state as `default: ""` from `GET /v1/collections` |
 | `409` | one of the busiest codes here, and always a **state** conflict, never a permission one: a duplicate active share grant, or one to the current owner; an ownership transfer replayed (it is not idempotent) or one with no active owner row; a `lost` collection; a colliding collection spec, the reserved id `default`, or residual ACL state under the id; the owner quota (`MAX_COLLECTIONS_PER_OWNER`) — the one **object** `detail`; a service-account subject that already exists as a **human** account; revoking the last stored admin of a deployment with no other admin source; deleting the built-in `public` group or revoking an active owner row; the graph/purge/unregister lifecycle guards; a grading batch's status refusing a write (a verdict after adjudication, an adjudication or export while `open`, a replayed adjudicate) |
 | `413` | the JSON body exceeds `max_json_body_bytes` (default 1 MB) on `POST /v1/ingest`, `POST /v1/collections` or `POST /v1/collections/{id}/shares`; or `POST /v1/ingest/upload` breaks a bound — a file over `max_document_bytes`, more than `max_upload_files` files, or files totalling more than `max_upload_bytes_per_request` (#202) |

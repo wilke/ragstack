@@ -90,9 +90,11 @@ from ragstack.ingestion.loaders import (
     DEFAULT_INGEST_SUFFIXES,
     NO_LOADER_LABEL,
     LoaderError,
+    confine_path_source,
     confine_to_root,
     deterministic_doc_id,
     no_loader_error,
+    upload_staging_root,
 )
 from ragstack.ingestion.manifest import Manifest, WorkItem, build_manifest
 from ragstack.ingestion.sharded import ShardedIngestor
@@ -166,8 +168,57 @@ async def _run_ingest(
     collection_store: CollectionStore | None = None,
     duplicate_policy: str = POLICY_OFF,
     duplicate_scope: list[str] | None = None,
+    staging_dir: Path | None = None,
 ) -> None:
-    """Background worker: expand the source into a manifest and run it.
+    """Background worker for a local ingest job: run it (:func:`_ingest_source`),
+    then — for an upload job, which passes its ``staging_dir`` — remove the
+    staged files. The removal follows the job's terminal status, whichever it
+    is (completed, failed, or an error escaping the run), so staged uploads
+    live exactly as long as the job that owns them (GHSA-62h2-c8fv-hj87).
+    Nothing reads them afterwards: the public API cannot resume a job id."""
+    try:
+        await _ingest_source(
+            job_store, ingestor, ingest_root, job_id, source, tenant_id, target,
+            every_file, collection_store=collection_store,
+            duplicate_policy=duplicate_policy, duplicate_scope=duplicate_scope,
+            staged=staging_dir is not None,
+        )
+    finally:
+        if staging_dir is not None:
+            await asyncio.to_thread(_remove_staging, staging_dir, job_id)
+
+
+def _remove_staging(staging_dir: Path, job_id: str) -> None:
+    """Delete one upload job's staging directory. Never raises: a leftover is
+    logged (an operator can remove it), and it stays unreachable by path
+    ingest either way."""
+    try:
+        shutil.rmtree(staging_dir)
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        log.warning("ingest job %s: could not remove its upload staging dir: %s", job_id, e)
+
+
+async def _ingest_source(
+    job_store: JobStore,
+    ingestor: ShardedIngestor,
+    ingest_root: str,
+    job_id: str,
+    source: str,
+    tenant_id: str,
+    target: CollectionEntry,
+    every_file: bool = False,
+    collection_store: CollectionStore | None = None,
+    duplicate_policy: str = POLICY_OFF,
+    duplicate_scope: list[str] | None = None,
+    staged: bool = False,
+) -> None:
+    """Expand the source into a manifest and run it.
+
+    ``staged`` marks the source as the calling upload job's own staging
+    directory; any other source is a by-reference path, which may not name or
+    reach the upload staging tree (``build_manifest``).
 
     A single file is a 1-item manifest, so files and directories share one path.
     Per-item progress is checkpointed by the ingestor; here we set the overall
@@ -204,6 +255,7 @@ async def _run_ingest(
             source,
             suffixes=None if every_file else DEFAULT_INGEST_SUFFIXES,
             ingest_root=ingest_root or None,
+            staged=staged,
         )
         if every_file:
             manifest = await _fail_unsupported_items(job_store, job_id, manifest)
@@ -671,14 +723,14 @@ def _is_jats_name(source: str) -> bool:
 async def _confined_article_pmcid(source: str) -> str:
     """The article's own PMC id (``jats.record_key`` step 2) of a by-reference
     ``source``, read the way the job will read it — or ``""``. Confined to
-    ``INGEST_ROOT`` first (``confine_to_root``, the loader's own guard) and
+    ``INGEST_ROOT`` first (``confine_path_source``, the manifest's own guard) and
     refused over ``max_document_bytes`` (the registry's cap), so the request
     path never opens a file the job would refuse; then STREAMED
     (``jats.scan_article_pmcid`` stops at the first PMC article-id) in a
     worker thread, off the event loop. Any failure is ``""``: the pre-check
     is best-effort, and the job's own check still runs."""
     try:
-        path = confine_to_root(source, settings.ingest_root)
+        path = confine_path_source(source, settings.ingest_root)
         if not path.is_file():
             return ""
         if settings.max_document_bytes and path.stat().st_size > settings.max_document_bytes:
@@ -1722,7 +1774,11 @@ async def ingest(
     """Accept a file or directory for ingestion and run it in the background.
 
     `request.source` is a path the loader can read (confined to INGEST_ROOT
-    when configured). A file is dispatched to a loader by its suffix (.pdf, .txt,
+    when configured). A server-side path requires the ``admin`` role (403
+    otherwise; any caller with write access to a collection uploads into it
+    with ``POST /v1/ingest/upload``), and the upload staging area under
+    INGEST_ROOT is never part of a path ingest (GHSA-62h2-c8fv-hj87). A file
+    is dispatched to a loader by its suffix (.pdf, .txt,
     .md, .jsonl, and .xml as a JATS article); a directory is ingested
     recursively and enqueues only those suffixes. A single file whose suffix
     has no loader is still accepted and becomes a failed item, error
@@ -1803,6 +1859,23 @@ async def ingest(
             return IngestResponse(
                 job_id=job.job_id, status=job.status, collection=entry.id
             )
+    # A server-side path is an operator's source, not a user's: the files under
+    # INGEST_ROOT are not scoped to any caller, so naming one takes the admin
+    # role (GHSA-62h2-c8fv-hj87). Write access to the target collection decides
+    # where documents may land, never which host files may be read. Checked
+    # before anything else on this branch, so a refusal creates no job and
+    # says nothing about the deployment. Users ingest their own files through
+    # POST /v1/ingest/upload. (The gowe branch above reads no host path — its
+    # source is a Workspace reference fetched with the caller's own token —
+    # so it carries no role requirement.)
+    if principal.role != ROLE_ADMIN:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "insufficient role for this resource: a server-side path source "
+                "requires the admin role; upload files with POST /v1/ingest/upload"
+            ),
+        )
     # Fail closed when ingest is unconfined. `request.source` is a server-side
     # path; with ingest_root empty, build_manifest skips confine_to_root entirely,
     # so any readable file or tree is ingested and then readable back through
@@ -2186,7 +2259,8 @@ async def ingest_upload(
     Multipart counterpart to ``POST /v1/ingest`` (which takes a server-side path):
     each file is staged under ``{INGEST_ROOT}/uploads/{tenant}/{job_id}/`` with a
     sanitized, traversal-confined filename, then the SAME sharded ingest path runs
-    over that per-job directory. Returns 202 with a real job_id; poll
+    over that per-job directory, which is removed when the job reaches a
+    terminal status. Returns 202 with a real job_id; poll
     ``GET /v1/ingest/{job_id}`` for progress exactly as for a path ingest.
 
     Bounds (#202 phase 2c), all checked before anything is staged or written
@@ -2313,51 +2387,61 @@ async def ingest_upload(
         # confine the dir itself too: tenant is not validated (config.py accepts any
         # string), and under token auth it will derive from the credential, so a value
         # with path separators must not relocate the tree outside {ingest_root}/uploads.
-        uploads_root = Path(settings.ingest_root) / "uploads"
+        uploads_root = upload_staging_root(settings.ingest_root)
         staging_dir = uploads_root / tenant / job.job_id
         try:
             confine_to_root(str(staging_dir), uploads_root)
         except LoaderError:
             raise HTTPException(status_code=400, detail="invalid tenant for staging") from None
         staging_dir.mkdir(parents=True, exist_ok=True)
+        # From here the staged files live exactly as long as the job
+        # (GHSA-62h2-c8fv-hj87): `_run_ingest` removes them once the job is
+        # terminal, and anything that ends the job before it is dispatched —
+        # a rejected file, or an error in the hand-off below — removes them here.
         try:
-            for idx, (upload, kind) in enumerate(zip(files, kinds, strict=True)):
-                safe_name = _safe_upload_name(
-                    upload.filename, fallback=f"upload_{idx}{_kind_suffixes(kind)[0]}", kind=kind
-                )
-                dest = staging_dir / safe_name
-                try:
-                    dest = confine_to_root(str(dest), staging_dir)
-                except LoaderError:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"{upload.filename!r}: resolves outside the staging directory",
-                    ) from None
-                await _stage_upload(upload, dest, settings.max_document_bytes, budget)
-        except HTTPException:
-            # Reject cleanly: drop the partial staging dir and mark the job failed so a
-            # poll reflects reality, then re-raise the original 4xx to the client.
-            # Kept under the scope: "rejected" is the more specific label and the
-            # scope's re-read leaves an already-terminal row alone.
-            shutil.rmtree(staging_dir, ignore_errors=True)
-            await job_store.update(job.job_id, status=FAILED, error="rejected")
-            raise
+            try:
+                for idx, (upload, kind) in enumerate(zip(files, kinds, strict=True)):
+                    safe_name = _safe_upload_name(
+                        upload.filename,
+                        fallback=f"upload_{idx}{_kind_suffixes(kind)[0]}", kind=kind,
+                    )
+                    dest = staging_dir / safe_name
+                    try:
+                        dest = confine_to_root(str(dest), staging_dir)
+                    except LoaderError:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"{upload.filename!r}: resolves outside the staging directory",
+                        ) from None
+                    await _stage_upload(upload, dest, settings.max_document_bytes, budget)
+            except HTTPException:
+                # Reject cleanly: mark the job failed so a poll reflects reality,
+                # then re-raise the original 4xx to the client (the outer handler
+                # drops the partial staging dir). Kept under the scope: "rejected"
+                # is the more specific label and the scope's re-read leaves an
+                # already-terminal row alone.
+                await job_store.update(job.job_id, status=FAILED, error="rejected")
+                raise
 
-        background_tasks.add_task(
-            _run_ingest,
-            job_store,
-            run_ingestor,
-            settings.ingest_root,
-            job.job_id,
-            str(staging_dir),
-            tenant,
-            target,
-            True,  # every staged file becomes an item; unsupported suffixes fail visibly
-            collection_store=get_collection_store(http_request),
-            duplicate_policy=policy,
-            duplicate_scope=scope,
-        )
-        job.dispatched()  # _run_ingest terminalizes the row from here
+            background_tasks.add_task(
+                _run_ingest,
+                job_store,
+                run_ingestor,
+                settings.ingest_root,
+                job.job_id,
+                str(staging_dir),
+                tenant,
+                target,
+                True,  # every staged file becomes an item; unsupported suffixes fail visibly
+                collection_store=get_collection_store(http_request),
+                duplicate_policy=policy,
+                duplicate_scope=scope,
+                staging_dir=staging_dir,
+            )
+            job.dispatched()  # _run_ingest terminalizes the row from here
+        except BaseException:
+            shutil.rmtree(staging_dir, ignore_errors=True)
+            raise
         return IngestResponse(
             job_id=job.job_id, status=job.status, collection=target.id
         )

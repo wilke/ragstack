@@ -23,11 +23,13 @@ that is a contract change and out of scope.
 """
 from __future__ import annotations
 
+import httpx
 import pytest
 
 from ragstack.api import security
 from ragstack.api.main import app
 from ragstack.config import settings
+from tests.api.conftest import upload_text
 
 pytestmark = pytest.mark.asyncio
 
@@ -95,16 +97,18 @@ async def test_naming_the_unreadable_pointer_target_is_indistinguishable_from_un
     # 404 for both cases, but a write denial that answered 403 on a readable
     # collection and 404 on an unknown one would distinguish them. It must not,
     # for a collection the caller cannot read.
-    for path, body in (
-        ("/v1/query", {"query": "x"}),
-        ("/v1/ingest", {"source": "x.txt"}),
-    ):
-        unreadable = await p.client.post(
-            path, json={**body, "collection": p.default_id}, headers=p.headers
+    async def _query(cid: str) -> httpx.Response:
+        return await p.client.post(
+            "/v1/query", json={"query": "x", "collection": cid}, headers=p.headers
         )
-        unknown = await p.client.post(
-            path, json={**body, "collection": "no-such-collection"}, headers=p.headers
-        )
+
+    async def _ingest(cid: str) -> httpx.Response:
+        # the write route a non-admin has (a server-path source takes admin)
+        return await upload_text(p.client, collection=cid, headers=p.headers)
+
+    for path, call in (("/v1/query", _query), ("/v1/ingest/upload", _ingest)):
+        unreadable = await call(p.default_id)
+        unknown = await call("no-such-collection")
         assert unreadable.status_code == unknown.status_code == 404, (path, unreadable.text)
         # The bodies differ only by the id the CALLER supplied; substitute it out
         # and they must be byte-identical.

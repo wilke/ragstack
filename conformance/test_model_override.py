@@ -1,8 +1,8 @@
 """Phase 2 conformance: per-request llm/reranker overrides + GET /v1/models/available.
 
-The availability picker and the request fields are served by both impls (the Go
-scaffold returns an empty list / accepts-and-ignores the fields). Override
-*resolution* (unknown id → 404) is Python-first. Field acceptance uses `null`
+The availability picker and the request fields are served by both impls (they
+are Go tenant API phase-1 read routes), override *resolution* (unknown id → 404)
+included. Field acceptance uses `null`
 (no override) so it never depends on a registered model existing.
 """
 from __future__ import annotations
@@ -56,9 +56,7 @@ async def test_retrieve_accepts_reranker_field(client: httpx.AsyncClient) -> Non
     assert resp.status_code == 200, resp.text
 
 
-async def test_unknown_llm_override_is_404(client: httpx.AsyncClient, impl: str) -> None:
-    if impl != "python":
-        pytest.skip("override resolution is python-first (Go accepts-and-ignores)")
+async def test_unknown_llm_override_is_404(client: httpx.AsyncClient) -> None:
     resp = await client.post(
         "/v1/query", json={"query": "x", "llm": "__no_such_model__"}, headers=_headers(), timeout=15.0
     )
