@@ -1,0 +1,159 @@
+{
+ "answers": {
+  "get": {
+   "": null,
+   " bvbrc:alice": null,
+   "BVBRC:alice": null,
+   "bvbrc:ALICE": null,
+   "bvbrc:alice ": null,
+   "nobody": null,
+   "oidc:ümlaut-ß": null,
+   "public": null,
+   "svc-ingest\u0000": null,
+   "system:backfill": null
+  },
+  "grants_for_subject": {
+   "": [],
+   " bvbrc:alice": [],
+   "BVBRC:alice": [],
+   "bvbrc:ALICE": [],
+   "bvbrc:alice ": [],
+   "nobody": [],
+   "oidc:ümlaut-ß": [],
+   "public": [],
+   "svc-ingest\u0000": [],
+   "system:backfill": []
+  },
+  "owner_of": {
+   "": null,
+   "C-alpha": null,
+   "c-ALPHA": null,
+   "c-alpha ": null,
+   "nope": null,
+   "ü": null
+  },
+  "owners_of": [
+   {
+    "ids": [],
+    "owners": {}
+   },
+   {
+    "ids": [],
+    "owners": {}
+   },
+   {
+    "ids": [
+     "nope"
+    ],
+    "owners": {
+     "nope": null
+    }
+   },
+   {
+    "ids": [
+     "c-alpha",
+     "c-alpha",
+     "nope",
+     "C-ALPHA"
+    ],
+    "owners": {
+     "C-ALPHA": null,
+     "c-alpha": null,
+     "nope": null
+    }
+   },
+   {
+    "ids": [
+     "c-moved",
+     "c-noowner",
+     "c-delta"
+    ],
+    "owners": {
+     "c-delta": null,
+     "c-moved": null,
+     "c-noowner": null
+    }
+   }
+  ],
+  "service_account_disabled": {
+   "": false,
+   " bvbrc:alice": false,
+   "BVBRC:alice": false,
+   "bvbrc:ALICE": false,
+   "bvbrc:alice ": false,
+   "nobody": false,
+   "oidc:ümlaut-ß": false,
+   "public": false,
+   "svc-ingest\u0000": false,
+   "system:backfill": false
+  },
+  "shares_for": {
+   "": [],
+   "C-alpha": [],
+   "c-ALPHA": [],
+   "c-alpha ": [],
+   "nope": [],
+   "ü": []
+  },
+  "shares_for_all": {
+   "": [],
+   "C-alpha": [],
+   "c-ALPHA": [],
+   "c-alpha ": [],
+   "nope": [],
+   "ü": []
+  },
+  "stored_role_is_admin": {
+   "": false,
+   " bvbrc:alice": false,
+   "BVBRC:alice": false,
+   "bvbrc:ALICE": false,
+   "bvbrc:alice ": false,
+   "nobody": false,
+   "oidc:ümlaut-ß": false,
+   "public": false,
+   "svc-ingest\u0000": false,
+   "system:backfill": false
+  }
+ },
+ "questions": {
+  "collections": [
+   "nope",
+   "c-ALPHA",
+   "C-alpha",
+   "",
+   "c-alpha ",
+   "ü"
+  ],
+  "owner_lists": [
+   [],
+   [],
+   [
+    "nope"
+   ],
+   [
+    "c-alpha",
+    "c-alpha",
+    "nope",
+    "C-ALPHA"
+   ],
+   [
+    "c-moved",
+    "c-noowner",
+    "c-delta"
+   ]
+  ],
+  "subjects": [
+   "public",
+   "nobody",
+   "",
+   "BVBRC:alice",
+   "bvbrc:alice ",
+   " bvbrc:alice",
+   "bvbrc:ALICE",
+   "oidc:ümlaut-ß",
+   "svc-ingest\u0000",
+   "system:backfill"
+  ]
+ }
+}

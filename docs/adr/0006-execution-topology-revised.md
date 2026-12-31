@@ -1,6 +1,6 @@
 # ADR 0006 — Execution topology, revised from the production build: one ingest plane, a Python-owned online plane, Go by measured trigger
 
-- **Status:** Proposed
+- **Status:** Proposed. Superseded in part by [ADR-0016](0016-go-serving-plane.md) (2026-12-23): decisions 3 and 4, amendments 4a and 4b
 - **Date:** 2026-08-24
 - **Deciders:** @wilke
 - **Supersedes:** [ADR-0001](0001-execution-topology.md) (Proposed 2026-07-02, never accepted)

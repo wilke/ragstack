@@ -13,6 +13,7 @@ package settings
 // Mirrors python/ragstack/config.py; keep the accepted values in step with it.
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -21,6 +22,9 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
+
+	shared "github.com/ragstack/ragstack/internal/settings"
 )
 
 // Restart scopes: what has to happen before a new value is in effect.
@@ -61,13 +65,6 @@ func oneOfFold(allowed ...string) func(string) error {
 	return func(v string) error { return inner(strings.ToLower(v)) }
 }
 
-// decimalFloat is the DECIMAL float syntax Python's float() and pydantic
-// accept: an optional sign, digits with single underscores between them, an
-// optional fraction ("5.", ".5"), an optional exponent. strconv.ParseFloat
-// alone would also take hex floats ("0x1p4" = 16), which pydantic refuses.
-var decimalFloat = regexp.MustCompile(
-	`^[+-]?(\d(_?\d)*(\.(\d(_?\d)*)?)?|\.\d(_?\d)*)([eE][+-]?\d(_?\d)*)?$`)
-
 // nonNegativeFloat is a finite decimal float >= 0. NaN, infinities and
 // negatives parse in pydantic but are refused here deliberately: none is a
 // meaningful boost.
@@ -76,7 +73,7 @@ func nonNegativeFloat(v string) error {
 	case "nan", "inf", "infinity":
 		return fmt.Errorf("%q must be a finite number >= 0", v)
 	}
-	if !decimalFloat.MatchString(v) {
+	if !shared.IsDecimalFloat(v) {
 		return fmt.Errorf("%q is not a number (decimal notation)", v)
 	}
 	f, err := strconv.ParseFloat(strings.ReplaceAll(v, "_", ""), 64)
@@ -87,16 +84,6 @@ func nonNegativeFloat(v string) error {
 		return fmt.Errorf("%q must be a finite number >= 0", v)
 	}
 	return nil
-}
-
-// pydanticBool is the set of strings pydantic accepts for a bool field
-// (case-insensitive, as pydantic folds it; no surrounding whitespace).
-func pydanticBool(v string) error {
-	switch strings.ToLower(v) {
-	case "0", "off", "f", "false", "n", "no", "1", "on", "t", "true", "y", "yes":
-		return nil
-	}
-	return fmt.Errorf("%q is not a boolean (true|false|1|0|yes|no|on|off)", v)
 }
 
 // glossaryConfigKeys are the field names of GlossaryConfig
@@ -295,6 +282,206 @@ func glossaryExtraBody(s string) error {
 	return nil
 }
 
+// nonNegativeInt is a decimal int >= 0.
+func nonNegativeInt(v string) error {
+	if !shared.IsDecimalInt(v) {
+		return fmt.Errorf("%q is not an integer", v)
+	}
+	n, err := strconv.ParseInt(strings.ReplaceAll(v, "_", ""), 10, 64)
+	if err != nil || n < 0 {
+		return fmt.Errorf("%q must be an integer >= 0", v)
+	}
+	return nil
+}
+
+// embeddingMaxInputCharsLimit mirrors embed_input.MAX_INPUT_CHARS_LIMIT: the
+// largest signed 32-bit integer, so the value fits the registry's INTEGER
+// column on postgres (int4) and the API's Settings bound (le=).
+const embeddingMaxInputCharsLimit = 2147483647
+
+// embeddingMaxInputChars is a decimal int in 0..embeddingMaxInputCharsLimit.
+func embeddingMaxInputChars(v string) error {
+	if err := nonNegativeInt(v); err != nil {
+		return err
+	}
+	n, _ := strconv.ParseInt(strings.ReplaceAll(v, "_", ""), 10, 64)
+	if n > embeddingMaxInputCharsLimit {
+		return fmt.Errorf("%q must be at most %d", v, embeddingMaxInputCharsLimit)
+	}
+	return nil
+}
+
+// qdrantSearchHNSWEFMax mirrors config.QDRANT_SEARCH_HNSW_EF_MAX: Qdrant has
+// no hard cap on hnsw_ef, the bound is ours so a typo cannot make every query
+// crawl.
+const qdrantSearchHNSWEFMax = 4096
+
+// qdrantSearchHNSWEF is empty (unset: Qdrant's default) or a decimal int in
+// 1..qdrantSearchHNSWEFMax.
+func qdrantSearchHNSWEF(v string) error {
+	if v == "" {
+		return nil
+	}
+	if !shared.IsDecimalInt(v) {
+		return fmt.Errorf("%q is not an integer", v)
+	}
+	n, err := strconv.ParseInt(strings.ReplaceAll(v, "_", ""), 10, 64)
+	if err != nil || n < 1 || n > qdrantSearchHNSWEFMax {
+		return fmt.Errorf("%q must be an integer in 1..%d (empty = Qdrant's default)", v, qdrantSearchHNSWEFMax)
+	}
+	return nil
+}
+
+// servedModel is a model id the API sends verbatim (or compares with what a
+// sidecar reports): non-empty, no whitespace, no control character.
+func servedModel(v string) error {
+	if v == "" {
+		return fmt.Errorf("empty: name the served model id")
+	}
+	for _, r := range v {
+		if unicode.IsSpace(r) || unicode.IsControl(r) {
+			return fmt.Errorf("a model id has no whitespace or control character")
+		}
+	}
+	return nil
+}
+
+// embeddingExtraBodyMaxBytes mirrors embed_input.EXTRA_BODY_MAX_BYTES.
+const embeddingExtraBodyMaxBytes = 4096
+
+// embeddingNormalizeOps mirrors embed_input.NORMALIZE_OPS.
+var embeddingNormalizeOps = []string{"strip_whitespace", "uppercase"}
+
+// embeddingExtraBody is empty ("none") or a JSON object that sets neither
+// `model` nor `input` (the client sets those), carries no credential-like key
+// (GET /v1/config and the collection listing show it), and is at most 4 KiB of
+// compact JSON. Mirrors embed_input.validate_extra_body; the API's own
+// validation at start-up is the backstop (e.g. for its exact byte count).
+func embeddingExtraBody(v string) error {
+	if v == "" {
+		return nil
+	}
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(v), &obj); err != nil || obj == nil {
+		return fmt.Errorf("must be a JSON object, e.g. {\"modality\":\"codon\"}")
+	}
+	for _, k := range []string{"model", "input"} {
+		if _, ok := obj[k]; ok {
+			return fmt.Errorf("may not set %q: the embedding client sets it itself", k)
+		}
+	}
+	if p := credentialPathsAll(obj, ""); len(p) > 0 {
+		sort.Strings(p)
+		return fmt.Errorf("may not carry credential-like keys %v (the value is shown by GET /v1/config)", p)
+	}
+	n, err := extraBodySize(obj)
+	if err != nil {
+		return fmt.Errorf("is not encodable JSON: %v", err)
+	}
+	if n > embeddingExtraBodyMaxBytes {
+		return fmt.Errorf("is %d bytes of JSON; the cap is %d", n, embeddingExtraBodyMaxBytes)
+	}
+	return nil
+}
+
+// embeddingPrefixMaxChars is embed_input.PREFIX_MAX_CHARS (characters).
+const embeddingPrefixMaxChars = 2000
+
+// embeddingPrefix is embed_input.decode_prefix_setting + validate_prefix: a
+// plain value, or a JSON string (to keep surrounding whitespace, which an env
+// file would drop), of at most 2000 characters after decoding.
+func embeddingPrefix(v string) error {
+	if len(v) >= 2 && strings.HasPrefix(v, `"`) && strings.HasSuffix(v, `"`) {
+		var decoded string
+		if err := json.Unmarshal([]byte(v), &decoded); err != nil {
+			return fmt.Errorf("is not a valid JSON string: %v", err)
+		}
+		v = decoded
+	}
+	if n := utf8.RuneCountInString(v); n > embeddingPrefixMaxChars {
+		return fmt.Errorf("is %d characters; the cap is %d", n, embeddingPrefixMaxChars)
+	}
+	// validate_prefix: no C0 control character nor DEL except tab and newline.
+	for i, c := range []rune(v) {
+		if (c < 0x20 || c == 0x7f) && c != '\t' && c != '\n' {
+			return fmt.Errorf("contains the control character U+%04X at position %d; only tab and newline are allowed", c, i)
+		}
+	}
+	return nil
+}
+
+// extraBodySize is embed_input.extra_body_size: UTF-8 bytes of compact JSON
+// with no ASCII or HTML escaping (Python: separators=(",",":"),
+// ensure_ascii=False). Go still escapes U+2028/U+2029 (3 bytes raw, 6
+// escaped) and may print a float differently from Python; the API's own
+// check at start-up remains the backstop for those edges.
+func extraBodySize(obj any) (int, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(obj); err != nil {
+		return 0, err
+	}
+	return len(bytes.TrimRight(buf.Bytes(), "\n")), nil
+}
+
+// credentialPathsAll is embed_input.credential_paths: every credential-like
+// key at any depth. Unlike secretPaths (the glossary rule) there is NO
+// exemption for keys under a `properties` object — an embedding extra body is
+// not a JSON schema.
+func credentialPathsAll(obj any, path string) []string {
+	var out []string
+	switch o := obj.(type) {
+	case map[string]any:
+		for k, v := range o {
+			here := k
+			if path != "" {
+				here = path + "." + k
+			}
+			if secretLikeKey(k) {
+				out = append(out, here)
+			}
+			out = append(out, credentialPathsAll(v, here)...)
+		}
+	case []any:
+		for i, v := range o {
+			out = append(out, credentialPathsAll(v, fmt.Sprintf("%s[%d]", path, i))...)
+		}
+	}
+	return out
+}
+
+// embeddingNormalize is empty or a comma list / JSON array of
+// strip_whitespace|uppercase (embed_input.validate_normalize).
+func embeddingNormalize(v string) error {
+	var items []string
+	if strings.HasPrefix(v, "[") {
+		var raw []any
+		if err := json.Unmarshal([]byte(v), &raw); err != nil {
+			return fmt.Errorf("is not a JSON array of strings")
+		}
+		for _, r := range raw {
+			s, ok := r.(string)
+			if !ok {
+				return fmt.Errorf("is not a JSON array of strings")
+			}
+			items = append(items, strings.TrimSpace(s))
+		}
+	} else {
+		for _, part := range strings.Split(v, ",") {
+			if p := strings.TrimSpace(part); p != "" {
+				items = append(items, p)
+			}
+		}
+	}
+	for _, it := range items {
+		if !contains(embeddingNormalizeOps, it) {
+			return fmt.Errorf("%q is not one of %s", it, strings.Join(embeddingNormalizeOps, "|"))
+		}
+	}
+	return nil
+}
+
 // glossaryModel is a served model id: non-empty, no whitespace, no control
 // character (it is sent verbatim as the request's `model`).
 func glossaryModel(v string) error {
@@ -391,7 +578,7 @@ var publicRules = map[string]PublicRule{
 			"without the field it is a no-op, so backfill first. Trial only with the reranker on." + glossaryNote,
 	},
 	"RERANK_INCLUDE_SYMBOL_GLOSSARY": {
-		Check: pydanticBool,
+		Check: shared.PydanticBool,
 		Scope: ScopeAPIRestart,
 		Help: "true|false (default true): the cross-encoder scores a chunk's content plus its " +
 			"`symbol_glossary` instead of content alone; a chunk without a glossary is scored exactly as " +
@@ -409,6 +596,167 @@ var publicRules = map[string]PublicRule{
 			"the lookup off (only BM25 hits are scored with their glossary). Query-time: it takes effect at " +
 			"`tenant restart <t> --only api`, with no re-ingest." + glossaryNote,
 	},
+	// The configured default reranker and its fallback chain
+	// (docs/model-registry.md, "Nemotron as the default reranker").
+	"RERANKER_PROVIDER": {
+		Check: oneOfFold("sidecar", "vllm"),
+		Scope: ScopeAPIRestart,
+		Help: "sidecar|vllm (default sidecar). vllm makes the model router's /v1/rerank at RERANKER_BASE_URL " +
+			"(executable surface: `env set-surface`) the default reranker, asking for RERANKER_MODEL, with the " +
+			"crossencoder sidecar as fallback (RERANKER_FALLBACK) and the fused order last. With vllm the API " +
+			"refuses to boot without RERANKER_BASE_URL and RERANKER_MODEL, or with a base outside " +
+			"MODEL_URL_ALLOWLIST; RERANKER_API_KEY (secret) is sent as the bearer. Changes which model ranks " +
+			"every reranked response — tell evaluation users. Applies at `tenant restart <t> --only api`.",
+	},
+	"RERANKER_FALLBACK": {
+		Check: oneOfFold("sidecar", "none"),
+		Scope: ScopeAPIRestart,
+		Help: "sidecar|none (default sidecar); read only with RERANKER_PROVIDER=vllm. sidecar: when the router " +
+			"reranker fails (or its circuit is open) the crossencoder sidecar reranks, and the response says so " +
+			"in `degraded`; none: straight to the fused order. Applies at `tenant restart <t> --only api`.",
+	},
+	"RERANKER_FALLBACK_MODEL": {
+		Check: servedModel,
+		Scope: ScopeAPIRestart,
+		Help: "the model the fallback sidecar serves (default BAAI/bge-reranker-v2-m3): checked against the " +
+			"sidecar's /health at startup and echoed as `reranker_model` when the fallback reranked. Applies " +
+			"at `tenant restart <t> --only api`.",
+	},
+	"RERANKER_BREAKER_THRESHOLD": {
+		Check: nonNegativeInt,
+		Scope: ScopeAPIRestart,
+		Help: "an integer >= 0 (default 3): consecutive router-reranker failures (429 included) that open the " +
+			"circuit, so requests skip straight to the fallback. 0 disables the breaker. Applies at " +
+			"`tenant restart <t> --only api`.",
+	},
+	"RERANKER_BREAKER_COOLDOWN": {
+		Check: nonNegativeFloat,
+		Scope: ScopeAPIRestart,
+		Help: "seconds, a number >= 0 (default 60): how long an open circuit skips the router reranker before " +
+			"one trial call. Applies at `tenant restart <t> --only api`.",
+	},
+	"RERANKER_STRICT_MAX_WAIT": {
+		Check: nonNegativeFloat,
+		Scope: ScopeAPIRestart,
+		Help: "seconds, a number >= 0 (default 120): the most a `rerank_required` request waits in total " +
+			"through the reranker's 429/503 (Retry-After) before it fails with 503 rerank_unavailable. " +
+			"Applies at `tenant restart <t> --only api`.",
+	},
+	// What every embedding request carries / is checked against
+	// (python/ragstack/embed_input.py). A collection's registry entry may
+	// override each one (embedding_extra_body, …); the API applies both at boot.
+	// A collection inherits these four only when it uses the tenant's
+	// embedding api AND model; one on another backend gets the defaults.
+	"EMBEDDING_EXTRA_BODY": {
+		Check: embeddingExtraBody,
+		Scope: ScopeAPIRestart,
+		Help: "a JSON object (default empty) of extra fields merged into every OpenAI-style /v1/embeddings " +
+			"request body, e.g. {\"modality\":\"codon\"}; `model` and `input` are refused, as are " +
+			"credential-like keys and more than 4 KiB. Ignored with EMBEDDING_API=sidecar (an ERROR at startup; " +
+			"the effective value is {}). Not a secret: " +
+			"GET /v1/config and the collection listing show it. A collection's own embedding_extra_body " +
+			"replaces it; a collection on another embedding api or model does not inherit it. The GoWe ingest worker cannot send it, so a gowe ingest into an affected collection " +
+			"is refused (422). Query-time and local ingests; applies at `tenant restart <t> --only api`." +
+			" Changing it changes the vectors the service returns: collections already built under the old value " +
+			"no longer match their queries until re-ingested.",
+	},
+	"EMBEDDING_INPUT_NORMALIZE": {
+		Check: embeddingNormalize,
+		Scope: ScopeAPIRestart,
+		Help: "strip_whitespace and/or uppercase, comma list or JSON array (default empty = unchanged): applied " +
+			"in that order to the text SENT to the embedder only, never to stored chunks, the BM25 text or a " +
+			"response; strip_whitespace removes every whitespace character. Counted before the length guard. " +
+			"A gowe ingest into an affected collection is refused (422). Applies at " +
+			"`tenant restart <t> --only api`." +
+			" Changing it changes the vectors the service returns: collections already built under the old value " +
+			"no longer match their queries until re-ingested.",
+	},
+	"EMBEDDING_MAX_INPUT_CHARS": {
+		Check: embeddingMaxInputChars,
+		Scope: ScopeAPIRestart,
+		Help: "an integer 0..2147483647 (default 0 = off): the embedding input length guard, in non-whitespace characters " +
+			"of the normalised text. Over it, EMBEDDING_INPUT_OVERFLOW decides. ragstack never cuts the text. " +
+			"With EMBEDDING_INPUT_OVERFLOW=refuse a gowe ingest into an affected collection is refused (422). " +
+			"Applies at `tenant restart <t> --only api`, no re-ingest.",
+	},
+	"EMBEDDING_INPUT_OVERFLOW": {
+		Check: oneOfFold("warn", "refuse"),
+		Scope: ScopeAPIRestart,
+		Help: "warn|refuse (default warn), read only with EMBEDDING_MAX_INPUT_CHARS > 0. refuse: an over-long " +
+			"query answers 400 embedding_input_too_long and an over-long ingest chunk is quarantined; warn: both " +
+			"go through unchanged (the service cuts them), the query response carries a `degraded` entry " +
+			"(component embedding) and ingest logs one warning per document. Applies at " +
+			"`tenant restart <t> --only api`, no re-ingest.",
+	},
+	// Role-aware embedding (#1061): tenant DEFAULTS of the per-collection
+	// fields of the same name. Recorded into a collection POST /v1/collections
+	// creates on the tenant's embedding api and model, and applied to the
+	// settings-derived default collection; never to an existing collection
+	// (they are part of its identity). Their refusal together with
+	// QDRANT_COLLECTION_EXPLICIT is the API's (config.py, at load): a
+	// PublicRule checks one value, not the tenant's other keys.
+	"EMBEDDING_QUERY_PREFIX": {
+		Check: embeddingPrefix,
+		Scope: ScopeAPIRestart,
+		Help: "text prepended to every query before it is embedded (default empty), at most 2000 characters, " +
+			"e.g. for Nemotron-3-Embed `query: `. An env file drops a plain value's surrounding whitespace, so a " +
+			"prefix that needs it is written as a JSON string: '\"query: \"'. Applies to collections created " +
+			"afterwards on the tenant's embedding api and model (recorded into each: part of its identity, " +
+			"spec_hash and the physical name); an existing collection keeps what it was created with. It also " +
+			"applies to the settings-derived default collection, whose Qdrant name then changes to a new, empty " +
+			"store while its Elasticsearch index name does not, so set it before the first ingest. Refused " +
+			"(the API does not start) together with QDRANT_COLLECTION_EXPLICIT. " +
+			"Applies at `tenant restart <t> --only api`.",
+	},
+	"EMBEDDING_PASSAGE_PREFIX": {
+		Check: embeddingPrefix,
+		Scope: ScopeAPIRestart,
+		Help: "text prepended to each chunk before it is embedded at ingest (default empty; the stored text is " +
+			"unchanged), at most 2000 characters, e.g. `passage: `; write it as a JSON string ('\"passage: \"') " +
+			"to keep surrounding whitespace. Same rules as EMBEDDING_QUERY_PREFIX (collections created afterwards " +
+			"and the derived default collection, set before the first ingest, refused with " +
+			"QDRANT_COLLECTION_EXPLICIT). A gowe ingest into " +
+			"a collection that sets a passage prefix is refused (422) unless the ingest workflow names tools image v1.6.27 or later. " +
+			"Applies at `tenant restart <t> --only api`.",
+	},
+	"EMBEDDING_QUERY_EXTRA_BODY": {
+		Check: embeddingExtraBody,
+		Scope: ScopeAPIRestart,
+		Help: "a JSON object (default empty) merged over the extra body of query embedding requests only, e.g. " +
+			"{\"input_type\":\"query\"}; same rules as EMBEDDING_EXTRA_BODY. Ignored with EMBEDDING_API=sidecar. " +
+			"Same rules as EMBEDDING_QUERY_PREFIX (collections created afterwards and the derived default " +
+			"collection, set before the first ingest, refused with QDRANT_COLLECTION_EXPLICIT). " +
+			"Applies at `tenant restart <t> --only api`.",
+	},
+	// #1059: the vector storage type of a collection the API creates.
+	"QDRANT_VECTOR_DATATYPE": {
+		Check: oneOfFold("float32", "float16"),
+		Scope: ScopeAPIRestart,
+		Help: "float16|float32 (default float16; float32 is the opt-out): the DEFAULT storage type of the " +
+			"vectors in a new Qdrant collection. float16 is deliberate: the embedders in use compute in half " +
+			"precision (GenSLM bf16, SFR float16, Nemotron bf16), so it loses nothing for them and halves " +
+			"vector storage and page cache; for a true float32 model the ranking effect is negligible but not " +
+			"zero. POST /v1/collections may choose per collection (vector_datatype); either way the resolved " +
+			"type is recorded in the registry row and used by whoever creates the physical collection (the " +
+			"API, a restore after eviction, a bulk or GoWe loader). The setting itself applies only to a create " +
+			"that omits the field and to the tenant's default collection. A registry row that records no type " +
+			"(created before #1059's per-collection field) is never governed by it: it is re-created float32, " +
+			"and the API records the stored type on the row at its next start. Applies only at creation, " +
+			"after `tenant restart <t> --only api`: an " +
+			"existing collection keeps its type (Qdrant cannot convert in place; switching means re-create " +
+			"and reload) and a difference is logged (warning for a recorded type, info otherwise), never " +
+			"refused. uint8 is not offered.",
+	},
+	// The query-time HNSW search depth of every vector search.
+	"QDRANT_SEARCH_HNSW_EF": {
+		Check: qdrantSearchHNSWEF,
+		Scope: ScopeAPIRestart,
+		Help: "an integer 1..4096 (default empty = Qdrant's default): the HNSW search depth (hnsw_ef) every " +
+			"Qdrant vector search asks for. Higher raises recall against exact search at the cost of latency " +
+			"(GenSLM 1M float16 m=16: recall@10 0.960 default, 0.967 at 128, 0.978 at 256, 0.987 at 512; " +
+			"median 3.1/3.3/4.4/6.2 ms). Query-time only: no reindex, nothing stored changes. Applies at " +
+			"`tenant restart <t> --only api`, no re-ingest.",
+	},
 	// #747: the duplicate-paper guard.
 	"DUPLICATE_POLICY": {
 		Check: oneOfFold("refuse", "allow", "off"),
@@ -418,7 +766,7 @@ var publicRules = map[string]PublicRule{
 			"carry duplicate_of), or no lookup (#747). Applies to ingests after `tenant restart <t> --only api`.",
 	},
 	"DOI_ENRICHMENT_PUBMED_IDS": {
-		Check: pydanticBool,
+		Check: shared.PydanticBool,
 		Scope: ScopeNewIngests,
 		Help: "resolve pmid/pmcid from the NCBI ID Converter during DOI enrichment (#596). " +
 			"Applies to ingests after `tenant restart <t> --only api`.",

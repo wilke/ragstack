@@ -52,7 +52,7 @@ from ragstack.api.security import ROLE_ADMIN, ROLE_USER
 from ragstack.models import Chunk
 from ragstack.retrieval.retriever import HybridRetriever
 from ragstack.stores import InMemoryTextIndex, InMemoryVectorStore
-from tests.api.conftest import SHARED_ID
+from tests.api.conftest import SHARED_ID, upload_text
 
 pytestmark = pytest.mark.asyncio
 
@@ -174,8 +174,8 @@ async def test_omitting_collection_resolves_to_the_configured_id(client):
         assert docs == {"doc-in-corpus"}, (path, docs)
 
     # ingest: the job is stamped with the REAL id the pointer resolved to.
-    r = await client.post("/v1/ingest", json={"source": "x.txt"})
-    assert r.status_code == 200, r.text
+    r = await upload_text(client)
+    assert r.status_code == 202, r.text
     job = await app.state.job_store.get(r.json()["job_id"])
     assert job is not None and job.collection_id == "corpus-a"
 
@@ -193,8 +193,8 @@ async def test_naming_the_pointer_is_the_same_as_omitting_it(client):
     r = await client.post("/v1/query", json={"query": "text", "collection": "default"})
     assert r.status_code == 200, r.text
     assert {s["doc_id"] for s in r.json()["sources"]} == {"doc-in-corpus"}
-    r = await client.post("/v1/ingest", json={"source": "x.txt", "collection": "default"})
-    assert r.status_code == 200, r.text
+    r = await upload_text(client, collection="default")
+    assert r.status_code == 202, r.text
     job = await app.state.job_store.get(r.json()["job_id"])
     assert job is not None and job.collection_id == "corpus-a"
 
@@ -278,8 +278,8 @@ async def test_reader_of_an_owned_pointer_target_cannot_write_by_omitting_collec
     # ...but omitting `collection` is not a way to write to it. The picker skips
     # `owned` (readable, not owned) and lands on the shared surface, which says
     # so out loud.
-    r = await client.post("/v1/ingest", json={"source": "x.txt"}, headers=_h("reader"))
-    assert r.status_code == 200, r.text
+    r = await upload_text(client, headers=_h("reader"))
+    assert r.status_code == 202, r.text
     assert r.json()["collection"] == SHARED_ID
     job = await app.state.job_store.get(r.json()["job_id"])
     assert job.collection_id == SHARED_ID  # ...and the job row agrees
@@ -290,8 +290,8 @@ async def test_reader_of_an_owned_pointer_target_cannot_write_by_omitting_collec
 
     # The owner, of course, can — through the very same omitted-collection path,
     # and for them the pointer target IS writable, so that is where it goes.
-    r = await client.post("/v1/ingest", json={"source": "x.txt"}, headers=_h("owner"))
-    assert r.status_code == 200, r.text
+    r = await upload_text(client, headers=_h("owner"))
+    assert r.status_code == 202, r.text
     assert r.json()["collection"] == "owned"
     r = await client.delete("/v1/documents/doc-owners-chunk", headers=_h("owner"))
     assert r.status_code == 204, r.text
@@ -315,7 +315,7 @@ async def test_a_reader_with_nothing_writable_is_refused_without_being_told_an_i
     await _own("owned", "owner")
     await _publish("owned")
 
-    r = await client.post("/v1/ingest", json={"source": "x.txt"}, headers=_h("reader"))
+    r = await upload_text(client, headers=_h("reader"))
     assert r.status_code == 403, r.text
     detail = r.json()["detail"]
     assert "owned" not in detail, detail
@@ -335,8 +335,8 @@ async def test_the_legacy_shared_surface_keeps_read_not_write(client, _auth_on):
     assert app.state.collections.default_id == SHARED_ID
     await _own("owned", "owner")
 
-    r = await client.post("/v1/ingest", json={"source": "x.txt"}, headers=_h("reader"))
-    assert r.status_code == 200, r.text
+    r = await upload_text(client, headers=_h("reader"))
+    assert r.status_code == 202, r.text
     await _seed(shared, "readers-chunk", tenant="reader")
     r = await client.delete("/v1/documents/doc-readers-chunk", headers=_h("reader"))
     assert r.status_code == 204, r.text

@@ -66,7 +66,9 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Protocol, runtime_checkable
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from ragstack.embed_input import MAX_INPUT_CHARS_LIMIT
 
 try:  # POSIX only; Windows has no flock and the JSON path degrades to unlocked.
     import fcntl
@@ -123,6 +125,160 @@ class CollectionSpec(BaseModel):
     # registry file ONLY when set (:func:`spec_row`), so an existing file stays
     # byte-identical until an admin actually sets an override.
     max_chunks: int | None = Field(default=None, ge=0)
+    # What this collection's embedding requests carry (ragstack/embed_input.py).
+    # Each ``None`` (the default) INHERITS the tenant setting of the same name
+    # (EMBEDDING_EXTRA_BODY, EMBEDDING_INPUT_NORMALIZE, EMBEDDING_MAX_INPUT_CHARS,
+    # EMBEDDING_INPUT_OVERFLOW); a value REPLACES it (no deep merge): ``{}`` sends
+    # no extra field, ``[]`` normalises nothing, ``0`` turns the guard off.
+    # Serialised into the JSON registry file only when set (:func:`spec_row`),
+    # the ``max_chunks`` precedent, so existing files stay byte-identical.
+    embedding_extra_body: dict[str, Any] | None = None
+    embedding_input_normalize: list[str] | None = None
+    embedding_max_input_chars: int | None = Field(default=None, ge=0, le=MAX_INPUT_CHARS_LIMIT)
+    embedding_input_overflow: str | None = None
+    # The storage type of the vectors in this collection's Qdrant collection
+    # (#1059): ``float32`` | ``float16``, the value in force WHEN THE COLLECTION
+    # WAS CREATED (``POST /v1/collections`` records the resolved value, never
+    # "inherit"). ``None`` = not recorded (a row from before this field, or a
+    # hand-authored entry): whoever creates the physical collection uses its own
+    # QDRANT_VECTOR_DATATYPE, as before. Storage, not identity: it is NOT part of
+    # :meth:`spec_hash` and never changes the physical name — same vectors,
+    # different width. Applies only when the physical collection is created;
+    # Qdrant cannot convert an existing one in place. Serialised into the JSON
+    # registry file only when set (:func:`spec_row`), like ``max_chunks``.
+    vector_datatype: str | None = None
+    # Role-aware embedding (#1061). ``embedding_query_prefix`` is prepended to
+    # a query's text before it is embedded, ``embedding_passage_prefix`` to
+    # each chunk's text at ingest (the stored chunk is unchanged);
+    # ``embedding_query_extra_body`` is merged over the effective extra body
+    # for query calls only; ``embedding_output_dim`` keeps the first n
+    # components of every returned vector, re-normalised to unit length, and
+    # is the collection's vector size. Unlike the policy fields above these are
+    # IDENTITY (they change the vectors): they enter :meth:`spec_hash` when
+    # set, and a ``None`` is "none", never "inherit the tenant's" — the create
+    # route records the tenant default it resolved. All ``None`` hashes and
+    # serialises exactly as before the fields existed.
+    embedding_query_prefix: str | None = None
+    embedding_passage_prefix: str | None = None
+    embedding_query_extra_body: dict[str, Any] | None = None
+    embedding_output_dim: int | None = None
+
+    @field_validator("embedding_query_prefix", "embedding_passage_prefix", mode="before")
+    @classmethod
+    def _validate_prefix(cls, value: Any, info: Any) -> Any:
+        if value is None:
+            return None
+        from ragstack.embed_input import validate_prefix
+
+        return validate_prefix(value, info.field_name)
+
+    @field_validator("embedding_query_extra_body", mode="before")
+    @classmethod
+    def _validate_query_extra_body(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        from ragstack.embed_input import validate_extra_body
+
+        try:
+            return validate_extra_body(value)
+        except ValueError as e:
+            raise ValueError(str(e).replace("embedding_extra_body",
+                                            "embedding_query_extra_body")) from None
+
+    @field_validator("embedding_output_dim", mode="before")
+    @classmethod
+    def _validate_output_dim(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        from ragstack.embed_input import validate_output_dim
+
+        return validate_output_dim(value)
+
+    @field_validator("vector_datatype", mode="before")
+    @classmethod
+    def _validate_vector_datatype(cls, value: Any) -> Any:
+        # Lenient like the QDRANT_VECTOR_DATATYPE setting (a hand-edited row may
+        # say "FLOAT16"); normalised to Qdrant's lower-case spelling. The create
+        # route itself takes exact values only.
+        if value is None:
+            return None
+        from ragstack.config import QDRANT_VECTOR_DATATYPES
+
+        if not isinstance(value, str) or value.strip().lower() not in QDRANT_VECTOR_DATATYPES:
+            raise ValueError(
+                f"vector_datatype {value!r} is not one of {'|'.join(QDRANT_VECTOR_DATATYPES)}"
+            )
+        return value.strip().lower()
+
+    @field_validator("embedding_extra_body", mode="before")
+    @classmethod
+    def _validate_extra_body(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        from ragstack.embed_input import validate_extra_body
+
+        return validate_extra_body(value)
+
+    @field_validator("embedding_input_normalize", mode="before")
+    @classmethod
+    def _validate_normalize(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        from ragstack.embed_input import validate_normalize
+
+        return validate_normalize(value)
+
+    @field_validator("embedding_input_overflow", mode="before")
+    @classmethod
+    def _validate_overflow(cls, value: Any) -> Any:
+        if value is None:
+            return None
+        from ragstack.embed_input import validate_overflow
+
+        return validate_overflow(value)
+
+    @model_validator(mode="after")
+    def _refuse_sidecar_extra_body(self) -> CollectionSpec:
+        if self.embedding_api == "sidecar" and (
+            self.embedding_extra_body or self.embedding_query_extra_body
+        ):
+            field = ("embedding_extra_body" if self.embedding_extra_body
+                     else "embedding_query_extra_body")
+            raise ValueError(
+                f"collection {self.id!r}: embedding_api 'sidecar' cannot send "
+                f"{field} (the sidecar's /embed has no extra fields)"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _check_output_dim(self) -> CollectionSpec:
+        n = self.embedding_output_dim
+        if n is None:
+            return self
+        if n > self.embedding_model_dim:
+            raise ValueError(
+                f"collection {self.id!r}: embedding_output_dim {n} is larger than "
+                f"embedding_model_dim {self.embedding_model_dim}"
+            )
+        for name in ("embedding_extra_body", "embedding_query_extra_body"):
+            if "dimensions" in (getattr(self, name) or {}):
+                raise ValueError(
+                    f"collection {self.id!r}: embedding_output_dim and "
+                    f"{name}.dimensions are exclusive (the API slices; the backend "
+                    "must return full-size vectors)"
+                )
+        return self
+
+    def vector_dim(self) -> int:
+        """The size of the vectors this collection stores: ``embedding_output_dim``
+        when set, else ``embedding_model_dim``."""
+        return int(self.embedding_output_dim or self.embedding_model_dim)
+
+    def role_fields(self) -> dict[str, Any]:
+        """The role fields (#1061) that are set, as the manifest records them."""
+        from ragstack.embed_input import set_role_fields, spec_role_fields
+
+        return set_role_fields(spec_role_fields(self))
 
     def es_index(self) -> str:
         """The ES index this entry's BM25 leg reads/writes. It rides on
@@ -146,12 +302,25 @@ class CollectionSpec(BaseModel):
         path could, and no longer can."""
         return self.text_index or self.collection
 
-    def emb_signature(self) -> tuple[str, str, tuple[str, ...], str]:
+    def emb_signature(self, settings: Any = None) -> tuple[Any, ...]:
         """Identity of the embedding backend — entries that share it reuse one
         embedder instance (one pool), so N same-model collections don't spin up N
-        redundant connection pools."""
+        redundant connection pools.
+
+        Includes the EFFECTIVE input policy (extra body as canonical JSON,
+        normalisation ops, length guard; ``settings`` supplies what the spec
+        inherits, default the process settings): two collections on the same
+        endpoint and model that send different extra fields are two backends,
+        never one shared client."""
+        from ragstack.embed_input import resolve_policy
+
+        if settings is None:
+            from ragstack.config import settings as process_settings
+
+            settings = process_settings
         eps = tuple(sorted(self.embedding_endpoints)) or (self.embedding_sidecar_url,)
-        return (self.embedding_api, self.embedding_model, eps, str(self.embedding_model_dim))
+        return (self.embedding_api, self.embedding_model, eps, str(self.embedding_model_dim),
+                resolve_policy(settings, self).signature())
 
     def chunk_descriptor(self) -> str:
         """This spec's canonical chunk descriptor (see
@@ -165,10 +334,11 @@ class CollectionSpec(BaseModel):
     def spec_hash(self) -> str:
         """Content-address of the full build spec — the comparison key that
         decides whether an ingest may write into this collection."""
+        from ragstack.embed_input import role_identity
         from ragstack.provenance import spec_hash
 
         return spec_hash(self.embedding_model or "", self.embedding_model_dim,
-                         self.chunk_descriptor())
+                         self.chunk_descriptor(), role_identity(self.role_fields()))
 
 
 # Lifecycle states (#353). Mirror in contracts/schemas/collection_info.json.
@@ -419,6 +589,14 @@ class CollectionStore(Protocol):
         """Flag/clear "the last load's archive is missing" (blocks eviction)."""
         ...
 
+    async def set_vector_datatype(self, cid: str, datatype: str) -> bool:
+        """Record the Qdrant storage type ``datatype`` on an EXISTING row
+        (#1059): the API's backfill of a row that records none, and the create
+        path when the physical collection already stored another type. Never
+        inserts; ``False`` for an unknown id or a store that cannot persist.
+        Not part of ``spec_hash``; the lifecycle is untouched."""
+        ...
+
     async def append_graph_version(self, cid: str, version: int) -> list[int]:
         """Record that archive version ``version``'s GRAPH leg exists (#350) —
         idempotent, like :meth:`append_version`; the caller writes it only
@@ -615,14 +793,34 @@ def parse_specs(raw: str) -> list[CollectionSpec]:
     return specs_from_rows(drop_reserved_rows(data, "collections_json"))
 
 
+def _checked_vector_datatype(datatype: str) -> str:
+    """``datatype`` validated and normalised exactly as the spec field is
+    (``float32`` | ``float16``); ``ValueError`` otherwise — a registry write
+    never stores a value the row could not be read back with."""
+    value = CollectionSpec._validate_vector_datatype(datatype)
+    if value is None:
+        raise ValueError("vector_datatype must not be None")
+    return str(value)
+
+
 def spec_row(spec: CollectionSpec) -> dict[str, Any]:
     """``spec`` as a registry-file row. Optional, unset fields (``max_chunks``
     is ``None``) are dropped so the file format is unchanged for every entry
     that does not use them — an override appears in the file only once set."""
     row = spec.model_dump()
-    if row.get("max_chunks") is None:
-        row.pop("max_chunks", None)
+    for name in _OPTIONAL_SPEC_FIELDS:
+        if row.get(name) is None:
+            row.pop(name, None)
     return row
+
+
+#: Spec fields written to a registry-file row only when set (``None`` = absent).
+_OPTIONAL_SPEC_FIELDS = (
+    "max_chunks", "embedding_extra_body", "embedding_input_normalize",
+    "embedding_max_input_chars", "embedding_input_overflow", "vector_datatype",
+    "embedding_query_prefix", "embedding_passage_prefix", "embedding_query_extra_body",
+    "embedding_output_dim",
+)
 
 
 def read_json_file(path: str) -> list[dict[str, Any]]:
@@ -717,6 +915,24 @@ def append_spec_to_file(path: str, spec: CollectionSpec) -> bool:
                 break
         else:
             existing.append(row)
+        write_json_file(path, existing)
+    return True
+
+
+def set_vector_datatype_in_file(path: str, cid: str, datatype: str | None) -> bool:
+    """Set ``vector_datatype`` on the existing row ``cid`` of the JSON registry
+    at ``path``, under the file lock; every other key of the row is kept as
+    written. ``False`` when no row has that id (never inserts)."""
+    if not path:
+        return False
+    with json_file_lock(path):
+        existing = drop_reserved_rows(read_json_file(path), path)
+        for d in existing:
+            if isinstance(d, dict) and d.get("id") == cid:
+                d["vector_datatype"] = datatype
+                break
+        else:
+            return False
         write_json_file(path, existing)
     return True
 
@@ -956,6 +1172,13 @@ class JsonFileCollectionStore:
 
         return await asyncio.to_thread(self._mutate_lifecycle_sync, fn)
 
+    async def set_vector_datatype(self, cid: str, datatype: str) -> bool:
+        path = self.path
+        if not path:
+            return False  # inline/unset registry: nothing to persist to
+        value = _checked_vector_datatype(datatype)
+        return await asyncio.to_thread(set_vector_datatype_in_file, path, cid, value)
+
     async def touch_accessed(self, ids: Iterable[str], stamp: str | None = None) -> int:
         wanted = set(ids)
         at = stamp or _now()
@@ -1111,6 +1334,17 @@ class InMemoryCollectionStore:
             self._records[cid] = rec.model_copy(update={"archive_pending": bool(pending)})
             return True
 
+    async def set_vector_datatype(self, cid: str, datatype: str) -> bool:
+        async with self._lock:
+            rec = self._records.get(cid)
+            if rec is None:
+                return False
+            spec = rec.spec.model_copy(
+                update={"vector_datatype": _checked_vector_datatype(datatype)}
+            )
+            self._records[cid] = rec.model_copy(update={"spec": spec})
+            return True
+
     async def touch_accessed(self, ids: Iterable[str], stamp: str | None = None) -> int:
         at = stamp or _now()
         async with self._lock:
@@ -1179,6 +1413,15 @@ _COLLECTIONS_DDL = (
     "  updated_at TEXT NOT NULL DEFAULT '',"
     "  owner TEXT NOT NULL DEFAULT '',"
     "  max_chunks INTEGER,"
+    "  embedding_extra_body TEXT,"
+    "  embedding_input_normalize TEXT,"
+    "  embedding_max_input_chars INTEGER,"
+    "  embedding_input_overflow TEXT,"
+    "  vector_datatype TEXT,"
+    "  embedding_query_prefix TEXT,"
+    "  embedding_passage_prefix TEXT,"
+    "  embedding_query_extra_body TEXT,"
+    "  embedding_output_dim INTEGER,"
     "  archive_version INTEGER NOT NULL DEFAULT 0,"
     "  state TEXT NOT NULL DEFAULT 'active',"
     "  state_reason TEXT NOT NULL DEFAULT '',"
@@ -1213,6 +1456,21 @@ _COLLECTIONS_COLUMNS: dict[str, str] = {
     "owner": "TEXT NOT NULL DEFAULT ''",
     # #291: the admin-set chunk-cap override (NULL = derive; see CollectionSpec).
     "max_chunks": "INTEGER",
+    # The per-collection embedding input policy (NULL = inherit the tenant
+    # setting; see CollectionSpec). JSON text for the object / the list.
+    "embedding_extra_body": "TEXT",
+    "embedding_input_normalize": "TEXT",
+    "embedding_max_input_chars": "INTEGER",
+    "embedding_input_overflow": "TEXT",
+    # #1059: the vector storage type recorded at creation (NULL = not recorded:
+    # a row from before the column; the creating process's setting applies).
+    "vector_datatype": "TEXT",
+    # #1061: the role-aware embedding fields (NULL = none; identity, see
+    # CollectionSpec). JSON text for the query extra body object.
+    "embedding_query_prefix": "TEXT",
+    "embedding_passage_prefix": "TEXT",
+    "embedding_query_extra_body": "TEXT",
+    "embedding_output_dim": "INTEGER",
     # #203/#353: the last archive version number handed out by next_version().
     # Store bookkeeping, deliberately NOT in _COLUMNS — put()/create() must never
     # rewrite (reset) it when a spec is upserted.
@@ -1238,6 +1496,10 @@ _COLUMNS = (
     "embedding_model_dim", "embedding_endpoints", "embedding_sidecar_url",
     "chunk_method", "chunk_size", "chunk_overlap", "chunk_params",
     "spec_hash", "created_at", "updated_at", "owner", "max_chunks",
+    "embedding_extra_body", "embedding_input_normalize", "embedding_max_input_chars",
+    "embedding_input_overflow", "vector_datatype",
+    "embedding_query_prefix", "embedding_passage_prefix", "embedding_query_extra_body",
+    "embedding_output_dim",
     *LIFECYCLE_FIELDS,
 )
 #: Columns a spec upsert (``put``) must NOT overwrite: the lifecycle is store
@@ -1291,6 +1553,16 @@ async def ensure_columns_postgres(conn: Any, table: str, cols: dict[str, str]) -
         await conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {name} {ddl}")
 
 
+def _json_or_null(value: Any) -> str | None:
+    """A nullable JSON column: ``None`` stays NULL (= inherit), anything else
+    is its JSON text (``{}`` / ``[]`` are values: "send none")."""
+    return None if value is None else json.dumps(value, sort_keys=True)
+
+
+def _json_from_column(raw: Any) -> Any:
+    return None if raw is None else json.loads(raw)
+
+
 def _record_to_row(rec: CollectionRecord) -> tuple:
     s = rec.spec
     return (
@@ -1298,6 +1570,10 @@ def _record_to_row(rec: CollectionRecord) -> tuple:
         s.embedding_model_dim, json.dumps(s.embedding_endpoints), s.embedding_sidecar_url,
         s.chunk_method, s.chunk_size, s.chunk_overlap, json.dumps(s.chunk_params),
         rec.spec_hash, rec.created_at, rec.updated_at, s.owner, s.max_chunks,
+        _json_or_null(s.embedding_extra_body), _json_or_null(s.embedding_input_normalize),
+        s.embedding_max_input_chars, s.embedding_input_overflow, s.vector_datatype,
+        s.embedding_query_prefix, s.embedding_passage_prefix,
+        _json_or_null(s.embedding_query_extra_body), s.embedding_output_dim,
         rec.state, rec.state_reason, rec.state_changed_at, json.dumps(rec.versions),
         1 if rec.archive_pending else 0, rec.last_accessed_at,
         json.dumps(rec.graph_archived_versions),
@@ -1321,6 +1597,8 @@ def _row_to_record(row: Any) -> CollectionRecord:
     (
         rid, label, collection, text_index, api, model, dim, endpoints, sidecar,
         method, size, overlap, params, shash, created, updated, owner, max_chunks,
+        extra_body, normalize, max_input_chars, overflow, vector_datatype,
+        query_prefix, passage_prefix, query_extra_body, output_dim,
         state, state_reason, state_changed, versions, pending, accessed, graph_versions,
     ) = tuple(row)
     rec = CollectionRecord(
@@ -1333,6 +1611,17 @@ def _row_to_record(row: Any) -> CollectionRecord:
             chunk_size=size, chunk_overlap=overlap,
             chunk_params=json.loads(params or "{}"),
             max_chunks=int(max_chunks) if max_chunks is not None else None,
+            embedding_extra_body=_json_from_column(extra_body),
+            embedding_input_normalize=_json_from_column(normalize),
+            embedding_max_input_chars=(
+                int(max_input_chars) if max_input_chars is not None else None
+            ),
+            embedding_input_overflow=overflow,
+            vector_datatype=vector_datatype,
+            embedding_query_prefix=query_prefix,
+            embedding_passage_prefix=passage_prefix,
+            embedding_query_extra_body=_json_from_column(query_extra_body),
+            embedding_output_dim=int(output_dim) if output_dim is not None else None,
         ),
         spec_hash=shash, created_at=created, updated_at=updated,
     )
@@ -1449,6 +1738,12 @@ class SqliteCollectionStore:
                                (1 if pending else 0, cid))
             return cur.rowcount > 0
 
+    def _set_vector_datatype_sync(self, cid: str, datatype: str) -> bool:
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute("UPDATE collections SET vector_datatype = ? WHERE id = ?",
+                               (datatype, cid))
+            return cur.rowcount > 0
+
     def _touch_sync(self, ids: list[str], stamp: str) -> int:
         if not ids:
             return 0
@@ -1513,6 +1808,10 @@ class SqliteCollectionStore:
 
     async def set_archive_pending(self, cid: str, pending: bool) -> bool:
         return await asyncio.to_thread(self._set_archive_pending_sync, cid, pending)
+
+    async def set_vector_datatype(self, cid: str, datatype: str) -> bool:
+        value = _checked_vector_datatype(datatype)
+        return await asyncio.to_thread(self._set_vector_datatype_sync, cid, value)
 
     async def touch_accessed(self, ids: Iterable[str], stamp: str | None = None) -> int:
         return await asyncio.to_thread(self._touch_sync, sorted(set(ids)), stamp or _now())
@@ -1810,6 +2109,15 @@ class PostgresCollectionStore:
             status = await conn.execute(
                 "UPDATE collections SET archive_pending = $1 WHERE id = $2",
                 1 if pending else 0, cid,
+            )
+        return self._rows(status) > 0
+
+    async def set_vector_datatype(self, cid: str, datatype: str) -> bool:
+        value = _checked_vector_datatype(datatype)
+        pool = await self._pool_()
+        async with pool.acquire() as conn:
+            status = await conn.execute(
+                "UPDATE collections SET vector_datatype = $1 WHERE id = $2", value, cid,
             )
         return self._rows(status) > 0
 

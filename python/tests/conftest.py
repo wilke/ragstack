@@ -214,6 +214,22 @@ def _doi_enrichment_off(monkeypatch):
         monkeypatch.setattr(settings, "doi_enrichment_enabled", False)
 
 
+@pytest.fixture(autouse=True)
+def _no_qdrant_version_probe(monkeypatch):
+    """Constructing a qdrant client starts a thread that GETs ``/`` on its URL
+    to compare versions. Offline tests build clients against the settings
+    default (``http://localhost:6333``) without meaning to talk to it; on a
+    host where that port is a real Qdrant the probe reaches it, and on any
+    other host it only warns. No test asserts on the probe, so none runs it."""
+    try:
+        from qdrant_client import async_qdrant_remote, qdrant_remote
+    except ImportError:            # the [vector] extra is not installed
+        return
+    for cls in (async_qdrant_remote.AsyncQdrantRemote, qdrant_remote.QdrantRemote):
+        if hasattr(cls, "_check_compatibility"):
+            monkeypatch.setattr(cls, "_check_compatibility", lambda *a, **k: None)
+
+
 #: Database names a deployment uses, which ``pg_test_dsn`` refuses outright:
 #: ``ragstack`` is ``POSTGRES_DB`` in ``deploy/docker-compose.infra.yml`` and
 #: ``apptainer/up.sh`` and the database in ``config.py``'s ``postgres_dsn``
@@ -364,14 +380,21 @@ def _reset_fallback_state():
     dependency-verdict cache (#751 PR-3) are process-wide by design — one fact
     for the whole server. Between tests that is leakage: a rerank failure in
     one test would show as a cached ``down`` verdict in the next test's deep
-    health. Reset all three on both sides of every test."""
+    health. Reset all three on both sides of every test.
+
+    Also the router-config fingerprint memo (``scorers._ROUTER_CONFIG_SEEN``):
+    it is per process and per base URL, so a test that saw a fingerprint would
+    otherwise silence the "router config" INFO line in the next."""
     from ragstack.observability.dependencies import dependency_health
     from ragstack.observability.fallbacks import rate_limited, reset_fallbacks
+    from ragstack.scoring.scorers import _ROUTER_CONFIG_SEEN
 
     dependency_health.reset()
     reset_fallbacks()
     rate_limited.reset()
+    _ROUTER_CONFIG_SEEN.clear()
     yield
     dependency_health.reset()
     reset_fallbacks()
     rate_limited.reset()
+    _ROUTER_CONFIG_SEEN.clear()

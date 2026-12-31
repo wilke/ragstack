@@ -91,10 +91,8 @@ async def test_ranking_unchanged_by_window(client: httpx.AsyncClient, endpoint: 
 
 @pytest.mark.parametrize("endpoint", ["/v1/retrieve", "/v1/query"])
 async def test_context_window_above_cap_is_422(
-    client: httpx.AsyncClient, impl: str, endpoint: str
+    client: httpx.AsyncClient, endpoint: str
 ) -> None:
-    if impl != "python":
-        pytest.skip("request validation is python-first; the Go handler is a stub (ADR-0006)")
     resp = await client.post(
         endpoint, json={"query": "What is RAG?", "context_window": 4}, headers=_headers()
     )

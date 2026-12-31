@@ -4,9 +4,8 @@ The endpoint returns backend detail, so it must be admin-gated: a non-admin key
 gets 403 and no backend detail; an admin key gets a schema-valid body. Assertions
 that need specific credentials skip when those keys aren't configured.
 
-Both implementations serve the route since #751 PR-3 (decision 6: the Go
-scaffold answers a minimal body with every check ``disabled``), so there is no
-implementation skip here any more.
+Both implementations serve the route (on Go it is one of the tenant API's
+phase-1 read routes), so there is no implementation skip here.
 """
 from __future__ import annotations
 

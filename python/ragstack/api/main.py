@@ -37,12 +37,18 @@ from ragstack.api.security import (
 )
 from ragstack.api.upload_guard import UploadContentLengthMiddleware
 from ragstack.config import settings
+from ragstack.embed_input import (
+    INPUT_TOO_LONG_REASON,
+    EmbeddingDimensionError,
+    EmbeddingInputTooLong,
+)
 from ragstack.observability import (
     RequestContextMiddleware,
     configure_logging,
     current_context,
 )
 from ragstack.observability.middleware import stamp_request_id
+from ragstack.scoring.scorers import RERANK_UNAVAILABLE_REASON, RerankUnavailable
 from ragstack.stores.errors import StoreUnavailable
 
 # Before the app is built, and before any module-level log call: until #427 the
@@ -108,6 +114,48 @@ async def _store_unavailable(_: Request, exc: StoreUnavailable) -> JSONResponse:
         # it, and a response header does not survive a copy-paste.
         body["request_id"] = ctx.request_id
     return JSONResponse(status_code=503, content=body, headers={"Retry-After": "5"})
+
+
+@app.exception_handler(RerankUnavailable)
+async def _rerank_unavailable(_: Request, exc: RerankUnavailable) -> JSONResponse:
+    """A ``rerank_required`` request whose first-choice reranker could not
+    rank it (an error other than 429/503, or the RERANKER_STRICT_MAX_WAIT
+    bound reached). 503 in the error envelope with ``reason:
+    rerank_unavailable``; nothing is served from the fused order. ``detail``
+    carries the scrubbed reason and the router's request id when it sent one;
+    ``request_id`` is OUR correlation id, as on the store 503."""
+    ctx = current_context()
+    body: dict[str, object] = {"detail": str(exc), "reason": RERANK_UNAVAILABLE_REASON}
+    if ctx is not None:
+        body["request_id"] = ctx.request_id
+    return JSONResponse(status_code=503, content=body)
+
+
+@app.exception_handler(EmbeddingInputTooLong)
+async def _embedding_input_too_long(_: Request, exc: EmbeddingInputTooLong) -> JSONResponse:
+    """A caller's query over the embedder's input limit under
+    ``EMBEDDING_INPUT_OVERFLOW=refuse`` (ragstack/embed_input.py): 400 in the
+    error envelope with ``reason: embedding_input_too_long``; ``detail`` states
+    the measured length and the limit. Nothing was embedded or retrieved."""
+    ctx = current_context()
+    body: dict[str, object] = {"detail": str(exc), "reason": INPUT_TOO_LONG_REASON}
+    if ctx is not None:
+        body["request_id"] = ctx.request_id
+    return JSONResponse(status_code=400, content=body)
+
+
+@app.exception_handler(EmbeddingDimensionError)
+async def _embedding_dimension_short(_: Request, exc: EmbeddingDimensionError) -> JSONResponse:
+    """The embedding service answered a vector shorter than the collection's
+    ``embedding_output_dim`` (#1061): the backend's answer is wrong for this
+    collection, so 502 (bad gateway) — never padded. ``detail`` names both
+    lengths; nothing was retrieved."""
+    log.error("embedding: %s", exc)
+    ctx = current_context()
+    body: dict[str, object] = {"detail": str(exc)}
+    if ctx is not None:
+        body["request_id"] = ctx.request_id
+    return JSONResponse(status_code=502, content=body)
 
 
 @app.exception_handler(Exception)

@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from typing import Any
 
 import httpx
 
@@ -80,8 +81,13 @@ class PooledEmbedder:
         self._last_health = time.monotonic()
         self._health_lock = asyncio.Lock()
 
-    async def embed(self, texts: list[str]) -> list[list[float]]:
+    async def embed(
+        self, texts: list[str], *, extra_body: dict[str, Any] | None = None
+    ) -> list[list[float]]:
         """Embed ``texts``, fanning oversized inputs out across the fleet.
+
+        ``extra_body`` replaces each endpoint client's own extra body for this
+        call (a query call's, #1061); ``None`` sends the client's.
 
         A caller-sized request is the fan-out unit: one ``embed()`` call larger
         than ``request_batch`` is split and the sub-requests run CONCURRENTLY
@@ -99,11 +105,14 @@ class PooledEmbedder:
         if len(texts) > self._request_batch:
             batches = [texts[i:i + self._request_batch]
                        for i in range(0, len(texts), self._request_batch)]
-            results = await asyncio.gather(*(self._embed_one(b) for b in batches))
+            results = await asyncio.gather(
+                *(self._embed_one(b, extra_body=extra_body) for b in batches))
             return [v for vectors in results for v in vectors]
-        return await self._embed_one(texts)
+        return await self._embed_one(texts, extra_body=extra_body)
 
-    async def _embed_one(self, texts: list[str]) -> list[list[float]]:
+    async def _embed_one(
+        self, texts: list[str], *, extra_body: dict[str, Any] | None = None
+    ) -> list[list[float]]:
         # Refresh health *outside* the semaphore: a slow probe round must not hold
         # a backpressure permit hostage while it waits on /health GETs.
         await self._maybe_refresh_health()
@@ -116,7 +125,10 @@ class PooledEmbedder:
                     break
                 ep.active += 1
                 try:
-                    vectors = await ep.embedder.embed(texts)
+                    # A per-call extra body (a query's, #1061) only when given:
+                    # endpoint clients without the keyword keep working.
+                    vectors = await (ep.embedder.embed(texts) if extra_body is None
+                                     else ep.embedder.embed(texts, extra_body=extra_body))
                 except (httpx.HTTPError, OSError) as e:
                     status = (
                         e.response.status_code
@@ -266,6 +278,7 @@ def make_pooled_embedder(
     max_concurrency: int = 8,
     health_path: str = "/health",
     request_batch: int = 128,
+    extra_body: dict[str, Any] | None = None,
 ) -> PooledEmbedder:
     """Build a PooledEmbedder over ``base_urls`` using the same per-endpoint
     embedder as the single-endpoint path (``make_embedder``).
@@ -273,11 +286,15 @@ def make_pooled_embedder(
     ``health_path`` is the probe path appended to each base URL. The default
     ``/health`` suits the sidecar and vLLM's OpenAI server; point it elsewhere
     for backends that expose readiness under a different path (a backend with no
-    health route would otherwise read as permanently unhealthy)."""
+    health route would otherwise read as permanently unhealthy).
+
+    ``extra_body`` is handed to EVERY endpoint's client (``make_embedder``), so
+    no replica sends a request without it."""
     suffix = health_path.lstrip("/")
     endpoints = [
         Endpoint(
-            make_embedder(api=api, http=http, base_url=url, model=model, api_key=api_key),
+            make_embedder(api=api, http=http, base_url=url, model=model, api_key=api_key,
+                          extra_body=extra_body),
             health_url=f"{url.rstrip('/')}/{suffix}",
         )
         for url in base_urls
@@ -293,6 +310,7 @@ def make_embedder_auto(
     model: str | None = None,
     api_key: str | None = None,
     max_concurrency: int = 8,
+    extra_body: dict[str, Any] | None = None,
 ):
     """Build the pooled embedder for the CLI tools (``ingest_shard``/``embed_shard``).
 
@@ -302,4 +320,5 @@ def make_embedder_auto(
     ``make_embedder`` would send one unbounded request and wait on it.
     """
     return make_pooled_embedder(api=api, http=http, base_urls=base_urls, model=model,
-                                api_key=api_key, max_concurrency=max_concurrency)
+                                api_key=api_key, max_concurrency=max_concurrency,
+                                extra_body=extra_body)

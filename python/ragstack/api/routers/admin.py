@@ -16,10 +16,11 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from ragstack.config import settings
+from ragstack.embed_input import resolve_policy
 
 router = APIRouter()
 
@@ -27,7 +28,10 @@ router = APIRouter()
 # (e.g. ``bolt://neo4j:secret@host:7687``). Redact userinfo from these before
 # returning so the allowlist can't leak a password via the connection string.
 _URL_FIELDS = frozenset(
-    {"qdrant_url", "elasticsearch_url", "neo4j_uri", "crossencoder_sidecar_url"}
+    {
+        "qdrant_url", "elasticsearch_url", "neo4j_uri", "crossencoder_sidecar_url",
+        "reranker_base_url",
+    }
 )
 
 
@@ -68,6 +72,13 @@ class ConfigResponse(BaseModel):
     embedding_model_dim: int
     embedding_endpoints: list[str]
     embedding_max_concurrency: int
+    # What every embedding request carries / is checked against
+    # (ragstack/embed_input.py). Not secrets: credential-like keys are refused
+    # in the extra body at config load.
+    embedding_extra_body: dict[str, Any]
+    embedding_input_normalize: list[str]
+    embedding_max_input_chars: int
+    embedding_input_overflow: str
     # chunking
     chunk_method: str
     chunk_size: int
@@ -80,6 +91,21 @@ class ConfigResponse(BaseModel):
     rerank_candidates: int
     reranker_model: str
     crossencoder_sidecar_url: str
+    # The configured default reranker (provider vllm = model router primary,
+    # sidecar fallback, circuit breaker). Never the key: only whether it is set.
+    reranker_provider: str
+    reranker_base_url: str
+    reranker_fallback: str
+    reranker_fallback_model: str
+    reranker_timeout: float
+    reranker_breaker_threshold: int
+    reranker_breaker_cooldown: float
+    reranker_strict_max_wait: float
+    reranker_auth_configured: bool
+    # The live breaker of the wired reranker (closed | open | half-open |
+    # disabled), or null when the wired reranker has none (sidecar provider,
+    # RERANKER_FALLBACK=none, a hot-swapped registry reranker, or disabled).
+    reranker_breaker_state: str | None
     kg_extraction_enabled: bool
     # ingest / quotas
     ingest_concurrency: int
@@ -102,15 +128,27 @@ class ConfigResponse(BaseModel):
 
 
 @router.get("/config", response_model=ConfigResponse)
-async def get_config() -> ConfigResponse:
+async def get_config(request: Request) -> ConfigResponse:
     """Effective operational config (admin). Allowlisted — no secrets, and any
     inline credentials in endpoint URLs are redacted."""
     values: dict[str, Any] = {}
     for name in ConfigResponse.model_fields:
+        if name in _DERIVED_FIELDS:
+            continue
         val = getattr(settings, name)
         if name in _URL_FIELDS and isinstance(val, str):
             val = _redact_url(val)
         elif name == "embedding_endpoints" and isinstance(val, list):
             val = [_redact_url(u) if isinstance(u, str) else u for u in val]
         values[name] = val
+    # What is really sent (an EMBEDDING_EXTRA_BODY ignored under the sidecar
+    # API shows as {}), not the raw setting.
+    values["embedding_extra_body"] = dict(resolve_policy(settings).extra_body)
+    values["reranker_auth_configured"] = bool(settings.reranker_api_key)
+    breaker = getattr(getattr(request.app.state, "reranker", None), "breaker", None)
+    values["reranker_breaker_state"] = getattr(breaker, "state", None)
     return ConfigResponse(**values)
+
+
+#: ConfigResponse fields that are not a Settings attribute: computed above.
+_DERIVED_FIELDS = frozenset({"reranker_auth_configured", "reranker_breaker_state"})

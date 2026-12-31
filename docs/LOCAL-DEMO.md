@@ -2,7 +2,7 @@
 
 > **Already have a URL for a running deployment? Do not read this page.** This
 > builds a whole stack on your own machine. Start at
-> **[HACKATHON.md](HACKATHON.md)** or **[USER-GUIDE.md](USER-GUIDE.md)** instead.
+> **[USER-GUIDE.md](USER-GUIDE.md)** instead.
 
 A tested recipe to bring up the **full stack locally** (Explore + Ops UI, hybrid
 retrieval, catalog) seeded with the **SciFact** benchmark corpus. Two embedding

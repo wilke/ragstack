@@ -51,9 +51,9 @@ MERMAID_CDN = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"
 # The docs to publish, in nav order. `card`/`blurb` drive the index landing page.
 PAGES = [
     dict(
-        src="HACKATHON.md", out="hackathon.html", label="Start here",
-        card="Hackathon — start here",
-        blurb="The landing sheet for the hackathon deployment: the two URLs, signing in with a BV-BRC account, this tenant's real limits, and the rough edges worth knowing before you hit them.",
+        src="HACKATHON.md", out="hackathon.html", label="Archived",
+        card="Hackathon — archived 2026-12-23",
+        blurb="The archived landing sheet of the hackathon deployment (decommissioned 2026-12-23); current users start at the user guide.",
     ),
     dict(
         src="UI-GUIDE.md", out="ui-guide.html", label="User guide",
@@ -96,6 +96,16 @@ PAGES = [
         blurb="A high-level map — capabilities, components, data-flow diagrams, and the full API + service-script surface.",
     ),
     dict(
+        src="diagrams/system-components.md", out="diagrams/system-components.html", label="Overview",
+        card="System components — ingest, index, retrieve",
+        blurb="Three component diagrams one level below the architecture map: a document to indexed chunks, where the chunks land, and a question to chunks.",
+    ),
+    dict(
+        src="diagrams/gowe-embedding-workflow.md", out="diagrams/gowe-embedding-workflow.html", label="Overview",
+        card="GoWe embedding workflow — embed, then load",
+        blurb="The offline embed plane: embed-bulk.cwl scattered over document shards on GoWe writes embedding files, and a separate load-embeddings.cwl stage loads them into Qdrant and Elasticsearch.",
+    ),
+    dict(
         src="GLOSSARY.md", out="glossary.html", label="Glossary",
         card="Glossary",
         blurb="Tenant, collection, store: the words the access-control model rests on, and the failure each one exists to name.",
@@ -118,7 +128,7 @@ PAGES = [
     dict(
         src="adr/README.md", out="adr/index.html", label="Decisions",
         card="Architecture Decision Records",
-        blurb="Why the system is shaped the way it is: execution topology, collection identity, access control, users and shares, tenant anatomy, the control plane, prompt templates.",
+        blurb="Why the system is shaped the way it is: execution topology, collection identity, access control, users and shares, tenant anatomy, the control plane, prompt templates, registry selection for bulk workers, tool-image binding and provenance, a document and chunk registry, and the proposed per-collection stores, backups and loads; the Go serving plane.",
     ),
     dict(
         src="adr/0001-execution-topology.md", out="adr/0001-execution-topology.html", label="ADR 0001 · Superseded by 0006",
@@ -146,7 +156,7 @@ PAGES = [
         blurb="",
     ),
     dict(
-        src="adr/0006-execution-topology-revised.md", out="adr/0006-execution-topology-revised.html", label="ADR 0006 · Proposed",
+        src="adr/0006-execution-topology-revised.md", out="adr/0006-execution-topology-revised.html", label="ADR 0006 · Proposed · superseded in part by 0016",
         card="ADR 0006 — Execution topology, revised", index=False,
         blurb="",
     ),
@@ -182,6 +192,30 @@ PAGES = [
         src="adr/0012-document-chunk-registry.md",
         out="adr/0012-document-chunk-registry.html", label="ADR 0012 · Proposed",
         card="ADR 0012 — Document and chunk registry", index=False,
+        blurb="",
+    ),
+    dict(
+        src="adr/0013-collection-owns-its-data.md",
+        out="adr/0013-collection-owns-its-data.html", label="ADR 0013 · Proposed",
+        card="ADR 0013 — A collection owns its data", index=False,
+        blurb="",
+    ),
+    dict(
+        src="adr/0014-backups-and-eviction.md",
+        out="adr/0014-backups-and-eviction.html", label="ADR 0014 · Proposed",
+        card="ADR 0014 — Collection backups and eviction", index=False,
+        blurb="",
+    ),
+    dict(
+        src="adr/0015-loads-build-new-stores.md",
+        out="adr/0015-loads-build-new-stores.html", label="ADR 0015 · Proposed",
+        card="ADR 0015 — Loads build new stores, then switch", index=False,
+        blurb="",
+    ),
+    dict(
+        src="adr/0016-go-serving-plane.md",
+        out="adr/0016-go-serving-plane.html", label="ADR 0016 · Accepted",
+        card="ADR 0016 — The tenant API moves to Go", index=False,
         blurb="",
     ),
 ]

@@ -44,8 +44,8 @@ ever written, qualify the citations first or give the checker the convention.
 ## 0. Setting up: base URL and credentials
 
 ```bash
-T=hackathon
-BASE=http://127.0.0.1:24080                     # direct; the port is registry `ports.api`
+T=dev
+BASE=http://127.0.0.1:<port>                    # direct; the port is registry `ports.api`
 # BASE=http://127.0.0.1:9000/ragstack/$T/api    # through the gateway
 ```
 

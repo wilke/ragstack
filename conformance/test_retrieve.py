@@ -24,6 +24,8 @@ async def test_retrieve_returns_200(client: httpx.AsyncClient, schemas: dict[str
     assert_degraded_valid(body, schemas)
 
 
+@pytest.mark.needs_write
+@pytest.mark.needs_shared_stores
 async def test_rerank_outage_is_degraded_not_an_error(
     client: httpx.AsyncClient, schemas: dict[str, dict]
 ) -> None:

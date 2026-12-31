@@ -68,7 +68,24 @@ paths:
             strings and integers, or a string where the field is an integer
             (`{"year": "2025"}`). Refused rather than coerced or silently
             matched against nothing. Also raised when the resolved store
-            rejects a scope filter KEY while `context_window > 0` (#197).
+            rejects a scope filter KEY while `context_window > 0` (#197), and
+            for `rerank_required: true` with no active reranker (reranking
+            disabled on the server, or `rerank: false` in the same request).
+
+
+            **`reason: embedding_input_too_long`**: the query has more
+            non-whitespace characters (counted on the text the embedder would
+            receive, after EMBEDDING_INPUT_NORMALIZE) than a target
+            collection's EMBEDDING_MAX_INPUT_CHARS, and that collection's
+            EMBEDDING_INPUT_OVERFLOW is `refuse`. The body is an `Error` with
+            `reason` set and `detail` stating the length and the limit; nothing
+            was embedded or retrieved. Never raised for `retrieval_mode: bm25`.
+            Under `warn` the same query is answered 200 with a `degraded` entry
+            of component `embedding`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: >-
             Unknown collection, or one the caller may not read — a read denial is
@@ -102,10 +119,29 @@ paths:
             "duplicate_work", key: "<kind>:<value>", existing_doc_id,
             collection, message}`. Resubmit with `duplicate_policy: allow` to
             keep a second copy.
+        "502":
+          description: >-
+            The embedding service answered a vector shorter than the target
+            collection's `embedding_output_dim` (#1061). Never padded;
+            nothing was retrieved. `detail` names both lengths.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "503":
           description: >-
-            FOUR distinct causes answer with this status; the body's `reason`
-            field (see the `Error` schema) is what tells them apart.
+            SIX distinct causes answer with this status. The body's `reason`
+            field (see the `Error` schema) tells the store and reranker causes
+            apart; the others, including the capacity refusal, are recognised
+            by the start of `detail` as described below.
+
+
+            **The required reranker could not rank** (`rerank_required: true`
+            only): the first-choice reranker failed with something other than a
+            429/503, or the server spent RERANKER_STRICT_MAX_WAIT waiting through
+            429/503. `reason: rerank_unavailable`, with `request_id`; `detail`
+            names the reranker, the scrubbed reason and the upstream request id
+            when there is one. Nothing is served from the fused order. No
+            `Retry-After`.
 
 
             **A backing store did not answer** (#427) — Qdrant or Elasticsearch
@@ -117,7 +153,13 @@ paths:
             `reason: unreachable` means the store was never reached, so a retry
             probably will not help; `reason: error` means it answered
             unhappily. `detail` names the collection, the instance, the error
-            type, the applied timeout and the setting that governs it.
+            type, the applied timeout and the setting that governs it. One
+            exception: a server run with partial retrieval legs enabled
+            (QUERY_PARTIAL_LEGS=true; default false) answers a `hybrid` request
+            that lost exactly one of its two legs with 200 and a `degraded`
+            entry of component `vector` or `text` instead of this 503 — see
+            `DegradedEntry`. With the setting off (the default, and always on
+            the Python implementation) any failed leg is this 503.
 
 
             **The authorization store is unavailable** — refused, fail closed.
@@ -138,6 +180,27 @@ paths:
             be evicted to make room — so the restore is NOT submitted, the row
             stays `dormant`, and the message names the reason; retry after
             `Retry-After`.
+
+
+            **The tenant's concurrency limit is reached** (a different thing from
+            the at-capacity case above, which is about a tenant's collections): a
+            server may bound how many query, retrieve and chunks requests one
+            tenant runs at the same time (TENANT_MAX_CONCURRENCY; the three
+            operations share the tenant's slots, and admins are not exempt) and
+            how long a request waits for a free slot
+            (TENANT_QUEUE_WAIT_SECONDS). A request that waited that long, or
+            until its own deadline, without getting a slot is refused: nothing
+            was embedded, retrieved or generated for it. The body is `detail`
+            only, a string that starts with `tenant concurrency limit reached` —
+            no `reason`, no `request_id`. `Retry-After` is always present and at
+            least 1: a slot frees as soon as one of the tenant's requests in
+            flight finishes, so a retry after that delay is the intended
+            reaction, and repeated refusals mean the caller should lower its own
+            concurrency. Whether this can happen is a property of the server: an
+            implementation that waits without bound never answers it (the Python
+            implementation: its limit is off by default and, when set, queues
+            without a time limit), and TENANT_MAX_CONCURRENCY=0 turns the limit
+            off on any implementation.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/XRequestId"
@@ -145,8 +208,9 @@ paths:
               description: >-
                 Seconds to wait before retrying. A fixed 5 for the
                 store-unavailable case; the configured lifecycle delay for the
-                dormant / restoring / at-capacity case; absent for the
-                authorization-store case.
+                dormant / restoring / at-capacity case; at least 1 for the
+                concurrency-limit case; absent for the authorization-store and
+                rerank_unavailable cases.
               required: false
               schema:
                 type: integer
@@ -184,7 +248,24 @@ paths:
             strings and integers, or a string where the field is an integer
             (`{"year": "2025"}`). Refused rather than coerced or silently
             matched against nothing. Also raised when the resolved store
-            rejects a scope filter KEY while `context_window > 0` (#197).
+            rejects a scope filter KEY while `context_window > 0` (#197), and
+            for `rerank_required: true` with no active reranker (reranking
+            disabled on the server, or `rerank: false` in the same request).
+
+
+            **`reason: embedding_input_too_long`**: the query has more
+            non-whitespace characters (counted on the text the embedder would
+            receive, after EMBEDDING_INPUT_NORMALIZE) than a target
+            collection's EMBEDDING_MAX_INPUT_CHARS, and that collection's
+            EMBEDDING_INPUT_OVERFLOW is `refuse`. The body is an `Error` with
+            `reason` set and `detail` stating the length and the limit; nothing
+            was embedded or retrieved. Never raised for `retrieval_mode: bm25`.
+            Under `warn` the same query is answered 200 with a `degraded` entry
+            of component `embedding`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: >-
             Unknown collection, or one the caller may not read (a read denial is a
@@ -217,10 +298,29 @@ paths:
             "duplicate_work", key: "<kind>:<value>", existing_doc_id,
             collection, message}`. Resubmit with `duplicate_policy: allow` to
             keep a second copy.
+        "502":
+          description: >-
+            The embedding service answered a vector shorter than the target
+            collection's `embedding_output_dim` (#1061). Never padded;
+            nothing was retrieved. `detail` names both lengths.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "503":
           description: >-
-            FOUR distinct causes answer with this status; the body's `reason`
-            field (see the `Error` schema) is what tells them apart.
+            SIX distinct causes answer with this status. The body's `reason`
+            field (see the `Error` schema) tells the store and reranker causes
+            apart; the others, including the capacity refusal, are recognised
+            by the start of `detail` as described below.
+
+
+            **The required reranker could not rank** (`rerank_required: true`
+            only): the first-choice reranker failed with something other than a
+            429/503, or the server spent RERANKER_STRICT_MAX_WAIT waiting through
+            429/503. `reason: rerank_unavailable`, with `request_id`; `detail`
+            names the reranker, the scrubbed reason and the upstream request id
+            when there is one. Nothing is served from the fused order. No
+            `Retry-After`.
 
 
             **A backing store did not answer** (#427) — Qdrant or Elasticsearch
@@ -232,7 +332,13 @@ paths:
             `reason: unreachable` means the store was never reached, so a retry
             probably will not help; `reason: error` means it answered
             unhappily. `detail` names the collection, the instance, the error
-            type, the applied timeout and the setting that governs it.
+            type, the applied timeout and the setting that governs it. One
+            exception: a server run with partial retrieval legs enabled
+            (QUERY_PARTIAL_LEGS=true; default false) answers a `hybrid` request
+            that lost exactly one of its two legs with 200 and a `degraded`
+            entry of component `vector` or `text` instead of this 503 — see
+            `DegradedEntry`. With the setting off (the default, and always on
+            the Python implementation) any failed leg is this 503.
 
 
             **The authorization store is unavailable** — refused, fail closed.
@@ -253,6 +359,27 @@ paths:
             be evicted to make room — so the restore is NOT submitted, the row
             stays `dormant`, and the message names the reason; retry after
             `Retry-After`.
+
+
+            **The tenant's concurrency limit is reached** (a different thing from
+            the at-capacity case above, which is about a tenant's collections): a
+            server may bound how many query, retrieve and chunks requests one
+            tenant runs at the same time (TENANT_MAX_CONCURRENCY; the three
+            operations share the tenant's slots, and admins are not exempt) and
+            how long a request waits for a free slot
+            (TENANT_QUEUE_WAIT_SECONDS). A request that waited that long, or
+            until its own deadline, without getting a slot is refused: nothing
+            was embedded, retrieved or generated for it. The body is `detail`
+            only, a string that starts with `tenant concurrency limit reached` —
+            no `reason`, no `request_id`. `Retry-After` is always present and at
+            least 1: a slot frees as soon as one of the tenant's requests in
+            flight finishes, so a retry after that delay is the intended
+            reaction, and repeated refusals mean the caller should lower its own
+            concurrency. Whether this can happen is a property of the server: an
+            implementation that waits without bound never answers it (the Python
+            implementation: its limit is off by default and, when set, queues
+            without a time limit), and TENANT_MAX_CONCURRENCY=0 turns the limit
+            off on any implementation.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/XRequestId"
@@ -260,8 +387,9 @@ paths:
               description: >-
                 Seconds to wait before retrying. A fixed 5 for the
                 store-unavailable case; the configured lifecycle delay for the
-                dormant / restoring / at-capacity case; absent for the
-                authorization-store case.
+                dormant / restoring / at-capacity case; at least 1 for the
+                concurrency-limit case; absent for the authorization-store and
+                rerank_unavailable cases.
               required: false
               schema:
                 type: integer
@@ -308,6 +436,20 @@ paths:
         /v1/retrieve.
 
 
+        **A server-side path `source` requires the `admin` role** (403
+        otherwise, before anything else about the request is evaluated, and no
+        job is created): the files under INGEST_ROOT are not scoped to any
+        caller, so write access to the target collection does not decide which
+        of them may be read. Other callers ingest their own files with
+        POST /v1/ingest/upload. The upload staging area under INGEST_ROOT is
+        never part of a path ingest, for an admin either: a `source` that
+        resolves inside it fails the job, and a directory walk skips it (links
+        are resolved first). On a deployment whose ingest backend takes a
+        Workspace reference instead of a server-side path, `source` is fetched
+        with the caller's own credential and this role requirement does not
+        apply.
+
+
         Omitting `collection` targets the caller's **writable** default: the id
         `GET /v1/collections` advertises as `default` when the caller can write
         it (or it is the legacy shared surface), otherwise the first collection
@@ -336,6 +478,11 @@ paths:
                 $ref: "#/components/schemas/IngestResponse"
         "403":
           description: >-
+            `source` is a server-side path and the caller is not an admin (see
+            the description); the body is the same whatever `source` and
+            `collection` name. Otherwise:
+
+
             The caller named a collection they can read but do not own — ingest
             there is owner-or-admin (ADR-0003; write shares deferred). Ingest
             into the legacy shared surface needs read access only (writes there
@@ -423,7 +570,8 @@ paths:
         the caller uploads one or more files. Each file is staged under a
         per-tenant, per-job directory below INGEST_ROOT with a sanitized,
         traversal-confined filename, then the same background ingest path runs
-        over it. Returns 202 with a job_id and status "accepted"; poll
+        over it; the staged files are removed when the job reaches a terminal
+        status. Returns 202 with a job_id and status "accepted"; poll
         GET /v1/ingest/{job_id} for progress exactly as for a path ingest.
 
 
@@ -1605,6 +1753,54 @@ paths:
         collection's identity is derived — so a later change of server defaults
         never changes an existing collection. A non-admin supplying either field
         gets a 403.
+
+
+        The four optional embedding input policy fields
+        (`embedding_extra_body`, `embedding_input_normalize`,
+        `embedding_max_input_chars`, `embedding_input_overflow`) set the
+        collection's policy at creation — the same values a registry entry
+        carries; omitted or null inherits. They are admin-only too (a non-admin
+        sending a well-formed non-null one gets a 403; a wrongly typed one is
+        a 422 from request validation): they change what is sent to a
+        shared embedding backend. On `INGEST_BACKEND=gowe` such a collection
+        is still created (201), queried and loadable from precomputed
+        embeddings; API ingest into it answers 422 until the GoWe worker
+        carries the policy. They are not part of the content address, so
+        an existing id is a 409 whatever policy the repeat names; the stored
+        values are never changed by a create (there is no route that edits
+        them). The create response and the listing report the effective
+        values.
+
+
+        The optional `vector_datatype` (`float32` | `float16`, #1059) is the
+        storage type of the collection's vectors in Qdrant. Omitted or null
+        takes the tenant's `QDRANT_VECTOR_DATATYPE` (default `float16`);
+        either way the RESOLVED
+        value is recorded in the registry (never "inherit") and reported on
+        `CollectionInfo`, and it is what any later creation of the physical
+        collection uses — the API's own, a restore after eviction, or a bulk /
+        GoWe load that is first to create it. Fixed at creation: Qdrant
+        cannot convert a collection in place and no route changes it.
+        `float16` (the deliberate default) halves vector storage and loses
+        nothing for a half-precision embedding model or source; for a true
+        float32 model the ranking effect is negligible but not zero — send
+        `float32` to opt out. Unlike the policy fields it
+        is open to every caller who may create a collection. It is not part
+        of the content address (same id, same physical name), so a repeat
+        that differs only in this field is a 409 and the recorded type stays.
+
+
+        The four optional role-aware embedding fields (#1061;
+        `embedding_query_prefix`, `embedding_passage_prefix`,
+        `embedding_query_extra_body`, `embedding_output_dim`) ARE part of the
+        collection's identity: set ones enter spec_hash and the physical
+        name, so a collection that sets none keeps exactly the identity it
+        had before they existed. Admin-only. Omitted prefixes / query extra
+        body take the tenant defaults (EMBEDDING_QUERY_PREFIX,
+        EMBEDDING_PASSAGE_PREFIX, EMBEDDING_QUERY_EXTRA_BODY) when the
+        collection embeds with the tenant's api and model, recorded
+        resolved; a later change of those settings never changes an existing
+        collection.
       tags: [Documents]
       security:
         - ApiKeyAuth: []
@@ -1633,7 +1829,11 @@ paths:
             capability gate, e.g. for a read-only service account); or the
             caller supplied the admin-only `embedding`/`chunk` build-spec
             overrides without the admin role (omit both to create from the
-            server-default build spec); or the deployment's effective cap is
+            server-default build spec); or the caller set one of the admin-only
+            embedding input policy fields (`embedding_extra_body`,
+            `embedding_input_normalize`, `embedding_max_input_chars`,
+            `embedding_input_overflow`) to a well-formed non-null value without
+            the admin role (the detail names them; omit them to inherit); or the deployment's effective cap is
             zero (`MAX_COLLECTIONS=1` with a shared-surface `default` pointer
             charging the only slot) — a configuration that refuses every
             create rather than a full store, so no eviction is attempted
@@ -1665,6 +1865,22 @@ paths:
             Checked on the RESOLVED method: an omitted `chunk` takes the server
             default (`CHUNK_METHOD`), which is refused on the same terms as an
             explicitly requested one. The `detail` names the supported methods.
+            Also: an embedding input policy field with an invalid value
+            (reserved or credential-like `embedding_extra_body` key, more than
+            4096 bytes, a normalisation op that is not exactly one of the
+            enum values, an `embedding_max_input_chars` that is not a JSON
+            integer in 0..2147483647, an overflow other than exactly
+            `warn`/`refuse`,
+            a non-empty extra body on a `sidecar` collection, or a wrong JSON
+            type); nothing is reserved or built. Also: a `vector_datatype`
+            other than exactly `float32` or `float16` (no case folding, no
+            whitespace; `uint8` is not offered), or one that is not a string;
+            nothing is reserved or built. Also (#1061): a role prefix over
+            2000 characters, not a string, or carrying a control character
+            other than tab and newline, an `embedding_query_extra_body`
+            the extra-body rules refuse, an `embedding_output_dim` that is not
+            a JSON integer in 1..the model's dimension, or one sent together
+            with a `dimensions` extra-body key; nothing is reserved or built.
         "429":
           description: >-
             Rate limit exceeded (issue #87): more than
@@ -2653,12 +2869,22 @@ paths:
             (`max_collections`) is met and no active collection can be evicted
             to make room — so the restore is NOT submitted, the row stays
             `dormant`, and the message names the reason; retry after
-            `Retry-After`.
+            `Retry-After`. A third cause, unrelated to collections: the
+            tenant's concurrency limit is reached — the server bounds how many
+            query, retrieve and chunks requests one tenant runs at the same time
+            (TENANT_MAX_CONCURRENCY) and this request waited
+            TENANT_QUEUE_WAIT_SECONDS, or until its own deadline, without getting
+            a slot. Nothing was read. The body is `detail` only, a string that
+            starts with `tenant concurrency limit reached`; `Retry-After` is
+            always present and at least 1. Same rule as on POST /v1/query, where
+            it is described in full; an implementation that waits without bound
+            (the Python implementation) never answers it.
           headers:
             Retry-After:
               description: >-
                 Seconds to wait before retrying. Present for the lifecycle
-                (dormant / restoring / at capacity) case.
+                (dormant / restoring / at capacity) case and, at least 1, for
+                the concurrency-limit case.
               required: false
               schema:
                 type: integer
@@ -3410,9 +3636,10 @@ components:
         Adding `store` later is additive.
 
 
-        `content:` references this schema only from the 503 responses of
+        `content:` references this schema from the 503 responses of
         POST /v1/query and POST /v1/retrieve — the responses #427's incident
-        produced. Every other error body in the API validates against it too
+        produced — and from their 400s, whose `embedding_input_too_long` body
+        carries `reason`. Every other error body in the API validates against it too
         (including the hand-built 411/413 the upload guard emits without ever
         reaching the router), so widening later is a documentation change.
       required: [detail]
@@ -3452,8 +3679,23 @@ components:
             Absent from the other 503 causes on the same endpoints, which are
             `detail`-only. A consumer must treat an absent OR unrecognised value
             as the conservative case.
+
+
+            `rerank_unavailable` is NOT a store failure: it answers a
+            `rerank_required` request whose first-choice reranker could not
+            rank it (an error other than 429/503, or the server's
+            RERANKER_STRICT_MAX_WAIT spent waiting through 429/503). `detail`
+            carries the scrubbed reason and the upstream request id when there
+            is one; nothing is served from the fused order.
+
+
+            `embedding_input_too_long` is a 400, not a 503: the caller's query
+            is over the target collection's embedding input limit
+            (EMBEDDING_MAX_INPUT_CHARS, non-whitespace characters after
+            EMBEDDING_INPUT_NORMALIZE) under EMBEDDING_INPUT_OVERFLOW=refuse.
+            `detail` states the length and the limit; nothing was embedded.
           type: string
-          enum: [timeout, unreachable, error]
+          enum: [timeout, unreachable, error, rerank_unavailable, embedding_input_too_long]
       additionalProperties: false
 
     ConfigResponse:
@@ -3518,6 +3760,32 @@ components:
           type: array
           items: { type: string }
         embedding_max_concurrency: { type: integer }
+        embedding_extra_body:
+          type: object
+          description: >-
+            EMBEDDING_EXTRA_BODY: extra JSON fields merged into every
+            OpenAI-style /v1/embeddings request body (`model` and `input`
+            always win and cannot be set); `{}` when unset. Not a secret:
+            credential-like keys are refused at config load.
+        embedding_input_normalize:
+          type: array
+          items: { type: string, enum: [strip_whitespace, uppercase] }
+          description: >-
+            EMBEDDING_INPUT_NORMALIZE: ops applied, in this order, to the text
+            SENT to the embedder only (never stored content, BM25 text or a
+            response). `strip_whitespace` removes every whitespace character.
+        embedding_max_input_chars:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: EMBEDDING_MAX_INPUT_CHARS, non-whitespace characters of the normalised text; 0 = off.
+        embedding_input_overflow:
+          type: string
+          enum: [warn, refuse]
+          description: >-
+            EMBEDDING_INPUT_OVERFLOW: over the limit, `refuse` answers a query
+            400 `embedding_input_too_long` and quarantines an ingest chunk;
+            `warn` proceeds unchanged (the service cuts).
         chunk_method: { type: string }
         chunk_size: { type: integer }
         chunk_overlap: { type: integer }
@@ -3528,6 +3796,35 @@ components:
         rerank_candidates: { type: integer }
         reranker_model: { type: string }
         crossencoder_sidecar_url: { type: string }
+        reranker_provider:
+          type: string
+          enum: [sidecar, vllm]
+          description: >-
+            RERANKER_PROVIDER: `sidecar` (the crossencoder sidecar) or `vllm`
+            (vLLM /v1/rerank at reranker_base_url, e.g. the model router, with
+            the sidecar fallback per reranker_fallback).
+        reranker_base_url:
+          type: string
+          description: RERANKER_BASE_URL, userinfo redacted; empty with provider sidecar.
+        reranker_fallback:
+          type: string
+          enum: [sidecar, none]
+          description: RERANKER_FALLBACK; read only with provider vllm.
+        reranker_fallback_model: { type: string }
+        reranker_timeout: { type: number }
+        reranker_breaker_threshold: { type: integer }
+        reranker_breaker_cooldown: { type: number }
+        reranker_strict_max_wait: { type: number }
+        reranker_auth_configured:
+          type: boolean
+          description: Whether RERANKER_API_KEY is set. The key itself is never returned.
+        reranker_breaker_state:
+          type: [string, "null"]
+          enum: [closed, open, half-open, disabled, null]
+          description: >-
+            The live circuit breaker of the wired reranker; null when it has
+            none (provider sidecar, RERANKER_FALLBACK=none, a hot-swapped
+            registry reranker, or reranking disabled).
         kg_extraction_enabled: { type: boolean }
         ingest_concurrency: { type: integer }
         ingest_shard_size: { type: integer }
@@ -3900,6 +4197,23 @@ components:
             404; non-reranker model 400. See GET /v1/models/available.
           type: [string, "null"]
           default: null
+        rerank_required:
+          description: >-
+            Strict rerank, for evaluation runs. true: only the reranker that
+            would be first choice may rank this response — the server's
+            configured primary (with RERANKER_PROVIDER=vllm, the model-router
+            reranker; never its sidecar fallback) or the per-request /
+            hot-swapped `reranker`. No fallback reranker and no fused order: on
+            a 429 or 503 from the reranker the server waits the answer's
+            Retry-After (default 5 s, clamped 1–30 s) and retries, up to the
+            server's RERANKER_STRICT_MAX_WAIT in total; any other failure, or
+            that bound, answers 503 with `reason: rerank_unavailable`. A strict
+            success carries no `degraded` rerank entry and its `reranker_model`
+            is the primary. true with no active reranker (reranking disabled on
+            the server, or `rerank: false` in the same request) is a 400. false
+            (default) leaves the request exactly as before.
+          type: boolean
+          default: false
         template:
           type: [string, "null"]
           default: null
@@ -3971,6 +4285,18 @@ components:
             resolved. Echoed rather than assumed: a template does NOT pin a
             model (ADR-0008 decision 5), so this is how a degraded result is
             attributed to a swapped default instead of a prompt regression.
+        reranker_model:
+          type: string
+          description: >-
+            The model that actually reranked this response: the configured
+            primary's served model id, the fallback reranker's model when it
+            stood in (then `degraded` carries a `rerank` entry saying so), or
+            the per-request / hot-swapped registry reranker's `model` (its id
+            when it names none). OMITTED when no rerank happened — reranking
+            disabled, `rerank: false`, an empty candidate pool, or the fused
+            order after every reranker failed — so a response without
+            reranking is byte-identical to one from a server that predates the
+            field.
         degraded:
           $ref: "#/components/schemas/Degraded"
 
@@ -3992,23 +4318,60 @@ components:
       type: object
       required: [component, reason]
       description: >-
-        One stage that fell back. `rerank`: the cross-encoder sidecar did not
-        answer or answered badly, so `sources` are in the fused (RRF) order and
-        each `score` is an RRF score (roughly 0.01–0.1), not a cross-encoder
-        relevance (roughly 0–1) — the #748 signature. `generation`: the LLM
+        One stage that fell back. `rerank`: either the configured primary
+        reranker failed (or its circuit breaker is open) and the FALLBACK
+        reranker ranked the response instead (`reason` ends `; reranked by
+        <fallback model>` and `reranker_model` names it), or no reranker
+        answered, so `sources` are in the fused (RRF) order and each `score`
+        is an RRF score (roughly 0.01–0.1), not a cross-encoder relevance
+        (roughly 0–1) — the #748 signature. `generation`: the LLM
         call failed, so `answer` is the retrieval-only placeholder and no
         template provenance is set. `rewrite`: a requested rewrite strategy
         raised and was skipped, so fewer query variants were retrieved (an
         unknown or unconfigured strategy is still skipped silently, as
-        documented on `rewrite_strategies`). `graph` and `context` are
-        reserved for a graph-leg or context-expansion fallback; neither
-        implementation emits them today. `reason` is the exception class and
+        documented on `rewrite_strategies`). `embedding`: the query was longer
+        than the collection's embedding input limit (EMBEDDING_MAX_INPUT_CHARS,
+        non-whitespace characters after EMBEDDING_INPUT_NORMALIZE) under
+        EMBEDDING_INPUT_OVERFLOW=warn, so it was embedded unchanged and the
+        embedding service will have cut it — the vector leg ranked against a
+        truncated query; `reason` is then `embedding_input_too_long:
+        chars=<N> limit=<M>[ collection=<id>]; …` (N the query's length, M the
+        limit; `collection` only on a multi-collection request). `graph` and
+        `context` are reserved for a graph-leg or context-expansion fallback;
+        neither implementation emits them today. `reason` is the exception class and
         the first line of its message, at most 200 characters, with any URL
-        credentials removed.
+        credentials removed (`vector` and `text` entries are the exception,
+        see below).
+
+
+        `vector` and `text` — a partial retrieval leg. On a `hybrid` request
+        the named leg (`vector`: the query embedding call or the vector-store
+        search; `text`: the full-text BM25 search) was unavailable or did not
+        answer within the request deadline for at least one target collection
+        (or rewrite variant) while the other leg answered, so the `sources`
+        of that collection were built from the surviving leg alone: the
+        candidates, their order and their fused scores come from one ranked
+        list instead of two, and a document only the failed leg would have
+        found is missing. `reason` is then exactly one of `timeout`,
+        `unreachable` or `error`, with the meaning those values have on
+        `Error.reason`; it is not an exception text. A response carries at
+        most one `vector` and at most one `text` entry (other components keep
+        their own rules); both `vector` and `text` can appear
+        when different collections or variants lost different legs. These
+        two values are emitted ONLY by a server whose operator enabled
+        partial retrieval legs (QUERY_PARTIAL_LEGS=true). The default is
+        false, and the Python implementation has no such mode and never emits
+        them. With the mode off, and in every other case with it on — both
+        legs of a collection failed, `retrieval_mode` is `vector` or `bm25`
+        (the request's only leg failed), or the failure is not one of
+        availability — the request is not degraded: it fails exactly
+        as it would without the setting. A consumer that
+        switches on `component` must tolerate values it does not know: treat
+        any entry as "lower quality", as the `Degraded` description says.
       properties:
         component:
           type: string
-          enum: [rerank, generation, rewrite, graph, context]
+          enum: [rerank, generation, rewrite, graph, context, embedding, vector, text]
         reason:
           type: string
           maxLength: 200
@@ -4154,6 +4517,23 @@ components:
             404; non-reranker model 400. See GET /v1/models/available.
           type: [string, "null"]
           default: null
+        rerank_required:
+          description: >-
+            Strict rerank, for evaluation runs. true: only the reranker that
+            would be first choice may rank this response — the server's
+            configured primary (with RERANKER_PROVIDER=vllm, the model-router
+            reranker; never its sidecar fallback) or the per-request /
+            hot-swapped `reranker`. No fallback reranker and no fused order: on
+            a 429 or 503 from the reranker the server waits the answer's
+            Retry-After (default 5 s, clamped 1–30 s) and retries, up to the
+            server's RERANKER_STRICT_MAX_WAIT in total; any other failure, or
+            that bound, answers 503 with `reason: rerank_unavailable`. A strict
+            success carries no `degraded` rerank entry and its `reranker_model`
+            is the primary. true with no active reranker (reranking disabled on
+            the server, or `rerank: false` in the same request) is a 400. false
+            (default) leaves the request exactly as before.
+          type: boolean
+          default: false
         include_symbol_glossary:
           description: >-
             Return each source's symbol glossary (#754: the per-chunk
@@ -4187,6 +4567,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Source"
+        reranker_model:
+          type: string
+          description: >-
+            The model that actually reranked this response: the configured
+            primary's served model id, the fallback reranker's model when it
+            stood in (then `degraded` carries a `rerank` entry saying so), or
+            the per-request / hot-swapped registry reranker's `model` (its id
+            when it names none). OMITTED when no rerank happened — reranking
+            disabled, `rerank: false`, an empty candidate pool, or the fused
+            order after every reranker failed — so a response without
+            reranking is byte-identical to one from a server that predates the
+            field.
         degraded:
           $ref: "#/components/schemas/Degraded"
 
@@ -4252,6 +4644,70 @@ components:
         text_count:
           description: Text-index (BM25) tenant-scoped count; compare with `count` for a vector↔text parity check. Null when unavailable.
           type: [integer, "null"]
+        embedding_extra_body:
+          description: >-
+            The EFFECTIVE extra JSON fields this collection's embedding
+            requests carry: the registry entry's `embedding_extra_body` when set
+            (it replaces the tenant's; `{}` sends none), else the tenant's
+            EMBEDDING_EXTRA_BODY. Not a secret. Optional.
+          type: object
+        embedding_input_normalize:
+          description: >-
+            The EFFECTIVE normalisation ops, applied in this order to the text
+            this collection sends to its embedder (never to stored content).
+            Optional.
+          type: array
+          items: { type: string, enum: [strip_whitespace, uppercase] }
+        embedding_max_input_chars:
+          description: The EFFECTIVE embedding input length limit (non-whitespace characters of the normalised text); 0 = off. Optional.
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        embedding_input_overflow:
+          description: The EFFECTIVE over-limit behaviour (`refuse` | `warn`). Optional.
+          type: string
+          enum: [warn, refuse]
+        vector_datatype:
+          description: >-
+            The storage type of this collection's vectors in Qdrant as
+            RECORDED in the registry at creation (#1059): `float32` or
+            `float16`. Fixed at creation (Qdrant cannot convert in place).
+            Null when the registry row records none — a collection created
+            before the field existed, or the settings-derived default entry;
+            such a collection has whatever type it was created with, and the
+            server does not guess it from the current QDRANT_VECTOR_DATATYPE.
+            Optional.
+          type: [string, "null"]
+          enum: [float32, float16, null]
+        embedding_query_prefix:
+          description: >-
+            Role-aware embedding (#1061): the text this collection prepends to
+            a query before embedding it; empty = none. Identity (spec_hash),
+            fixed at creation. Optional.
+          type: string
+          maxLength: 2000
+        embedding_passage_prefix:
+          description: >-
+            Role-aware embedding (#1061): the text prepended to each chunk's
+            text before it is embedded at ingest (the stored chunk is
+            unchanged); empty = none. Identity, fixed at creation. Optional.
+          type: string
+          maxLength: 2000
+        embedding_query_extra_body:
+          description: >-
+            Role-aware embedding (#1061): extra fields merged over
+            `embedding_extra_body` for query embeddings only; `{}` = none.
+            Identity, fixed at creation. Not a secret. Optional.
+          type: object
+        embedding_output_dim:
+          description: >-
+            Output dimension (#1061): every returned vector is cut to its
+            first n components and re-normalised to unit length, for queries
+            and passages alike; n is the collection's vector size, at most
+            `dim` (the model's). Null = the model's full dimension. Identity,
+            fixed at creation. Optional.
+          type: [integer, "null"]
+          minimum: 1
         provenance:
           description: Verified build lineage from the collection's manifest; null when none.
           type: [object, "null"]
@@ -5266,6 +5722,127 @@ components:
         label:
           type: string
           maxLength: 256
+        embedding_extra_body:
+          description: >-
+            The collection's embedding input policy (docs/API.md, "Embedding
+            input policy"): extra JSON fields merged into every OpenAI-style
+            `/v1/embeddings` request this collection makes. Omitted or null —
+            inherit the tenant's `EMBEDDING_EXTRA_BODY` (when the collection
+            embeds with the tenant's api and model). A value replaces it (no
+            deep merge); `{}` sends none. Refused (422): the keys `model` and
+            `input`, credential-like keys anywhere, non-finite numbers, more
+            than 4096 bytes of compact JSON, and a non-empty object on a
+            collection whose embedding api is `sidecar`. Admin-only, like the
+            other three policy fields: a non-admin sending a well-formed
+            non-null value gets 403 (a wrong JSON type is a 422 from request
+            validation first).
+          type: [object, "null"]
+        embedding_input_normalize:
+          description: >-
+            Normalisation ops applied, always in the order `strip_whitespace`
+            then `uppercase`, to the text this collection sends to its
+            embedder (never to stored content). Omitted or null — inherit
+            `EMBEDDING_INPUT_NORMALIZE`; `[]` normalises nothing. Each item must
+            be exactly one of the enum values (no surrounding whitespace, no
+            case folding); anything else is a 422. Stored de-duplicated in application order. Admin-only
+            (403 otherwise).
+          type: [array, "null"]
+          items: { type: string, enum: [strip_whitespace, uppercase] }
+        embedding_max_input_chars:
+          description: >-
+            The embedding input length limit in non-whitespace characters of
+            the normalised text; 0 = off. Omitted or null — inherit
+            `EMBEDDING_MAX_INPUT_CHARS`. A JSON integer is required (`5.0`,
+            `"5"` and `true` are refused); outside 0..2147483647 is a 422.
+            Admin-only (403 otherwise).
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 2147483647
+        embedding_input_overflow:
+          description: >-
+            Over-limit behaviour: `refuse` (query 400
+            `embedding_input_too_long`; ingest chunk quarantined) or `warn`.
+            Omitted or null — inherit `EMBEDDING_INPUT_OVERFLOW`. Exactly `warn`
+            or `refuse` (no case folding, no surrounding whitespace); anything
+            else is a 422. Admin-only (403 otherwise).
+          type: [string, "null"]
+          enum: [warn, refuse, null]
+        vector_datatype:
+          description: >-
+            The storage type of the collection's vectors in Qdrant (#1059):
+            exactly `float32` or `float16` (no case folding, no surrounding
+            whitespace; `uint8` is not offered); anything else is a 422.
+            Omitted or null — the tenant's `QDRANT_VECTOR_DATATYPE` at
+            creation (default `float16`; `float32` is the opt-out). The RESOLVED value is recorded in the registry and
+            reported on `CollectionInfo`; a later re-creation of the physical
+            collection (restore after eviction, a bulk or GoWe load that is
+            first to create it) uses it. Fixed at creation: Qdrant cannot
+            convert in place. `float16` loses nothing for a half-precision
+            embedding model or source; for a true float32 model the ranking
+            effect is negligible but not zero. Open to every caller who may create a
+            collection (not admin-only). Not part of the content address.
+          type: [string, "null"]
+          enum: [float32, float16, null]
+        embedding_query_prefix:
+          description: >-
+            Role-aware embedding (#1061): text prepended to every query before
+            it is embedded for this collection (e.g. `query: `). Sent
+            verbatim; at most 2000 characters, and no control character but
+            tab and newline (U+0000–U+001F otherwise, and U+007F, are a 422;
+            same for `embedding_passage_prefix`). Order: normalise,
+            length guard on the text INCLUDING the prefix, prefix, send.
+            Omitted or null — the tenant's `EMBEDDING_QUERY_PREFIX` when the
+            collection embeds with the tenant's embedding api and model
+            (recorded resolved), else none. Part of the collection's identity:
+            when set it enters spec_hash and the physical name; with none set
+            the identity is what it was before the field existed.
+            Admin-only (403 otherwise).
+          type: [string, "null"]
+          maxLength: 2000
+        embedding_passage_prefix:
+          description: >-
+            Role-aware embedding (#1061): text prepended to each chunk's text
+            before it is embedded at ingest (e.g. `passage: `). Not stored —
+            content, BM25 text and offsets are unchanged, and chunk sizing does
+            not count it (the length guard does), so a chunk that fills the
+            model's input window gets the prefix's tokens on top and may be
+            cut by the embedding service — size chunks (CHUNK_MAX_TOKENS or
+            the chunk size) with room for it. At most 2000 characters; no
+            control character but tab and newline. Omitted or null — the tenant's `EMBEDDING_PASSAGE_PREFIX` under
+            the same rule. Identity, admin-only. A GoWe-backend ingest into a
+            collection that sets it is refused (422) unless the deployment's
+            ingest workflow names a stamped tools image
+            `ragstack-tools-v1.6.27` or later and binds the collection to
+            every embedding step.
+          type: [string, "null"]
+          maxLength: 2000
+        embedding_query_extra_body:
+          description: >-
+            Role-aware embedding (#1061): extra JSON fields merged (top-level
+            keys) over the collection's effective `embedding_extra_body` for
+            query embeddings only (e.g. `input_type: query`). Same rules as
+            `embedding_extra_body`, including the 422 on a `sidecar`
+            collection. Omitted or null — the tenant's
+            `EMBEDDING_QUERY_EXTRA_BODY` under the same rule; `{}` = none.
+            Identity, admin-only.
+          type: [object, "null"]
+        embedding_output_dim:
+          description: >-
+            Output dimension (#1061): keep the first n components of every
+            returned vector and re-normalise to unit length, for queries and
+            passages alike. The collection's vector size becomes n. A JSON
+            integer with 1 <= n <= the embedding model's dimension (422
+            otherwise); refused (422) together with a `dimensions` key in
+            `embedding_extra_body` or `embedding_query_extra_body` (the API
+            slices itself and never sends `dimensions`). A service answer
+            shorter than n is a 502 on query/retrieve and a failed ingest,
+            never padded. No tenant default. Identity (spec_hash, physical
+            name), admin-only; a GoWe-backend ingest into such a collection is
+            refused (422) unless the deployment's ingest workflow names a
+            stamped tools image `ragstack-tools-v1.6.27` or later and binds
+            the collection to every embedding step.
+          type: [integer, "null"]
+          minimum: 1
       additionalProperties: false
 
     CollectionsResponse:

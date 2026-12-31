@@ -1,8 +1,8 @@
 {
   "build": "1",
-  "build_date": "2026-11-05T23:44:54Z",
-  "commit": "5d65bead84e65e5fb96f46c3a0d95cd73fa6cad7",
-  "name": "ragstack-tools-v1.6.24-b1.sif",
-  "sha256": "ecf81440e64f9be88834e5b6911555f718ad71084f983ad41d962e962170cbf8",
-  "version": "v1.6.24"
+  "build_date": "2026-12-20T23:57:00Z",
+  "commit": "1229873fdc6f9f313baa5faf09d0ed64766bff1b",
+  "name": "ragstack-tools-v1.6.27-b1.sif",
+  "sha256": "f57100589bbd414b4f5e0cb1ab6d6b878f422423dca67cc7fed302c3ef6d57c1",
+  "version": "v1.6.27"
 }

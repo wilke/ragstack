@@ -45,6 +45,12 @@ func (c Class) String() string {
 // secretExplicit are secret by name regardless of pattern.
 var secretExplicit = set(
 	"API_KEYS", "API_KEY_TENANTS", "API_KEY_ROLES",
+	// The digest form of the same ledger (docs/design/go-api-phase1.md 5.4,
+	// stage B): each entry is the SHA-256 of an API key. Secret class by name,
+	// so the three always live beside API_KEYS in secrets.env, are never
+	// accepted by the env API and are never shown — whatever the pattern
+	// below becomes.
+	"API_KEY_DIGESTS", "API_KEY_DIGEST_TENANTS", "API_KEY_DIGEST_ROLES",
 )
 
 // secretPattern is the key-shaped secret detector shared with the redactors
@@ -112,6 +118,12 @@ var executableSurface = set(
 	"GOWE_IMAGE_DIRS",
 	"QDRANT_URL", "ELASTICSEARCH_URL", "NEO4J_URI", "REDIS_URL",
 	"EMBEDDING_ENDPOINTS", "EMBEDDING_SIDECAR_URL", "CROSSENCODER_SIDECAR_URL",
+	// The configured default reranker's router base (RERANKER_PROVIDER=vllm).
+	// The API sends RERANKER_API_KEY to it as a bearer on every rerank, so it
+	// decides where a credential goes: CROSSENCODER_SIDECAR_URL's class,
+	// CLI-only, held to CTL_ALLOWED_ENDPOINT_HOSTS (and, in the API, to
+	// MODEL_URL_ALLOWLIST).
+	"RERANKER_BASE_URL",
 	"LLM_ENDPOINT", "GOWE_URL", "WORKSPACE_URL", "MODEL_URL_ALLOWLIST",
 	// #847 G2b: the glossary step's model endpoint. The API sends it to every
 	// gowe ingest as a workflow input, so it decides where the WORKERS connect:
@@ -194,12 +206,22 @@ var public = set(
 	"ELASTICSEARCH_TIMEOUT",
 	"EMBEDDING_API",
 	"EMBEDDING_CHARS_PER_TOKEN",
+	// What every embedding request carries / is checked against
+	// (python/ragstack/embed_input.py; value rules in rules.go).
+	"EMBEDDING_EXTRA_BODY",
 	"EMBEDDING_HEALTH_PATH",
+	"EMBEDDING_INPUT_NORMALIZE",
+	"EMBEDDING_INPUT_OVERFLOW",
 	"EMBEDDING_MAX_BATCH_ITEMS",
 	"EMBEDDING_MAX_BATCH_TOKENS",
 	"EMBEDDING_MAX_CONCURRENCY",
+	"EMBEDDING_MAX_INPUT_CHARS",
 	"EMBEDDING_MODEL",
 	"EMBEDDING_MODEL_DIM",
+	// Role-aware embedding (#1061; value rules in rules.go).
+	"EMBEDDING_PASSAGE_PREFIX",
+	"EMBEDDING_QUERY_EXTRA_BODY",
+	"EMBEDDING_QUERY_PREFIX",
 	"GOWE_OUTPUT_WAIT_TIMEOUT",
 	"GOWE_POLL_INTERVAL",
 	"GOWE_RECEIPTS_OUTPUT_KEY",
@@ -269,10 +291,17 @@ var public = set(
 	"QDRANT_COLLECTION",
 	"QDRANT_COLLECTION_EXPLICIT",
 	"QDRANT_POSTMORTEM_PROBE",
+	// Query-time HNSW search depth (integer 1..4096 or empty; value rule in
+	// rules.go). No credential, no path, no URL; changes nothing stored.
+	"QDRANT_SEARCH_HNSW_EF",
 	"QDRANT_TIMEOUT",
 	"QDRANT_UPSERT_BATCH_SIZE",
 	"QDRANT_UPSERT_CONCURRENCY",
 	"QDRANT_UPSERT_MAX_BYTES",
+	// #1059: the storage type of a Qdrant collection the API CREATES
+	// (float32|float16; value rule in rules.go). No credential, no path, no
+	// URL; it never touches an existing collection.
+	"QDRANT_VECTOR_DATATYPE",
 	"RATE_LIMIT_COLLECTIONS_CREATE_PER_HOUR",
 	"RATE_LIMIT_INGEST_PER_HOUR",
 	"RATE_LIMIT_SHARES_PER_HOUR",
@@ -282,7 +311,18 @@ var public = set(
 	// The reranker reads the chunk's symbol glossary (#754; value rule in rules.go).
 	"RERANK_GLOSSARY_TIMEOUT",
 	"RERANK_INCLUDE_SYMBOL_GLOSSARY",
+	// The configured default reranker and its fallback chain (value rules in
+	// rules.go). RERANKER_BASE_URL is executable surface (above).
+	"RERANKER_BREAKER_COOLDOWN",
+	"RERANKER_BREAKER_THRESHOLD",
+	"RERANKER_FALLBACK",
+	"RERANKER_FALLBACK_MODEL",
 	"RERANKER_MODEL",
+	"RERANKER_PROVIDER",
+	"RERANKER_STRICT_MAX_WAIT",
+	// Whole-call bound on a `vllm` reranker (model router /v1/rerank).
+	// Its key, RERANKER_API_KEY, is a secret by the API_KEY pattern.
+	"RERANKER_TIMEOUT",
 	"RETRIEVAL_CANDIDATE_MULTIPLIER",
 	"RETRIEVAL_DEMOTE_BOILERPLATE",
 	"RETRIEVAL_MAX_PER_DOC",
