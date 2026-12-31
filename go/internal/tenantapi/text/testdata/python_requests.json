@@ -1,0 +1,3104 @@
+{
+ "search": [
+  {
+   "name": "validate/0",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/0/exclude",
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/1",
+   "filters": "{\"doc_type\": \"article\"}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.doc_type\":\"article\"}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/1/exclude",
+   "filters": "{\"doc_type\": \"article\"}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.doc_type\":\"article\"}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/2",
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.year\":2025}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/2/exclude",
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.year\":2025}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/3",
+   "filters": "{\"year\": -0}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.year\":0}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/3/exclude",
+   "filters": "{\"year\": -0}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.year\":0}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/4",
+   "filters": "{\"is_oa\": true}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.is_oa\":true}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/4/exclude",
+   "filters": "{\"is_oa\": true}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.is_oa\":true}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/5",
+   "filters": "{\"is_oa\": false}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.is_oa\":false}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/5/exclude",
+   "filters": "{\"is_oa\": false}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.is_oa\":false}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/6",
+   "filters": "{\"doc_type\": [\"article\", \"supplement\"]}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"article\",\"supplement\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/6/exclude",
+   "filters": "{\"doc_type\": [\"article\", \"supplement\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"article\",\"supplement\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/7",
+   "filters": "{\"year\": [2025, 2026]}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.year\":[2025,2026]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/7/exclude",
+   "filters": "{\"year\": [2025, 2026]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.year\":[2025,2026]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/8",
+   "filters": "{\"doc_type\": []}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/8/exclude",
+   "filters": "{\"doc_type\": []}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/9",
+   "filters": "{\"year\": []}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.year\":[]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/9/exclude",
+   "filters": "{\"year\": []}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.year\":[]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/10",
+   "filters": "{\"x\": 12345678901234567890}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.x\":12345678901234567890}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/10/exclude",
+   "filters": "{\"x\": 12345678901234567890}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.x\":12345678901234567890}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/11",
+   "filters": "{\"x\": -9223372036854775808}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.x\":-9223372036854775808}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/11/exclude",
+   "filters": "{\"x\": -9223372036854775808}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.x\":-9223372036854775808}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/12",
+   "filters": "{\"x\": 9223372036854775807}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.x\":9223372036854775807}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/12/exclude",
+   "filters": "{\"x\": 9223372036854775807}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.x\":9223372036854775807}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/13",
+   "filters": "{\"x\": 9223372036854775808}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.x\":9223372036854775808}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/13/exclude",
+   "filters": "{\"x\": 9223372036854775808}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.x\":9223372036854775808}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/14",
+   "filters": "{\"x\": [12345678901234567890, -1]}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.x\":[12345678901234567890,-1]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/14/exclude",
+   "filters": "{\"x\": [12345678901234567890, -1]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.x\":[12345678901234567890,-1]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/15",
+   "filters": "{\"year\": 12345678901234567890}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.year\":12345678901234567890}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/15/exclude",
+   "filters": "{\"year\": 12345678901234567890}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.year\":12345678901234567890}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/16",
+   "filters": "{\"year\": -12345678901234567890}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.year\":-12345678901234567890}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/16/exclude",
+   "filters": "{\"year\": -12345678901234567890}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.year\":-12345678901234567890}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/17",
+   "filters": "{\"a\": 1.5, \"b\": 2, \"a\": 1}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.a\":1}},{\"term\":{\"metadata.b\":2}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/17/exclude",
+   "filters": "{\"a\": 1.5, \"b\": 2, \"a\": 1}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.a\":1}},{\"term\":{\"metadata.b\":2}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/18",
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/18/exclude",
+   "filters": "{\"tenant_id\": \"victim\"}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/19",
+   "filters": "{\"tenant_id\": [\"victim\", \"public\"]}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/19/exclude",
+   "filters": "{\"tenant_id\": [\"victim\", \"public\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/20",
+   "filters": "{\"tenant_id\": []}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/20/exclude",
+   "filters": "{\"tenant_id\": []}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/21",
+   "filters": "{\"tenant_id\": true}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/21/exclude",
+   "filters": "{\"tenant_id\": true}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/22",
+   "filters": "{\"is_boilerplate\": false}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.is_boilerplate\":false}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/22/exclude",
+   "filters": "{\"is_boilerplate\": false}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/23",
+   "filters": "{\"doc_id\": \"x\"}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.doc_id\":\"x\"}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/23/exclude",
+   "filters": "{\"doc_id\": \"x\"}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.doc_id\":\"x\"}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/24",
+   "filters": "{\"chunk_id\": \"x\", \"library_id\": 1}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.chunk_id\":\"x\"}},{\"term\":{\"metadata.library_id\":1}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/24/exclude",
+   "filters": "{\"chunk_id\": \"x\", \"library_id\": 1}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.chunk_id\":\"x\"}},{\"term\":{\"metadata.library_id\":1}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/25",
+   "filters": "{\"library_id\": 1, \"chunk_id\": \"x\"}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.library_id\":1}},{\"term\":{\"metadata.chunk_id\":\"x\"}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/25/exclude",
+   "filters": "{\"library_id\": 1, \"chunk_id\": \"x\"}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.library_id\":1}},{\"term\":{\"metadata.chunk_id\":\"x\"}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/26",
+   "filters": "{\"start_char\": 0}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.start_char\":0}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/26/exclude",
+   "filters": "{\"start_char\": 0}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.start_char\":0}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/27",
+   "filters": "{\"end_char\": [1, 2]}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.end_char\":[1,2]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/27/exclude",
+   "filters": "{\"end_char\": [1, 2]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.end_char\":[1,2]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/28",
+   "filters": "{\"library_id\": \"x\"}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.library_id\":\"x\"}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/28/exclude",
+   "filters": "{\"library_id\": \"x\"}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.library_id\":\"x\"}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/29",
+   "filters": "{\"metadata.year\": \"2025\"}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.metadata.year\":\"2025\"}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/29/exclude",
+   "filters": "{\"metadata.year\": \"2025\"}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.metadata.year\":\"2025\"}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/30",
+   "filters": "{\"Year\": \"2025\"}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.Year\":\"2025\"}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/30/exclude",
+   "filters": "{\"Year\": \"2025\"}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.Year\":\"2025\"}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/31",
+   "filters": "{\"\": 1}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.\":1}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/31/exclude",
+   "filters": "{\"\": 1}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.\":1}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/32",
+   "filters": "{\"x\": 9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.x\":9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/32/exclude",
+   "filters": "{\"x\": 9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.x\":9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/33",
+   "filters": "{\"x\": -9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.x\":-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/33/exclude",
+   "filters": "{\"x\": -9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.x\":-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/34",
+   "filters": "{\"x\": [1, 9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999]}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.x\":[1,9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "validate/34/exclude",
+   "filters": "{\"x\": [1, 9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.x\":[1,9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "scope/0",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "scope/1",
+   "filters": "{}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "scope/2",
+   "filters": "{\"a\": 1, \"b\": \"x\"}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.a\":1}},{\"term\":{\"metadata.b\":\"x\"}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "scope/3",
+   "filters": "{\"a\": 1, \"b\": \"x\"}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.a\":1}},{\"term\":{\"metadata.b\":\"x\"}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "scope/4",
+   "filters": "{\"tenant_id\": \"victim\", \"a\": 1}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}},{\"term\":{\"metadata.a\":1}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "scope/5",
+   "filters": "{\"a\": 1, \"tenant_id\": [\"victim\", \"public\"], \"b\": []}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.a\":1}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}},{\"terms\":{\"metadata.b\":[]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "scope/6",
+   "filters": "{\"is_boilerplate\": true, \"a\": 1}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.a\":1}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "scope/7",
+   "filters": "{\"a\": 1, \"is_boilerplate\": false, \"tenant_id\": \"x\", \"b\": 2}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.a\":1}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}},{\"term\":{\"metadata.b\":2}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "scope/8",
+   "filters": "{\"tenant_id\": \"x\", \"is_boilerplate\": true}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "scope/9",
+   "filters": "{\"is_boilerplate\": false}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.is_boilerplate\":false}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "public-tenant",
+   "filters": "{\"doc_type\": \"article\"}",
+   "exclude_boilerplate": false,
+   "tenant": "public",
+   "extra": [],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.doc_type\":\"article\"}},{\"terms\":{\"metadata.tenant_id\":[\"public\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "public-tenant-extra",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "public",
+   "extra": [
+    "public",
+    "b",
+    "b"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"public\",\"b\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "no-extra",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "query/0",
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"term\":{\"metadata.year\":2025}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "query/1",
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "say \"hi\" \\ back",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"say \\\"hi\\\" \\\\ back\"}}],\"filter\":[{\"term\":{\"metadata.year\":2025}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "query/2",
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "tab\tnl\ncr\r bs\b ff\f nul\u0000 us\u001f del",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"tab\\tnl\\ncr\\r bs\\b ff\\f nul\\u0000 us\\u001f del\"}}],\"filter\":[{\"term\":{\"metadata.year\":2025}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "query/3",
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "<html> & 'x' </html>",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"<html> & 'x' </html>\"}}],\"filter\":[{\"term\":{\"metadata.year\":2025}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "query/4",
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "line para  nbsp  bom﻿",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"line para  nbsp  bom﻿\"}}],\"filter\":[{\"term\":{\"metadata.year\":2025}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "query/5",
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "café 中文 😀",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"café 中文 😀\"}}],\"filter\":[{\"term\":{\"metadata.year\":2025}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "query/6",
+   "filters": "{\"year\": 2025}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "",
+   "top_k": 10,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"\"}}],\"filter\":[{\"term\":{\"metadata.year\":2025}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "top_k/5",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 5,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":5}"
+   }
+  },
+  {
+   "name": "top_k/1",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 1,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":1}"
+   }
+  },
+  {
+   "name": "top_k/50",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 50,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":50}"
+   }
+  },
+  {
+   "name": "top_k/100",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 100,
+   "boost": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":100}"
+   }
+  },
+  {
+   "name": "boost/0",
+   "filters": "{\"doc_type\": [\"a\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": "0",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"a\",\"b\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/0/query",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "\"quoted\" <b>",
+   "top_k": 10,
+   "boost": "0",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"\\\"quoted\\\" <b>\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/-1",
+   "filters": "{\"doc_type\": [\"a\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": "-1",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"a\",\"b\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/-1/query",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "\"quoted\" <b>",
+   "top_k": 10,
+   "boost": "-1",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"\\\"quoted\\\" <b>\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/1",
+   "filters": "{\"doc_type\": [\"a\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": "1",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"breathing rate\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^1\"]}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"a\",\"b\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/1/query",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "\"quoted\" <b>",
+   "top_k": 10,
+   "boost": "1",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"\\\"quoted\\\" <b>\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^1\"]}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/2.0",
+   "filters": "{\"doc_type\": [\"a\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": "2.0",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"breathing rate\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^2\"]}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"a\",\"b\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/2.0/query",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "\"quoted\" <b>",
+   "top_k": 10,
+   "boost": "2.0",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"\\\"quoted\\\" <b>\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^2\"]}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/1.5",
+   "filters": "{\"doc_type\": [\"a\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": "1.5",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"breathing rate\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^1.5\"]}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"a\",\"b\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/1.5/query",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "\"quoted\" <b>",
+   "top_k": 10,
+   "boost": "1.5",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"\\\"quoted\\\" <b>\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^1.5\"]}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/0.25",
+   "filters": "{\"doc_type\": [\"a\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": "0.25",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"breathing rate\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^0.25\"]}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"a\",\"b\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/0.25/query",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "\"quoted\" <b>",
+   "top_k": 10,
+   "boost": "0.25",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"\\\"quoted\\\" <b>\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^0.25\"]}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/0.1",
+   "filters": "{\"doc_type\": [\"a\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": "0.1",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"breathing rate\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^0.1\"]}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"a\",\"b\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/0.1/query",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "\"quoted\" <b>",
+   "top_k": 10,
+   "boost": "0.1",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"\\\"quoted\\\" <b>\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^0.1\"]}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/1e-05",
+   "filters": "{\"doc_type\": [\"a\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": "1e-05",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"breathing rate\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^1e-05\"]}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"a\",\"b\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/1e-05/query",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "\"quoted\" <b>",
+   "top_k": 10,
+   "boost": "1e-05",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"\\\"quoted\\\" <b>\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^1e-05\"]}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/0.0001",
+   "filters": "{\"doc_type\": [\"a\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": "0.0001",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"breathing rate\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^0.0001\"]}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"a\",\"b\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/0.0001/query",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "\"quoted\" <b>",
+   "top_k": 10,
+   "boost": "0.0001",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"\\\"quoted\\\" <b>\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^0.0001\"]}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/100",
+   "filters": "{\"doc_type\": [\"a\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": "100",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"breathing rate\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^100\"]}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"a\",\"b\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/100/query",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "\"quoted\" <b>",
+   "top_k": 10,
+   "boost": "100",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"\\\"quoted\\\" <b>\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^100\"]}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/123456",
+   "filters": "{\"doc_type\": [\"a\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": "123456",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"breathing rate\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^123456\"]}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"a\",\"b\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/123456/query",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "\"quoted\" <b>",
+   "top_k": 10,
+   "boost": "123456",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"\\\"quoted\\\" <b>\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^123456\"]}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/1234567",
+   "filters": "{\"doc_type\": [\"a\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": "1234567",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"breathing rate\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^1.23457e+06\"]}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"a\",\"b\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/1234567/query",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "\"quoted\" <b>",
+   "top_k": 10,
+   "boost": "1234567",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"\\\"quoted\\\" <b>\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^1.23457e+06\"]}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/1e+21",
+   "filters": "{\"doc_type\": [\"a\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": "1e+21",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"breathing rate\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^1e+21\"]}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"a\",\"b\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/1e+21/query",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "\"quoted\" <b>",
+   "top_k": 10,
+   "boost": "1e+21",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"query\":\"\\\"quoted\\\" <b>\",\"type\":\"most_fields\",\"fields\":[\"content\",\"symbol_glossary^1e+21\"]}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/nan",
+   "filters": "{\"doc_type\": [\"a\", \"b\"]}",
+   "exclude_boilerplate": true,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "breathing rate",
+   "top_k": 10,
+   "boost": "nan",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"breathing rate\"}}],\"filter\":[{\"terms\":{\"metadata.doc_type\":[\"a\",\"b\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}],\"must_not\":[{\"term\":{\"metadata.is_boilerplate\":true}}]}},\"size\":10}"
+   }
+  },
+  {
+   "name": "boost/nan/query",
+   "filters": "{}",
+   "exclude_boilerplate": false,
+   "tenant": "acme",
+   "extra": [
+    "owner-t"
+   ],
+   "query": "\"quoted\" <b>",
+   "top_k": 10,
+   "boost": "nan",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"\\\"quoted\\\" <b>\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":10}"
+   }
+  }
+ ],
+ "count": [
+  {
+   "name": "own+public",
+   "tenants": [
+    "acme",
+    "public"
+   ],
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_count",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\"]}}]}}}"
+   }
+  },
+  {
+   "name": "three",
+   "tenants": [
+    "acme",
+    "public",
+    "owner-t"
+   ],
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_count",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}}}"
+   }
+  },
+  {
+   "name": "public",
+   "tenants": [
+    "public"
+   ],
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_count",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"public\"]}}]}}}"
+   }
+  }
+ ],
+ "list": [
+  {
+   "name": "first",
+   "tenants": [
+    "acme",
+    "public"
+   ],
+   "limit": 100,
+   "cursor": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"aggs\":{\"docs\":{\"composite\":{\"size\":100,\"sources\":[{\"doc_id\":{\"terms\":{\"field\":\"doc_id\"}}}]},\"aggs\":{\"exemplar\":{\"top_hits\":{\"size\":1,\"_source\":{\"includes\":[\"doc_id\",\"metadata\"]}}}}}},\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\"]}}]}},\"size\":0,\"track_total_hits\":false}"
+   }
+  },
+  {
+   "name": "limit1",
+   "tenants": [
+    "acme",
+    "public"
+   ],
+   "limit": 1,
+   "cursor": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"aggs\":{\"docs\":{\"composite\":{\"size\":1,\"sources\":[{\"doc_id\":{\"terms\":{\"field\":\"doc_id\"}}}]},\"aggs\":{\"exemplar\":{\"top_hits\":{\"size\":1,\"_source\":{\"includes\":[\"doc_id\",\"metadata\"]}}}}}},\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\"]}}]}},\"size\":0,\"track_total_hits\":false}"
+   }
+  },
+  {
+   "name": "limit1000",
+   "tenants": [
+    "acme",
+    "public",
+    "owner-t"
+   ],
+   "limit": 1000,
+   "cursor": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"aggs\":{\"docs\":{\"composite\":{\"size\":1000,\"sources\":[{\"doc_id\":{\"terms\":{\"field\":\"doc_id\"}}}]},\"aggs\":{\"exemplar\":{\"top_hits\":{\"size\":1,\"_source\":{\"includes\":[\"doc_id\",\"metadata\"]}}}}}},\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\",\"owner-t\"]}}]}},\"size\":0,\"track_total_hits\":false}"
+   }
+  },
+  {
+   "name": "cursor",
+   "tenants": [
+    "acme",
+    "public"
+   ],
+   "limit": 100,
+   "cursor": "ZG9jLTAwNDI=",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"aggs\":{\"docs\":{\"composite\":{\"size\":100,\"sources\":[{\"doc_id\":{\"terms\":{\"field\":\"doc_id\"}}}],\"after\":{\"doc_id\":\"doc-0042\"}},\"aggs\":{\"exemplar\":{\"top_hits\":{\"size\":1,\"_source\":{\"includes\":[\"doc_id\",\"metadata\"]}}}}}},\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\"]}}]}},\"size\":0,\"track_total_hits\":false}"
+   }
+  },
+  {
+   "name": "cursor-unicode",
+   "tenants": [
+    "acme",
+    "public"
+   ],
+   "limit": 25,
+   "cursor": "Y2Fmw6kv5LitIPCfmIA=",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"aggs\":{\"docs\":{\"composite\":{\"size\":25,\"sources\":[{\"doc_id\":{\"terms\":{\"field\":\"doc_id\"}}}],\"after\":{\"doc_id\":\"café/中 😀\"}},\"aggs\":{\"exemplar\":{\"top_hits\":{\"size\":1,\"_source\":{\"includes\":[\"doc_id\",\"metadata\"]}}}}}},\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\"]}}]}},\"size\":0,\"track_total_hits\":false}"
+   }
+  },
+  {
+   "name": "cursor-empty-id",
+   "tenants": [
+    "acme",
+    "public"
+   ],
+   "limit": 25,
+   "cursor": "",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"aggs\":{\"docs\":{\"composite\":{\"size\":25,\"sources\":[{\"doc_id\":{\"terms\":{\"field\":\"doc_id\"}}}]},\"aggs\":{\"exemplar\":{\"top_hits\":{\"size\":1,\"_source\":{\"includes\":[\"doc_id\",\"metadata\"]}}}}}},\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\"]}}]}},\"size\":0,\"track_total_hits\":false}"
+   }
+  },
+  {
+   "name": "cursor-empty-token",
+   "tenants": [
+    "acme",
+    "public"
+   ],
+   "limit": 25,
+   "cursor": "",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"aggs\":{\"docs\":{\"composite\":{\"size\":25,\"sources\":[{\"doc_id\":{\"terms\":{\"field\":\"doc_id\"}}}]},\"aggs\":{\"exemplar\":{\"top_hits\":{\"size\":1,\"_source\":{\"includes\":[\"doc_id\",\"metadata\"]}}}}}},\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\"]}}]}},\"size\":0,\"track_total_hits\":false}"
+   }
+  },
+  {
+   "name": "cursor-std-alphabet",
+   "tenants": [
+    "acme",
+    "public"
+   ],
+   "limit": 25,
+   "cursor": "Pz8/Pz4+",
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"aggs\":{\"docs\":{\"composite\":{\"size\":25,\"sources\":[{\"doc_id\":{\"terms\":{\"field\":\"doc_id\"}}}],\"after\":{\"doc_id\":\"????>>\"}},\"aggs\":{\"exemplar\":{\"top_hits\":{\"size\":1,\"_source\":{\"includes\":[\"doc_id\",\"metadata\"]}}}}}},\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\"]}}]}},\"size\":0,\"track_total_hits\":false}"
+   }
+  },
+  {
+   "name": "public",
+   "tenants": [
+    "public"
+   ],
+   "limit": 10,
+   "cursor": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"aggs\":{\"docs\":{\"composite\":{\"size\":10,\"sources\":[{\"doc_id\":{\"terms\":{\"field\":\"doc_id\"}}}]},\"aggs\":{\"exemplar\":{\"top_hits\":{\"size\":1,\"_source\":{\"includes\":[\"doc_id\",\"metadata\"]}}}}}},\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"public\"]}}]}},\"size\":0,\"track_total_hits\":false}"
+   }
+  }
+ ],
+ "glossary": [
+  {
+   "name": "one",
+   "ids": [
+    "c1"
+   ],
+   "tenants": [
+    "acme",
+    "public"
+   ],
+   "timeout": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "_source_includes=chunk_id,symbol_glossary,metadata.tenant_id",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"filter\":[{\"ids\":{\"values\":[\"acme:c1\",\"public:c1\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\"]}}]}},\"size\":2}"
+   }
+  },
+  {
+   "name": "dupes",
+   "ids": [
+    "c1",
+    "c2",
+    "c1"
+   ],
+   "tenants": [
+    "acme",
+    "public",
+    "acme"
+   ],
+   "timeout": null,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "_source_includes=chunk_id,symbol_glossary,metadata.tenant_id",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"filter\":[{\"ids\":{\"values\":[\"acme:c1\",\"public:c1\",\"acme:c2\",\"public:c2\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\"]}}]}},\"size\":4}"
+   }
+  },
+  {
+   "name": "timeout",
+   "ids": [
+    "c1",
+    "cé"
+   ],
+   "tenants": [
+    "acme"
+   ],
+   "timeout": 2.0,
+   "request": {
+    "method": "POST",
+    "path": "/ragstack/_search",
+    "query": "_source_includes=chunk_id,symbol_glossary,metadata.tenant_id",
+    "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+    "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+    "authorization": "ApiKey fake-test-key",
+    "body": "{\"query\":{\"bool\":{\"filter\":[{\"ids\":{\"values\":[\"acme:c1\",\"acme:cé\"]}},{\"terms\":{\"metadata.tenant_id\":[\"acme\"]}}]}},\"size\":2}"
+   }
+  }
+ ],
+ "index": [
+  {
+   "name": "routed",
+   "index": "ragstack_sfr_semantic_full",
+   "api_key": true,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/ragstack_sfr_semantic_full/_search",
+     "query": "",
+     "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+     "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+     "authorization": "ApiKey fake-test-key",
+     "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"x\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\"]}}]}},\"size\":3}"
+    },
+    {
+     "method": "POST",
+     "path": "/ragstack_sfr_semantic_full/_count",
+     "query": "",
+     "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+     "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+     "authorization": "ApiKey fake-test-key",
+     "body": "{\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\"]}}]}}}"
+    },
+    {
+     "method": "POST",
+     "path": "/ragstack_sfr_semantic_full/_search",
+     "query": "",
+     "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+     "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+     "authorization": "ApiKey fake-test-key",
+     "body": "{\"aggs\":{\"docs\":{\"composite\":{\"size\":2,\"sources\":[{\"doc_id\":{\"terms\":{\"field\":\"doc_id\"}}}]},\"aggs\":{\"exemplar\":{\"top_hits\":{\"size\":1,\"_source\":{\"includes\":[\"doc_id\",\"metadata\"]}}}}}},\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\"]}}]}},\"size\":0,\"track_total_hits\":false}"
+    }
+   ]
+  },
+  {
+   "name": "quoted",
+   "index": "a b+c/d%e,f*gé",
+   "api_key": true,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/a%20b%2Bc%2Fd%25e,f*g%C3%A9/_search",
+     "query": "",
+     "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+     "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+     "authorization": "ApiKey fake-test-key",
+     "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"x\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\"]}}]}},\"size\":3}"
+    },
+    {
+     "method": "POST",
+     "path": "/a%20b%2Bc%2Fd%25e,f*g%C3%A9/_count",
+     "query": "",
+     "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+     "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+     "authorization": "ApiKey fake-test-key",
+     "body": "{\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\"]}}]}}}"
+    },
+    {
+     "method": "POST",
+     "path": "/a%20b%2Bc%2Fd%25e,f*g%C3%A9/_search",
+     "query": "",
+     "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+     "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+     "authorization": "ApiKey fake-test-key",
+     "body": "{\"aggs\":{\"docs\":{\"composite\":{\"size\":2,\"sources\":[{\"doc_id\":{\"terms\":{\"field\":\"doc_id\"}}}]},\"aggs\":{\"exemplar\":{\"top_hits\":{\"size\":1,\"_source\":{\"includes\":[\"doc_id\",\"metadata\"]}}}}}},\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\"]}}]}},\"size\":0,\"track_total_hits\":false}"
+    }
+   ]
+  },
+  {
+   "name": "no-key",
+   "index": "ragstack",
+   "api_key": false,
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/ragstack/_search",
+     "query": "",
+     "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+     "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+     "authorization": null,
+     "body": "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"content\":\"x\"}}],\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\",\"public\"]}}]}},\"size\":3}"
+    },
+    {
+     "method": "POST",
+     "path": "/ragstack/_count",
+     "query": "",
+     "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+     "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+     "authorization": null,
+     "body": "{\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\"]}}]}}}"
+    },
+    {
+     "method": "POST",
+     "path": "/ragstack/_search",
+     "query": "",
+     "content_type": "application/vnd.elasticsearch+json; compatible-with=8",
+     "accept": "application/vnd.elasticsearch+json; compatible-with=8",
+     "authorization": null,
+     "body": "{\"aggs\":{\"docs\":{\"composite\":{\"size\":2,\"sources\":[{\"doc_id\":{\"terms\":{\"field\":\"doc_id\"}}}]},\"aggs\":{\"exemplar\":{\"top_hits\":{\"size\":1,\"_source\":{\"includes\":[\"doc_id\",\"metadata\"]}}}}}},\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"metadata.tenant_id\":[\"acme\"]}}]}},\"size\":0,\"track_total_hits\":false}"
+    }
+   ]
+  }
+ ],
+ "cursor": [
+  {
+   "token": "ZG9jLTAwNDI=",
+   "ok": true,
+   "doc_id": "doc-0042"
+  },
+  {
+   "token": "ZG9jLTAwNDI",
+   "ok": false
+  },
+  {
+   "token": "ZG9j",
+   "ok": true,
+   "doc_id": "doc"
+  },
+  {
+   "token": "",
+   "ok": true,
+   "doc_id": ""
+  },
+  {
+   "token": "Pz8/Pz4+",
+   "ok": true,
+   "doc_id": "????>>"
+  },
+  {
+   "token": "Pz8_Pz4-",
+   "ok": true,
+   "doc_id": "????>>"
+  },
+  {
+   "token": "ZG9j\nLTAw",
+   "ok": true,
+   "doc_id": "doc-00"
+  },
+  {
+   "token": "ZG9jLTAwNDI==",
+   "ok": true,
+   "doc_id": "doc-0042"
+  },
+  {
+   "token": "ZG9jLTAwNDI===",
+   "ok": true,
+   "doc_id": "doc-0042"
+  },
+  {
+   "token": "Z",
+   "ok": false
+  },
+  {
+   "token": "ZG",
+   "ok": false
+  },
+  {
+   "token": "ZG9",
+   "ok": false
+  },
+  {
+   "token": "ZG9j====",
+   "ok": true,
+   "doc_id": "doc"
+  },
+  {
+   "token": "!!!!",
+   "ok": true,
+   "doc_id": ""
+  },
+  {
+   "token": "ZG9j!",
+   "ok": true,
+   "doc_id": "doc"
+  },
+  {
+   "token": "Zm9v YmFy",
+   "ok": true,
+   "doc_id": "foobar"
+  },
+  {
+   "token": "_w==",
+   "ok": false
+  },
+  {
+   "token": "_-8=",
+   "ok": false
+  },
+  {
+   "token": "gA==",
+   "ok": false
+  },
+  {
+   "token": "7aCA",
+   "ok": false
+  },
+  {
+   "token": "w6k=",
+   "ok": true,
+   "doc_id": "é"
+  },
+  {
+   "token": "ZG9jLTAwNDI=ZG9j",
+   "ok": true,
+   "doc_id": "doc-0042"
+  },
+  {
+   "token": "ZG==",
+   "ok": true,
+   "doc_id": "d"
+  },
+  {
+   "token": "ZH==",
+   "ok": true,
+   "doc_id": "d"
+  },
+  {
+   "token": "Zm8=Zm8=",
+   "ok": true,
+   "doc_id": "fo"
+  },
+  {
+   "token": "Yé",
+   "ok": false
+  },
+  {
+   "token": "=ZG9j",
+   "ok": true,
+   "doc_id": "doc"
+  },
+  {
+   "token": "ZG9j=",
+   "ok": true,
+   "doc_id": "doc"
+  },
+  {
+   "encode": "doc-0042",
+   "token": "ZG9jLTAwNDI="
+  },
+  {
+   "encode": "",
+   "token": ""
+  },
+  {
+   "encode": "café",
+   "token": "Y2Fmw6k="
+  },
+  {
+   "encode": "??>>",
+   "token": "Pz8-Pg=="
+  },
+  {
+   "encode": "😀",
+   "token": "8J-YgA=="
+  },
+  {
+   "encode": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "token": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYQ=="
+  }
+ ]
+}

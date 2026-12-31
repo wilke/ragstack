@@ -234,6 +234,72 @@ def entry_chunking(registry_db: str, collection_id: str) -> tuple[str | None, di
     return row[0], params
 
 
+#: The registry columns (#1061) that change what an ingest STORES. The query
+#: prefix / query extra body do not touch ingest.
+_PASSAGE_ROLE_COLUMNS = ("embedding_passage_prefix", "embedding_output_dim")
+
+
+def refuse_passage_role_fields(registry_db: str, collection_id: str, cwl_path: str) -> None:
+    """#1061: exit 2 BEFORE ANY SUBMISSION for a collection that records an
+    ``embedding_passage_prefix`` or an ``embedding_output_dim``, unless the
+    workflow text about to be submitted can be trusted to apply them — the
+    driver's mirror of the API's GoWe-path 422
+    (``documents._refuse_passage_role_fields_on_gowe``). Trusted means: the
+    text names ONE stamped tools image at or after v1.6.27
+    (``tool_image.names_role_field_capable_image``) AND every
+    ``embed_shard.py`` step binds ``collection_id``. Then the embed step
+    resolves the entry and applies both fields (``IngestTarget.role_embedder``,
+    what ``ingest_jsonl.py`` applies), records them in the embedding file's
+    header, and the load step refuses a file whose header does not show the
+    entry's values. An older image embeds without the prefix and at the
+    model's full dimension, and its load step does not check, so it is
+    refused here. A registry that predates the columns cannot record them,
+    so it is not refused, whatever the workflow."""
+    import sqlite3
+
+    from ragstack.tool_image import names_role_field_capable_image, tool_image_of
+
+    try:
+        with sqlite3.connect(f"file:{registry_db}?mode=ro", uri=True) as conn:
+            have = {r[1] for r in conn.execute("PRAGMA table_info(collections)")}
+            cols = [c for c in _PASSAGE_ROLE_COLUMNS if c in have]
+            row = conn.execute(
+                f"SELECT {', '.join(cols)} FROM collections WHERE id = ?",  # noqa: S608 — fixed names
+                (collection_id,),
+            ).fetchone() if cols else None
+    except sqlite3.Error as e:
+        print(f"error: collection {collection_id!r} in {registry_db}: cannot read "
+              f"{'/'.join(_PASSAGE_ROLE_COLUMNS)} ({type(e).__name__}: {e}); refusing "
+              "rather than treating the entry as setting neither",
+              file=sys.stderr, flush=True)
+        raise SystemExit(2) from None
+    set_ = [c for c, v in zip(cols, row or (), strict=False) if v not in (None, "")]
+    if not set_:
+        return
+    text = Path(cwl_path).read_text(encoding="utf-8")
+    if not names_role_field_capable_image(text):
+        print(f"error: refusing to submit {cwl_path}: collection {collection_id!r} sets "
+              f"{'; '.join(set_)}, but the workflow names "
+              f"{tool_image_of(text) or 'no single stamped tools image'}, not "
+              "ragstack-tools-v1.6.27 or later: its tools would store vectors without "
+              "the passage prefix / at the model's full dimension, with no error. "
+              "Submit the workflow text of a stamped server release whose tools image "
+              "is v1.6.27 or later, or ingest with the offline loaders "
+              "(ingest_jsonl.py / ingest_chunks.py --collection <id>).",
+              file=sys.stderr, flush=True)
+        raise SystemExit(2)
+    unwired = sorted(step for step, wired in embed_step_wiring(cwl_path).items()
+                     if wired is not True)
+    if unwired:
+        print(f"error: refusing to submit {cwl_path}: collection {collection_id!r} sets "
+              f"{'; '.join(set_)}, but the workflow's embed_shard.py step(s) "
+              f"{', '.join(unwired)} do not bind collection_id, so the embed tool would "
+              "not resolve the entry and would embed without them (load_embeddings.py "
+              "would then refuse every file).",
+              file=sys.stderr, flush=True)
+        raise SystemExit(2)
+
+
 def refuse_marked_on_unwired_workflow(cwl_path: str, collection_id: str,
                                       method: str | None, params: dict) -> None:
     """#828 §7 backstop 2 — early, so a refusal costs a command, not a
@@ -613,6 +679,10 @@ def main(argv=None) -> int:
     method, params = entry_chunking(template["registry_db"]["location"],
                                     template["collection_id"])
     refuse_marked_on_unwired_workflow(args.cwl, template["collection_id"], method, params)
+    # #1061: likewise before any batch: a passage prefix / output dimension
+    # needs a v1.6.27+ tools image and wired embed steps.
+    refuse_passage_role_fields(template["registry_db"]["location"], template["collection_id"],
+                               args.cwl)
 
     batches = make_batches(args.plan, args.batch_size)
     if args.limit_batches:

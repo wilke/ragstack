@@ -16,9 +16,10 @@ import json
 import logging
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field
+
+from ragstack.config import url_allowed
 
 log = logging.getLogger(__name__)
 
@@ -71,32 +72,10 @@ class ModelRegistry:
 
     # --- validation ------------------------------------------------------- #
     def _url_allowed(self, url: str) -> bool:
-        # Fail closed: with no allowlist configured, nothing is permitted — the
-        # server would otherwise call an operator-supplied URL unchecked (SSRF).
-        #
-        # Match on parsed (scheme, host[, port]) rather than a raw string prefix:
-        # a prefix check lets ``http://localhost.evil.com`` slip past an allowed
-        # ``http://localhost`` prefix. An allowlist entry with no explicit port
-        # permits any port on that host (so ``http://localhost`` allows
-        # ``http://localhost:9005``); an entry that pins a port requires a match.
-        if not self._allowlist:
-            return False
-        try:
-            u = urlsplit(url)
-            if not u.scheme or not u.hostname:
-                return False
-            u_port = u.port
-            for prefix in self._allowlist:
-                p = urlsplit(prefix)
-                if u.scheme != p.scheme or u.hostname != p.hostname:
-                    continue
-                if p.port is not None and u_port != p.port:
-                    continue
-                return True
-        except ValueError:
-            # Malformed URL / out-of-range port → reject.
-            return False
-        return False
+        # The SSRF rule lives in ``ragstack.config.url_allowed`` so the
+        # configured default reranker (RERANKER_BASE_URL) is held to exactly
+        # the check a registry entry gets. Fail closed on an empty allowlist.
+        return url_allowed(url, self._allowlist)
 
     def _validate(self, entry: ModelEntry) -> None:
         if entry.task not in TASKS:
@@ -113,6 +92,20 @@ class ModelRegistry:
                 )
         if entry.task == "embedding" and not (entry.dim and entry.dim > 0):
             raise RegistryError("embedding models require a positive 'dim'")
+        # vLLM's /v1/rerank names the model in every request (deps._reranker_from_entry
+        # sends entry.model); without one the router refuses every call.
+        self._check_reranker_model(entry)
+
+    @staticmethod
+    def _check_reranker_model(entry: ModelEntry) -> None:
+        """A ``vllm`` reranker must name its served model. Checked at
+        create/update AND at assignment: :meth:`load` does not validate, so an
+        entry from a registry file written before this rule (or edited by hand)
+        must be refused before an assignment is recorded, not after."""
+        if entry.task == "reranker" and entry.provider == "vllm" and not entry.model.strip():
+            raise RegistryError(
+                f"model {entry.id!r}: a vllm reranker requires 'model' (the served model id)"
+            )
 
     # --- CRUD ------------------------------------------------------------- #
     def entries(self) -> list[ModelEntry]:
@@ -163,6 +156,7 @@ class ModelRegistry:
             raise RegistryError(f"unknown model {model_id!r}", status_code=404)
         if entry.task != task:
             raise RegistryError(f"model {model_id!r} serves task {entry.task!r}, not {task!r}")
+        self._check_reranker_model(entry)
         return entry
 
     def set_assignment(self, task: str, model_id: str | None) -> ModelEntry | None:

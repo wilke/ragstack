@@ -6,12 +6,12 @@ is — a valid non-admin key gets the same schema-valid body an admin does. The
 body says which implementation answered (``impl``); the fields are what the
 control plane (ADR-0007) shows on its fleet view as "running".
 
-Python-only in v1 (ADR-0006 decision 4): the Go scaffold has no route, so the
-whole file skips on ``RAGSTACK_IMPL=go`` — and ONLY on that. The guard used to
-read ``impl != "python"``, which also caught ``"unknown"``, the value when
-``RAGSTACK_IMPL`` is unset; the file then skipped green against the very
-implementation it is written for. Exclude what is known to be absent, never
-everything that has not identified itself.
+Both implementations run this file. The Go tenant API (ADR-0016) serves the
+route from step P4 of docs/design/go-api-phase1.md, so the skip on
+``RAGSTACK_IMPL=go`` that the frozen Go scaffold needed is gone. Until the Go
+API's authentication lands (step P9) a key-protected Go server refuses every
+credential with 503, so against Go only the keyless arrangement passes the
+schema test; that is a gap of the build, not of this file.
 
 The 401 assertion takes :func:`conftest.anon_client`, not the shared ``client``:
 since #405 ``client`` carries ``X-API-Key`` by default and httpx MERGES request
@@ -33,22 +33,6 @@ from conftest import skip_no_credential
 pytestmark = pytest.mark.asyncio
 
 
-@pytest.fixture(autouse=True)
-def _not_the_go_scaffold(impl: str) -> None:
-    """Skip only the implementation KNOWN not to have the route.
-
-    ``impl != "python"`` also caught ``"unknown"`` — what the ``impl`` fixture
-    returns whenever ``RAGSTACK_IMPL`` is unset, which is every hand-run
-    ``pytest conformance/test_version.py`` and every invocation that sets only
-    ``RAGSTACK_BASE_URL``. The whole file then skipped, green, against the one
-    implementation that does have the endpoint. Name the exclusion instead: the
-    Go phase-1 scaffold has no ``/v1/version`` (ADR-0006 d4); anything else is
-    asked, and a server that cannot answer fails here rather than vanishing.
-    """
-    if impl == "go":
-        pytest.skip("the Go phase-1 scaffold has no /v1/version (ADR-0006 d4)")
-
-
 def _key(name: str) -> str | None:
     return os.environ.get(name) or None
 
@@ -60,9 +44,11 @@ def _validate(data, schemas: dict[str, dict]) -> None:
 
 
 async def test_version_schema(
-    client: httpx.AsyncClient, schemas: dict[str, dict], impl: str
+    client: httpx.AsyncClient, schemas: dict[str, dict], served_by
 ) -> None:
-    """The suite's default principal gets a schema-valid body naming this impl."""
+    """The suite's default principal gets a schema-valid body naming this impl
+    (behind the split front: the one that answers /v1/version, i.e. Go)."""
+    impl = served_by("GET", "/v1/version")
     resp = await client.get("/v1/version")
     assert resp.status_code == 200, resp.text
     body = resp.json()

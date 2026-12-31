@@ -2,8 +2,9 @@
 
 Replay fixtures for the two BV-BRC token verifiers — Python
 (`python/ragstack/identity/bvbrc.py`, replayed by
-`python/tests/unit/test_identity_bvbrc_vectors.py`) and the Go control plane
-(`go/internal/ctl/auth/bvbrc.go`, ADR-0007). One file, two implementations, so
+`python/tests/unit/test_identity_bvbrc_vectors.py`) and Go
+(`go/internal/tenantapi/identity/bvbrc.go`, shared by the tenant API and, through
+`go/internal/ctl/auth`, the control plane, ADR-0007). One file, two implementations, so
 the cases that matter (tampering, wrong key, the signed-region boundary,
 first-wins parsing, expiry) cannot drift between them.
 

@@ -1746,7 +1746,7 @@ async def test_create_refuses_a_name_that_is_taken(
     [
         "artifact-prepare", "create-sandbox", "set-ui-mode", "set-bind",
         "set-supervisor", "env-pg-password", "image-prepare",
-        "env-set-surface", "env-unset-surface", "set-store-dir",
+        "env-set-surface", "env-unset-surface", "set-store-dir", "set-store-bind",
     ],
 )
 async def test_a_cli_only_op_has_no_http_route(
@@ -1783,7 +1783,7 @@ async def test_a_cli_only_op_has_no_http_route(
     resp = await client.post(f"/v1/tenants/{some_tenant}/ops/{verb}", json=op_body())
     body = assert_error(resp, 422, "validation", schemas)
     assert body.get("extra", {}).get("fields") == ["verb"], body
-    for path in (f"/v1/fleet/artifacts", "/v1/artifacts"):
+    for path in ("/v1/fleet/artifacts", "/v1/artifacts"):
         other = await client.post(path, json=op_body())
         assert other.status_code in (404, 405), (
             f"POST {path} answered {other.status_code}; a CLI-only op must have no route"

@@ -247,6 +247,15 @@ func TestReadoptKeepsWhatThePreparationOpsDecided(t *testing.T) {
 		}
 	})
 
+	t.Run("stores.bind is a decision and is kept", func(t *testing.T) {
+		next, prev := fresh(), prepared(registry.UIModeStatic, 0)
+		prev.Stores.Bind = registry.StoreBindAll
+		carryOver(next, prev, Overrides{})
+		if next.Stores.Bind != registry.StoreBindAll {
+			t.Errorf("stores.bind = %q after a re-adoption, want the recorded all", next.Stores.Bind)
+		}
+	})
+
 	t.Run("a dev-mode UI is kept too", func(t *testing.T) {
 		next, prev := fresh(), prepared(registry.UIModeDev, 8090)
 		carryOver(next, prev, Overrides{})

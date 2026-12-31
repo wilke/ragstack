@@ -18,7 +18,8 @@ Use it when a corpus that already exists in one deployment's stores has to appea
 in another deployment's stores, and re-ingesting is not sensible — the embedding
 inputs are gone, or too expensive to recompute, or the source shards are an older
 format. The case it was written for: sharing the ASM semantic corpus (2.98M
-chunks, 4096-d) with the hackathon tenant, which has its own Qdrant and ES.
+chunks, 4096-d) with the hackathon tenant (decommissioned 2026-12-23), which had its
+own Qdrant and ES.
 
 Prefer something else when it applies:
 

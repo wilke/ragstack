@@ -22,6 +22,10 @@ from ragstack.stores.memory import InMemoryTextIndex, InMemoryVectorStore
 from tests.structure_support import hide_markdown_extra
 from tests.unit.test_chunker_factory_parity import _entry
 
+# These tests ingest by server path as a means; that takes the admin role.
+pytestmark = pytest.mark.usefixtures("path_ingest_admin")
+
+
 _HAS_EXTRA = importlib.util.find_spec("mdit_py_plugins") is not None
 
 

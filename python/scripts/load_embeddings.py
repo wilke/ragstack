@@ -189,7 +189,7 @@ async def _build_pipeline(args, target=None) -> IngestionPipeline:
                 geom = read_manifest(vdir).get("vectors") or {}
                 if geom.get("dim"):
                     dims.add(int(geom["dim"]))
-            dims = dims or {target.dim}
+            dims = dims or {target.vector_dim}
         for f in args.embeddings:
             d = read_header(f).get("dim")
             if not d:
@@ -200,7 +200,10 @@ async def _build_pipeline(args, target=None) -> IngestionPipeline:
         dim = next(iter(dims))
         # The files' dim must also match the registry entry, or this load builds a
         # store whose vectors are not the ones the entry promises (#263/ADR-0002).
-        target.check_build(dim=dim)
+        # The STORED size (#1061): embedding_output_dim when the entry sets one
+        # (the vectors must already be cut — a load applies nothing), else the
+        # model's dim, exactly as before.
+        target.check_vector_dim(dim)
         # Both names come from the registry entry, never from the command line.
         # A contradicting --es-index was refused during resolution.
         es_index = target.es_index
@@ -212,7 +215,9 @@ async def _build_pipeline(args, target=None) -> IngestionPipeline:
                                    vector_size=dim, timeout=args.qdrant_timeout,
                                    upsert_batch_size=args.upsert_batch_size,
                                    upsert_concurrency=args.upsert_concurrency,
-                                   upsert_max_bytes=args.upsert_max_bytes)
+                                   upsert_max_bytes=args.upsert_max_bytes,
+                                   vector_datatype=target.qdrant_vector_datatype,
+                                   vector_datatype_explicit=target.qdrant_vector_datatype_explicit)
         await vstore.ensure_collection()
         if args.backpressure:
             # #141: hold each upsert until the collection is green, so a bulk load

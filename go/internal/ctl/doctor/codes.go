@@ -173,6 +173,8 @@ const (
 	// per-tenant store directories provisioned. Warn — and error when a
 	// bin/up.sh exists that would start empty instances on the block's store
 	// ports while the config points elsewhere. The ctl never edits that file.
+	// No op raises the warning: the start/restart plan never starts a shared
+	// store, so only the bin/up.sh error blocks them (see preconditions).
 	DormantProvisionedDirs = "dormant_provisioned_dirs"
 
 	// StoreURLDisallowed: a store URL is not loopback http on a port in the
@@ -277,6 +279,18 @@ const (
 	// StoreNotListening: a store the tenant owns exclusively has no listener.
 	// Warn: the tenant's API is up but half its data path is down.
 	StoreNotListening = "store_not_listening"
+
+	// StoreListensNonLoopback: a store the tenant owns exclusively (qdrant
+	// HTTP/gRPC, elasticsearch HTTP/transport, a local postgres) has a
+	// listener on an address that is not loopback while the row's
+	// stores.bind is loopback (absent or `loopback`; a local postgres is
+	// always loopback). Read from the kernel's socket table — the store is
+	// never contacted. The normal state of a store started before the ctl
+	// rendered a bind, until its next start (GHSA-w4w3-v9g6-hx87): the
+	// rendered command has changed and the running process has not. Warn,
+	// and no op is refused over it — `tenant restart <t> --only qdrant,es` is
+	// the repair, and nothing restarts a store on its own.
+	StoreListensNonLoopback = "store_listens_non_loopback"
 
 	// PostgresPortDrift: provision.env's TENANT_PG_PORT is not the +5 port of
 	// the tenant's block. Ports in the registry are evidence of what was

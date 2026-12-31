@@ -74,6 +74,22 @@ class IngestTarget:
     # caller that constructs a target positionally (tests, older callers) is
     # unchanged; `target_from_spec` always fills it.
     es_url: str = ""
+    # #1059: the vector storage type a loader creates `collection` with when it
+    # does not exist yet, and the type its mismatch warning compares against —
+    # the registry entry's recorded `vector_datatype`, else float32 for an
+    # entry that records none (a row from before the field: every such
+    # collection was created float32; config.LEGACY_VECTOR_DATATYPE). Never the
+    # process's QDRANT_VECTOR_DATATYPE. The registry value is what makes a
+    # GoWe worker, whose env carries no tenant settings, re-create an evicted
+    # collection or first-create a new one with the right type. Never changes
+    # an existing collection. Defaulted for the same reason as `es_url`;
+    # float32 because a target without a recorded type is a legacy row.
+    qdrant_vector_datatype: str = "float32"
+    # Whether `qdrant_vector_datatype` is the entry's RECORDED type (True) or
+    # only the process fallback (False: a NULL row). A loader hands it to
+    # QdrantVectorStore, which then warns about a stored-type difference only
+    # for a recorded type and logs INFO for a fallback.
+    qdrant_vector_datatype_explicit: bool = False
 
     @property
     def model(self) -> str:
@@ -81,7 +97,81 @@ class IngestTarget:
 
     @property
     def dim(self) -> int:
+        """The embedding MODEL's dimension (what a probe of the service
+        returns; what :meth:`check_build` compares)."""
         return int(self.spec.embedding_model_dim)
+
+    @property
+    def vector_dim(self) -> int:
+        """The size of the vectors this collection STORES (#1061): its
+        ``embedding_output_dim`` when set, else the model's dimension. What a
+        loader creates the Qdrant collection with."""
+        return int(getattr(self.spec, "embedding_output_dim", None) or self.dim)
+
+    def role_policy(self) -> Any:
+        """The entry's role fields (#1061) as an ``EmbedInputPolicy`` — the
+        prefixes, the query extra body and the output dimension, read from the
+        REGISTRY ENTRY, never from this process's environment — or ``None``
+        when it sets none. Only those four: the bulk tools do not apply the
+        rest of the input policy (the API refuses a GoWe ingest that would
+        need it). ``extra_body`` stays ``{}`` — the wrapped client keeps its
+        own — so the :class:`~ragstack.embedders.RoleEmbedder` built from this
+        refuses a query call with a query extra body rather than replacing the
+        client's body (the tools embed passages only)."""
+        from ragstack.embed_input import EmbedInputPolicy, spec_role_fields
+
+        role = spec_role_fields(self.spec)
+        policy = EmbedInputPolicy(
+            query_prefix=role["embedding_query_prefix"] or "",
+            passage_prefix=role["embedding_passage_prefix"] or "",
+            query_extra_body=dict(role["embedding_query_extra_body"] or {}) or None,
+            output_dim=int(role["embedding_output_dim"] or 0),
+        )
+        return policy if policy.role_fields() else None
+
+    def role_embedder(self, embedder: Any) -> Any:
+        """``embedder`` with the entry's role fields applied (a
+        :class:`~ragstack.embedders.RoleEmbedder`), or ``embedder`` itself when
+        the entry sets none — byte-for-byte what the tool did before."""
+        policy = self.role_policy()
+        if policy is None:
+            return embedder
+        from ragstack.embedders import RoleEmbedder
+
+        return RoleEmbedder(embedder, policy)
+
+    def applied_role_fields(self) -> dict[str, Any]:
+        """What an embed step for this entry applies to PASSAGES (the passage
+        prefix, the output dimension; set ones only) — recorded in an
+        embedding file's header and checked by the load step."""
+        policy = self.role_policy()
+        if policy is None:
+            return {}
+        out: dict[str, Any] = {}
+        if policy.passage_prefix:
+            out["embedding_passage_prefix"] = policy.passage_prefix
+        if policy.output_dim:
+            out["embedding_output_dim"] = policy.output_dim
+        return out
+
+    def check_vector_dim(self, dim: int) -> None:
+        """Refuse vectors of a size the entry does not store (a pre-embedded
+        load). With no ``embedding_output_dim`` this is :meth:`check_build`'s
+        ``embedding_dim`` comparison; with one, the vectors must already be cut
+        to it — a loader applies nothing (#1061)."""
+        out_dim = getattr(self.spec, "embedding_output_dim", None)
+        if not out_dim:
+            self.check_build(dim=dim)
+            return
+        if int(dim) != int(out_dim):
+            raise TargetError(
+                f"refusing to load into collection {self.collection_id!r}: its vectors "
+                f"are {out_dim}-dimensional (embedding_output_dim; the model's dimension "
+                f"is {self.dim}), but these are {dim}-dimensional. A load applies "
+                "nothing: embed for this collection (embed_shard.py --collection-id) "
+                "so the vectors are cut and re-normalised, or load into a collection "
+                f"of dimension {dim}."
+            )
 
     def check_build(
         self,
@@ -182,6 +272,8 @@ class IngestTarget:
             chunk_count=chunk_count,
             enrichment=enrichment,
             limits=limits,
+            # #1061: the role fields are identity — in the manifest's hash.
+            embedding=self.spec.role_fields() if hasattr(self.spec, "role_fields") else None,
         )
         write_manifest(manifest_dir, manifest)
         return manifest.spec_hash
@@ -580,7 +672,34 @@ def target_from_spec(
         collection=spec.collection,
         es_index=spec.es_index(),
         es_url=es_url_for(spec.es_index(), s, override=es_url),
+        qdrant_vector_datatype=_vector_datatype_for(spec, s),
+        qdrant_vector_datatype_explicit=bool(getattr(spec, "vector_datatype", None)),
     )
+
+
+def _vector_datatype_for(spec: Any, settings: Any) -> str:
+    """The type a loader creates ``spec.collection`` with (#1059): the
+    registry entry's recorded ``vector_datatype`` — set by every
+    ``POST /v1/collections`` since the field exists, so it is right in a GoWe
+    worker whose env carries none of the tenant's settings — else ``float32``
+    (:data:`ragstack.config.LEGACY_VECTOR_DATATYPE`): a row that records none
+    predates the field, and every such collection was created float32. The
+    process's ``QDRANT_VECTOR_DATATYPE`` is deliberately NOT consulted: a
+    restore after eviction must not turn a float32 collection into float16.
+    The caller marks that fallback non-explicit, so an existing collection of
+    either type is used as it is with one INFO line. The loader never writes
+    the registry (a worker may hold it read-only); the API backfills the row.
+
+    ``settings`` is unused, kept for the call signature. getattr: a duck-typed
+    spec stand-in (tests, older callers) that predates the field is a legacy
+    row too."""
+    del settings
+    from ragstack.config import LEGACY_VECTOR_DATATYPE
+
+    recorded = getattr(spec, "vector_datatype", None)
+    if recorded:
+        return str(recorded)
+    return LEGACY_VECTOR_DATATYPE
 
 
 def _specs_or_raise(settings: Any, specs: list[Any] | None) -> list[Any]:
@@ -981,6 +1100,7 @@ def check_header_chunking(header: dict[str, Any], target: IngestTarget, *,
     where = f"{path}: " if path else ""
     if chunking is None:
         _check_header_markers(None, target, where)
+        _check_header_role_fields(None, target, where)
         return
     if not isinstance(chunking, dict):
         raise TargetError(
@@ -1022,6 +1142,32 @@ def check_header_chunking(header: dict[str, Any], target: IngestTarget, *,
             f"size_unit={applied_unit!r}."
         )
     _check_header_markers(chunking, target, where)
+    _check_header_role_fields(chunking, target, where)
+
+
+def _check_header_role_fields(chunking: Any, target: IngestTarget, where: str) -> None:
+    """The role half of :func:`check_header_chunking` (#1061): the passage
+    prefix and output dimension the entry records must be the ones the embed
+    step shows as applied in the header's ``chunking`` object
+    (``embedding_passage_prefix`` / ``embedding_output_dim``, absent = none),
+    and the reverse. A header with no ``chunking`` object (an older image)
+    shows none, so it loads into an entry that sets none — as before — and is
+    refused by one that sets either: nothing in it shows they were applied."""
+    want = target.applied_role_fields()
+    shown = {
+        k: chunking[k]
+        for k in ("embedding_passage_prefix", "embedding_output_dim")
+        if isinstance(chunking, dict) and chunking.get(k) not in (None, "")
+    }
+    if shown != want:
+        raise TargetError(
+            f"{where}refusing to load into collection {target.collection_id!r}: the "
+            f"registry entry embeds passages with {want or 'no role fields'}, but the "
+            f"embedding file shows {shown or 'none'} applied (its header's chunking "
+            "object). Vectors embedded without the collection's passage prefix or "
+            "output dimension do not match its queries; re-embed with embed_shard.py "
+            "--collection-id for this collection."
+        )
 
 
 def _check_header_markers(chunking: Any, target: IngestTarget, where: str) -> None:

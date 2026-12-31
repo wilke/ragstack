@@ -9,9 +9,14 @@
 #   2. uis           the Vite dev servers on :5210 :5211 :5212 :8090 (hackathon's UI is a
 #                    static build served by nginx — nothing of ours to stop)
 #   3. apis          the five tenant APIs, by their pid files (cwd verified)
-#   4. gowe          workers, then the server, then prometheus/grafana — by pid, cwd verified
+#   4. gowe          workers (SIGTERM, then WAIT for each up to its group's stop_grace_period
+#                    from compose.yaml — 630 s for the service worker — never SIGKILL), then the
+#                    server, then GoWe's PostgreSQL (/qdrant/postgress/stop-postgres.sh), then
+#                    prometheus/grafana — by pid, cwd verified
 #   5. sidecars      apptainer instance stop crossencoder, embedding
-#   6. sfr           the six vLLM endpoints, by the pid that owns each port (cmdline verified)
+#   6. sfr           every SFR vLLM endpoint that listens (compose.yaml's sfr-* ports plus
+#                    :9001–:9006), by the pid that owns each port (cmdline verified)
+#   6b. shock        /qdrant/shock/bin/shockctl stop (Shock, then its MongoDB; test deployment)
 #   7. stores        apptainer instance stop, dependents first (hackathon's three dedicated
 #                    stores lead, then the dev/lucid ones, then the shared prod stores);
 #                    Qdrant/ES/Neo4j/Postgres get a graceful SIGTERM so their WALs flush
@@ -118,6 +123,52 @@ stop_tenant_api() {
   fi
 }
 
+# ---------------------------------------------------------------- compose.yaml
+#
+# The same helper restore.sh has: a few facts (the SFR ports, the GoWe workers'
+# stop grace periods) come from compose.yaml through compose_tool.py — next to
+# this script first, then /rag/bin's — each with a built-in fallback and a
+# one-line warning when it is used. A missing, unparsable or invalid file never
+# stops a pre-reboot.
+COMPOSE_PYTHON=${COMPOSE_PYTHON:-/usr/bin/python3}
+COMPOSE_STATE=""
+compose_tool_path() {
+  local c
+  for c in "${COMPOSE_TOOL:-}" "$(dirname "$0")/compose_tool.py" /rag/bin/compose_tool.py; do
+    [[ -n $c && -f $c ]] && { echo "$c"; return 0; }
+  done
+  return 1
+}
+compose_usable() {
+  local tool
+  if [[ -z $COMPOSE_STATE ]]; then
+    if ! tool=$(compose_tool_path); then COMPOSE_STATE="no compose_tool.py found"
+    elif timeout 60 "$COMPOSE_PYTHON" "$tool" validate >/dev/null 2>&1; then COMPOSE_STATE=ok
+    else COMPOSE_STATE="$tool validate failed (missing, unparsable or invalid compose.yaml, or no PyYAML)"; fi
+  fi
+  [[ $COMPOSE_STATE == ok ]]
+}
+compose_or() {                # compose_or VAR LINE-REGEX FALLBACK WHAT -- compose_tool args...
+  local __var=$1 re=$2 fb=$3 what=$4 tool out line ok=0 why; shift 4; [[ ${1:-} == -- ]] && shift
+  if ! compose_usable; then why=$COMPOSE_STATE
+  elif ! tool=$(compose_tool_path) || ! out=$(timeout 60 "$COMPOSE_PYTHON" "$tool" "$@" 2>/dev/null); then
+    why="compose_tool.py $* failed"
+  else
+    ok=1
+    while IFS= read -r line; do [[ -z $line || $line =~ $re ]] || { ok=0; why="unexpected answer to: $*"; break; }; done <<< "$out"
+  fi
+  if (( ok )); then printf -v "$__var" '%s' "$out"; return 0; fi
+  printf -v "$__var" '%s' "$fb"
+  say "  ! $what: compose.yaml not usable ($why) — using the built-in value"
+  return 1
+}
+secs_of() {                   # secs_of 630s|2m|1m30s → seconds, "" when malformed
+  local d=$1 h=0 m=0 s=0
+  [[ $d =~ ^(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s?)?$ && -n $d ]] || return 1
+  h=${BASH_REMATCH[2]:-0}; m=${BASH_REMATCH[4]:-0}; s=${BASH_REMATCH[6]:-0}
+  echo $(( 10#$h * 3600 + 10#$m * 60 + 10#$s ))
+}
+
 stop_instance() {
   apptainer instance list 2>/dev/null | awk 'NR>1{print $1}' | grep -qx "$1" || { say "  [$1] no such instance"; return 0; }
   if (( DRY )); then say "  [dry-run] apptainer instance stop -s SIGTERM -t 120 $1"; return 0; fi
@@ -221,19 +272,74 @@ if reg_ready; then for t in $(reg_rows); do stop_tenant_ui "$t" || rc=1; done; e
 say "== 3. tenant APIs (pid files, cwd verified)"
 if reg_ready; then for t in $(reg_rows); do stop_tenant_api "$t" || rc=1; done; else say "  ✗ no registry: no tenant API was stopped"; rc=1; fi
 
-say "== 4. GoWe workers → server → monitoring"
+say "== 4. GoWe workers → server → PostgreSQL → monitoring"
 G=/scout/Experiments/GoWe
+# How long each worker group may take to exit after SIGTERM: the stop_grace_period
+# of its gowe-worker* entry in compose.yaml ("GROUP DURATION" lines). A
+# service-mode worker (model-router) can need 630 s to stop the services it runs.
+# A group the file does not name, or no usable file, gets 630 s. Never SIGKILL:
+# a worker still alive after its grace period is reported and left alone.
+GOWE_GRACE_DEFAULT=630
+compose_or GOWE_GRACE '^[A-Za-z0-9_.-]+ [0-9hms]+$' "" "GoWe worker grace periods (${GOWE_GRACE_DEFAULT}s for every group)" -- \
+  list --section host --match 'gowe-worker*' --field x-workers.group --field stop_grace_period
+declare -A GRACE=() WGRACE=() WNAME=()
+while read -r g d; do
+  [[ -n $g ]] || continue
+  gs=$(secs_of "$d") && GRACE[$g]=$gs
+done <<< "$GOWE_GRACE"
 for p in /proc/[0-9]*; do
   pid=${p#/proc/}; c=$(cmd_of "$pid"); [[ $c == ./bin/gowe-worker* ]] || continue
   [[ $(cwd_of "$pid") == "$G" ]] || { say "  skipping worker pid $pid: cwd is not $G"; continue; }
-  n=$(echo "$c" | grep -o -- '--name [^ ]*' | cut -d' ' -f2); sig "$pid" "gowe-worker $n"
+  n=$(echo "$c" | grep -o -- '--name [^ ]*' | cut -d' ' -f2)
+  g=$(echo "$c" | grep -o -- '--group [^ ]*' | cut -d' ' -f2); g=${g:-default}
+  sig "$pid" "gowe-worker $n"
+  WGRACE[$pid]=${GRACE[$g]:-$GOWE_GRACE_DEFAULT}; WNAME[$pid]="$n/$g"
 done
-(( DRY )) || sleep 5
+# Wait until every signalled worker is gone or past its own grace period.
+wmax=0; for pid in "${!WGRACE[@]}"; do (( WGRACE[$pid] > wmax )) && wmax=${WGRACE[$pid]}; done
+gl=""; for g in "${!GRACE[@]}"; do gl+=" $g=${GRACE[$g]}s"; done
+if (( ${#WGRACE[@]} == 0 )); then say "  no gowe-worker to wait for (grace per group:${gl:- none from compose.yaml} ; others ${GOWE_GRACE_DEFAULT}s)"
+elif (( DRY )); then
+  say "  [dry-run] wait for ${#WGRACE[@]} worker(s) to exit, up to ${wmax}s (grace per group:${gl:- none from compose.yaml} ; others ${GOWE_GRACE_DEFAULT}s), never SIGKILL"
+else
+  t=0; overdue=()
+  while :; do
+    left=(); overdue=()
+    for pid in "${!WGRACE[@]}"; do
+      kill -0 "$pid" 2>/dev/null || continue
+      if (( t >= WGRACE[$pid] )); then overdue+=("$pid"); else left+=("$pid"); fi
+    done
+    (( ${#left[@]} == 0 )) && break
+    (( t % 30 == 0 )) && say "    waiting for ${#left[@]} worker(s) to exit (${t}s of up to ${wmax}s): $(for pid in "${left[@]}"; do printf '%s ' "${WNAME[$pid]}"; done | cut -c1-200)"
+    sleep 5; t=$((t+5))
+  done
+  if (( ${#overdue[@]} )); then
+    for pid in "${overdue[@]}"; do say "    ✗ gowe-worker ${WNAME[$pid]} (pid $pid) still running after its ${WGRACE[$pid]}s grace period — NOT killed"; done; rc=1
+  else say "    ✓ all ${#WGRACE[@]} worker(s) exited (${t}s)"; fi
+fi
+gowe_server_gone=1
 for p in /proc/[0-9]*; do
   pid=${p#/proc/}; c=$(cmd_of "$pid"); [[ $c == ./bin/gowe-server* ]] || continue
   [[ $(cwd_of "$pid") == "$G" ]] || continue
-  sig "$pid" "gowe-server :8091"; wait_gone "$pid" 30
+  sig "$pid" "gowe-server :8091"; wait_gone "$pid" 30 || gowe_server_gone=0
 done
+# GoWe's PostgreSQL (Unix socket only, port 5433) holds the server's state since
+# v0.30.0: stop it only once the server is gone. Its own script sends SIGINT
+# (fast shutdown) to the postmaster and waits up to 60 s.
+PGSTOP=${GOWE_PG_STOP:-/qdrant/postgress/stop-postgres.sh}
+if (( ! gowe_server_gone )); then say "  [gowe-postgres] NOT stopped: gowe-server is still running and keeps its state there"
+elif [[ ! -x $PGSTOP ]]; then say "  [gowe-postgres] $PGSTOP not found — not stopped"
+elif (( DRY )); then say "  [dry-run] $PGSTOP  (SIGINT fast shutdown to the postmaster, waits up to 60 s)"
+else say "  [gowe-postgres] $PGSTOP"; "$PGSTOP" 2>&1 | sed 's/^/    /'; fi
+pgleft=""; pgother=""
+for p in /proc/[0-9]*; do
+  pid=${p#/proc/}; c=$(cmd_of "$pid"); [[ $c == *"postgres -D "* ]] || continue
+  [[ $c == *" -p 5433"* ]] && pgleft+=" $pid" || pgother+=" $pid"
+done
+if [[ -n $pgleft ]]; then
+  (( DRY )) && say "  [dry-run] GoWe postgres -D running now: pid$pgleft" || { say "    ✗ GoWe postgres -D still running: pid$pgleft"; rc=1; }
+else (( DRY )) || say "    ✓ no GoWe postgres -D process left"; fi
+[[ -n $pgother ]] && say "    (other postgres -D processes, not GoWe's: pid$pgother)"
 stop_port 9090 prometheus prometheus
 stop_port 3001 grafana grafana
 
@@ -241,7 +347,16 @@ say "== 5. sidecars"
 stop_instance crossencoder; stop_instance embedding
 
 say "== 6. SFR vLLM fleet"
-for port in 9001 9002 9003 9004 9005 9006; do stop_port "$port" "sfr" "vllm serve Salesforce/SFR-Embedding-Mistral" /rag/repos/ragstack/python; done
+# Every sfr-* port compose.yaml names, WHATEVER its x-desired, plus the built-in
+# :9001–:9006: stopping is exhaustive, and a port with nothing on it is a no-op.
+compose_or SFR_PORTS '^[0-9]+$' "" "SFR ports (:9001–:9006 only)" -- list --section host --match 'sfr-*' --field port
+for port in $(printf '%s\n' $SFR_PORTS 9001 9002 9003 9004 9005 9006 | sort -nu); do stop_port "$port" "sfr" "vllm serve Salesforce/SFR-Embedding-Mistral" /rag/repos/ragstack/python; done
+
+say "== 6b. Shock + its MongoDB (shockctl stop: Shock by SIGINT, then mongod by SIGTERM; by recorded pid)"
+SHOCKCTL=${SHOCKCTL:-/qdrant/shock/bin/shockctl}
+if [[ ! -x $SHOCKCTL ]]; then say "  [shock] $SHOCKCTL not found — nothing to stop here"
+elif (( DRY )); then say "  [dry-run] $SHOCKCTL stop"
+else "$SHOCKCTL" stop 2>&1 | sed 's/^/  /'; fi
 
 say "== 7. stores (every tenant's own instances first, then the shared prod stores)"
 # The per-tenant instances lead, in REVERSE display order: nothing else depends on
